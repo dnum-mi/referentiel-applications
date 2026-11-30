@@ -8,12 +8,14 @@ import type { DataTablePageEvent } from "primevue/datatable";
 import { computed, nextTick, ref, useId, watch } from "vue";
 import RefAppTable from "./RefAppTable.vue";
 import RelationshipGraph from "./RelationShipGraph.vue";
-import { Permission, type RelationDto } from "@/client";
+import { Permission } from "@/client";
+import type { RelationCreate } from "@/models/relations";
 import { useAppPermission } from "@/composables/use-app-permission";
 
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ application: ApplicationWithPerms; isMobile?: boolean }>();
+const emit = defineEmits<{ "update:application": [] }>();
 
 const isLoading = ref(false);
 const canEdit = useAppPermission(() => props.application.myPerms, [Permission.RELATION_WRITE]);
@@ -27,6 +29,8 @@ const {
   currentPage,
   showDeleteConfirmation,
   isAddRelationModalOpen,
+  isCreating,
+  successorForbidden,
   isEditRelationModalOpen,
   relationToEdit,
   removeSelectedRelations,
@@ -112,7 +116,7 @@ const addRelationButton = computed(() => ({
   label: "Ajouter une relation",
   icon: "fr-icon-add-line",
   onClick: onAddRelationClick,
-  disabled: !canEdit.value,
+  disabled: !canEdit.value || isCreating.value,
 }));
 
 // --- Fonctions actions ---
@@ -128,13 +132,8 @@ function onEditRelation(row: RelationRow) {
 function onDeleteRelation(row: RelationRow) {
   row.Actions.delete();
 }
-function onAddRelation(relation: Pick<RelationDto, "type" | "mediationServiceId" | "applicationTargetId">) {
-  handleCreateRelation({
-    applicationTargetId: relation.applicationTargetId,
-    type: relation.type,
-    applicationSourceId: props.application.id,
-    mediationServiceId: relation.mediationServiceId,
-  });
+async function onAddRelation(relation: RelationCreate) {
+  if (await handleCreateRelation(relation)) emit("update:application");
 }
 
 function onPage(event: DataTablePageEvent) {
@@ -352,6 +351,9 @@ watch(
     :opened="isAddRelationModalOpen"
     title="Ajouter une relation"
     :application-id="props.application.id"
+    :application-label="props.application.label"
+    :saving="isCreating"
+    :successor-forbidden="successorForbidden"
     data-testid="relation-add-modal"
     @close="closeAddRelationModal"
     @add-relation="onAddRelation"
@@ -362,6 +364,7 @@ watch(
     title="Modifier une relation"
     :relation="relationToEdit"
     :application-id="props.application.id"
+    :application-label="props.application.label"
     data-testid="relation-edit-modal"
     @close="closeEditRelationModal"
     @update-relation="handleUpdateRelation"

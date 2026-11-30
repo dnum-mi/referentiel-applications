@@ -3,7 +3,7 @@ import type { RelationDto } from "@/client/types.gen";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import api from "@/api/index";
-import type { RelationCreate, RelationDelete, RelationUpdate } from "@/models/relations";
+import { RelationReadError, type RelationCreate, type RelationDelete, type RelationUpdate } from "@/models/relations";
 
 export const useRelationStore = defineStore("relationStore", () => {
   const relations = ref<(RelationDto & { isSource: boolean })[]>([]);
@@ -47,7 +47,7 @@ export const useRelationStore = defineStore("relationStore", () => {
     try {
       const response = await api.relationControllerFindAll({ path: { applicationId } });
       if (!isCurrentRequest()) return false;
-      if (!isApiSuccess(response)) throw new Error("Failed to fetch relations");
+      if (!isApiSuccess(response)) throw response.error ?? response.response;
       relations.value = (response.data ?? []).map((rel) => ({
         ...rel,
         isSource: rel.applicationSourceId === applicationId,
@@ -56,13 +56,13 @@ export const useRelationStore = defineStore("relationStore", () => {
     } catch (error) {
       if (!isCurrentRequest()) return false;
       relations.value = [];
-      throw error;
+      throw new RelationReadError("Failed to fetch relations", { cause: error });
     }
   }
 
   async function mutateRelations(
     applicationId: string,
-    mutate: () => Promise<{ response?: Pick<Response, "ok">; error?: unknown }>,
+    mutate: () => Promise<{ response?: Pick<Response, "ok" | "status">; error?: unknown }>,
     errorMessage: string,
   ): Promise<boolean> {
     // Un appel autonome peut ouvrir son contexte, mais une ancienne mutation ne doit
@@ -72,7 +72,7 @@ export const useRelationStore = defineStore("relationStore", () => {
     try {
       const response = await mutate();
       if (!isCurrentContext(applicationId, version)) return false;
-      if (!isApiSuccess(response)) throw new Error(errorMessage);
+      if (!isApiSuccess(response)) throw new Error(errorMessage, { cause: response.response?.status });
       return await fetchRelationsByApplication(applicationId);
     } catch (error) {
       if (!isCurrentContext(applicationId, version)) return false;
@@ -80,20 +80,11 @@ export const useRelationStore = defineStore("relationStore", () => {
     }
   }
 
-  async function createRelation(createRelation: RelationCreate) {
-    // #2383 : le client généré ne lève pas sur les réponses non-2xx — on vérifie le statut
-    // explicitement pour ne pas laisser l'appelant afficher un faux succès.
+  async function createRelation(applicationId: string, body: RelationCreate) {
+    const path = { applicationId };
     return mutateRelations(
-      createRelation.applicationSourceId,
-      () =>
-        api.relationControllerCreate({
-          path: { applicationId: createRelation.applicationSourceId },
-          body: {
-            applicationTargetId: createRelation.applicationTargetId,
-            type: createRelation.type,
-            mediationServiceId: createRelation.mediationServiceId,
-          },
-        }),
+      applicationId,
+      () => ("successorId" in body ? api.relationControllerDeclareSuccessor({ path, body }) : api.relationControllerCreate({ path, body })),
       "Failed to create relation",
     );
   }

@@ -1,6 +1,7 @@
 import { effectScope, reactive, ref, type EffectScope, type Ref } from "vue";
 import { RelationType, type RelationDto } from "@/client/types.gen";
 import { useRelationManager } from "./use-relation-manager";
+import { RelationReadError } from "@/models/relations";
 
 const { addSuccessMessage, addErrorMessage, deleteRelation } = vi.hoisted(() => ({
   addSuccessMessage: vi.fn(),
@@ -94,6 +95,18 @@ describe("useRelationManager — libellé de la corrélation (#2287)", () => {
     expect(row["Application Source"]).toBe("Application B");
     expect(row["Application Cible"]).toMatchObject({ label: "Application A", id: "app-a" });
   });
+
+  it("lit le même remplacement depuis les fiches du successeur et de l’application remplacée", () => {
+    const replacement = makeRelation({ type: RelationType.IN_REPLACEMENT_OF });
+    storeMock.relations = [replacement];
+    expect(createManager().manager.rows.value[0]).toMatchObject({ Relation: "Remplace", "Application Cible": { label: "Application B" } });
+    storeMock.activeApplicationId = "app-b";
+    storeMock.relations = [{ ...replacement, isSource: false }];
+    expect(createManager(ref("app-b")).manager.rows.value[0]).toMatchObject({
+      Relation: "Remplacée par",
+      "Application Cible": { label: "Application A" },
+    });
+  });
 });
 
 describe("useRelationManager — contexte de fiche (#2951)", () => {
@@ -177,6 +190,15 @@ describe("useRelationManager — contexte de fiche (#2951)", () => {
     await operation;
     expect(manager.isAddRelationModalOpen.value).toBe(true);
     expect(addSuccessMessage).not.toHaveBeenCalled();
+  });
+
+  it("ferme la modale si la création a réussi et que seule la relecture a échoué", async () => {
+    storeMock.createRelation.mockRejectedValueOnce(new RelationReadError());
+    const { manager } = createManager();
+    manager.openAddRelationModal();
+    await manager.handleCreateRelation({ successorId: "app-b" });
+    expect(manager.isAddRelationModalOpen.value).toBe(false);
+    expect(addErrorMessage).toHaveBeenCalledWith("Relation créée. La liste des relations n’a pas pu être actualisée.");
   });
 
   it("ne relance pas un chargement de l'ancienne fiche après suppression groupée", async () => {

@@ -65,6 +65,55 @@ async function openRelations(page: Page, { empty = false, readOnly = false } = {
   await expect(page.getByRole("img", { name: /Relations de Application de démonstration/ })).toBeVisible();
 }
 
+test("déclare le successeur depuis la fiche remplacée et conserve la saisie en cas de refus", async ({ page }) => {
+  await openRelations(page, { empty: true });
+  const successor = { id: "b", label: "Beta" };
+  const relation = {
+    id: "b-root",
+    applicationSourceId: successor.id,
+    sourceApplication: successor,
+    applicationTargetId: "root",
+    targetApplication: network.nodes[0],
+    type: "in_replacement_of",
+    mediationServiceId: null,
+    mediationService: null,
+  };
+  await page.route("**/api/v2/applications?*", (route) =>
+    route.fulfill({ json: { results: [successor], technicalDebtPoints: [], total: 1, averageIq: 0 } }),
+  );
+  await page.route("**/api/v2/applications/root/relations/successor", (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ successorId: successor.id, mediationServiceId: null });
+    return route.fulfill({ status: 201, json: relation });
+  });
+  await page.route("**/api/v2/applications/root/relations/successor", (route) => route.fulfill({ status: 403, json: {} }), { times: 1 });
+
+  await page.getByRole("button", { name: "Ajouter une relation" }).click();
+  const modal = page.getByRole("dialog", { name: "Ajouter une relation" });
+  await modal.getByLabel("Type de relation").selectOption({ label: "Est remplacée par" });
+  await modal.getByRole("combobox", { name: "Rechercher une application", exact: true }).fill("Bet");
+  await modal.getByRole("option", { name: "Beta" }).click();
+  const preview = modal.getByText("Application de démonstration est remplacée par Beta", { exact: true });
+  await expect(preview).toBeVisible();
+  await modal.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(
+    modal
+      .getByRole("alert")
+      .getByText(
+        "Demandez à une personne habilitée à modifier les relations de Application de démonstration de déclarer cette succession.",
+        { exact: true },
+      ),
+  ).toBeVisible();
+  await expect(preview).toBeVisible();
+
+  await page.route("**/api/v2/applications/root/relations", (route) => route.fulfill({ json: [relation] }));
+  await modal.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(modal).toBeHidden();
+  await page.getByRole("button", { name: "Gérer les relations directes", exact: true }).click();
+  const row = page.getByTestId("relations-table").getByRole("row").filter({ hasText: "Remplacée par" });
+  await expect(row.getByRole("link", { name: "Beta" })).toHaveAttribute("href", "/applications/b");
+});
+
 for (const viewport of [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },

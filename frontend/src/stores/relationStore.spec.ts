@@ -162,7 +162,12 @@ it("un nouveau propriétaire de la même fiche invalide une lecture de l'ancien 
 });
 
 const operations = [
-  { name: "création", mock: create, run: (store: ReturnType<typeof useRelationStore>) => store.createRelation(relation("a", "A")) },
+  {
+    name: "création",
+    mock: create,
+    run: (store: ReturnType<typeof useRelationStore>) =>
+      store.createRelation("A", { type: RelationType.IS_PART_OF, applicationTargetId: "B", mediationServiceId: null }),
+  },
   {
     name: "modification",
     mock: update,
@@ -266,7 +271,9 @@ it("une création autonome ouvre uniquement son contexte et recharge ses relatio
   const store = useRelationStore();
   create.mockResolvedValueOnce({ response: { ok: true } });
   findAll.mockResolvedValueOnce(success(relation("a", "A")));
-  await expect(store.createRelation(relation("a", "A"))).resolves.toBe(true);
+  const body = { type: RelationType.IN_REPLACEMENT_OF, applicationTargetId: "C", mediationServiceId: null };
+  await expect(store.createRelation("A", body)).resolves.toBe(true);
+  expect(create).toHaveBeenCalledWith({ path: { applicationId: "A" }, body });
   expect(store.activeApplicationId).toBe("A");
   expect(store.relations.map(({ id }) => id)).toEqual(["a"]);
 });

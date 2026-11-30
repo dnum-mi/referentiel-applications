@@ -1,6 +1,6 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { RelationType, Status } from "@prisma/client";
-import { IsEnum, IsOptional, IsString } from "class-validator";
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from "class-validator";
 import { ApplicationMinimalDto } from "src/applications/dto/get-application.dto";
 
 export class RelationApplicationDto {
@@ -17,6 +17,18 @@ export class RelationApplicationDto {
   @IsString()
   @IsOptional()
   mediationServiceId: string | null;
+}
+
+export class DeclareSuccessorDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  successorId: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  mediationServiceId?: string | null;
 }
 
 export class RelationDto {

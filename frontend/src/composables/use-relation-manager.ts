@@ -4,7 +4,7 @@ import api from "@/api/index";
 import { RelationType } from "@/client/types.gen";
 import { useRelationStore } from "@/stores/relationStore";
 import { useToasterStore } from "@/stores/toasterStore";
-import type { RelationCreate, RelationUpdate } from "@/models/relations";
+import { RelationReadError, type RelationCreate, type RelationUpdate } from "@/models/relations";
 
 export interface RelationRow {
   id: string;
@@ -34,6 +34,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
 
   const showDeleteConfirmation = ref(false);
   const isAddRelationModalOpen = ref(false);
+  const isCreating = ref(false);
+  const successorForbidden = ref(false);
   const isEditRelationModalOpen = ref(false);
   const relationToEdit = ref<RelationDto | null>(null);
 
@@ -46,6 +48,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
     currentPage.value = 0;
     showDeleteConfirmation.value = false;
     isAddRelationModalOpen.value = false;
+    isCreating.value = false;
+    successorForbidden.value = false;
     isEditRelationModalOpen.value = false;
     relationToEdit.value = null;
   }
@@ -76,7 +80,7 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
 
   const relationTypes: Record<RelationType, { source: string; target: string }> = {
     [RelationType.IS_PART_OF]: { source: "Fait partie de", target: "A comme sous‑élément" },
-    [RelationType.IN_REPLACEMENT_OF]: { source: "Remplace", target: "est remplacé par" },
+    [RelationType.IN_REPLACEMENT_OF]: { source: "Remplace", target: "Remplacée par" },
     [RelationType.IS_SERVICE_USER_OF]: { source: "Utilise le service de", target: "Fournit le service à" },
     [RelationType.IS_DATA_USER_OF]: { source: "Utilise la donnée de", target: "Fournit la donnée à" },
     [RelationType.USE_SSO_OF]: { source: "Utilise le SSO de", target: "Fournit le SSO à" },
@@ -166,7 +170,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
   }
 
   function openAddRelationModal() {
-    if (!isCurrent(captureContext())) return;
+    if (isCreating.value || !isCurrent(captureContext())) return;
+    successorForbidden.value = false;
     isAddRelationModalOpen.value = true;
   }
 
@@ -195,16 +200,29 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
 
   async function handleCreateRelation(created: RelationCreate) {
     const context = captureContext();
-    if (!isCurrent(context) || created.applicationSourceId !== context.applicationId) return;
+    if (!isCurrent(context) || isCreating.value) return;
+    successorForbidden.value = false;
+    isCreating.value = true;
     try {
-      const published = await store.createRelation(created);
+      const published = await store.createRelation(context.applicationId, created);
       if (!published || !isCurrent(context)) return;
       toaster.addSuccessMessage("Relation créée avec succès!");
-      closeAddRelationModal();
-    } catch {
-      // On garde la modale ouverte : l'utilisateur peut corriger et réessayer (#2383).
-      if (isCurrent(context)) toaster.addErrorMessage("Erreur lors de la création de la relation.");
+    } catch (error) {
+      if (!isCurrent(context)) return;
+      if ("successorId" in created && error instanceof Error && error.cause === 403) {
+        successorForbidden.value = true;
+        return;
+      }
+      if (!(error instanceof RelationReadError)) {
+        toaster.addErrorMessage("Erreur lors de la création de la relation.");
+        return;
+      }
+      toaster.addErrorMessage("Relation créée. La liste des relations n’a pas pu être actualisée.");
+    } finally {
+      if (isCurrent(context)) isCreating.value = false;
     }
+    closeAddRelationModal();
+    return true;
   }
 
   return {
@@ -214,6 +232,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
     currentPage,
     showDeleteConfirmation,
     isAddRelationModalOpen,
+    isCreating,
+    successorForbidden,
     isEditRelationModalOpen,
     relationToEdit,
 

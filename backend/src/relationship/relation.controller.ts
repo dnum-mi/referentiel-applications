@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -12,6 +13,7 @@ import {
 } from "@nestjs/common";
 import {
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -19,11 +21,12 @@ import {
   ApiQuery,
   ApiTags,
 } from "@nestjs/swagger";
-import { Permission } from "@prisma/client";
+import { Permission, RelationType } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import { UserId } from "../common/decorators/user-id.decorator";
 import {
+  DeclareSuccessorDto,
   RelationApplicationDto,
   RelationDto,
   RelationGraphDto,
@@ -58,6 +61,34 @@ export class RelationController {
     @UserId() userId: string,
   ): Promise<RelationDto> {
     return this.relationService.create(applicationId, dto, userId);
+  }
+
+  @Post("successor")
+  @RequiredPermissions([Permission.RelationWrite])
+  @ApiOperation({ summary: "Déclarer le successeur de cette application" })
+  @ApiCreatedResponse({ type: RelationDto, description: "Succession déclarée" })
+  @ApiForbiddenResponse({
+    description: "Droit RelationWrite requis sur l’application remplacée",
+  })
+  declareSuccessor(
+    @Param("applicationId") applicationId: string,
+    @Body() dto: DeclareSuccessorDto,
+    @UserId() userId: string,
+  ): Promise<RelationDto> {
+    if (dto.successorId === applicationId) {
+      throw new BadRequestException(
+        "Une application ne peut pas être son propre successeur.",
+      );
+    }
+    return this.relationService.create(
+      dto.successorId,
+      {
+        applicationTargetId: applicationId,
+        type: RelationType.in_replacement_of,
+        mediationServiceId: dto.mediationServiceId ?? null,
+      },
+      userId,
+    );
   }
 
   @Get()

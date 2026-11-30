@@ -27,6 +27,7 @@ function renderModal(mode: "add" | "edit", applicationId = "source") {
     props: {
       mode,
       applicationId,
+      applicationLabel: "Application source",
       opened: true,
       title: mode === "add" ? "Ajouter une relation" : "Modifier une relation",
       relation: mode === "edit" ? relation : null,
@@ -53,7 +54,7 @@ describe("RelationModal", () => {
     searchApplications.mockResolvedValue({ results: [relation.targetApplication] });
     const wrapper = mount(RelationModal, {
       attachTo: document.body,
-      props: { mode: "add", applicationId: "source", opened: true, title: "Ajouter une relation" },
+      props: { mode: "add", applicationId: "source", applicationLabel: "Application source", opened: true, title: "Ajouter une relation" },
       global: {
         components: { DsfrTag },
         stubs: {
@@ -88,7 +89,14 @@ describe("RelationModal", () => {
   it("retire le service de médiation prérempli et met à jour le modèle sans perdre le focus", async () => {
     const wrapper = mount(RelationModal, {
       attachTo: document.body,
-      props: { mode: "edit", applicationId: "source", opened: true, title: "Modifier une relation", relation },
+      props: {
+        mode: "edit",
+        applicationId: "source",
+        applicationLabel: "Application source",
+        opened: true,
+        title: "Modifier une relation",
+        relation,
+      },
       global: {
         components: { DsfrTag },
         stubs: {
@@ -144,7 +152,20 @@ describe("RelationModal", () => {
         },
       ],
     ]);
-    expect(wrapper.emitted("close")).toHaveLength(1);
+    expect(wrapper.emitted("close")).toBeUndefined();
+    wrapper.unmount();
+  });
+
+  it("prévisualise et conserve le sens de « Remplace »", async () => {
+    const wrapper = renderModal("add");
+    wrapper.getComponent({ name: "DsfrSelect" }).vm.$emit("update:modelValue", RelationType.IN_REPLACEMENT_OF);
+    wrapper.findAllComponents(SuggestionsInput)[0].vm.$emit("update:selectedValue", { id: "c", label: "C" });
+    await nextTick();
+    expect(wrapper.text()).toContain("Application source remplace C");
+    await wrapper.get('[data-testid="relation-save-btn"]').trigger("click");
+    expect(wrapper.emitted("addRelation")).toEqual([
+      [{ applicationTargetId: "c", type: RelationType.IN_REPLACEMENT_OF, mediationServiceId: null }],
+    ]);
     wrapper.unmount();
   });
 
