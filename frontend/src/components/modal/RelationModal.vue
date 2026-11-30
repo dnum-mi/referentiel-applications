@@ -13,6 +13,9 @@ const props = withDefaults(
     opened?: boolean;
     title: string;
     applicationId: string;
+    applicationLabel: string;
+    saving?: boolean;
+    successorForbidden?: boolean;
     relation?: RelationDto | null;
   }>(),
   { opened: false, relation: null },
@@ -20,14 +23,14 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   close: [];
-  addRelation: [payload: Omit<RelationCreate, "applicationSourceId">];
+  addRelation: [payload: RelationCreate];
   updateRelation: [payload: RelationUpdate];
 }>();
 
 const { searchApplications } = useApplicationSearch();
 const selectedApplication = ref<Pick<ApplicationDto, "id" | "label"> | null>(null);
 const selectedMediationService = ref<Pick<ApplicationDto, "id" | "label"> | null>(null);
-const relationType = ref<RelationType>(RelationType.IS_PART_OF);
+const relationType = ref<RelationType | "successor">(RelationType.IS_PART_OF);
 const errorMessage = ref("");
 const formKey = ref(0);
 const testIdPrefix = computed(() => (props.mode === "edit" ? "edit-relation" : "relation"));
@@ -48,14 +51,23 @@ watch(
   { immediate: true },
 );
 
-const relationTypesForSelect = [
+const relationTypesForSelect = computed(() => [
   { value: RelationType.IS_PART_OF, text: "Fait partie de" },
   { value: RelationType.IN_REPLACEMENT_OF, text: "Remplace" },
+  ...(props.mode === "add" ? [{ value: "successor", text: "Est remplacée par" }] : []),
   { value: RelationType.IS_SERVICE_USER_OF, text: "Utilise le service de" },
   { value: RelationType.IS_DATA_USER_OF, text: "Utilise la donnée de" },
   { value: RelationType.USE_SSO_OF, text: "Utilise le SSO de" },
   { value: RelationType.IS_CORRELATED_WITH, text: "Est corrélée à" },
-];
+]);
+const previewLabel = computed(() => relationTypesForSelect.value.find(({ value }) => value === relationType.value)?.text.toLowerCase());
+const displayedError = computed(
+  () =>
+    errorMessage.value ||
+    (props.successorForbidden && relationType.value === "successor"
+      ? `Demandez à une personne habilitée à modifier les relations de ${props.applicationLabel} de déclarer cette succession.`
+      : ""),
+);
 
 async function searchApplicationsForRelation(query: string) {
   const response = await searchApplications({ search: query, pageSize: 10, ...NEUTRAL_RELATION_FILTERS, relationAppId: undefined }, false);
@@ -63,6 +75,7 @@ async function searchApplicationsForRelation(query: string) {
 }
 
 function submitRelation() {
+  errorMessage.value = "";
   if (!selectedApplication.value) {
     errorMessage.value = "L'application cible est requise.";
     return;
@@ -76,9 +89,18 @@ function submitRelation() {
     return;
   }
 
+  const mediationServiceId = selectedMediationService.value?.id ?? null;
+  if (relationType.value === "successor") {
+    if (selectedApplication.value.id === props.applicationId) {
+      errorMessage.value = "Une application ne peut pas être son propre successeur.";
+      return;
+    }
+    emit("addRelation", { successorId: selectedApplication.value.id, mediationServiceId });
+    return;
+  }
   const edited = {
     type: relationType.value,
-    mediationServiceId: selectedMediationService.value?.id || null,
+    mediationServiceId,
     counterpartId: selectedApplication.value.id,
   };
   if (props.mode === "edit") {
@@ -87,6 +109,7 @@ function submitRelation() {
       return;
     }
     emit("updateRelation", buildRelationUpdate(props.relation, props.applicationId, edited));
+    emit("close");
   } else {
     emit("addRelation", {
       applicationTargetId: edited.counterpartId,
@@ -94,7 +117,6 @@ function submitRelation() {
       mediationServiceId: edited.mediationServiceId,
     });
   }
-  emit("close");
 }
 </script>
 
@@ -103,12 +125,12 @@ function submitRelation() {
     <template #default>
       <div role="alert" aria-live="assertive" aria-atomic="true">
         <DsfrAlert
-          v-if="errorMessage.length > 0"
+          v-if="displayedError"
           class="mb-4"
           tabindex="-1"
           type="error"
           title="Une erreur est survenue"
-          :description="errorMessage"
+          :description="displayedError"
         />
       </div>
       <div class="relation-type">
@@ -157,6 +179,10 @@ function submitRelation() {
           </p>
         </div>
 
+        <p v-if="mode === 'add'" aria-live="polite">
+          <template v-if="selectedApplication">{{ applicationLabel }} {{ previewLabel }} {{ selectedApplication.label }}</template>
+        </p>
+
         <SuggestionsInput
           :key="`mediation-${formKey}`"
           :search-data-function="searchApplicationsForRelation"
@@ -183,7 +209,7 @@ function submitRelation() {
     </template>
 
     <template #footer>
-      <DsfrButton label="Enregistrer" :data-testid="`${testIdPrefix}-save-btn`" @click="submitRelation" />
+      <DsfrButton label="Enregistrer" :disabled="saving" :data-testid="`${testIdPrefix}-save-btn`" @click="submitRelation" />
       <DsfrButton label="Annuler" secondary :data-testid="`${testIdPrefix}-cancel-btn`" @click="emit('close')" />
     </template>
   </DsfrModal>

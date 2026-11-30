@@ -68,11 +68,13 @@ async function renderPage() {
   });
 }
 
-it("charge les seuls remplacements entrants de la fiche sans changer le cache de l'onglet", async () => {
+it.each([Status.IN_PRODUCTION_DECOMMISSIONING, Status.DECOMMISSIONED])("affiche le successeur pour le statut %s", async (status) => {
+  applicationsById["app-a"].currentStatus = { status } as ApplicationWithPerms["currentStatus"];
   findRelations.mockResolvedValue(success([relation("Remplacement A", "app-a"), relation("app-a", "Autre application")]));
   const wrapper = await renderPage();
   await flushPromises();
   expect(findRelations).toHaveBeenCalledWith({ path: { applicationId: "app-a" } });
+  expect(wrapper.get('[data-testid="application-replaced-by-tag"]').attributes("href")).toBe("/applications/Remplacement A");
   expect(wrapper.findAll('[data-testid="application-replaced-by-tag"]').map((tag) => tag.text())).toEqual([
     "Remplacée par : Remplacement A",
   ]);

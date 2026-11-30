@@ -7,6 +7,7 @@ import { ActorTypeFaker } from "./fakers/actor-type.faker";
 import { ActorFaker } from "./fakers/actor.faker";
 import { ApplicationFaker } from "./fakers/application.faker";
 import { UserFaker } from "./fakers/user.faker";
+import { getPrismaClient } from "./fakers/prisma";
 import { getToken } from "./getToken";
 import { setupTestSuite } from "./setup";
 
@@ -52,6 +53,70 @@ describe("Relations End-to-End", () => {
     relation = response.body;
     expect(relation).toMatchObject(dto);
     expect(relation.id).toBeDefined();
+  });
+
+  it.each([
+    { onOld: true, onSuccessor: false, status: 201 },
+    { onOld: true, onSuccessor: true, status: 201 },
+    { onOld: false, onSuccessor: true, status: 403 },
+    { onOld: false, onSuccessor: false, status: 403 },
+  ])(
+    "déclare la succession avec RelationWrite sur A=$onOld, B=$onSuccessor → $status",
+    async ({ onOld, onSuccessor, status }) => {
+      const old = await ApplicationFaker.create(user);
+      const successor = await ApplicationFaker.create(user);
+      const writer = await UserFaker.create();
+      const actorType = await ActorTypeFaker.create(["RelationWrite"]);
+      for (const applicationId of [
+        ...(onOld ? [old.id] : []),
+        ...(onSuccessor ? [successor.id] : []),
+      ]) {
+        await ActorFaker.link({
+          applicationId,
+          userEmail: writer.email,
+          actorTypeId: actorType.id,
+        });
+      }
+      const mediationServiceId = onSuccessor
+        ? applicationUpdates.id
+        : undefined;
+      const response = await request(app().getHttpServer())
+        .post(`/applications/${old.id}/relations/successor`)
+        .set("Authorization", `Bearer ${getToken(writer)}`)
+        .send({ successorId: successor.id, mediationServiceId })
+        .expect(status);
+
+      for (const applicationId of [old.id, successor.id]) {
+        const read = await request(app().getHttpServer())
+          .get(`/applications/${applicationId}/relations`)
+          .set("Authorization", `Bearer ${TOKEN}`)
+          .expect(200);
+        expect(read.body).toEqual(status === 201 ? [response.body] : []);
+      }
+      if (status === 201) {
+        expect(response.body).toMatchObject({
+          applicationSourceId: successor.id,
+          applicationTargetId: old.id,
+          type: RelationType.in_replacement_of,
+          mediationServiceId: mediationServiceId ?? null,
+        });
+      }
+      const history = await getPrismaClient().metadata.findMany({
+        where: { createdById: writer.id, action: "add" },
+        select: { applicationId: true },
+      });
+      expect(history.map((entry) => entry.applicationId).sort()).toEqual(
+        status === 201 ? [old.id, successor.id].sort() : [],
+      );
+    },
+  );
+
+  it("refuse la désignation d’une application comme son propre successeur", async () => {
+    await request(app().getHttpServer())
+      .post(`/applications/${applicationSource.id}/relations/successor`)
+      .set("Authorization", `Bearer ${TOKEN}`)
+      .send({ successorId: applicationSource.id })
+      .expect(400);
   });
 
   it("should retrieve all relations for an application", async () => {

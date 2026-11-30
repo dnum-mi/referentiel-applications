@@ -4589,6 +4589,33 @@ paths:
                   $ref: "#/components/schemas/RelationDto"
       summary: Récupérer toutes les relations d'une application
       tags: *a18
+  /api/v2/applications/{applicationId}/relations/successor:
+    post:
+      operationId: RelationController_declareSuccessor
+      parameters:
+        - name: applicationId
+          required: true
+          in: path
+          description: ID de l'application
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeclareSuccessorDto"
+      responses:
+        "201":
+          description: Succession déclarée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelationDto"
+        "403":
+          description: Droit RelationWrite requis sur l’application remplacée
+      summary: Déclarer le successeur de cette application
+      tags: *a18
   /api/v2/applications/{applicationId}/relations/graph:
     get:
       description: Renvoie un graphe des relations de l'application avec possibilité
@@ -11803,6 +11830,16 @@ components:
         - targetApplication
         - type
         - mediationService
+    DeclareSuccessorDto:
+      type: object
+      properties:
+        successorId:
+          type: string
+        mediationServiceId:
+          type: string
+          nullable: true
+      required:
+        - successorId
     Status:
       type: string
       enum:

@@ -8,7 +8,7 @@ Ce gabarit possède tous les outils configurés pour développer un projets Vue 
 
 Les champs gardent leur délai VueUse de 300 ms. Ils appellent `reset()` dès chaque saisie, avant ce délai, afin qu'une ancienne réponse ne réapparaisse pas entre deux frappes. L'effacement, la sélection et le démontage invalident aussi les recherches en cours. Une instance du composable est nécessaire par champ indépendant. `reset(initialResults)` permet de conserver une sélection déjà résolue, comme une donnée affichée sous la forme « nom (famille) ».
 
-`RelationModal` prend `mode="add"` ou `mode="edit"`, `applicationId` et, en édition, `relation`. Elle émet `addRelation` ou `updateRelation` et `close`. Depuis la fiche cible d'une relation entrante, la source reste en lecture seule. Les recherches de relations partagent `NEUTRAL_RELATION_FILTERS`, qui couvre aussi la corrélation et la médiation.
+`RelationModal` reçoit le mode, l’identifiant et le libellé de la fiche courante. En ajout, « Est remplacée par » émet `addRelation` avec un `successorId`. Le gestionnaire ferme la modale après confirmation de la création. En édition, la modale reçoit aussi `relation` et émet `updateRelation`. Depuis la fiche cible d'une relation entrante, la source reste en lecture seule. Les recherches de relations partagent `NEUTRAL_RELATION_FILTERS`, qui couvre aussi la corrélation et la médiation.
 
 ## Configuration recommandée
 
