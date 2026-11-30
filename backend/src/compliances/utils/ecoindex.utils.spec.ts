@@ -1,8 +1,13 @@
+import { lookup } from "node:dns/promises";
 import { BadRequestException, Logger } from "@nestjs/common";
 import { fetch } from "undici";
 import { getOutboundDispatcher } from "src/common/http/outbound-dispatcher";
 import { calculateEcoIndexMetricsFromUrl } from "./ecoindex.utils";
 
+jest.mock("node:dns/promises", () => ({
+  ...jest.requireActual("node:dns/promises"),
+  lookup: jest.fn(),
+}));
 jest.mock("undici", () => ({
   ...jest.requireActual("undici"),
   fetch: jest.fn(),
@@ -58,6 +63,14 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
     expect(result.score).toBeGreaterThan(0);
     expect(result.calculatedAt).toBeInstanceOf(Date);
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("signale un hôte introuvable avant de demander une analyse", async () => {
+    jest.mocked(lookup).mockRejectedValueOnce(new Error("ENOTFOUND"));
+    await expect(
+      calculateEcoIndexMetricsFromUrl("https://missing.example"),
+    ).rejects.toThrow("Hôte de l'URL cible EcoIndex introuvable");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("relance l'erreur réseau telle quelle et la trace avec l'hôte seul", async () => {

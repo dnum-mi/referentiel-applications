@@ -36,6 +36,37 @@ describe("EmailDigestCronService — journées Europe/Paris", () => {
 
   afterEach(() => jest.useRealTimers());
 
+  it("réessaie trois fois avec un délai croissant puis termine le lot", async () => {
+    prisma.metadata.findMany.mockResolvedValue([
+      {
+        id: "change",
+        applicationId: "app",
+        action: "add",
+        createdAt: new Date(),
+      },
+    ]);
+    prisma.application.findMany.mockResolvedValue([
+      {
+        id: "app",
+        label: "A",
+        subscribers: [{ id: "u", email: "u@example.org" }],
+      },
+    ]);
+    const error = new Error("indisponible");
+    email.sendDailyDigestNotification.mockRejectedValue(error);
+    const job = service.handleDailyCron();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(2000);
+    await job;
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(3);
+    prisma.metadata.findMany.mockRejectedValue(error);
+    await expect(service.handleDailyCron()).resolves.toBeUndefined();
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(3);
+  });
+
   it.each([
     [
       "reproduction #2947",

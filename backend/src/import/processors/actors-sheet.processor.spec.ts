@@ -262,3 +262,17 @@ describe("ActorsSheetProcessor", () => {
     expect(actorService.create).not.toHaveBeenCalled();
   });
 });
+it("signale le numéro de ligne pour un acteur sans application", async () => {
+  const { processor } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet([{ role: "MOA", email: "a@example.test" }]),
+    requestor,
+    report,
+  );
+  expect(report.entries[0]).toMatchObject({
+    status: "error",
+    row: 2,
+    message: expect.stringContaining("ID Application"),
+  });
+});

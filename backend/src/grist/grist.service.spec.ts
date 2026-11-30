@@ -1467,3 +1467,26 @@ describe("synchronisations concurrentes — verrous PostgreSQL réels", () => {
     );
   });
 });
+it("refuse la lecture d'un document configuré quand la clé est absente", async () => {
+  const { client, calls } = fakeGrist();
+  await expect(
+    service(client, { gristApiKey: null }).sut.records("doc1", requestor),
+  ).rejects.toThrow(BadRequestException);
+  expect(calls).toEqual([]);
+});
+
+it("interrompt l'écriture si la table sélectionnée disparaît avant la prise de verrou", async () => {
+  const tables = ["RefApp"];
+  const { client, calls } = fakeGrist({ tables });
+  const syncLock = {
+    run: async (_doc, _table, action) => {
+      tables.pop();
+      return action(() => undefined);
+    },
+  } as GristSyncLockService;
+  expect(await setup(client, { syncLock })).toMatchObject({
+    status: "error",
+    error: expect.stringContaining("a changé"),
+  });
+  expect(puts(calls)).toEqual([]);
+});

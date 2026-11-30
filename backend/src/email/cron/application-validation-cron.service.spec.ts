@@ -63,6 +63,29 @@ describe("ApplicationValidationCronService", () => {
     );
   });
 
+  it("respecte l'activation au démarrage et à l'échéance mensuelle, et signale les erreurs de lecture", async () => {
+    await service.handleMonthlyCron();
+    expect(mockPrismaService.application.count).not.toHaveBeenCalled();
+    const enabled = new ApplicationValidationCronService(
+      mockPrismaService as never,
+      mockEmailService as never,
+      mockNotificationService as never,
+      mockLoggerService as never,
+      { get: () => true } as never,
+    );
+    const error = new Error("base indisponible");
+    mockPrismaService.application.count
+      .mockRejectedValueOnce(error)
+      .mockRejectedValueOnce(error);
+    await enabled.onApplicationBootstrap();
+    await enabled.handleMonthlyCron();
+    expect(mockLoggerService.error).toHaveBeenCalledTimes(2);
+    expect(mockLoggerService.error).toHaveBeenCalledWith(
+      expect.any(String),
+      error,
+    );
+  });
+
   it("should be defined", () => {
     expect(service).toBeDefined();
   });

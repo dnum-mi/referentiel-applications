@@ -68,6 +68,28 @@ const HEADERS = [
 ];
 
 describe("HostingsSheetProcessor", () => {
+  it("identifie les hébergements sans libellé et signale les lignes sans application", async () => {
+    const { processor, prisma } = setup();
+    prisma.hostingOption.findFirst.mockResolvedValue({
+      id: "22222222-2222-4222-8222-222222222222",
+    });
+    const report = createEmptyReport();
+    await processor.process(
+      buildSheet(HEADERS, [
+        ["", "", "orphelin"],
+        ["", APP_UUID, "", "Hébergeur", "Paris", "Cloud"],
+        ["", APP_UUID, "", "Hébergeur", "", ""],
+        ["", APP_UUID, "Sans option"],
+      ]),
+      requestor,
+      report,
+    );
+    expect(report.entries[0].message).toContain("ID Application");
+    expect(report.entries[1].identifier).toBe("Hébergeur (Paris)");
+    expect(report.entries[2].identifier).toBe("Hébergeur");
+    expect(prisma.hostingOption.findFirst).toHaveBeenCalledTimes(2);
+  });
+
   it("crée un hébergement en créant l'option d'hébergement absente", async () => {
     const { processor, prisma, hostingsService } = setup();
     const report = createEmptyReport();

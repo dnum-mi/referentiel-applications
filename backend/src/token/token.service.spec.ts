@@ -511,3 +511,58 @@ describe("TokenService.create — capacités du compte de service", () => {
     },
   );
 });
+it.each(["service", "personal"] as const)(
+  "applique le filtre %s au total et à la page",
+  async (kind) => {
+    const token = {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    };
+    const service = new TokenService(
+      { token } as unknown as ConstructorParameters<typeof TokenService>[0],
+      undefined,
+      undefined,
+    );
+    await expect(
+      service.listPaginated({ kind, page: 1, pageSize: 5 }),
+    ).resolves.toEqual({ total: 0, results: [] });
+    const where = {
+      status: { not: "revoked" },
+      userImpersonate: { type: kind === "service" ? "bot" : "human" },
+    };
+    expect(token.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, skip: 5, take: 5 }),
+    );
+    expect(token.count).toHaveBeenCalledWith({ where });
+  },
+);
+it("refuse la création sans demandeur, au quota ou à date invalide", async () => {
+  const service = new TokenService(
+    undefined,
+    {
+      can: jest.fn().mockResolvedValue(true),
+    } as unknown as ConstructorParameters<typeof TokenService>[1],
+    undefined,
+  );
+  const list = jest.spyOn(service, "list").mockResolvedValue([]);
+  const dto = {
+    name: "jeton",
+    description: "test",
+    expiresAt: new Date(0),
+    role: Roles.READER,
+  };
+  const user = { id: "u", type: "human" } as Requestor;
+  await expect(service.create(undefined, true, dto)).rejects.toMatchObject({
+    status: 403,
+  });
+  list.mockResolvedValueOnce(
+    Array.from(
+      { length: 5 },
+      () => ({}) as Awaited<ReturnType<typeof service.list>>[number],
+    ),
+  );
+  await expect(service.create(user, true, dto)).rejects.toMatchObject({
+    status: 409,
+  });
+  await expect(service.create(user, true, dto)).rejects.toThrow("future");
+});

@@ -281,3 +281,22 @@ describe("CompliancesSheetProcessor", () => {
     ).not.toHaveBeenCalled();
   });
 });
+it("convertit une date DIMA importée en ISO", async () => {
+  const { processor, compliancesService } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(
+      ["ID Application", "DIMA Date dernier test"],
+      [["app-1", "2026-01-07"]],
+    ),
+    requestor,
+    report,
+  );
+  expect(
+    compliancesService.createOrUpdateByApplicationId.mock.calls[0],
+  ).toContainEqual(
+    expect.objectContaining({
+      dima_last_test_date: "2026-01-07T00:00:00.000Z",
+    }),
+  );
+});

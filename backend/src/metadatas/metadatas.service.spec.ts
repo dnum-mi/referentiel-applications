@@ -137,3 +137,22 @@ describe("MetadatasService.createMetadata — notification des abonnés (#2280)"
     expect(createForUsers).not.toHaveBeenCalled();
   });
 });
+it("conserve la trace structurée si l'envoi de notification échoue", async () => {
+  const { service, create, createForUsers } = buildService();
+  createForUsers.mockRejectedValue(new Error("indisponible"));
+  await expect(
+    service.createMetadata({
+      applicationId: "a",
+      createdById: "u",
+      title: "options",
+      fields: { options: "Options" },
+      oldData: { options: [] },
+      newData: { options: [{ actif: true }] },
+    }),
+  ).resolves.toEqual({ id: "metadata-1" });
+  expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      description: expect.stringContaining('{"Options":[{"actif":"Oui"}]}'),
+    }),
+  );
+});

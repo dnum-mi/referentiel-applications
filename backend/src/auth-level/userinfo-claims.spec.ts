@@ -370,3 +370,17 @@ describe("UserinfoClaimsResolver (#1985)", () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 });
+it.each([
+  [USERINFO_URL, [], "réponse userinfo illisible"],
+  [undefined, {}, "userinfo_endpoint absent"],
+])(
+  "traite une réponse de forme inattendue comme une absence de claims (%s)",
+  async (url: string, body: unknown, message: string) => {
+    const { resolver, onError } = build({
+      url,
+      handler: () => jsonResponse(body),
+    });
+    await expect(resolver.resolve("token", payload)).resolves.toEqual({});
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining(message));
+  },
+);

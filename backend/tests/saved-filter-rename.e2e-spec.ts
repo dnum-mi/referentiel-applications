@@ -113,6 +113,16 @@ describe("SavedFilterService rename — PostgreSQL (#3095)", () => {
     ).toMatchObject({ name: "A", filters: criteria });
   });
 
+  it("deletes a saved filter for its owner", async () => {
+    await request(app().getHttpServer())
+      .delete(`/saved-filters/${filterId}`)
+      .set("Authorization", `Bearer ${getToken({ email: ownerEmail })}`)
+      .expect(204);
+    expect(
+      await prisma.savedFilter.findUnique({ where: { id: filterId } }),
+    ).toBeNull();
+  });
+
   it("keeps criteria and creation date exactly, including an unchanged name", async () => {
     const before = await prisma.savedFilter.findUniqueOrThrow({
       where: { id: filterId },

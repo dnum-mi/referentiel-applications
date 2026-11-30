@@ -312,9 +312,6 @@ export class ScopedPermissionService {
       return { type: "SET", to: incoming };
     if (current !== null && incoming !== null)
       return { type: "UPDATE", from: current, to: incoming };
-    if (current !== null && incoming === null)
-      return { type: "REMOVE", from: current };
-
-    return { type: "UNCHANGED" };
+    return { type: "REMOVE", from: current };
   }
 }

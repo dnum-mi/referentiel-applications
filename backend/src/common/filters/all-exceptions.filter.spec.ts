@@ -229,3 +229,7 @@ describe("AllExceptionsFilter (#2292)", () => {
     });
   });
 });
+it("reprend le message Nest quand le corps ne fournit aucun texte exploitable", () => {
+  const exception = new BadRequestException({ message: [null, 42] });
+  expect(setup().run(exception).body.message).toBe(exception.message);
+});

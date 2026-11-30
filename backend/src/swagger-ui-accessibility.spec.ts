@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
+import { JSDOM } from "jsdom";
 import {
   parseJsonConfigFileContent,
   readConfigFile,
@@ -628,5 +629,208 @@ describe("Swagger accessibility integration", () => {
       scopes: ["openid", "profile"],
       clientId: "api-docs",
     });
+  });
+});
+
+describe("Swagger accessibility in the document", () => {
+  const Original = () => null;
+  let dom: JSDOM;
+  let document: Document;
+  let wrappers: ReturnType<typeof swaggerAccessibilityPlugin>["wrapComponents"];
+  let language: string;
+
+  beforeEach(() => {
+    dom = new JSDOM("<!DOCTYPE html><html lang='en'><body></body></html>");
+    document = dom.window.document;
+    language = "fr";
+    const factory = runInNewContext(
+      `(${swaggerAccessibilityPlugin.toString()})`,
+      browserTestContext({
+        document,
+        Node: dom.window.Node,
+        HTMLElement: dom.window.HTMLElement,
+        MutationObserver: dom.window.MutationObserver,
+        getComputedStyle: dom.window.getComputedStyle,
+        queueMicrotask,
+      }),
+    ) as typeof swaggerAccessibilityPlugin;
+    wrappers = factory({
+      React: createReactFixture(),
+      specSelectors: {
+        specJson: () => ({
+          toJS: () => ({
+            info: { title: "Titre" },
+            "x-refapp-documentation-language": { default: language },
+          }),
+        }),
+      },
+    }).wrapComponents;
+  });
+  afterEach(() => dom.window.close());
+
+  it("updates languages and keeps the existing label of a media selector", async () => {
+    document.body.innerHTML = `
+      <div class="info"><h1 class="title">Titre<small>v2</small></h1></div>
+      <div class="opblock-summary-description" lang="fr">Swagger text</div>
+      <div class="parameters-container"><label id="select">Format <select id="select"></select></label></div>`;
+    const layout = new (wrappers.BaseLayout(Original))({});
+    layout.container.current = document.body;
+    expect((layout.render() as RenderedElement).props.ref).toBe(
+      layout.container,
+    );
+    layout.componentDidMount();
+    const title = document.querySelector("h1");
+    expect(title.lang).toBe("fr");
+    expect(
+      document
+        .querySelector(".opblock-summary-description")
+        .hasAttribute("lang"),
+    ).toBe(false);
+    expect(document.querySelector("label").hasAttribute("id")).toBe(false);
+    expect(document.querySelector("select").id).toBe("select");
+    language = "invalid";
+    title.append(" (archivé)");
+    await Promise.resolve();
+    expect(title.hasAttribute("lang")).toBe(false);
+    layout.componentWillUnmount();
+    language = "en";
+    title.textContent = "Titre";
+    await Promise.resolve();
+    expect(title.hasAttribute("lang")).toBe(false);
+  });
+
+  it("keeps the visible URL label in sync when Swagger mounts and removes its input", async () => {
+    const topbar = new (wrappers.Topbar(Original))({});
+    topbar.container.current = document.body;
+    expect((topbar.render() as RenderedElement).props.ref).toBe(
+      topbar.container,
+    );
+    topbar.componentDidMount();
+    const input = document.createElement("input");
+    input.id = "download-url-input";
+    document.body.append(input);
+    await Promise.resolve();
+    expect(input.labels).toHaveLength(1);
+    expect(input.labels[0].textContent).toBe("URL de la spécification OpenAPI");
+    expect(input.labels[0].lang).toBe("fr");
+    input.remove();
+    await Promise.resolve();
+    expect(document.querySelector("label")).toBeNull();
+    topbar.componentWillUnmount();
+    document.body.append(input);
+    await Promise.resolve();
+    expect(input.labels).toHaveLength(0);
+  });
+
+  it("keeps focus in the authorization dialog and hides background controls until it closes", async () => {
+    document.body.innerHTML = `
+      <button id="trigger">Authorize</button>
+      <main><section tabindex="-1"><button class="close-modal"></button><input /><button disabled>Save</button></section>
+      <aside>Documentation</aside><style></style></main>`;
+    const trigger = document.querySelector<HTMLButtonElement>("#trigger");
+    trigger.focus();
+    const popup = new (wrappers.authorizationPopup(Original))({});
+    expect(popup.focusableElements()).toEqual([]);
+    const container = document.querySelector("section");
+    popup.container.current = container;
+    const close = container.querySelector("button");
+    const input = container.querySelector("input");
+    // jsdom does not lay out elements. Supply the one geometry API used by the filter.
+    for (const element of [input, close]) {
+      jest
+        .spyOn(element, "getClientRects")
+        .mockReturnValue([{}] as unknown as DOMRectList);
+    }
+    popup.componentDidMount();
+    expect(document.activeElement).toBe(input);
+    expect(close.getAttribute("aria-label")).toBe("Close");
+    expect(popup.focusableElements()).toEqual([close, input]);
+    expect(document.querySelector("aside").hasAttribute("inert")).toBe(true);
+    expect(trigger.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector("style").hasAttribute("inert")).toBe(false);
+    trigger.focus();
+    expect(document.activeElement).toBe(input);
+    input.remove();
+    close.remove();
+    const event = new dom.window.KeyboardEvent("keydown", {
+      key: "Tab",
+      cancelable: true,
+    });
+    container.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(container);
+    popup.componentWillUnmount();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("gives response cells header semantics and restores React's nodes before updates", () => {
+    document.body.innerHTML = `
+      <div class="responses-wrapper"><div class="opblock-section-header"><h4>Responses</h4></div>
+      <table class="responses-table" id="responses" role="presentation"><thead><tr><td class="code">Code</td></tr></thead>
+      <tbody><tr><td class="response-col_status">200</td></tr></tbody></table></div>`;
+    const view = new (wrappers.responses(Original))({});
+    const parameters = new (wrappers.parameters(Original))({});
+    expect((parameters.render() as RenderedElement).props.ref).toBe(
+      parameters.container,
+    );
+    expect((view.render() as RenderedElement).props.ref).toBe(view.container);
+    view.container.current = document.body;
+    const table = document.querySelector("table");
+    const original = table.querySelector("td");
+    view.componentDidMount();
+    expect(table.hasAttribute("role")).toBe(false);
+    expect(
+      document.getElementById(table.getAttribute("aria-labelledby"))
+        .textContent,
+    ).toBe("Responses");
+    expect(table.querySelector("thead th").getAttribute("scope")).toBe("col");
+    expect(table.querySelector("tbody th").textContent).toBe("200");
+    expect(table.querySelector("tbody th").getAttribute("scope")).toBe("row");
+    view.getSnapshotBeforeUpdate();
+    expect(table.querySelector("td")).toBe(original);
+    original.textContent = "Status";
+    view.componentDidUpdate();
+    expect(table.querySelector("th.code").textContent).toBe("Status");
+    view.componentWillUnmount();
+    expect(table.querySelector("td")).toBe(original);
+  });
+
+  it("keeps operation headings valid and restores the original content on unmount", () => {
+    document.body.innerHTML =
+      '<button class="opblock-summary-control"><div class="path">/users</div></button>';
+    const Summary = wrappers.OperationSummary(Original);
+    const rendered = Summary({
+      operationProps: { toObject: () => ({ isDeepLinkingEnabled: false }) },
+    }) as RenderedElement;
+    type SummaryView = {
+      container: { current: HTMLElement };
+      render(): RenderedElement;
+      componentDidMount(): void;
+      getSnapshotBeforeUpdate(): null;
+      componentDidUpdate(): void;
+      componentWillUnmount(): void;
+    };
+    const View = rendered.component as new (props: Props) => SummaryView;
+    const view = new View(rendered.props);
+    expect(view.render().props).toMatchObject({
+      role: "heading",
+      "aria-level": "3",
+    });
+    view.container.current = document.body;
+    const original = document.querySelector("div.path");
+    view.componentDidMount();
+    expect(document.querySelector("span.path").textContent).toBe("/users");
+    expect(document.querySelector<HTMLElement>("span.path").style.display).toBe(
+      "block",
+    );
+    view.getSnapshotBeforeUpdate();
+    expect(document.querySelector("div.path")).toBe(original);
+    original.textContent = "/tags";
+    view.componentDidUpdate();
+    expect(document.querySelector("span.path").textContent).toBe("/tags");
+    view.componentWillUnmount();
+    expect(document.querySelector("div.path")).toBe(original);
   });
 });

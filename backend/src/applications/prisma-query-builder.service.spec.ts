@@ -422,3 +422,68 @@ describe("PrismaQueryBuilder — ordre des NULL au tri", () => {
     });
   });
 });
+
+describe("Tris et relations du catalogue", () => {
+  const raw = jest.fn().mockResolvedValue([{ id: "b" }, { id: "a" }]);
+  const builder = new PrismaQueryBuilder(
+    { $queryRaw: raw } as never,
+    undefined,
+  );
+  it.each([
+    ["hostingSite", 'ho."site"'],
+    ["hostingProviderDisplay", 'ho."provider"'],
+    ["hostingPlatformDisplay", 'ho."platform"'],
+    ["moe", "MOE"],
+    ["hostingManager", "HEB"],
+    ["rsimm", "RSSI"],
+    ["tag", '"Tag"'],
+    ["businessDivision", '"BusinessDivision"'],
+    ["rgaa", '"score_percentage"'],
+  ])("trie les identifiants selon %s", async (field, column) => {
+    raw.mockClear();
+    await expect(
+      builder.sortApplicationIdsRaw(["a", "b"], field, "desc"),
+    ).resolves.toEqual(["b", "a"]);
+    const [sql] = raw.mock.calls[0];
+    expect(sql.text).toContain("DESC");
+    expect(sql.values).toContainEqual(["a", "b"]);
+    expect([sql.text, ...sql.values].join(" ")).toContain(column);
+  });
+  it("préserve l'ordre pour un champ traité par Prisma", async () => {
+    raw.mockClear();
+    await expect(
+      builder.sortApplicationIdsRaw(["a", "b"], "label", "asc"),
+    ).resolves.toEqual(["a", "b"]);
+    expect(raw).not.toHaveBeenCalled();
+  });
+  it.each(["INCLUDE", "EXCLUDE"] as const)(
+    "combine le périmètre métier et la règle %s pour les relations",
+    async (rule) => {
+      const { AND } = await builder.buildSearchWhere(
+        { is_part_of: rule, is_mediation_service: rule, relationAppId: "a" },
+        {} as Requestor,
+        { businessDivisionId: "division" },
+      );
+      expect(AND).toContainEqual({
+        OR: [{ businessDivisions: { some: { id: "division" } } }],
+      });
+      const part = {
+        relationsAsSource: {
+          some: { type: "is_part_of", applicationTargetId: "a" },
+        },
+      };
+      const mediated = {
+        OR: [
+          { relationsAsSource: { some: { mediationServiceId: "a" } } },
+          { relationsAsTarget: { some: { mediationServiceId: "a" } } },
+        ],
+      };
+      expect(AND).toContainEqual({
+        AND:
+          rule === "INCLUDE"
+            ? [{ OR: [part, mediated] }]
+            : [{ NOT: part }, { NOT: mediated }],
+      });
+    },
+  );
+});

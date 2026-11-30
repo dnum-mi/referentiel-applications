@@ -236,3 +236,11 @@ describe("CorrelationDetectionService (#2284)", () => {
     });
   });
 });
+it("libère le verrou après une erreur de détection", async () => {
+  const { service, prisma } = makeService();
+  const error = new Error("base indisponible");
+  prisma.$queryRaw.mockRejectedValueOnce(error);
+  await expect(service.runDetectionSafely()).rejects.toBe(error);
+  await expect(service.runDetectionSafely()).resolves.toBeDefined();
+  expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+});

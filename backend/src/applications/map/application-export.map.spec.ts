@@ -1,4 +1,8 @@
 import {
+  getFullField,
+  mapHostings,
+  mapLabels,
+  mapReports,
   mapRelationsIn,
   mapRelationsOut,
   mapTechnologies,
@@ -113,4 +117,86 @@ describe("export des technologies", () => {
       mapTechnologies({ id: "app", label: "Application", technologies: [] }),
     ).toEqual([]);
   });
+});
+
+it("exporte les champs imbriqués, les hébergeurs, les libellés et les signalements", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    currentStatus: { status: "deleted" },
+    hostings: [
+      { hostingOption: { provider: "Interne", site: "Paris" } },
+      { hostingOption: { provider: "Prestataire" } },
+    ],
+    labels: [{ value: "Alias", labelSource: { source: "MAIA" } }],
+    reports: [{ description: "Coquille", status: "done" }],
+  } as unknown as ApplicationWithAllRelations;
+  expect(getFullField(app, "currentStatus.status")).toBe("deleted");
+  expect(getFullField(app, "absent")).toBe("");
+  expect(getFullField(app, "currentStatus")).toBe(
+    JSON.stringify(app.currentStatus),
+  );
+  expect(getFullField(app, "hostings")).toBe("Interne (Paris), Prestataire");
+  expect(mapLabels(app)).toEqual([
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      "labels.value": "Alias",
+      "labels.labelSource.source": "MAIA",
+    },
+  ]);
+  expect(mapReports(app)).toEqual([
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      "report.description": "Coquille",
+      "report.status": "Terminée",
+    },
+  ]);
+});
+
+it("exporte chaque hébergement et conserve une ligne lorsque son option a été supprimée", () => {
+  const app = {
+    id: "app",
+    label: "Portail",
+    hostings: [
+      {
+        id: "primary",
+        label: "Principal",
+        hostingOption: {
+          provider: "Interne",
+          site: "Paris",
+          platform: "Cloud",
+          building: "B",
+          room: "12",
+        },
+      },
+      { id: "legacy", label: null, hostingOption: null },
+    ],
+  } as unknown as ApplicationWithAllRelations;
+
+  expect(mapHostings(app)).toEqual([
+    {
+      applicationId: "app",
+      applicationLabel: "Portail",
+      "hostings.id": "primary",
+      "hostings.label": "Principal",
+      "hostings.provider": "Interne",
+      "hostings.site": "Paris",
+      "hostings.platform": "Cloud",
+      "hostings.building": "B",
+      "hostings.room": "12",
+    },
+    {
+      applicationId: "app",
+      applicationLabel: "Portail",
+      "hostings.id": "legacy",
+      "hostings.label": "",
+      "hostings.provider": "",
+      "hostings.site": "",
+      "hostings.platform": "",
+      "hostings.building": "",
+      "hostings.room": "",
+    },
+  ]);
 });

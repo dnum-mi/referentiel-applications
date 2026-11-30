@@ -1,3 +1,4 @@
+import { runSeed } from "./run-seed";
 import { Permission, PrismaClient, Roles } from "@prisma/client";
 import { faker } from "@faker-js/faker";
 import { ApplicationFaker } from "../tests/fakers/application.faker";
@@ -362,7 +363,7 @@ async function seed({
 function main() {
   const {
     values: { environment },
-  } = parseArgs({ options });
+  } = parseArgs({ options, args: process.argv.slice(2) });
   console.log(
     `🌱 Starting database seeding... ${environment ?? "development"}`,
   );
@@ -384,25 +385,4 @@ function main() {
   }
 }
 
-main()
-  .then(async () => {
-    // Les applications sont insérées directement via Prisma (sans passer par le
-    // hook applicatif), donc on rafraîchit explicitement l'index full-text pour
-    // que la recherche reflète les données seedées.
-    try {
-      await prisma.$executeRawUnsafe(
-        "REFRESH MATERIALIZED VIEW application_search_index",
-      );
-    } catch (error) {
-      console.warn(
-        "Impossible de rafraîchir application_search_index (migration non appliquée ?)",
-        error,
-      );
-    }
-    await prisma.$disconnect();
-  })
-  .catch(async (e) => {
-    console.error(e);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+export const seedCompletion = runSeed(prisma, main);

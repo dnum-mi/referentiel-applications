@@ -44,3 +44,18 @@ describe("EmailTemplateService.render (#2380)", () => {
     expect(html).not.toContain("Remplacement indésirable");
   });
 });
+
+it("produit un message lisible quand la base et le modèle sont indisponibles", () => {
+  readFileSync
+    .mockImplementationOnce(() => {
+      throw new Error("base absente");
+    })
+    .mockImplementationOnce(() => {
+      throw new Error("modèle absent");
+    });
+  const service = new EmailTemplateService(logger);
+  const html = service.render("absent", { title: "Alerte" });
+  expect(html).toContain('<html lang="fr">');
+  expect(html).toContain("<h1>Alerte</h1>");
+  expect(service.htmlToText(html)).toContain("Message automatique");
+});

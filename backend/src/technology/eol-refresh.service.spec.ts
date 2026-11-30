@@ -266,3 +266,11 @@ describe("EolRefreshService — planification (#2526)", () => {
     });
   });
 });
+it("libère le verrou de rafraîchissement après une défaillance de lecture", async () => {
+  const { service, findMany } = makeService([]);
+  const error = new Error("indisponible");
+  findMany.mockRejectedValueOnce(error);
+  await expect(service.runRefreshSafely()).rejects.toBe(error);
+  await expect(service.runRefreshSafely()).resolves.toBeDefined();
+  expect(findMany).toHaveBeenCalledTimes(2);
+});

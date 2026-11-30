@@ -1,5 +1,6 @@
 import { fetch } from "undici";
 import {
+  fetchProductCatalog,
   clearProductCatalogCache,
   isEndoflifeOutageMemoized,
   resolveProductReleases,
@@ -38,6 +39,16 @@ describe("endoflife.utils — couche réseau", () => {
     fetchMock.mockReset();
   });
   afterEach(() => jest.useRealTimers());
+
+  it("réutilise le catalogue pendant sa durée de validité", async () => {
+    fetchMock.mockResolvedValueOnce(catalog);
+    const products = await fetchProductCatalog();
+    expect(products).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "postgresql" })]),
+    );
+    await expect(fetchProductCatalog()).resolves.toEqual(products);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 
   describe("disjoncteur (#2513)", () => {
     it("après un échec réseau, plus aucune requête pendant une minute : catalogue ET produit ne coûtent qu'UN appel", async () => {

@@ -31,7 +31,7 @@ describe("Labels", () => {
   it("/POST applications/:applicationId/labels", async () => {
     const TOKEN = await getToken(user);
     const labelSource = await LabelSourceFaker.create();
-    await request(app().getHttpServer())
+    const created = await request(app().getHttpServer())
       .post(`/applications/${application.id}/labels`)
       .send({
         labelSourceId: labelSource.id,
@@ -39,6 +39,16 @@ describe("Labels", () => {
       })
       .set("Authorization", `Bearer ${TOKEN}`)
       .expect(201);
+    const renamed = await request(app().getHttpServer())
+      .patch(`/applications/${application.id}/labels/${created.body.id}`)
+      .set("Authorization", `Bearer ${TOKEN}`)
+      .send({ value: "Nom sans source" })
+      .expect(200);
+    expect(renamed.body).toMatchObject({
+      value: "Nom sans source",
+      labelSourceId: null,
+      labelSource: null,
+    });
   });
 });
 

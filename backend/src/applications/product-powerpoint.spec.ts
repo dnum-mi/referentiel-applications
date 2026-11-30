@@ -178,3 +178,16 @@ describe("Fiche produit PowerPoint (#434)", () => {
     expect(zero.text).toContain("0 %");
   });
 });
+
+it("signale un format de sortie inattendu du générateur", async () => {
+  const write = jest
+    .spyOn(pptxgen.prototype, "write")
+    .mockResolvedValue("sortie texte");
+  try {
+    await expect(createProductPowerpoint(product)).rejects.toThrow(
+      "fichier binaire",
+    );
+  } finally {
+    write.mockRestore();
+  }
+});

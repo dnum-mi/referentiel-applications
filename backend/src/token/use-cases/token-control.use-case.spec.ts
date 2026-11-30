@@ -3,6 +3,7 @@ import { UserType } from "src/user/entities/user.entity";
 import { TokenStatus } from "../domain/token-status.entity";
 import type { TokenEntity } from "../domain/token.entity";
 import {
+  isTokenInvalid,
   isNewTokenInvalid,
   isRequestorAllowedToUpdateToken,
 } from "./token-control.use-case";
@@ -146,4 +147,11 @@ describe("isNewTokenInvalid — échéance bornée", () => {
   ])("accepte une échéance %s", (_description, expiresAt) => {
     expect(isNewTokenInvalid({ expiresAt })).toBe(false);
   });
+});
+it("distingue un jeton déjà marqué expiré d'un jeton actif à régulariser", () => {
+  expect(
+    isTokenInvalid(
+      buildToken({ expiresAt: new Date(0), status: TokenStatus.expired }),
+    ),
+  ).toBe("expired");
 });

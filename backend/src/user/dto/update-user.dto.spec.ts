@@ -1,6 +1,8 @@
 import { Permission, Roles } from "@prisma/client";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
+import { UserFilterDto } from "./filters.dto";
+
 import { UpdateUserDto, UpdateUserPreferencesDto } from "./update-user.dto";
 
 // #2498 : `additionalPermissions` est une liste FERMÉE de permissions déléguables.
@@ -109,4 +111,10 @@ describe("UpdateUserPreferencesDto — instance et clé Grist", () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].property).toBe(property);
   });
+});
+it("accepte un type unique ou plusieurs types d'utilisateur", () => {
+  expect(plainToInstance(UserFilterDto, { type: "bot" }).type).toEqual(["bot"]);
+  expect(
+    plainToInstance(UserFilterDto, { type: ["human", "bot"] }).type,
+  ).toEqual(["human", "bot"]);
 });

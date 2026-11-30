@@ -264,3 +264,21 @@ describe("ScopedPermissionService — assertCanReadTarget", () => {
     ).rejects.toBeInstanceOf(ScopePermissionsException);
   });
 });
+it("vérifie l'organisation de destination à la première affectation", async () => {
+  const findUnique = jest
+    .fn()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ path: "AUTRE" })
+    .mockResolvedValueOnce({ path: "ORG/EQUIPE" });
+  const service = new ScopedPermissionService({
+    organization: { findUnique },
+  } as unknown as PrismaService);
+  const check = () =>
+    service["assertOrganizationAction"](
+      { type: "SET", to: "destination" },
+      "ORG",
+    );
+  await expect(check()).rejects.toThrow("Organisation introuvable");
+  await expect(check()).rejects.toThrow("hors de votre périmètre");
+  await expect(check()).resolves.toBeUndefined();
+});
