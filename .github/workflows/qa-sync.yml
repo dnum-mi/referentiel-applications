@@ -80,8 +80,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
+        timeout-minutes: 10
         working-directory: e2e
-        run: pnpm exec playwright install --with-deps chromium
+        run: bash ../.github/scripts/install-playwright-browsers.sh chromium
 
       - name: Run e2e (JSON report)
         id: e2e

@@ -23,6 +23,8 @@ it("applique les valeurs par défaut sans environnement de déploiement", () => 
     "HOST",
     "VERSION",
     "MAINTENANCE_CACHE_TTL_MS",
+    "FOOTER_LINKS",
+    "MAINTENANCE_MODE",
   ])
     delete env[key];
   jest.replaceProperty(process, "env", env);
@@ -32,7 +34,21 @@ it("applique les valeurs par défaut sans environnement de déploiement", () => 
     host: "0.0.0.0",
     version: "development",
     maintenanceCacheTtlMs: 30000,
+    footerLinks: [],
+    maintenanceMode: false,
   });
+});
+
+it("lit les liens et la maintenance fournis par le déploiement", () => {
+  const footerLinks = [
+    { label: "Documentation", href: "/docs", title: "Documentation" },
+  ];
+  jest.replaceProperty(process, "env", {
+    ...process.env,
+    FOOTER_LINKS: JSON.stringify(footerLinks),
+    MAINTENANCE_MODE: "yes",
+  });
+  expect(appConfig()).toMatchObject({ footerLinks, maintenanceMode: true });
 });
 
 it.each([

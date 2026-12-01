@@ -294,4 +294,18 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, "", "   "])(
+    "utilise l'organisation de repli quand le mode bouchonné n'en fournit pas : %j",
+    async (organization) => {
+      process.env.MOCK_MAIA_SERVICE = "true";
+      if (organization === undefined) delete process.env.MOCK_MAIA_ORGANIZATION;
+      else process.env.MOCK_MAIA_ORGANIZATION = organization;
+      const fetch = jest.spyOn(global, "fetch");
+      await expect(
+        getOrganizationPathFromMaia("person@example.com"),
+      ).resolves.toBe("ORGANISATION");
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 });
