@@ -39,6 +39,10 @@ const emailActor = () => ({
 type MakeServiceOptions = {
   /** Résultat du canal email (`getUserAppPermissions`). */
   emailActors?: unknown[];
+  /** Acteurs groupe correspondant à l'organisation de l'utilisateur. */
+  groupActors?: { actorTypeId: string | null }[];
+  /** Types des acteurs groupe, avec leurs matrices. */
+  groupActorTypes?: unknown[];
   /** Résultat du canal "acteur dans le scope" (`getUserRolePermissions`). */
   scopeActors?: unknown[];
   /** Direction métier retournée par `hasBusinessDivisionScope`. */
@@ -49,6 +53,8 @@ type MakeServiceOptions = {
 
 const makeService = ({
   emailActors = [],
+  groupActors = [],
+  groupActorTypes = [],
   scopeActors = [],
   businessDivision = null,
   defaultActorTypePermissions = null,
@@ -63,14 +69,14 @@ const makeService = ({
           Promise.resolve(where?.email ? emailActors : scopeActors),
         ),
     },
-    actorType: { findMany: jest.fn().mockResolvedValue([]) },
+    actorType: { findMany: jest.fn().mockResolvedValue(groupActorTypes) },
     appPermissions: {
       findFirst: jest.fn().mockResolvedValue(defaultActorTypePermissions),
     },
     businessDivision: {
       findFirst: jest.fn().mockResolvedValue(businessDivision),
     },
-    $queryRaw: jest.fn().mockResolvedValue([]),
+    $queryRaw: jest.fn().mockResolvedValue(groupActors),
   };
   const queryBuilder = {
     buildByApplication: jest.fn().mockReturnValue([] as unknown),
@@ -150,6 +156,92 @@ describe("CheckPermissions.getUserAppPermissions", () => {
       false,
     );
   });
+
+  it.each(["individuel", "groupe"])(
+    "acteur %s sans type : aucun droit matriciel ni recours au type par défaut",
+    async (source) => {
+      const { service, prisma } = makeService({
+        ...(source === "individuel"
+          ? { emailActors: [{ actorType: null }] }
+          : { groupActors: [{ actorTypeId: null }] }),
+        defaultActorTypePermissions: { ...READ_ONLY_MATRIX, AppWrite: true },
+      });
+      const user = {
+        ...baseUser(),
+        organization: { path: "TEST/ORGANISATION" },
+      } as Requestor;
+
+      expect(await service.resolveAppPermissions("app-1", user)).toEqual([]);
+      expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(
+        false,
+      );
+      expect(
+        await service.can([Permission.DeleteApplication], user, "app-1"),
+      ).toBe(false);
+      expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+      expect(prisma.actorType.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it("conserve les droits d'un acteur individuel valide en présence d'un acteur sans type", async () => {
+    const { service, prisma } = makeService({
+      emailActors: [{ actorType: null }, emailActor()],
+      defaultActorTypePermissions: { ...READ_ONLY_MATRIX, AppWrite: true },
+    });
+    const user = baseUser();
+
+    expect(await service.can([Permission.AppRead], user, "app-1")).toBe(true);
+    expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
+    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("conserve les droits des groupes valides et exclut leurs identifiants de type nuls", async () => {
+    const { service, prisma } = makeService({
+      groupActors: [{ actorTypeId: null }, { actorTypeId: "at-1" }],
+      groupActorTypes: [{ appPermissions: [READ_ONLY_MATRIX] }],
+      defaultActorTypePermissions: { ...READ_ONLY_MATRIX, AppWrite: true },
+    });
+    const user = {
+      ...baseUser(),
+      organization: { path: "TEST/ORGANISATION" },
+    } as Requestor;
+
+    expect(await service.can([Permission.AppRead], user, "app-1")).toBe(true);
+    expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
+    expect(prisma.actorType.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["at-1"] } },
+      include: { appPermissions: true },
+    });
+    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+  });
+
+  it.each(["individuel", "groupe"])(
+    "acteur %s sans type : conserve les droits du rôle et les permissions globales",
+    async (source) => {
+      const { service } = makeService(
+        source === "individuel"
+          ? { emailActors: [{ actorType: null }] }
+          : { groupActors: [{ actorTypeId: null }] },
+      );
+      const user = {
+        ...baseUser(),
+        role: Roles.ADMIN,
+        organization: { path: "TEST/ORGANISATION" },
+        permissions: [Permission.DeleteApplication],
+        additionalPermissions: [Permission.TechnologyList],
+      } as Requestor;
+
+      expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(
+        true,
+      );
+      expect(
+        await service.can([Permission.DeleteApplication], user, "app-1"),
+      ).toBe(true);
+      expect(
+        await service.can([Permission.TechnologyList], user, "app-1"),
+      ).toBe(true);
+    },
+  );
 });
 
 describe("CheckPermissions.getUserRolePermissions (scope administratif)", () => {
