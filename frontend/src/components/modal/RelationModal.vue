@@ -186,7 +186,7 @@ function submitRelation() {
         <SuggestionsInput
           :key="`mediation-${formKey}`"
           :search-data-function="searchApplicationsForRelation"
-          label="Rechercher une application de mediation service (optionnel)"
+          label="Rechercher un service de médiation (optionnel)"
           placeholder="Tapez au moins 3 caractères"
           search-error-message="Erreur lors de la recherche d'applications."
           data-testid="relation-suggestions-mediation-service-input"

@@ -187,7 +187,7 @@ describe("adminPage (#2419, regroupement en tuiles thématiques)", () => {
     await fireEvent.click(screen.getByTestId("admin-theme-tile-management"));
 
     const tabs = screen.getByTestId("admin-tabs");
-    expect(within(tabs).getByRole("tab", { name: "Gestions des tags" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("tab", { name: "Gestion des tags" })).toBeInTheDocument();
     expect(within(tabs).getByRole("tab", { name: "Plateformes d'hébergement" })).toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Gestion des utilisateurs" })).not.toBeInTheDocument();
     // Premier onglet du nouveau thème actif par défaut.

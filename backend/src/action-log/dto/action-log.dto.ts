@@ -7,7 +7,7 @@ class ActionLogUserDto extends PickType(UserEntity, ["id", "email"]) {}
 
 export class ActionLogFiltersDto extends PaginationDto {
   @ApiPropertyOptional({
-    description: "Date minimum (inclusive)",
+    description: "Date minimale (inclusive)",
     example: "2023-01-01T00:00:00.000Z",
     type: String,
   })
@@ -16,7 +16,7 @@ export class ActionLogFiltersDto extends PaginationDto {
   createdAtGte?: string;
 
   @ApiPropertyOptional({
-    description: "Date maximum (inclusive)",
+    description: "Date maximale (inclusive)",
     example: "2023-12-31T23:59:59.999Z",
     type: String,
   })

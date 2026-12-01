@@ -5,7 +5,7 @@ import { parseFirstNumber, waitForSearchParams } from "../support/helpers";
 const SEARCH_PATH = "/recherche-application";
 const STATUS_LABELS: Record<string, string> = {
   under_construction: "En construction",
-  to_validate: "A valider",
+  to_validate: "À valider",
   poc: "POC (Preuve de concept)",
   in_production_mvp: "MVP en production",
   in_production: "En production",

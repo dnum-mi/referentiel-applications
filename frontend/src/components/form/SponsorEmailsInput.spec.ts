@@ -34,7 +34,7 @@ describe("SponsorEmailsInput — regroupement des adresses", () => {
       props: { modelValue: ["premier@example.test", "second@example.test"] },
       global: { stubs: { VIcon: true } },
     });
-    expect(wrapper.get("fieldset").element).toHaveAccessibleName("Adresses email des sponsors (optionnel)");
+    expect(wrapper.get("fieldset").element).toHaveAccessibleName("Adresses email des sponsors (optionnelles)");
     const fields = wrapper.findAll("input");
     expect(fields[0].element).toHaveAccessibleName("Email du sponsor 1");
     expect(fields[1].element).toHaveAccessibleName("Email du sponsor 2");

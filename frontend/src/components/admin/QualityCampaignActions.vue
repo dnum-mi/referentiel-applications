@@ -236,7 +236,7 @@ async function changeStatus(status: UpdateQualityCampaignStatusDto["status"]) {
         data-testid="quality-campaign-name"
       />
 
-      <p class="fr-text--sm fr-mb-1w">Sponsors (optionnel)</p>
+      <p class="fr-text--sm fr-mb-1w">Sponsors (optionnels)</p>
       <p class="fr-text--sm fr-hint-text fr-mb-1w">Destinataires des rapports de résultats de la campagne</p>
       <SponsorEmailsInput
         v-model="editingSponsorEmails"
@@ -271,7 +271,7 @@ async function changeStatus(status: UpdateQualityCampaignStatusDto["status"]) {
         v-model="editingEndDate"
         class="fr-mb-3w"
         type="date"
-        label="Date de fin (optionnel)"
+        label="Date de fin (optionnelle)"
         label-visible
         data-testid="quality-campaign-end-date"
       />

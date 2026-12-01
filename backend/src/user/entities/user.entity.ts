@@ -38,7 +38,7 @@ export class UserEntity {
     required: true,
     enum: Roles,
     enumName: "Roles",
-    description: "Role attribué a un utilisateur",
+    description: "Rôle attribué à un utilisateur",
   })
   @IsEnum(Roles)
   role: Roles;
@@ -116,7 +116,8 @@ export class UserEntity {
     enum: Permission,
     enumName: "Permission",
     isArray: true,
-    description: "Liste des permissions supplémentaire accordé a un user",
+    description:
+      "Liste des permissions supplémentaires accordées à un utilisateur",
   })
   additionalPermissions: (keyof typeof Permission)[];
 
@@ -172,7 +173,7 @@ export class UserWithPermissions extends UserEntity {
     enum: Permission,
     enumName: "Permission",
     isArray: true,
-    description: "Liste des permissions lié au role d'un user",
+    description: "Liste des permissions liées au rôle d'un utilisateur",
   })
   @IsOptional()
   permissions?: (keyof typeof Permission)[];

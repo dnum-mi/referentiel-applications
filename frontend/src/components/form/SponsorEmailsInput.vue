@@ -51,7 +51,7 @@ function updateSponsor(index: number, value: string | number | undefined) {
 
 <template>
   <fieldset ref="group" class="sponsor-emails" :aria-labelledby="groupTitleId">
-    <legend :id="groupTitleId" class="fr-sr-only">Adresses email des sponsors (optionnel)</legend>
+    <legend :id="groupTitleId" class="fr-sr-only">Adresses email des sponsors (optionnelles)</legend>
     <div v-for="(sponsorEmail, index) in sponsorEmails" :key="index" class="sponsor-email-row">
       <DsfrInputGroup
         :model-value="sponsorEmail"

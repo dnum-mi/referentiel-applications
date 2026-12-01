@@ -1100,7 +1100,7 @@ paths:
     post:
       description: "
 
-        **Ce endpoint permet de créer une application complète.**
+        **Cet endpoint permet de créer une application complète.**
 
 
         Vous devez fournir les informations suivantes :
@@ -3368,7 +3368,7 @@ paths:
     get:
       description: "
 
-        Ce endpoint permet de récupérer les détails complets d'une application
+        Cet endpoint permet de récupérer les détails complets d'une application
         en fonction de son identifiant unique.
 
 
@@ -3392,7 +3392,7 @@ paths:
       summary: Récupérer une application spécifique par ID
       tags: *a8
     patch:
-      description: " Ce endpoint permet de mettre à jour une application existante.\ 
+      description: " Cet endpoint permet de mettre à jour une application existante.
 
         \    Vous devez fournir l'identifiant de l'application dans l'URL et les
         nouvelles données dans le corps de la requête. Les données de mise à
@@ -3483,7 +3483,7 @@ paths:
       tags: *a8
   /api/v2/applications/data-quality/update:
     get:
-      description: " Ce endpoint permet de mettre à jour l'indice de qualité des
+      description: " Cet endpoint permet de mettre à jour l'indice de qualité des
         applications existantes.
 
         \    Seulement accessible par les administrateurs.
@@ -3602,7 +3602,7 @@ paths:
     post:
       description: "
 
-        Ce endpoint permet de créer un tag.
+        Cet endpoint permet de créer un tag.
 
 
         Information requise :\ 
@@ -3848,7 +3848,7 @@ paths:
     post:
       description: "
 
-        Ce endpoint permet de créer une nouvelle direction métier (business
+        Cet endpoint permet de créer une nouvelle direction métier (business
         division).
 
 
@@ -4850,7 +4850,7 @@ paths:
     post:
       description: "
 
-        **Ce endpoint permet de créer une organisation complète**
+        **Cet endpoint permet de créer une organisation complète**
 
 
         Vous devez fournir les informations suivantes :
@@ -4874,7 +4874,7 @@ paths:
               $ref: "#/components/schemas/CreateOrganizationDto"
       responses:
         "201":
-          description: Organisation Créée avec succes
+          description: Organisation Créée avec succès
           content:
             application/json:
               schema:
@@ -4885,7 +4885,7 @@ paths:
       tags: &a20
         - organizations
     get:
-      description: Ce endpoint permet de récupérer la liste de toutes les organisations.
+      description: Cet endpoint permet de récupérer la liste de toutes les organisations.
       operationId: OrganizationsController_findAll
       parameters:
         - name: page
@@ -4983,7 +4983,7 @@ paths:
       tags: *a20
   /api/v2/organizations/{id}:
     get:
-      description: Ce endpoint permet de récupérer les détails complets d'une
+      description: Cet endpoint permet de récupérer les détails complets d'une
         organisation en fonction de son identifiant unique.
       operationId: OrganizationsController_findOne
       parameters:
@@ -5050,7 +5050,7 @@ paths:
     post:
       description: "
 
-        Ce endpoint permet de créer un acteur complet.
+        Cet endpoint permet de créer un acteur complet.
 
 
         Informations requises :\ 
@@ -5412,7 +5412,7 @@ paths:
     post:
       description: "
 
-        **Ce endpoint permet de créer un type d’acteur complète**
+        **Cet endpoint permet de créer un type d’acteur complet**
 
 
         Vous devez fournir les informations suivantes :
@@ -5434,7 +5434,7 @@ paths:
               $ref: "#/components/schemas/CreateActorTypeDto"
       responses:
         "201":
-          description: type d’acteur créé avec succes
+          description: type d’acteur créé avec succès
           content:
             application/json:
               schema:
@@ -5443,7 +5443,7 @@ paths:
       tags: &a23
         - actorTypes
     get:
-      description: Ce endpoint permet de récupérer la liste de tous les types
+      description: Cet endpoint permet de récupérer la liste de tous les types
         d’acteurs disponibles. Le type d'acteur système (droits par défaut d'un
         non-acteur) est exclu par défaut ; utiliser `includeSystem=true` pour
         l'inclure (ex. matrice des permissions).
@@ -5585,7 +5585,7 @@ paths:
     patch:
       description: "
 
-        Ce endpoint permet de mettre à jour un type d’acteur existante
+        Cet endpoint permet de mettre à jour un type d’acteur existant
 
         Vous devez fournir l'identifiant du type d’acteur dans l'URL et les
         nouvelles données dans le corps de la requête
@@ -6692,7 +6692,7 @@ paths:
     post:
       description: "
 
-        **Ce endpoint permet de créer un nom complet.**
+        **Cet endpoint permet de créer un nom complet.**
 
 
         Vous devez fournir les informations suivantes :
@@ -6728,7 +6728,7 @@ paths:
     get:
       description: "
 
-        Ce endpoint permet de récupérer la liste de tous les noms alternatifs
+        Cet endpoint permet de récupérer la liste de tous les noms alternatifs
         d'une application en fonction de son identifiant unique.
 
 
@@ -6785,7 +6785,7 @@ paths:
       summary: Mettre à jour un nom existant
       tags: *a28
     delete:
-      description: " Ce endpoint permet de supprimer un nom alternatif existant.\ 
+      description: " Cet endpoint permet de supprimer un nom alternatif existant.
 
         \    Vous devez fournir l'identifiant du nom alternatif dans l'URL.
 
@@ -6811,7 +6811,8 @@ paths:
     post:
       description: "
 
-        Ce endpoint permet de créer une nouvelle source de libellés alternatifs.
+        Cet endpoint permet de créer une nouvelle source de libellés
+        alternatifs.
 
 
         Information requise :\ 
@@ -9015,14 +9016,14 @@ paths:
         - name: createdAtGte
           required: false
           in: query
-          description: Date minimum (inclusive)
+          description: Date minimale (inclusive)
           schema:
             example: 2023-01-01T00:00:00.000Z
             type: string
         - name: createdAtLte
           required: false
           in: query
-          description: Date maximum (inclusive)
+          description: Date maximale (inclusive)
           schema:
             example: 2023-12-31T23:59:59.999Z
             type: string
@@ -9197,7 +9198,7 @@ components:
         - READER
         - CONTRIBUTOR
         - ADMIN
-      description: Role attribué a un utilisateur
+      description: Rôle attribué à un utilisateur
     TokenKind:
       type: string
       enum:
@@ -9327,7 +9328,7 @@ components:
           example: abc123def456ghi789jkl012mno345pq
           description: Identifiant unique du token
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         description:
@@ -9449,7 +9450,7 @@ components:
       type: object
       properties:
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         description:
@@ -9495,7 +9496,7 @@ components:
           example: abc123def456ghi789jkl012mno345pq
           description: Identifiant unique du token
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         description:
@@ -9647,7 +9648,7 @@ components:
       type: object
       properties:
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         organization:
@@ -9689,7 +9690,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
-          description: Liste des permissions supplémentaire accordé a un user
+          description: Liste des permissions supplémentaires accordées à un utilisateur
         lastPermissionChangeAt:
           format: date-time
           type: string
@@ -9720,7 +9721,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
-          description: Liste des permissions lié au role d'un user
+          description: Liste des permissions liées au rôle d'un utilisateur
         authLevel:
           description: Niveau d'authentification de la session courante (absent en mode
             off et pour les jetons API)
@@ -9856,7 +9857,7 @@ components:
       type: object
       properties:
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         organizationId:
@@ -9867,7 +9868,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
-          description: Liste des permissions supplémentaire accordé a un user
+          description: Liste des permissions supplémentaires accordées à un utilisateur
         scopeOrganization:
           nullable: true
           type: object
@@ -10150,7 +10151,7 @@ components:
       type: object
       properties:
         role:
-          description: Role attribué a un utilisateur
+          description: Rôle attribué à un utilisateur
           allOf:
             - $ref: "#/components/schemas/Roles"
         organization:
@@ -10192,7 +10193,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
-          description: Liste des permissions supplémentaire accordé a un user
+          description: Liste des permissions supplémentaires accordées à un utilisateur
         lastPermissionChangeAt:
           format: date-time
           type: string
