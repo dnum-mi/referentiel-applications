@@ -7,6 +7,11 @@ on:
         description: Image backend à tester
         required: true
         type: string
+      enable_sonar:
+        description: Activer le scan SonarQube
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       backend_image_tag:
@@ -17,6 +22,11 @@ on:
         required: false
         type: string
         default: ""
+      enable_sonar:
+        description: Activer le scan SonarQube
+        required: false
+        type: boolean
+        default: false
     secrets:
       SONAR_TOKEN:
         required: false
@@ -107,6 +117,8 @@ jobs:
 
   scan-configuration:
     name: Sonar Configuration
+    # Opt-in après correction du plugin de branches sur le serveur SonarQube.
+    if: inputs.enable_sonar
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
