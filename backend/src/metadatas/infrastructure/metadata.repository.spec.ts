@@ -57,3 +57,30 @@ it("inclut l'auteur, l'application et l'impersonateur dans le détail", async ()
     },
   });
 });
+
+it.each(["createdAtGte", "createdAtLte"] as const)(
+  "filtre une borne %s seule et utilise le tri descendant par défaut",
+  async (bound) => {
+    const paginate = jest.fn();
+    const repository = new MetadataRepository({
+      metadata: { paginate },
+    } as unknown as PrismaService);
+    await repository.findAll({
+      ...new MetadataFiltersDto(),
+      [bound]: "2026-01-01",
+      sortBy: "createdAt",
+      order: undefined,
+    });
+    expect(paginate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          action: { not: "export" },
+          createdAt: {
+            [bound === "createdAtGte" ? "gte" : "lte"]: new Date("2026-01-01"),
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    );
+  },
+);

@@ -23,6 +23,35 @@ const setup = ({
 };
 
 describe("ContactAdminService.resolveByOrganizationPaths", () => {
+  it("écarte une relation de périmètre absente au retour de la lecture", async () => {
+    const service = new ContactAdminService({
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            email: "gone@example.com",
+            scopeOrganization: null,
+            lastPermissionChangeAt: null,
+          },
+        ]),
+        findFirst: jest.fn().mockResolvedValue({ email: "global@example.com" }),
+      },
+    } as unknown as PrismaService);
+    await expect(service.resolveByOrganizationPaths(["A/B"])).resolves.toEqual({
+      email: "global@example.com",
+      source: "global",
+    });
+  });
+  it("conserve l'administrateur daté lorsque le second candidat n'a pas de date", async () => {
+    const { service } = setup({
+      scopedAdmins: [
+        scopedAdmin("dated@example.com", "A", new Date("2026-01-01")),
+        scopedAdmin("undated@example.com", "A"),
+      ],
+    });
+    await expect(
+      service.resolveByOrganizationPaths(["A/B"]),
+    ).resolves.toMatchObject({ email: "dated@example.com" });
+  });
   it("renvoie l'admin scopé le plus proche, même si un admin plus haut est plus récent", async () => {
     const { service, findMany } = setup({
       scopedAdmins: [

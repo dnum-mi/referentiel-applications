@@ -13,6 +13,13 @@ describe("Configuration Grist", () => {
     expect(gristConfig()).toEqual({ timeoutMs: 30_000 });
   });
 
+  it("ne prévient pas lorsque la clé de chiffrement est configurée", () => {
+    const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+    process.env.GRIST_ENCRYPTION_KEY = "synthetic-test-key";
+    expect(gristConfig().timeoutMs).toBeGreaterThan(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("accepte un délai valide et prévient en l'absence de clé", () => {
     const warn = jest
       .spyOn(Logger.prototype, "warn")

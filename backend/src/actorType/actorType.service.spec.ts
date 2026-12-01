@@ -2,6 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { ActorTypeService } from "./actorType.service";
+import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 
 describe("ActorTypeService — suppression concurrente", () => {
   function restrictionError(
@@ -69,4 +70,98 @@ describe("ActorTypeService — suppression concurrente", () => {
       ).rejects.toBe(error);
     },
   );
+});
+
+describe("ActorTypeService — historique des permissions", () => {
+  function permissions(actorTypeId: string): AppPermsDto {
+    return {
+      actorTypeId,
+      AppRead: false,
+      AppWrite: false,
+      ActorRead: false,
+      ActorWrite: false,
+      ComplianceRead: false,
+      ComplianceWrite: false,
+      HostingRead: false,
+      HostingWrite: false,
+      MetadataRead: false,
+      DataRead: false,
+      DataWrite: false,
+      TechnologyRead: false,
+      TechnologyWrite: false,
+      RelationRead: false,
+      RelationWrite: false,
+      LinkRead: false,
+      LinkWrite: false,
+      ReportRead: false,
+      ReportPost: false,
+      ReportManage: false,
+    };
+  }
+
+  function setup() {
+    const appPermissions = {
+      findMany: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
+    };
+    const actorType = { findMany: jest.fn().mockResolvedValue([]) };
+    const metadata = { create: jest.fn(), findMany: jest.fn() };
+    const transaction = jest.fn(async (writes: Promise<unknown>[]) =>
+      Promise.all(writes),
+    );
+    const service = new ActorTypeService({
+      appPermissions,
+      actorType,
+      metadata,
+      $transaction: transaction,
+    } as never);
+    return { service, appPermissions, actorType, metadata, transaction };
+  }
+
+  it("journalise les droits accordés et retirés, avec repli sur l'identifiant du type", async () => {
+    const { service, appPermissions, metadata, transaction } = setup();
+    const old = { ...permissions("known"), AppRead: true };
+    const updated = { ...permissions("known"), AppWrite: true };
+    const newlyCreated = permissions("new");
+    appPermissions.findMany
+      .mockResolvedValueOnce([old])
+      .mockResolvedValue([updated, newlyCreated]);
+
+    await expect(
+      service.updatePermsMatrix([updated, newlyCreated], "admin"),
+    ).resolves.toEqual([updated, newlyCreated]);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(metadata.create).toHaveBeenCalledWith({
+      data: {
+        createdById: "admin",
+        action: "update",
+        description: expect.stringContaining("<b>Type d'acteur known :</b>"),
+      },
+    });
+    const description = metadata.create.mock.calls[0][0].data
+      .description as string;
+    expect(description).toContain("Informations - Lecture: Oui → Non");
+    expect(description).toContain("Informations - Écriture: Non → Oui");
+    expect(description).not.toContain("Type d'acteur new");
+  });
+
+  it("n'écrit pas d'historique pour une matrice inchangée", async () => {
+    const { service, appPermissions, actorType, metadata } = setup();
+    const row = permissions("known");
+    appPermissions.findMany.mockResolvedValue([row]);
+    actorType.findMany.mockResolvedValue([{ id: "known", label: "Lecteur" }]);
+    await service.updatePermsMatrix([row], "admin");
+    expect(metadata.create).not.toHaveBeenCalled();
+  });
+
+  it("tolère une ancienne entrée sans description ou sans auteur", async () => {
+    const { service, metadata } = setup();
+    const createdAt = new Date("2026-01-01");
+    metadata.findMany.mockResolvedValue([
+      { id: "legacy", createdAt, description: null, createdBy: null },
+    ]);
+    await expect(service.getPermsMatrixHistory()).resolves.toEqual([
+      { id: "legacy", createdAt, description: "", changedByEmail: null },
+    ]);
+  });
 });

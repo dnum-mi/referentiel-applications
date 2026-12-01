@@ -239,6 +239,44 @@ describe("UserinfoClaimsResolver (#1985)", () => {
     expect(fetchFn).toHaveBeenCalledTimes(4);
   });
 
+  it("retire les entrées expirées avant d'évincer un jeton encore valide", async () => {
+    const { resolver, fetchFn, advance } = build({ maxEntries: 2 });
+    await resolver.resolve("short-lived", { ...payload, exp: 1010 });
+    await resolver.resolve("still-valid", payload);
+    advance(10_001);
+    await resolver.resolve("new", payload);
+    await resolver.resolve("still-valid", payload);
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    await resolver.resolve("short-lived", payload);
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+  });
+
+  it("lit une réponse JSON sans en-tête Content-Type", async () => {
+    const response = new Response(
+      JSON.stringify({ sub: "u-1", auth_mode: "CARD" }),
+    );
+    response.headers.delete("content-type");
+    const { resolver } = build({ handler: () => response });
+    await expect(resolver.resolve("token", payload)).resolves.toEqual({
+      auth_mode: "CARD",
+    });
+  });
+
+  it.each([null, "invalid discovery"])(
+    "refuse un document de découverte non structuré : %p",
+    async (document) => {
+      const { resolver, fetchFn, onError } = build({
+        url: undefined,
+        handler: () => jsonResponse(document),
+      });
+      await expect(resolver.resolve("token", payload)).resolves.toEqual({});
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(
+        expect.stringContaining("userinfo_endpoint absent"),
+      );
+    },
+  );
+
   // OIDC Core §5.3 : une réponse sans `sub` ne peut pas être rattachée au jeton.
   it("ignore une réponse sans sub quand le jeton en porte un", async () => {
     const { resolver } = build({

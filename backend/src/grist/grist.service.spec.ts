@@ -173,6 +173,7 @@ function service(
     gristUrl = "https://grist.example" as string | null,
     gristApiKey = encryptGristApiKey("cle-api") as string | null,
     canReadRestricted = true,
+    missingUser = false,
     inScope = [] as GristApplication[],
     syncLock = {
       run: async (_document, _table, action) => action(() => {}),
@@ -183,7 +184,9 @@ function service(
     user: {
       findUnique: jest
         .fn()
-        .mockResolvedValue({ gristDocIds: docIds, gristUrl, gristApiKey }),
+        .mockResolvedValue(
+          missingUser ? null : { gristDocIds: docIds, gristUrl, gristApiKey },
+        ),
     },
   } as unknown as PrismaService;
   const buildScopedWhere = jest.fn().mockResolvedValue(where);
@@ -218,6 +221,95 @@ function service(
 
 const filters = { shortName: "app" } as ApplicationSearchDto;
 const requestor = { id: "u1" } as Requestor;
+
+it("refuse le profil supprimé avant tout appel à Grist", async () => {
+  const { client, calls } = fakeGrist();
+  await expect(
+    service(client, { missingUser: true }).sut.tables(requestor),
+  ).rejects.toBeInstanceOf(BadRequestException);
+  expect(calls).toHaveLength(0);
+});
+
+it("isole les pannes non HTTP dans les comptes rendus de documents", async () => {
+  const client = {
+    request: jest.fn().mockRejectedValue(new Error("offline")),
+  } as unknown as GristClient;
+  await expect(service(client).sut.tables(requestor)).resolves.toEqual([
+    { docId: "doc1", tables: [], error: "Erreur inattendue." },
+  ]);
+  await expect(
+    service(client).sut.setup(filters, requestor),
+  ).resolves.toMatchObject({
+    documents: [
+      { docId: "doc1", status: "error", error: "Erreur inattendue." },
+    ],
+  });
+});
+
+it("conserve les annotations sans relire une fiche lorsque le périmètre disparaît", async () => {
+  const { client, calls } = fakeGrist({
+    tables: ["RefApp"],
+    rows: [row(7, "old", { metadata_2: "note", dans_selection: true })],
+  });
+  const { sut, buildScopedWhere, findSearchItems } = service(client);
+  buildScopedWhere.mockResolvedValueOnce({}).mockResolvedValue(null);
+  await expect(sut.setup(filters, requestor)).resolves.toMatchObject({
+    documents: [{ rowsKept: 1 }],
+  });
+  expect(findSearchItems).toHaveBeenCalledTimes(1);
+  expect(patches(calls)[0].body).toEqual({
+    records: [{ id: 7, fields: { dans_selection: false } }],
+  });
+});
+
+it("répare le style d'une règle grise existante sans en créer une nouvelle", async () => {
+  const { client, calls } = fakeGrist({
+    tables: ["RefApp"],
+    metaColumns: [
+      { id: 4, colId: "nom", rules: [9] },
+      {
+        id: 9,
+        colId: "gristHelper_ConditionalRule",
+        formula: "not $dans_selection",
+      },
+    ],
+  });
+  await setup(client);
+  expect(
+    applied(calls).filter(([action]) => action === "AddEmptyRule"),
+  ).toEqual([]);
+  expect(applied(calls)).toContainEqual([
+    "UpdateRecord",
+    "_grist_Tables_column",
+    4,
+    {
+      widgetOptions: JSON.stringify({
+        rulesOptions: [{ textColor: "#929292", fillColor: "#EEEEEE" }],
+      }),
+    },
+  ]);
+});
+
+it("préserve une règle existante sans options de style lors de l'ajout du gris", async () => {
+  const { client, calls } = fakeGrist({
+    tables: ["RefApp"],
+    metaColumns: [
+      { id: 4, colId: "nom", rules: [8] },
+      { id: 8, colId: "gristHelper_ConditionalRule", formula: "$x > 1" },
+    ],
+  });
+  await setup(client);
+  expect(applied(calls)).toContainEqual([
+    "UpdateRecord",
+    "_grist_Tables_column",
+    4,
+    {
+      widgetOptions: JSON.stringify({
+        rulesOptions: [{}, { textColor: "#929292", fillColor: "#EEEEEE" }],
+      }),
+    },
+  ]);
+});
 /// Compte rendu de l'unique document du profil.
 const setup = async (
   client: GristClient,

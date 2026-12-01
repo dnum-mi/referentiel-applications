@@ -277,3 +277,40 @@ describe("EolNotificationService — planification (#2519, #2526)", () => {
     });
   });
 });
+
+it("isole un rejet non Error du cron et d'une notification sans journaliser l'échec", async () => {
+  const { service, findMany, createForUsers, logCreateMany } = makeService([
+    row(),
+  ]);
+  findMany.mockRejectedValueOnce("lecture interrompue");
+  await expect(service.handleScheduledNotifications()).resolves.toBeUndefined();
+  createForUsers.mockRejectedValueOnce("notification interrompue");
+  await expect(service.notifyPendingEndOfLife()).resolves.toMatchObject({
+    notified: 0,
+    newlyConcerned: 0,
+  });
+  expect(logCreateMany).not.toHaveBeenCalled();
+});
+
+it("utilise l'échéance du support actif et affiche un produit sans version", async () => {
+  const deadline = at(-day);
+  const { service, createForUsers, logCreateMany } = makeService([
+    row({ version: null, eolDate: null, eoasDate: deadline }),
+  ]);
+  await service.notifyPendingEndOfLife();
+  expect(createForUsers).toHaveBeenCalledWith(
+    ["user-1"],
+    NotificationType.technology_end_of_life,
+    "PostgreSQL n'est plus couverte par le support actif.",
+    expect.any(Object),
+  );
+  expect(logCreateMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: [
+        expect.objectContaining({
+          type: `technology_eol:tech-1:eoas-passed:${dateKey(deadline)}`,
+        }),
+      ],
+    }),
+  );
+});

@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Permission } from "@prisma/client";
 import { CheckPermissions } from "src/common/service/check-permissions.service";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -390,4 +391,26 @@ describe("ApplicationSearchService", () => {
       expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
     });
   });
+});
+
+it("journalise aussi un rejet non Error du rafraîchissement", async () => {
+  const prisma = {
+    $executeRawUnsafe: jest.fn().mockRejectedValue("indisponible"),
+  };
+  const log = jest
+    .spyOn(Logger.prototype, "error")
+    .mockImplementation(() => {});
+  const service = new ApplicationSearchService(prisma as never, {} as never);
+  try {
+    service.handlePeriodicRefresh();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      "Échec du rafraîchissement de l'index de recherche full-text",
+      "indisponible",
+    );
+  } finally {
+    service.onModuleDestroy();
+    log.mockRestore();
+  }
 });

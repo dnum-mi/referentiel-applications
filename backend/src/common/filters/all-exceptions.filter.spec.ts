@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   HttpStatus,
   Logger,
+  HttpException,
   NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -24,7 +25,10 @@ const prismaError = (code: string) =>
     clientVersion: "test",
   });
 
-function setup(headers: Record<string, unknown> = {}) {
+function setup(
+  headers: Record<string, unknown> = {},
+  url: string | null = "/api/v2/applications/abc",
+) {
   const captured: CapturedReply[] = [];
   const responseHeaders = new Map<string, string>();
 
@@ -44,7 +48,7 @@ function setup(headers: Record<string, unknown> = {}) {
 
   const adapterHost = {
     httpAdapter: {
-      getRequestUrl: () => "/api/v2/applications/abc",
+      getRequestUrl: () => url,
       reply: (_res: unknown, body: Record<string, unknown>, status: number) =>
         captured.push({ body, status }),
     },
@@ -231,5 +235,22 @@ describe("AllExceptionsFilter (#2292)", () => {
 });
 it("reprend le message Nest quand le corps ne fournit aucun texte exploitable", () => {
   const exception = new BadRequestException({ message: [null, 42] });
+  expect(setup().run(exception).body.message).toBe(exception.message);
+});
+
+it("conserve un statut HTTP sans libellé standard", () => {
+  const { body, status } = setup({}, null).run(
+    new HttpException("Refus spécifique", 418),
+  );
+  expect(status).toBe(418);
+  expect(body).toMatchObject({
+    message: "Refus spécifique",
+    error: "HttpException",
+    path: "",
+  });
+});
+
+it("gère un message objet invalide sans le renvoyer au client", () => {
+  const exception = new BadRequestException({ message: { secret: true } });
   expect(setup().run(exception).body.message).toBe(exception.message);
 });

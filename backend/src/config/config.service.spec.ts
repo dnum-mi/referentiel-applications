@@ -1,8 +1,18 @@
 import appConfig from "./configs/app.config";
 import { ConfigService } from "./config.service";
 import { BETA_FEATURES, FeatureId } from "src/features/beta-features";
+import { authLevelConfig, oidcConfig } from "./configs";
 
 describe("public configuration", () => {
+  it("annonce explicitement l'absence de reconnexion forte lorsqu'elle est désactivée", () => {
+    const config = authLevelConfig();
+    const service = new ConfigService(appConfig(), oidcConfig(), {
+      ...config,
+      mode: "enforce",
+      reauth: { ...config.reauth, enabled: false },
+    });
+    expect(service.getFrontendConfig().authLevel?.reauth).toBeNull();
+  });
   it("never exposes the userinfo signing secret or algorithm to the frontend", () => {
     const secret = "userinfo-test-secret".repeat(4);
     const service = new ConfigService(

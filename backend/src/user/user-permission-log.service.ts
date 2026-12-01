@@ -26,7 +26,7 @@ export class UserPermissionLogService extends BaseService<
           userId: user.id,
           changedById: requestor?.id ?? null,
           role: user.role,
-          additionalPermissions: user.additionalPermissions ?? [],
+          additionalPermissions: user.additionalPermissions,
         },
       }),
       this.prisma.user.update({

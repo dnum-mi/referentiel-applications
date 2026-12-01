@@ -14,6 +14,24 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+it("utilise localhost pour l'écoute sur toutes les interfaces", () => {
+  jest
+    .spyOn(SwaggerModule, "createDocument")
+    .mockImplementation((_app, config) => ({ ...config, paths: {} }));
+  const setup = jest.spyOn(SwaggerModule, "setup").mockImplementation();
+  setupSwagger(
+    {} as INestApplication,
+    { host: "0.0.0.0", port: 3500, writeYaml: false, onlyWriteSwagger: false },
+    {
+      configUrl: "https://idp.example/.well-known/openid-configuration",
+      clientId: "docs",
+    },
+  );
+  expect(setup.mock.calls[0][3].swaggerOptions.oauth2RedirectUrl).toBe(
+    "http://localhost:3500/api/v2/swagger/oauth2-redirect.html",
+  );
+});
+
 it.each([true, false])(
   "exports YAML for a configured public URL (write succeeds: %s)",
   async (success) => {

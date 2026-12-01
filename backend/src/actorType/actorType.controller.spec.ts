@@ -3,6 +3,14 @@ import { ActorTypeController } from "./actorType.controller";
 import { ActorTypeService } from "./actorType.service";
 import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 describe("Administration des types d'acteur", () => {
+  it("transmet la matrice et l'auteur de sa modification au service", async () => {
+    const updatePermsMatrix = jest.fn().mockResolvedValue([]);
+    const controller = new ActorTypeController({
+      updatePermsMatrix,
+    } as unknown as ActorTypeService);
+    await expect(controller.updateMatrix([], "admin")).resolves.toEqual([]);
+    expect(updatePermsMatrix).toHaveBeenCalledWith([], "admin");
+  });
   const row = {
     id: "type",
     code: "MOA",

@@ -206,6 +206,26 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("propage et journalise une panne de création du signal avant la requête", async () => {
+    const error = new Error("unable to initialize timeout");
+    jest.spyOn(AbortSignal, "timeout").mockImplementationOnce(() => {
+      throw error;
+    });
+    const fetch = jest.spyOn(global, "fetch");
+    const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+    await expect(
+      getOrganizationPathFromMaia("person@example.org"),
+    ).rejects.toBe(error);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: "maia_api_call",
+        outcome: "error",
+        upstreamStatus: undefined,
+      }),
+    );
+  });
+
   // #3021 : une ligne `maia_api_call` par appel envoyé, comptée dans Grafana.
   describe("maia_api_call log", () => {
     const maiaCalls = (log: jest.SpyInstance) =>

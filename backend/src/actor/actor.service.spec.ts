@@ -38,12 +38,13 @@ function setup() {
     sendActorAddedNotification: jest.fn(),
     sendActorModifiedNotification: jest.fn(),
   };
+  const notification = { create: jest.fn() };
   const references = { findOrganizationByMaiaRef: jest.fn() };
   const service = new ActorService(
     application as never,
     undefined,
     email as never,
-    undefined,
+    notification as never,
     { actor, organization, user } as never,
     references as never,
   );
@@ -54,6 +55,7 @@ function setup() {
     user,
     application,
     email,
+    notification,
     references,
     service,
     controller: new ActorController(service),
@@ -63,6 +65,87 @@ describe("Administration des acteurs", () => {
   afterEach(() => jest.restoreAllMocks());
   it("renvoie le nombre total d’acteurs", async () => {
     await expect(setup().controller.countAllActors()).resolves.toBe(3);
+  });
+  it("refuse de lire ou supprimer l'acteur depuis une autre application", async () => {
+    const { service, row, actor } = setup();
+    await expect(service.findOne(row.id, "another-app")).rejects.toThrow(
+      "Acteur introuvable",
+    );
+    await expect(
+      service.delete(row.id, "another-app", admin.id),
+    ).rejects.toThrow("Acteur introuvable");
+    expect(actor.delete).not.toHaveBeenCalled();
+  });
+  it("liste les acteurs sans filtre et trie par ordre croissant par défaut", async () => {
+    const { actor, service } = setup();
+    actor.paginate.mockResolvedValue({ results: [], total: 0 });
+    await expect(service.findAll()).resolves.toEqual({ results: [], total: 0 });
+    expect(actor.paginate).toHaveBeenLastCalledWith({
+      where: {},
+      page: undefined,
+      pageSize: undefined,
+    });
+    await service.findAllGlobal({ sortBy: "email" }, admin);
+    expect(actor.paginate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ orderBy: { email: "asc" } }),
+    );
+  });
+
+  it.each(["org-2", null])(
+    "conserve ou retire explicitement l'organisation %p",
+    async (organizationId) => {
+      const { service, row } = setup();
+      const group = {
+        ...row,
+        isGroup: true,
+        email: null,
+        organization: { path: "ORG" },
+      };
+      const base = service["baseService"];
+      jest.spyOn(base, "findOne").mockResolvedValue(group as never);
+      const create = jest
+        .spyOn(base, "create")
+        .mockResolvedValue(group as never);
+      const update = jest
+        .spyOn(base, "update")
+        .mockResolvedValue(group as never);
+      const remove = jest
+        .spyOn(base, "delete")
+        .mockResolvedValue(group as never);
+
+      await service.create(
+        { isGroup: true, actorTypeId: "type" },
+        row.applicationId,
+        admin.id,
+      );
+      expect(create.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
+        "groupe ORG",
+      );
+      await service.update(
+        row.id,
+        { organizationId },
+        row.applicationId,
+        admin.id,
+      );
+      expect(update.mock.calls[0][1]).toEqual({ organizationId });
+      expect(update.mock.calls[0][2].metadata.getColumn(group as never)).toBe(
+        "groupe d'acteur ORG",
+      );
+      await service.delete(row.id, row.applicationId, admin.id);
+      expect(remove.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
+        "groupe d'acteur ORG",
+      );
+    },
+  );
+
+  it("n'invente aucun rattachement quand les identifiants sont absents", () => {
+    expect(actorMap({ isGroup: false, actorTypeId: "" }).data).toEqual({
+      isGroup: false,
+      actorTypeId: "",
+      organization: undefined,
+      application: undefined,
+      actorType: undefined,
+    });
   });
   it.each([
     ["application", { application: { label: "desc" } }],
@@ -193,6 +276,92 @@ describe("Administration des acteurs", () => {
       row.email,
       row.email,
       undefined,
+    );
+  });
+
+  it("laisse les coordonnées inchangées si MAIA ne les renseigne pas et isole les rejets non Error", async () => {
+    const { service, actor } = setup();
+    actor.findMany.mockResolvedValue([
+      { id: "missing", email: "missing@example.org" },
+      { id: "failed", email: "failed@example.org" },
+    ]);
+    jest
+      .mocked(getOrganizationPathFromMaia)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce("service indisponible");
+    jest
+      .mocked(getFullNameFromMaia)
+      .mockResolvedValue({ firstName: "", lastName: "", fullName: "" });
+    const warn = jest.spyOn(Logger, "warn").mockImplementation();
+    await service.syncAllActorsFromMaia();
+    expect(actor.update).toHaveBeenCalledTimes(1);
+    expect(actor.update).toHaveBeenCalledWith({
+      where: { id: "missing" },
+      data: {},
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("service indisponible"),
+    );
+  });
+
+  it.each(["created", "updated"] as const)(
+    "notifie un acteur %s sans application rattachée",
+    async (event) => {
+      const { service, user, application, email, notification } = setup();
+      user.findUnique.mockResolvedValue({
+        id: "user",
+        emailNotificationsEnabled: true,
+      });
+      await service["sendActorNotificationIfEnabled"](
+        {
+          email: "actor@example.org",
+          firstname: "",
+          lastname: "",
+          applicationId: null,
+        },
+        event,
+      );
+      expect(application.getApplicationById).not.toHaveBeenCalled();
+      expect(
+        event === "created"
+          ? email.sendActorAddedNotification
+          : email.sendActorModifiedNotification,
+      ).toHaveBeenCalled();
+      expect(notification.create).toHaveBeenCalledWith(
+        "user",
+        expect.any(String),
+        event === "created"
+          ? "Vous avez été ajouté comme acteur."
+          : "Vos informations d'acteur ont été modifiées.",
+        { link: undefined, applicationId: undefined, emailLogId: undefined },
+      );
+    },
+  );
+
+  it("préserve la notification si la lecture du libellé rejette une valeur non Error", async () => {
+    const { service, user, application, notification } = setup();
+    user.findUnique.mockResolvedValue({
+      id: "user",
+      emailNotificationsEnabled: false,
+    });
+    application.getApplicationById.mockRejectedValue("indisponible");
+    const warn = jest.spyOn(Logger, "warn").mockImplementation();
+    jest.spyOn(Logger, "log").mockImplementation();
+    await service["sendActorNotificationIfEnabled"](
+      {
+        email: "actor@example.org",
+        firstname: null,
+        lastname: null,
+        applicationId: "app",
+      },
+      "created",
+    );
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("indisponible"));
+    expect(notification.create).toHaveBeenCalledWith(
+      "user",
+      expect.any(String),
+      "Vous avez été ajouté comme acteur.",
+      expect.objectContaining({ applicationId: "app" }),
     );
   });
 });

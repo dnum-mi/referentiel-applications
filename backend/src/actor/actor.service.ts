@@ -336,9 +336,11 @@ export class ActorService {
       },
     );
 
-    const changedFieldLabels = oldActor
-      ? this.getChangedFieldLabels(oldActor, updatedActor)
-      : [];
+    // findOne lève une exception si l'acteur n'existe pas.
+    const changedFieldLabels = this.getChangedFieldLabels(
+      oldActor,
+      updatedActor,
+    );
 
     await this.sendActorNotificationIfEnabled(
       updatedActor,
@@ -498,7 +500,7 @@ export class ActorService {
       ActorWithRelations,
       "email" | "firstname" | "lastname" | "applicationId"
     >,
-    event: "created" | "updated" = "created",
+    event: "created" | "updated",
     changedFieldLabels: string[] = [],
   ): Promise<void> {
     if (!actor.email) {

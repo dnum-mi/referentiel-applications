@@ -1,6 +1,8 @@
 import {
   getFullField,
   mapHostings,
+  mapCompliances,
+  mapApplications,
   mapLabels,
   mapReports,
   mapRelationsIn,
@@ -199,4 +201,34 @@ it("exporte chaque hébergement et conserve une ligne lorsque son option a été
       "hostings.room": "",
     },
   ]);
+});
+
+it("conserve les options absentes et les booléens de conformité dans les exports", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    hostings: [{ hostingOption: null }],
+    compliance: { dima_is_hno: true, dima_recovery_plan: false },
+  } as unknown as ApplicationWithAllRelations;
+  expect(getFullField(app, "hostings")).toBe("");
+  expect(mapCompliances(app)).toEqual([
+    expect.objectContaining({ dima_is_hno: "Oui", dima_recovery_plan: "Non" }),
+  ]);
+  expect(
+    mapApplications([{ id: "a", label: "A" } as ApplicationWithAllRelations]),
+  ).toEqual([
+    expect.objectContaining({ tags: "", purposes: "", targetPopulations: "" }),
+  ]);
+});
+
+it("préserve un alias sans source lors de l'export", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    labels: [{ value: "Alias", labelSource: null }],
+  } as unknown as ApplicationWithAllRelations;
+  expect(mapLabels(app)[0]).toMatchObject({
+    "labels.value": "Alias",
+    "labels.labelSource.source": "",
+  });
 });

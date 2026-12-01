@@ -269,7 +269,7 @@ export class ApplicationRepository implements IApplicationRepository {
     const latest = await this.prisma.technicalDebtInfo.aggregate({
       _max: { millesime: true },
     });
-    return latest._max.millesime ?? null;
+    return latest._max.millesime;
   }
 
   /**

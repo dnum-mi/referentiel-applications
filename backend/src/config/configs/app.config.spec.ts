@@ -14,3 +14,35 @@ it("signale l'absence d'URL de base de données au démarrage", () => {
   jest.replaceProperty(process, "env", env);
   expect(databaseConfig).toThrow("DATABASE_URL is not defined");
 });
+
+it("applique les valeurs par défaut sans environnement de déploiement", () => {
+  const env = { ...process.env };
+  for (const key of [
+    "NODE_ENV",
+    "PORT",
+    "HOST",
+    "VERSION",
+    "MAINTENANCE_CACHE_TTL_MS",
+  ])
+    delete env[key];
+  jest.replaceProperty(process, "env", env);
+  expect(appConfig()).toMatchObject({
+    env: "development",
+    port: 3500,
+    host: "0.0.0.0",
+    version: "development",
+    maintenanceCacheTtlMs: 30000,
+  });
+});
+
+it.each([
+  ["2500", 2500],
+  ["0", 30000],
+  ["invalid", 30000],
+])("valide le délai de cache %s", (value, expected) => {
+  jest.replaceProperty(process, "env", {
+    ...process.env,
+    MAINTENANCE_CACHE_TTL_MS: value,
+  });
+  expect(appConfig().maintenanceCacheTtlMs).toBe(expected);
+});

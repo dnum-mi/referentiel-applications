@@ -34,6 +34,15 @@ describe("LabelsService", () => {
     ]);
   });
 
+  it("remonte un alias daté lorsqu'un alias sans date est comparé en premier", async () => {
+    const withoutDate = { value: "Sans date", metadatas: [] };
+    label.findMany.mockResolvedValue([current, withoutDate]);
+    await expect(service.findAllSorted("app")).resolves.toEqual([
+      current,
+      withoutDate,
+    ]);
+  });
+
   it("returns the current alias, or reports an empty application", async () => {
     label.findMany.mockResolvedValueOnce([current]).mockResolvedValueOnce([]);
     await expect(service.findCurrentLabel("app")).resolves.toEqual(current);

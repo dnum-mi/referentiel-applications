@@ -14,7 +14,12 @@ const sendMail = jest.fn();
 
 const makeService = (
   enabled: boolean,
-  { port = 587, secure = false, realTemplates = false } = {},
+  {
+    port = 587,
+    secure = false,
+    realTemplates = false,
+    appUrl = "http://localhost:5173",
+  } = {},
 ) => {
   const configValues: Record<string, unknown> = {
     "email.host": "smtp.example.com",
@@ -22,7 +27,7 @@ const makeService = (
     "email.secure": secure,
     "email.from": "noreply@example.com",
     "email.enabled": enabled,
-    BASE_URL: "http://localhost:5173",
+    BASE_URL: appUrl,
   };
   const configService = {
     get: jest.fn((key: string, fallback?: unknown) => {
@@ -57,7 +62,7 @@ const makeService = (
     logger,
   );
 
-  return { service, emailLogService, logger };
+  return { service, emailLogService, logger, templateService };
 };
 
 describe("EmailService — #2411 e-mail journalisé même quand les envois sont désactivés", () => {
@@ -363,4 +368,122 @@ describe("Anomalies de distribution", () => {
     for (const word of ["Ajout", "Modification", "Suppression"])
       expect(text).toContain(word);
   });
+});
+
+it("signale une modification d'acteur sans détail disponible", async () => {
+  const { service, logger } = makeService(false);
+  await service.sendActorModifiedNotification("actor@example.org", "Acteur");
+  expect(logger.log).toHaveBeenCalledWith(
+    expect.stringContaining("not available"),
+  );
+});
+
+it("ne produit aucun lien de navigation pour une URL de base non sûre", async () => {
+  const { service, templateService } = makeService(false, {
+    appUrl: "javascript:alert(1)",
+  });
+  await service.sendDailyDigestNotification("u@example.org", [
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      changes: [{ action: "add", description: "D", createdAt: new Date() }],
+    },
+    { applicationId: "b", applicationLabel: "B", changes: [] },
+  ]);
+  const variables = jest.mocked(templateService.render).mock.calls[0][1];
+  expect(variables.title).toContain("2 applications");
+  expect(variables.applicationsSummary).not.toContain("href=");
+  expect(variables.applicationsSummary).toContain("1 modification");
+});
+
+it("affiche les valeurs absentes de la relance sans message vide", async () => {
+  const { service, templateService } = makeService(false);
+  await service.sendQualityCampaignReminderEmail({
+    recipientEmail: "u@example.org",
+    applicationId: "a",
+    applicationLabel: "A",
+    currentIq: null,
+    campaignName: "C",
+    message: null,
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "quality-campaign-actor-reminder",
+    expect.objectContaining({ currentIq: "non calculé", messageBlock: "" }),
+  );
+});
+
+it.each([null, -5])(
+  "formate un bilan avec des indicateurs absents ou en baisse (%s)",
+  async (averageDelta) => {
+    const { service, templateService } = makeService(false);
+    await service.sendQualityCampaignSponsorReportEmail({
+      recipientEmails: ["sponsor@example.org"],
+      campaignName: "C",
+      averageIqAtStart: null,
+      averageIqCurrent: null,
+      averageDelta,
+      targets: [
+        {
+          applicationId: "a",
+          applicationLabel: "A",
+          iqAtStart: null,
+          iqCurrent: null,
+          completedActions: [],
+        },
+        {
+          applicationId: "b",
+          applicationLabel: "B",
+          iqAtStart: 10,
+          iqCurrent: 5,
+          completedActions: [],
+        },
+      ],
+    });
+    expect(templateService.render).toHaveBeenCalledWith(
+      "quality-campaign-sponsor-report",
+      expect.objectContaining({
+        averageIqAtStart: "—",
+        averageIqCurrent: "—",
+        averageDelta: averageDelta === null ? "—" : "-5.0",
+      }),
+    );
+    const variables = jest.mocked(templateService.render).mock.calls[0][1];
+    expect(variables.targetsRows).toContain("—");
+    expect(variables.targetsRows).toContain("-5 pts");
+  },
+);
+
+it("nomme un signalement global sans application", async () => {
+  const { service, templateService } = makeService(false);
+  await service.sendSignalementUpdateEmail({
+    recipientEmail: "u@example.org",
+    description: "D",
+    status: ReportStatus.in_progress,
+    notes: "",
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "report-status-update",
+    expect.objectContaining({ applicationName: "Signalement global" }),
+  );
+});
+
+it("signale les changements d'acteur inclus et la suppression d'organisation", async () => {
+  const { service, logger, templateService } = makeService(false);
+  await service.sendActorModifiedNotification(
+    "u@example.org",
+    "Acteur",
+    "Application",
+    "<p>Organisation modifiée</p>",
+  );
+  expect(logger.log).toHaveBeenCalledWith(expect.stringContaining("included"));
+  await service.sendUserOrganizationChangedNotification({
+    to: "u@example.org",
+    userEmail: "u@example.org",
+    oldOrganization: "Ancienne",
+    newOrganization: null,
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "user-organization-changed",
+    expect.objectContaining({ newOrganization: "Aucune" }),
+  );
 });

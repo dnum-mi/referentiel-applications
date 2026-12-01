@@ -244,3 +244,10 @@ it("libère le verrou après une erreur de détection", async () => {
   await expect(service.runDetectionSafely()).resolves.toBeDefined();
   expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
 });
+
+it("libère aussi le verrou après le rejet d'une valeur non Error", async () => {
+  const { service, prisma } = makeService();
+  prisma.$queryRaw.mockRejectedValueOnce("offline");
+  await expect(service.runDetectionSafely()).rejects.toBe("offline");
+  await expect(service.runDetectionSafely()).resolves.toBeDefined();
+});

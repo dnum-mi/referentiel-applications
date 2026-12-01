@@ -1,6 +1,7 @@
 import { ApplicationStatusLabels } from "src/applications/constants/enum-label";
 import type { ApplicationSearchItemDto } from "src/applications/dto/get-application.dto";
 import type { ApplicationRepository } from "src/applications/infrastructure/repository/application.repository";
+import { translateEnum } from "src/common/utils/enum.utils";
 
 /// Ligne de la page de recherche, telle que la charge la synchronisation.
 export type GristApplication = Awaited<
@@ -241,7 +242,7 @@ export const GRIST_COLUMNS: GristColumnDefinition[] = [
     restricted: true,
     value: (app) => {
       const status = app.compliance?.homologation_status;
-      return status ? (HOMOLOGATION_LABELS[status] ?? status) : "";
+      return translateEnum(HOMOLOGATION_LABELS, status);
     },
   },
   {
@@ -263,7 +264,7 @@ export const GRIST_COLUMNS: GristColumnDefinition[] = [
     restricted: false,
     value: (app) => {
       const status = app.currentStatus?.status;
-      return status ? (ApplicationStatusLabels[status] ?? status) : "";
+      return translateEnum(ApplicationStatusLabels, status);
     },
   },
   {

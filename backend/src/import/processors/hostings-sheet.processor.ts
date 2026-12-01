@@ -92,7 +92,7 @@ export class HostingsSheetProcessor {
         const entry = await this.processRow(rowNumber, data, requestor);
         report.entries.push(entry);
         if (entry.status === "created") report.summary.created++;
-        else if (entry.status === "updated") report.summary.updated++;
+        else report.summary.updated++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         report.entries.push({
@@ -123,7 +123,7 @@ export class HostingsSheetProcessor {
       room: string;
     },
     requestor: Requestor,
-  ): Promise<ImportReportEntryDto> {
+  ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
     if (!data.applicationId) {
       throw new Error("Colonne « ID Application » vide.");
     }

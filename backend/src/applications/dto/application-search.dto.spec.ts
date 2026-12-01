@@ -68,3 +68,18 @@ describe("Contrat de recherche du catalogue", () => {
     expect(quality.compliances).toBeInstanceOf(QualitySummaryCompliancesDto);
   });
 });
+
+it("normalise les listes de filtres nulles sans les transformer en chaîne null", () => {
+  const dto = plainToInstance(ApplicationSearchDto, {
+    tag: "alpha, beta",
+    currentStatus__in: "in_production,decommissioned",
+    compliancePresent__in: null,
+    complianceAbsent__in: null,
+    complianceUnset__in: null,
+  });
+  expect(dto.tag).toEqual(["alpha", "beta"]);
+  expect(dto.currentStatus__in).toEqual(["in_production", "decommissioned"]);
+  expect(dto.compliancePresent__in).toEqual([]);
+  expect(dto.complianceAbsent__in).toEqual([]);
+  expect(dto.complianceUnset__in).toEqual([]);
+});

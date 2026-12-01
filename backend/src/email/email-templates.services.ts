@@ -107,7 +107,7 @@ export class EmailTemplateService {
     const result = template.replaceAll(
       /\{\{([^{}]+)\}\}/g,
       (placeholder: string, key: string) => {
-        if (Object.hasOwn(variables, key)) return variables[key] ?? "";
+        if (Object.hasOwn(variables, key)) return variables[key];
         missing.add(placeholder);
         return "";
       },

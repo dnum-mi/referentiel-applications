@@ -1,4 +1,5 @@
 import { Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { Requestor } from "../user/entities/user.entity";
 import { ApplicationController } from "./application.controller";
 import { ApplicationService } from "./application.service";
@@ -32,6 +33,11 @@ function setup() {
   };
   const repo = new ApplicationRepository(prisma as never);
   const can = jest.fn();
+  const views = {
+    createView: jest.fn(),
+    getView: jest.fn().mockResolvedValue(7),
+  };
+  const resolveAppPermissions = jest.fn().mockResolvedValue(["TechnologyRead"]);
   const tags = { findByNames: jest.fn().mockResolvedValue([{ id: "tag" }]) };
   const contact = {
     resolveByOrganizationPaths: jest
@@ -43,9 +49,13 @@ function setup() {
     repo,
     tags as never,
     undefined,
-    undefined,
+    views as never,
     new PrismaQueryBuilder(prisma as never, undefined),
-    { can, effectivePermissions: async () => new Set(["AppWrite"]) } as never,
+    {
+      can,
+      resolveAppPermissions,
+      effectivePermissions: async () => new Set(["AppWrite"]),
+    } as never,
     undefined,
     undefined,
     contact as never,
@@ -57,6 +67,8 @@ function setup() {
     can,
     service,
     contact,
+    views,
+    resolveAppPermissions,
     controller: new ApplicationController(
       service,
       undefined,
@@ -208,4 +220,84 @@ describe("Pilotage des applications", () => {
       }),
     );
   });
+});
+
+it("n'inscrit aucune action si la campagne ne constate rien de complété", async () => {
+  const { service, prisma } = setup();
+  jest
+    .spyOn(service, "getQualitySummary")
+    .mockResolvedValue({ actors: {}, compliances: {} } as never);
+  await service.recordQualityCampaignActions("a");
+  expect(prisma.qualityCampaignActionLog.createMany).not.toHaveBeenCalled();
+  prisma.qualityCampaignActionLog.findMany.mockResolvedValue([
+    {
+      campaignId: "c",
+      campaign: { name: "Qualité" },
+      actionKey: "description",
+      completedAt: new Date(0),
+      completedBy: null,
+    },
+  ]);
+  const [action] = await service.getQualityCampaignActions("a");
+  expect(action.completedByEmail).toBeNull();
+});
+it("conserve l'absence de millésime lorsqu'aucune campagne dette n'existe", async () => {
+  const { service, repo, can } = setup();
+  jest.spyOn(repo, "findLatestMillesime").mockResolvedValue(null);
+  const points = jest
+    .spyOn(repo, "findTechnicalDebtPoints")
+    .mockResolvedValue([]);
+  can.mockResolvedValue(true);
+  await expect(service.getTechnicalDebtPoints({}, user)).resolves.toEqual([]);
+  expect(points).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    undefined,
+  );
+});
+
+it.each(["P2025", "P2002"])(
+  "distingue une fiche absente d'une contrainte %s",
+  async (code) => {
+    const { application, service } = setup();
+    const error = new Prisma.PrismaClientKnownRequestError("échec", {
+      code,
+      clientVersion: "test",
+    });
+    application.update.mockRejectedValue(error);
+    const promise = service.update({
+      applicationId: "a",
+      requestor: user,
+      data: { description: "Corrigée" },
+    });
+    if (code === "P2025")
+      await expect(promise).rejects.toThrow(
+        "Application non trouvée pour l'ID: a",
+      );
+    else await expect(promise).rejects.toBe(error);
+  },
+);
+it("renvoie les permissions de la fiche et les millésimes par les services dédiés", async () => {
+  const { service, repo, controller, resolveAppPermissions } = setup();
+  jest.spyOn(repo, "findDistinctMillesimes").mockResolvedValue([2026, 2025]);
+  await expect(controller.getMyPerms("a", user)).resolves.toEqual([
+    "TechnologyRead",
+  ]);
+  expect(resolveAppPermissions).toHaveBeenCalledWith("a", user);
+  await expect(service.getTechnicalDebtMillesimes()).resolves.toEqual([
+    2026, 2025,
+  ]);
+});
+it("la lecture interne d'une fiche ne crée pas de consultation utilisateur", async () => {
+  const { service, repo, views } = setup();
+  jest
+    .spyOn(repo, "findById")
+    .mockResolvedValue({ id: "a", tags: [{ name: "tag" }] } as never);
+  await expect(service.getApplicationById("a")).resolves.toMatchObject({
+    id: "a",
+    tags: ["tag"],
+    views: 7,
+  });
+  expect(views.createView).not.toHaveBeenCalled();
+  expect(views.getView).toHaveBeenCalledWith("a");
 });

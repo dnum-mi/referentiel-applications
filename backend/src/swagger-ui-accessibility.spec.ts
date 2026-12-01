@@ -531,6 +531,81 @@ describe("Swagger accessibility plugin", () => {
   });
 });
 
+describe("Swagger accessibility metadata boundaries", () => {
+  it.each([null, { "x-refapp-documentation-language": "invalid" }])(
+    "leaves missing or invalid document metadata unchanged: %p",
+    (value) => {
+      const Original = () => null;
+      const plugin = swaggerAccessibilityPlugin({
+        React: createReactFixture(),
+        specSelectors: { specJson: () => ({ toJS: () => value }) },
+      });
+      const Markdown = plugin.wrapComponents.Markdown(Original);
+      expect((Markdown({ source: "Text" }) as RenderedElement).component).toBe(
+        Original,
+      );
+    },
+  );
+
+  it("leaves a not-yet-loaded specification and non-text markdown unchanged", () => {
+    const Original = () => null;
+    const plugin = swaggerAccessibilityPlugin({
+      React: createReactFixture(),
+      specSelectors: { specJson: jest.fn().mockReturnValue(undefined) },
+    });
+    const Markdown = plugin.wrapComponents.Markdown(Original);
+    expect((Markdown({ source: "Text" }) as RenderedElement).component).toBe(
+      Original,
+    );
+    expect((Markdown({ source: null }) as RenderedElement).component).toBe(
+      Original,
+    );
+    expect(
+      (
+        plugin.wrapComponents.Button(Original)({
+          children: { icon: true },
+          "aria-label": "Close",
+        }) as RenderedElement
+      ).props["aria-label"],
+    ).toBe("Close");
+  });
+
+  it("keeps an open operation open and forwards non-copy components", () => {
+    const Original = () => null;
+    const Copy = () => null;
+    const getComponent = jest.fn().mockReturnValue(Copy);
+    const toggleShown = jest.fn();
+    const Summary = swaggerAccessibilityPlugin({
+      React: createReactFixture(),
+    }).wrapComponents.OperationSummary(Original);
+    const result = Summary({
+      getComponent,
+      toggleShown,
+      isShown: true,
+      operationProps: {
+        toObject: () => ({
+          tag: "A",
+          operationId: "read",
+          method: "get",
+          path: "/a",
+          isDeepLinkingEnabled: true,
+        }),
+      },
+    }) as RenderedElement;
+    const content = result.props.content as RenderedElement;
+    const lookup = content.props.getComponent as (
+      name: string,
+    ) => (props: Props) => RenderedElement;
+    expect(lookup("Other")).toBe(Copy);
+    const actions = lookup("CopyToClipboardBtn")({});
+    const link = actions.children[0] as RenderedElement;
+    (link.props.onClick as (event: MouseEvent) => void)({
+      button: 0,
+    } as MouseEvent);
+    expect(toggleShown).not.toHaveBeenCalled();
+  });
+});
+
 describe("Swagger accessibility integration", () => {
   let app: INestApplication;
 
@@ -649,6 +724,7 @@ describe("Swagger accessibility in the document", () => {
         document,
         Node: dom.window.Node,
         HTMLElement: dom.window.HTMLElement,
+        Element: dom.window.Element,
         MutationObserver: dom.window.MutationObserver,
         getComputedStyle: dom.window.getComputedStyle,
         queueMicrotask,
@@ -832,5 +908,104 @@ describe("Swagger accessibility in the document", () => {
     expect(document.querySelector("span.path").textContent).toBe("/tags");
     view.componentWillUnmount();
     expect(document.querySelector("div.path")).toBe(original);
+  });
+
+  it("tolerates lifecycle callbacks before a container is mounted", () => {
+    const layout = new (wrappers.BaseLayout(Original))({});
+    layout.componentDidMount();
+    expect(layout.observer).toBeNull();
+    const topbar = new (wrappers.Topbar(Original))({});
+    topbar.componentDidMount();
+    expect(topbar.observer).toBeNull();
+    const responses = new (wrappers.responses(Original))({});
+    responses.componentDidMount();
+    expect(responses.headers.size).toBe(0);
+    const parameters = new (wrappers.parameters(Original))({});
+    parameters.componentDidMount();
+    const popup = new (wrappers.authorizationPopup(Original))({});
+    popup.componentDidMount();
+    popup.focusInside();
+    expect(popup.background.size).toBe(0);
+    const summary = wrappers.OperationSummary(Original)({
+      operationProps: { toObject: () => ({ isDeepLinkingEnabled: false }) },
+    }) as RenderedElement;
+    const View = summary.component as new (props: Props) => {
+      componentDidMount(): void;
+    };
+    new View(summary.props).componentDidMount();
+  });
+
+  it("leaves controls without a visible name unnamed and captures only element triggers", () => {
+    document.body.innerHTML =
+      '<div class="parameters-container"><input /><label> <select></select></label></div>';
+    const layout = new (wrappers.BaseLayout(Original))({});
+    layout.container.current = document.body;
+    layout.componentDidUpdate();
+    expect(
+      document.querySelector("input").hasAttribute("aria-labelledby"),
+    ).toBe(false);
+    expect(
+      document.querySelector("select").hasAttribute("aria-labelledby"),
+    ).toBe(false);
+    const button = wrappers.authorizeBtn(Original)({}) as RenderedElement;
+    (button.props.onClickCapture as (event: { target: EventTarget }) => void)({
+      target: document,
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("focuses the first command when there is no field and otherwise its empty container", () => {
+    document.body.innerHTML =
+      '<section tabindex="-1"><button>Close</button></section>';
+    const popup = new (wrappers.authorizationPopup(Original))({});
+    popup.container.current = document.querySelector("section");
+    const close = document.querySelector("button");
+    jest
+      .spyOn(close, "getClientRects")
+      .mockReturnValue([{}] as unknown as DOMRectList);
+    popup.focusInside();
+    expect(document.activeElement).toBe(close);
+    close.remove();
+    popup.focusInside();
+    expect(document.activeElement).toBe(popup.container.current);
+  });
+
+  it("does not duplicate topbar labels or invent table headings where none exist", () => {
+    document.body.innerHTML =
+      '<div><input id="download-url-input" /></div><div class="responses-wrapper"><table class="responses-table"><tbody><tr><td class="response-col_status">200</td></tr></tbody></table></div><div class="responses-wrapper"><div class="opblock-section-header"><h4>Response</h4></div><table class="responses-table"></table></div><table><thead><tr><th>Parameter</th></tr></thead></table>';
+    const topbar = new (wrappers.Topbar(Original))({});
+    topbar.container.current = document.body;
+    topbar.updateLabel();
+    topbar.updateLabel();
+    expect(document.querySelectorAll("label")).toHaveLength(1);
+    const responses = new (wrappers.responses(Original))({});
+    responses.container.current = document.body;
+    responses.componentDidMount();
+    const tables = document.querySelectorAll(".responses-table");
+    expect(tables[0].hasAttribute("aria-labelledby")).toBe(false);
+    expect(
+      document.getElementById(tables[1].getAttribute("aria-labelledby"))
+        .textContent,
+    ).toBe("Response");
+    responses.componentWillUnmount();
+    const parameters = new (wrappers.parameters(Original))({});
+    parameters.container.current = document.body;
+    parameters.componentDidMount();
+    expect(
+      document
+        .querySelector("table:not(.responses-table)")
+        .hasAttribute("aria-labelledby"),
+    ).toBe(false);
+  });
+
+  it("does not restore focus to a removed authorization trigger", async () => {
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+    trigger.focus();
+    const popup = new (wrappers.authorizationPopup(Original))({});
+    trigger.remove();
+    popup.componentWillUnmount();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(document.body);
   });
 });

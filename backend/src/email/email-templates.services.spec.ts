@@ -59,3 +59,13 @@ it("produit un message lisible quand la base et le modèle sont indisponibles", 
   expect(html).toContain("<h1>Alerte</h1>");
   expect(service.htmlToText(html)).toContain("Message automatique");
 });
+
+it("retire les liens non sûrs des variables textuelles", () => {
+  readFileSync
+    .mockReturnValueOnce("{{content}}")
+    .mockReturnValueOnce("<p>{{applicationUrl}}</p>");
+  const service = new EmailTemplateService(logger);
+  expect(
+    service.render("test", { applicationUrl: "javascript:alert(1)" }),
+  ).toBe("<p></p>");
+});

@@ -487,3 +487,60 @@ describe("Tris et relations du catalogue", () => {
     },
   );
 });
+
+describe("Bornes et valeurs neutres de la recherche", () => {
+  const query = jest
+    .fn()
+    .mockResolvedValue([{ id: "a", applicationId: "group-app" }]);
+  const builder = new PrismaQueryBuilder(
+    { $queryRaw: query } as never,
+    { buildApplicationIds: () => "query" } as never,
+  );
+  const user = {
+    id: "u",
+    email: "u@example.test",
+    organization: { path: "A/B" },
+  } as Requestor;
+  it("inclut les applications sans statut et les droits des acteurs de groupe", async () => {
+    const where = await builder.buildSearchWhere(
+      { currentStatus__isNull: true, myApplications: true },
+      user,
+    );
+    expect(JSON.stringify(where)).toContain('"currentStatus":null');
+    expect(JSON.stringify(where)).toContain("group-app");
+  });
+  it("ignore les critères de conformité inconnus et les relations neutres", async () => {
+    const base = await builder.buildSearchWhere({}, user);
+    const where = await builder.buildSearchWhere(
+      {
+        complianceAbsent__in: ["future-criterion"],
+        is_part_of: "NEUTRAL",
+        is_correlated_with: "NEUTRAL",
+        is_mediation_service: "NEUTRAL",
+        relationAppId: "app",
+      } as never,
+      user,
+    );
+    expect(where).toEqual(base);
+  });
+  it("trie le nom historique d'hébergement et construit le filtre d'année absent", async () => {
+    query.mockClear();
+    expect(
+      await builder.sortApplicationIdsRaw(["a"], "hostingDisplay", "asc"),
+    ).toEqual(["a"]);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(builder.isRawSort(undefined)).toBe(false);
+    expect(
+      await builder.sortApplicationIdsRaw([], "hostingDisplay", "asc"),
+    ).toEqual([]);
+    expect(
+      await builder.sortApplicationIdsRaw(["a"], "technicalMaturity", "asc"),
+    ).toEqual(["a"]);
+    expect(builder.buildOrderBy("unknown", undefined)).toEqual({
+      shortName: { sort: "asc", nulls: "last" },
+    });
+    expect(builder.buildTechnicalDebtInfo()).toEqual({
+      technicalDebtInfo: { some: {} },
+    });
+  });
+});

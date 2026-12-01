@@ -29,6 +29,14 @@ describe("CorrelationSuggestionRepository (#2285)", () => {
     );
   });
 
+  it("accepte un champ de tri présent dans la liste blanche", async () => {
+    const { repository, findMany } = makeRepository();
+    await repository.findAllPaginated({ sortBy: "createdAt", order: "asc" });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { createdAt: "asc" } }),
+    );
+  });
+
   it("refuse un champ de tri hors liste blanche (retombe sur le score)", async () => {
     const { repository, findMany } = makeRepository();
 

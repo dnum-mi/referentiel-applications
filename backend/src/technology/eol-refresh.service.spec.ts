@@ -20,7 +20,7 @@ const releases = [
 ];
 
 const makeService = (
-  rows: { id: string; product: string; version: string }[],
+  rows: { id: string; product: string; version: string | null }[],
   options: { cronEnabled?: boolean; locked?: boolean } = {},
 ) => {
   const findMany = jest.fn().mockResolvedValue(rows);
@@ -273,4 +273,23 @@ it("libère le verrou de rafraîchissement après une défaillance de lecture", 
   await expect(service.runRefreshSafely()).rejects.toBe(error);
   await expect(service.runRefreshSafely()).resolves.toBeDefined();
   expect(findMany).toHaveBeenCalledTimes(2);
+});
+
+it("rafraîchit un produit dont la version n'est pas renseignée", async () => {
+  const { service, update } = makeService([
+    { id: "sans-version", product: "PostgreSQL", version: null },
+  ]);
+  await service.runRefreshSafely();
+  expect(update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ eolCycle: null, eolDate: null }),
+    }),
+  );
+});
+
+it("conserve un rejet de lecture non Error et permet un nouvel essai", async () => {
+  const { service, findMany } = makeService([]);
+  findMany.mockRejectedValueOnce("lecture interrompue");
+  await expect(service.runRefreshSafely()).rejects.toBe("lecture interrompue");
+  await expect(service.runRefreshSafely()).resolves.toMatchObject({ stale: 0 });
 });

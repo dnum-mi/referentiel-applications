@@ -27,3 +27,11 @@ it("sorts tags by creation date or by name", () => {
   });
   expect(builder.buildOrderBy({ sortBy: "name" })).toEqual({ name: "asc" });
 });
+
+it("recherche les tags par préfixe sans tenir compte de la casse", () => {
+  const builder = new PrismaQueryBuilder();
+  expect(builder.buildSearchWhere({ name: "SEC" })).toEqual({
+    name: { startsWith: "SEC", mode: "insensitive" },
+  });
+  expect(builder.buildSearchWhere({})).toEqual({});
+});

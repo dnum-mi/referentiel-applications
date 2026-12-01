@@ -395,3 +395,17 @@ it("résout les utilisateurs à notifier d'une technologie à partir des seuls a
     }),
   );
 });
+
+it("utilise les filtres par défaut pour les notifications de l'utilisateur", async () => {
+  const paginate = jest.fn().mockResolvedValue({ results: [], total: 0 });
+  const service = new NotificationService({
+    notification: { paginate },
+  } as unknown as PrismaService);
+  await service.findAllForUser("user-1", {});
+  expect(paginate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { userId: "user-1" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+  );
+});
