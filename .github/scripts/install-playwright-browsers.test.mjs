@@ -22,11 +22,16 @@ function runInstaller({
   args = [],
   pnpmStatus = 0,
   setupStatus = 0,
+  probeStatus = 0,
+  cacheStatus = 0,
+  probeMetadata = "Filename: pool/main/f/fonts-liberation/fonts-liberation_2.1.5-3_all.deb\n",
+  mirrorContents = "# Native runner mirrors\nhttp://us-east-1.ec2.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n",
+  hasMirrorList = true,
+  runs = 1,
 } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "refapp-browser-install-"));
   const mirrors = join(directory, "apt-mirrors.txt");
-  const originalMirrors =
-    "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n";
+  const originalMirrors = mirrorContents;
   writeFileSync(mirrors, originalMirrors);
   const log = join(directory, "commands.jsonl");
   const config = join(directory, "apt-options");
@@ -36,22 +41,36 @@ import { basename } from "node:path";
 const command = basename(process.argv[1]);
 const args = process.argv.slice(2);
 appendFileSync(process.env.TEST_COMMAND_LOG, JSON.stringify({ command, args }) + "\\n");
-if (command === "find") process.stdout.write(process.env.TEST_MIRRORS + "\\0");
+if (command === "find" && process.env.TEST_HAS_MIRROR_LIST === "true") process.stdout.write(process.env.TEST_MIRRORS + "\\0");
 if (command === "sudo") {
   if (process.env.TEST_SETUP_STATUS !== "0") process.exit(Number(process.env.TEST_SETUP_STATUS));
-  if (args[0] !== "tee") throw new Error("APT sources must not be rewritten");
-  writeFileSync(process.env.TEST_APT_CONFIG, readFileSync(0));
+  if (args[0] !== "tee") throw new Error("Only APT configuration and mirror lists may be written");
+  const target = args[1] === "/etc/apt/apt.conf.d/zzzz-refapp-playwright" ? process.env.TEST_APT_CONFIG : args[1];
+  if (![process.env.TEST_APT_CONFIG, process.env.TEST_MIRRORS].includes(target)) throw new Error("APT sources must not be rewritten");
+  writeFileSync(target, readFileSync(0));
 }
 if (command === "apt-config") process.stdout.write(readFileSync(process.env.TEST_APT_CONFIG));
+if (command === "apt-cache") {
+  process.stdout.write(process.env.TEST_PROBE_METADATA);
+  process.exit(Number(process.env.TEST_CACHE_STATUS));
+}
+if (command === "curl") process.exit(Number(process.env.TEST_PROBE_STATUS));
 if (command === "pnpm") process.exit(Number(process.env.TEST_PNPM_STATUS));
 `;
-  for (const command of ["sudo", "apt-config", "pnpm", "find"]) {
+  for (const command of [
+    "sudo",
+    "apt-config",
+    "apt-cache",
+    "curl",
+    "pnpm",
+    "find",
+  ]) {
     const path = join(directory, command);
     writeFileSync(path, stub);
     chmodSync(path, 0o755);
   }
   try {
-    const result = spawnSync("bash", [script, ...args], {
+    const options = {
       encoding: "utf8",
       timeout: 10_000,
       env: {
@@ -63,8 +82,16 @@ if (command === "pnpm") process.exit(Number(process.env.TEST_PNPM_STATUS));
         TEST_MIRRORS: mirrors,
         TEST_PNPM_STATUS: String(pnpmStatus),
         TEST_SETUP_STATUS: String(setupStatus),
+        TEST_PROBE_STATUS: String(probeStatus),
+        TEST_CACHE_STATUS: String(cacheStatus),
+        TEST_PROBE_METADATA: probeMetadata,
+        TEST_HAS_MIRROR_LIST: String(hasMirrorList),
       },
-    });
+    };
+    let result;
+    for (let run = 0; run < runs; run++) {
+      result = spawnSync("bash", [script, ...args], options);
+    }
     const commands = readFileSync(log, "utf8")
       .trim()
       .split("\n")
@@ -80,15 +107,18 @@ if (command === "pnpm") process.exit(Number(process.env.TEST_PNPM_STATUS));
   }
 }
 
-test("Linux conserve le failover natif et borne APT avant de lancer tous les navigateurs demandés", () => {
+test("Linux préfère Azure après un probe de paquet borné et conserve tous les miroirs natifs", () => {
   const { result, commands, mirrors, originalMirrors } = runInstaller({
     args: ["chromium", "firefox", "webkit"],
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(mirrors, originalMirrors);
+  assert.equal(
+    mirrors,
+    `http://azure.archive.ubuntu.com/ubuntu/\tpriority:0\n${originalMirrors}`,
+  );
   assert.deepEqual(
     commands.map(({ command }) => command),
-    ["sudo", "apt-config", "pnpm"],
+    ["sudo", "apt-config", "find", "apt-cache", "curl", "sudo", "pnpm"],
   );
   assert.deepEqual(commands[0].args, [
     "tee",
@@ -98,7 +128,24 @@ test("Linux conserve le failover natif et borne APT avant de lancer tous les nav
   assert.match(result.stdout, /Acquire::http::Timeout "15";/);
   assert.match(result.stdout, /Acquire::https::Timeout "15";/);
   assert.match(result.stdout, /APT::Update::Error-Mode "any";/);
-  assert.deepEqual(commands[2].args, [
+  assert.deepEqual(commands.find(({ command }) => command === "curl").args, [
+    "--fail",
+    "--silent",
+    "--show-error",
+    "--location",
+    "--connect-timeout",
+    "5",
+    "--max-time",
+    "10",
+    "--speed-limit",
+    "262144",
+    "--speed-time",
+    "5",
+    "--output",
+    "/dev/null",
+    "http://azure.archive.ubuntu.com/ubuntu/pool/main/f/fonts-liberation/fonts-liberation_2.1.5-3_all.deb",
+  ]);
+  assert.deepEqual(commands.at(-1).args, [
     "exec",
     "playwright",
     "install",
@@ -107,6 +154,75 @@ test("Linux conserve le failover natif et borne APT avant de lancer tous les nav
     "firefox",
     "webkit",
   ]);
+});
+
+test("un probe Azure trop lent force le repli sur la liste native sans interrompre Playwright", () => {
+  const { result, commands, mirrors, originalMirrors } = runInstaller({
+    probeStatus: 28,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(mirrors, originalMirrors);
+  assert.match(result.stdout, /keeping the native APT mirror order/);
+  assert.equal(commands.filter(({ command }) => command === "sudo").length, 1);
+  assert.equal(commands.at(-1).command, "pnpm");
+});
+
+test("un paquet de probe indisponible conserve les miroirs natifs", () => {
+  const { result, mirrors, originalMirrors } = runInstaller({
+    probeStatus: 22,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(mirrors, originalMirrors);
+  assert.match(result.stdout, /keeping the native APT mirror order/);
+});
+
+test("sans index APT en cache, Azure reste prioritaire avec tous les replis natifs", () => {
+  const { result, commands, mirrors, originalMirrors } = runInstaller({
+    cacheStatus: 100,
+    probeMetadata: "",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    mirrors,
+    `http://azure.archive.ubuntu.com/ubuntu/\tpriority:0\n${originalMirrors}`,
+  );
+  assert.match(result.stdout, /No cached package path/);
+  assert.equal(
+    commands.some(({ command }) => command === "curl"),
+    false,
+  );
+});
+
+test("un chemin de paquet inattendu ne provoque aucun téléchargement", () => {
+  const { result, commands } = runInstaller({
+    probeMetadata: "Filename: https://unrelated.invalid/package.deb\n",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    commands.some(({ command }) => command === "curl"),
+    false,
+  );
+});
+
+test("sans liste de miroirs native, les sources APT ne sont pas modifiées", () => {
+  const { result, commands, mirrors, originalMirrors } = runInstaller({
+    hasMirrorList: false,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(mirrors, originalMirrors);
+  assert.deepEqual(
+    commands.map(({ command }) => command),
+    ["sudo", "apt-config", "find", "pnpm"],
+  );
+});
+
+test("plusieurs appels n'ajoutent qu'une entrée Azure prioritaire", () => {
+  const { result, mirrors, originalMirrors } = runInstaller({ runs: 2 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    mirrors,
+    `http://azure.archive.ubuntu.com/ubuntu/\tpriority:0\n${originalMirrors}`,
+  );
 });
 
 test("sans argument, Playwright garde sa sélection complète de navigateurs", () => {
