@@ -342,6 +342,12 @@ Aucun de ces endpoints ne fusionne les fiches.
 | `GET /technologies/end-of-life`        | Technologies par application, filtrables par fin de vie                     |
 | `GET /technologies/end-of-life/export` | Export Excel de toutes les applications correspondant aux filtres autorisés |
 
+La consultation exige `TechnologyList` et un rôle `READER`, `CONTRIBUTOR` ou
+`ADMIN`. Cette capacité est automatique pour `ADMIN` et doit être attribuée
+individuellement aux lecteurs et contributeurs. Le serveur applique le périmètre
+fonctionnel du principal avant le comptage et la pagination. Les droits d'acteur
+sur une fiche extérieure à ce périmètre n'élargissent pas la vue transverse.
+
 Filtres : `status` (`eol`, `eol-soon`, `eoas-passed` — les trois partitionnent la liste — ou `all` pour inclure les technologies saines),
 `organization` (chemin ou sigle d'un acteur, correspondance partielle), `search` (libellé
 d'application ou produit), plus la pagination usuelle (`page`, `pageSize`) et un tri limité à
@@ -353,10 +359,13 @@ saines. Il ignore `page` et `pageSize`, exige **à la fois** `TechnologyList` et
 le périmètre du demandeur. Chaque technologie occupe une ligne de la feuille **Technologies**,
 avec son application, son produit, sa version, ses échéances et son statut calculé. Aucune
 résolution externe des dates n'est déclenchée par l'export.
-Seules les technologies retenues par le filtre sont restituées, triées par gravité décroissante.
+Dans chaque application, seules les technologies retenues par le filtre sont
+restituées, triées par gravité décroissante.
 
-> Route accessible à tout utilisateur authentifié, comme `GET /metadatas` : `TechnologyRead`
-> n'existe qu'à l'échelle d'une application et ne peut pas garder une route sans `:applicationId`.
+Ces accès sont indépendants de `TechnologyRead` et `TechnologyWrite`, qui
+protègent les routes `/applications/:applicationId/technologies`. Voir le
+[guide des droits Technologies](./technologies-droits.md) pour les exemples,
+les exports et la procédure de demande d'accès.
 
 ### Filtres sauvegardés
 

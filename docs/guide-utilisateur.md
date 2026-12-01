@@ -18,11 +18,11 @@ Si l'écran « Authentification forte requise » s'affiche, reconnectez-vous ave
 
 ## À quoi ai-je accès ?
 
-Vos droits dans RefApp ont deux sources : votre rôle et votre type d'acteur sur une application. Ces deux sources s'additionnent.
+Vos droits dans RefApp viennent de votre rôle, de vos permissions supplémentaires et de votre type d'acteur sur une application. Ces sources s'additionnent.
 
 ### 1. Votre rôle
 
-Votre rôle s'applique à toutes les applications du référentiel. Par défaut, votre rôle est **Utilisateur**.
+Par défaut, votre rôle est **Utilisateur**. Les droits de lecture et d'écriture de votre rôle s'appliquent dans votre périmètre fonctionnel lorsqu'il est défini, sinon sur l'ensemble du référentiel.
 
 | Rôle                | Droits                                                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -40,6 +40,19 @@ Si vous êtes acteur d'une application, vous avez des droits supplémentaires su
 Si votre organisation est acteur d'une application, vous avez aussi les droits de ce type d'acteur.
 
 > **Note :** le bandeau « Vous n'avez pas accès à l'ensemble des données de cette application » indique que vos droits ne couvrent pas toute la fiche.
+
+### 3. Les accès aux Technologies et aux exports
+
+Lire ou modifier l'onglet **Technologies** d'une fiche, consulter la page
+**Technologies** et exporter ses résultats sont des accès distincts. La page
+Technologies nécessite la capacité **Consulter les technologies**, en plus d'un
+rôle Lecture totale, Écriture totale ou Administrateur. Son export nécessite
+aussi **Exporter les données**. Le rôle Administrateur donne ces deux capacités
+automatiquement ; pour les autres rôles autorisés, leur attribution relève d'un
+administrateur global.
+
+Consultez le [guide des droits Technologies](./technologies-droits.md) pour la
+matrice des accès, des exemples et la démarche de demande d'accès.
 
 ---
 

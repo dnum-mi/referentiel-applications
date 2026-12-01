@@ -7,6 +7,10 @@ Cette documentation est rédigée en français et s'appuie sur le code du dépô
 deux usages : **prise en main** (installation, architecture) et **référence**
 (modèle de données, API, permissions, exploitation).
 
+Pour les utilisateurs : [guide de prise en main](./guide-utilisateur.md) et
+[droits d'accès aux Technologies](./technologies-droits.md) (fiches, vue transverse,
+exports et demande d'accès).
+
 ## Sommaire
 
 | #   | Page                                                           | Contenu                                                                   |

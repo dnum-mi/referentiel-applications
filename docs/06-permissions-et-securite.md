@@ -205,6 +205,7 @@ Le tableau ci-dessous restitue les **permissions globales** attribuées à chaqu
 | `AdminPanelManage`   |         |        |             |   ✓   |
 | `GlobalAdminManage`  |         |        |             |  ✓\*  |
 | `DataExport`         |         |        |             |   ✓   |
+| `TechnologyList`     |         |        |             |   ✓   |
 | `DeleteApplication`  |         |        |             |   ✓   |
 | `ActorTypePost`      |         |        |             |   ✓   |
 
@@ -216,8 +217,8 @@ et des acteurs de son périmètre (cf. [section 6.4](#64-effet-sur-les-onglets-d
 Symétriquement, `roleToAppPermissions(role)` projette un rôle en **permissions applicatives** (utilisé par la couche 3 lorsqu'aucun scope ne restreint l'utilisateur) :
 
 - **VISITOR** : aucune permission applicative (`[]`).
-- **READER** : `ActorRead`, `ComplianceRead`, `HostingRead`, `RelationRead`, `LinkRead`, `MetadataRead`.
-- **CONTRIBUTOR** : les lectures READER + `AppWrite`, `ActorWrite`, `ComplianceWrite`, `HostingWrite`, `RelationWrite`, `LinkWrite`.
+- **READER** : `ActorRead`, `ComplianceRead`, `HostingRead`, `RelationRead`, `LinkRead`, `MetadataRead`, `DataRead`, `TechnologyRead`.
+- **CONTRIBUTOR** : les lectures READER + `AppWrite`, `ActorWrite`, `ComplianceWrite`, `HostingWrite`, `RelationWrite`, `LinkWrite`, `DataWrite`, `TechnologyWrite`.
 - **ADMIN** : identique à CONTRIBUTOR au niveau applicatif (`ADMIN_APP_PERMISSIONS = WRITE_APP_PERMISSIONS`).
 
 > **Deux niveaux d'administration.** Le rôle `ADMIN` ci-dessus est le niveau _global_ (sans
@@ -305,9 +306,21 @@ Aucune migration de données n’est nécessaire. Au déploiement, les utilisate
 
 ### 4.4. Politique de lecture globale (état des lieux)
 
-Certaines lectures ne sont conditionnées à **aucune** permission applicative, seulement à l'authentification : la liste des signalements d'une application, l'historique des modifications (`Metadata`) et l'administrateur à contacter de l'utilisateur courant (`GET /users/me/contact-admin`, qui n'expose que l'e-mail d'un administrateur). C'est un choix historique (« tout utilisateur authentifié voit le catalogue »), pas une erreur d'implémentation ; sa remise à plat (restreindre, ou assumer et documenter) est tracée dans #2509 et relève du métier. Tant qu'elle n'est pas tranchée, **ne pas** ajouter de nouvelle lecture globale sans la faire figurer ici. L'arbitrage #2375 est appliqué à la vue Technologies par #2801, selon les règles ci-dessous.
+La lecture des signalements peut actuellement être autorisée par le `ReportRead`
+du rôle global, présent dès `VISITOR` ; sa portée fait l'objet de l'arbitrage
+#2509. Le contact administrateur de l'utilisateur courant
+(`GET /users/me/contact-admin`) reste disponible aux utilisateurs authentifiés.
+
+L'historique n'est pas une lecture ouverte : `GET /metadatas` et
+`GET /metadatas/:id` exigent `GlobalAdminManage` ; les routes d'historique d'une
+application exigent `MetadataRead` sur celle-ci. La vue Technologies applique
+les règles ci-dessous. Ces protections existantes ne dépendent pas de l'arbitrage
+sur les signalements.
 
 ### 4.5. Accès à la vue transverse Technologies (#2801)
+
+Pour une présentation opérationnelle avec matrice, exemples, exports et demande
+d'accès, voir [Technologies : comprendre et demander ses droits](./technologies-droits.md).
 
 La capacité `TechnologyList`, libellée **Consulter les technologies** dans les capacités d'un utilisateur, est accordée automatiquement par le rôle `ADMIN`, avec ou sans périmètre. Les administrateurs existants y accèdent donc sans attribution individuelle. Pour les profils lecture et écriture, elle doit être attribuée explicitement par un administrateur global. La migration ajoute uniquement la permission ; les droits automatiques sont calculés à partir du rôle, sans modifier `additionalPermissions`.
 

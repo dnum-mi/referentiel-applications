@@ -199,6 +199,10 @@ le [modèle des suggestions](./04-modele-de-donnees.md#suggestions-de-corrélati
 
 **Permission.** Lecture : `TechnologyRead`. Écriture : `TechnologyWrite`.
 
+Ces droits sur la fiche sont distincts de l'accès à la page Technologies et des
+capacités d'export. Le [guide des droits Technologies](./technologies-droits.md)
+présente la matrice, les exemples et la démarche de demande d'accès.
+
 ## 3. Indice de Qualité (IQ)
 
 **Ce que ça fait.** Score automatique de **0 à 100 %** mesurant la complétude/documentation d'une fiche. Il est affiché en temps réel (badge sur la fiche, colonne du catalogue, onglet **Qualité**) et recalculé automatiquement à chaque création/modification d'application.
