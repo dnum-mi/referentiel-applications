@@ -100,7 +100,7 @@ jobs:
         with:
           coverage-summary-title: Backend Coverage Summary
           path: ./backend/coverage/cobertura-coverage.xml
-          threshold: 70
+          threshold: 100
           publish: true
           diff: true
           diff-storage: _xml_coverage_reports_backend

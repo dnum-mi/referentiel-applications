@@ -1,19 +1,23 @@
+import { Logger } from "@nestjs/common";
 import { fetch } from "undici";
 import {
   fetchProductCatalog,
+  fetchProductReleases,
   clearProductCatalogCache,
+  isEndoflifeDisabled,
   isEndoflifeOutageMemoized,
   resolveProductReleases,
 } from "./endoflife.utils";
 
 jest.mock("undici", () => ({ fetch: jest.fn() }));
 jest.mock("src/common/http/outbound-dispatcher", () => ({
-  createWarnThrottle: () => () => true,
+  createWarnThrottle: () => () => mockShouldWarn(),
   describeFetchError: (error: unknown) => String(error),
   getOutboundDispatcher: () => undefined,
 }));
 
 const fetchMock = fetch as unknown as jest.Mock;
+const mockShouldWarn = jest.fn().mockReturnValue(true);
 
 const ok = (body: unknown) => ({
   ok: true,
@@ -37,8 +41,26 @@ describe("endoflife.utils — couche réseau", () => {
     jest.useFakeTimers({ now: new Date("2026-09-04T10:00:00Z") });
     clearProductCatalogCache();
     fetchMock.mockReset();
+    mockShouldWarn.mockReset().mockReturnValue(true);
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("respecte l'interrupteur d'exploitation en dehors de l'environnement de test", () => {
+    jest.replaceProperty(process, "env", {
+      ...process.env,
+      NODE_ENV: "production",
+      ENDOFLIFE_ENABLED: "true",
+    });
+    expect(isEndoflifeDisabled()).toBe(false);
+    process.env.ENDOFLIFE_ENABLED = "false";
+    expect(isEndoflifeDisabled()).toBe(true);
+    process.env.NODE_ENV = "test";
+    process.env.ENDOFLIFE_ENABLED = "true";
+    expect(isEndoflifeDisabled()).toBe(true);
+  });
 
   it("réutilise le catalogue pendant sa durée de validité", async () => {
     fetchMock.mockResolvedValueOnce(catalog);
@@ -48,6 +70,109 @@ describe("endoflife.utils — couche réseau", () => {
     );
     await expect(fetchProductCatalog()).resolves.toEqual(products);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("conserve le dernier catalogue connu quand son rafraîchissement échoue", async () => {
+    fetchMock.mockResolvedValueOnce(catalog);
+    const previous = await fetchProductCatalog();
+    jest.setSystemTime(new Date("2026-09-05T11:00:00Z"));
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+
+    await expect(fetchProductCatalog()).resolves.toBe(previous);
+    expect(isEndoflifeOutageMemoized()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignore les entrées sans nom et conserve les métadonnées des produits", async () => {
+    fetchMock.mockResolvedValueOnce(
+      ok({
+        result: [
+          null,
+          {},
+          { name: "" },
+          {
+            name: "nodejs",
+            label: "Node.js",
+            category: "lang",
+            aliases: ["node"],
+          },
+          { name: "postgresql" },
+        ],
+      }),
+    );
+    await expect(fetchProductCatalog()).resolves.toEqual([
+      { name: "nodejs", label: "Node.js", category: "lang", aliases: ["node"] },
+      { name: "postgresql", label: null, category: null, aliases: [] },
+    ]);
+  });
+
+  it.each(["", "../nodejs", "https://example.org", "Node.js", "node_js"])(
+    "refuse le slug %s avant tout appel sortant",
+    async (slug) => {
+      await expect(fetchProductReleases(slug)).resolves.toBe("not-found");
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([null, {}, { result: null }, { result: {} }])(
+    "renvoie une liste vide lorsque les cycles sont absents : %p",
+    async (payload) => {
+      fetchMock.mockResolvedValueOnce(ok(payload));
+      await expect(fetchProductReleases("nodejs")).resolves.toEqual([]);
+    },
+  );
+
+  it("préserve le diagnostic HTTP lorsque la fermeture du corps échoue", async () => {
+    const cancel = jest.fn().mockRejectedValue(new Error("stream closed"));
+    const warning = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+    fetchMock.mockResolvedValueOnce({ ...httpStatus(503), body: { cancel } });
+
+    await expect(fetchProductReleases("nodejs")).resolves.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(isEndoflifeOutageMemoized()).toBe(true);
+    expect(warning).toHaveBeenCalledWith(
+      expect.stringContaining("statut HTTP 503"),
+    );
+  });
+
+  it("tolère une erreur HTTP sans corps et applique la limitation des avertissements", async () => {
+    mockShouldWarn.mockReturnValue(false);
+    const warning = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+    fetchMock.mockResolvedValueOnce({ ...httpStatus(503), body: null });
+
+    await expect(fetchProductReleases("nodejs")).resolves.toBeNull();
+    expect(warning.mock.calls.flat()).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("Échec GET")]),
+    );
+    expect(warning).toHaveBeenCalledWith(
+      expect.stringContaining("injoignable"),
+    );
+  });
+
+  it("n'annonce qu'une ouverture du disjoncteur pour des échecs concurrents", async () => {
+    const warning = jest.spyOn(Logger.prototype, "warn").mockImplementation();
+    fetchMock.mockRejectedValue(new Error("offline"));
+    await expect(
+      Promise.all([
+        fetchProductReleases("nodejs"),
+        fetchProductReleases("postgresql"),
+      ]),
+    ).resolves.toEqual([null, null]);
+    expect(
+      warning.mock.calls.filter(([line]) =>
+        String(line).includes("injoignable"),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("signale une indisponibilité si le catalogue est accessible mais pas les cycles", async () => {
+    fetchMock
+      .mockResolvedValueOnce(catalog)
+      .mockRejectedValueOnce(new Error("offline"));
+    await expect(resolveProductReleases("PostgreSQL")).resolves.toEqual({
+      status: "unavailable",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   describe("disjoncteur (#2513)", () => {
@@ -134,6 +259,14 @@ describe("endoflife.utils — couche réseau", () => {
     // l'API) laisse le cache vide SANS ouvrir le disjoncteur : c'est le seul chemin
     // par lequel la résolution tente encore un slug deviné.
     const emptyCatalog = ok({ unexpected: true });
+
+    it("ne tente aucun produit si la saisie ne contient pas de nom exploitable", async () => {
+      fetchMock.mockResolvedValueOnce(emptyCatalog);
+      await expect(resolveProductReleases(" . / ")).resolves.toEqual({
+        status: "unavailable",
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
 
     it("un 404 sur un slug deviné vaut « unavailable », jamais « produit non suivi »", async () => {
       fetchMock

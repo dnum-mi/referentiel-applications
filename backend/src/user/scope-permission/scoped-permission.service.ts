@@ -136,14 +136,12 @@ export class ScopedPermissionService {
       );
     }
 
-    if (action.type === "SET" || action.type === "UPDATE") {
-      const scopeOrg = await this.fetchOrganization(action.to);
-      this.assertWithinScope(
-        scopeOrg.path,
-        requestorScopePath,
-        "Vous ne pouvez pas assigner un périmètre hors de votre périmètre",
-      );
-    }
+    const scopeOrg = await this.fetchOrganization(action.to);
+    this.assertWithinScope(
+      scopeOrg.path,
+      requestorScopePath,
+      "Vous ne pouvez pas assigner un périmètre hors de votre périmètre",
+    );
   }
 
   /**

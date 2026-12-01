@@ -109,6 +109,28 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     expect(json).not.toHaveBeenCalled();
   });
 
+  it("préserve l'erreur HTTP lorsque l'annulation du corps échoue", async () => {
+    const response = new Response("indisponible", { status: 503 });
+    const cancel = jest
+      .spyOn(response.body, "cancel")
+      .mockRejectedValue(new Error("stream closed"));
+    jest.spyOn(global, "fetch").mockResolvedValue(response);
+
+    await expect(
+      getOrganizationPathFromMaia("person@example.com"),
+    ).rejects.toMatchObject({ reason: "http", upstreamStatus: 503 });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("signale une erreur HTTP même si la réponse n'a pas de corps", async () => {
+    jest
+      .spyOn(global, "fetch")
+      .mockResolvedValue(new Response(null, { status: 502 }));
+    await expect(
+      getOrganizationPathFromMaia("person@example.com"),
+    ).rejects.toMatchObject({ reason: "http", upstreamStatus: 502 });
+  });
+
   it("convertit une réponse 200 HTML en erreur explicite", async () => {
     jest
       .spyOn(global, "fetch")
@@ -125,13 +147,34 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     null,
     [],
     { data: "invalide" },
+    { data: [null] },
+    { data: [{ values: "invalide" }] },
     { data: [{ values: { firstName: 42 } }] },
+    { data: [{ values: { structure: "invalide" } }] },
+    { data: [{ values: { structure: { values: "invalide" } } }] },
+    { data: [{ values: { structure: { values: { fullCode: 42 } } } }] },
   ])("refuse une réponse JSON de structure invalide : %p", async (payload) => {
     jest.spyOn(global, "fetch").mockResolvedValue(Response.json(payload));
     await expect(
       getOrganizationPathFromMaia("person@example.com"),
     ).rejects.toBeInstanceOf(MaiaUnavailableException);
   });
+
+  it.each([
+    { data: [{}] },
+    { data: [{ values: null }] },
+    { data: [{ values: { structure: {} } }] },
+    { data: [{ values: { structure: { values: null } } }] },
+    { data: [{ values: { structure: { values: { fullCode: "  " } } } }] },
+  ])(
+    "traite une réponse sans organisation comme une absence : %p",
+    async (payload) => {
+      jest.spyOn(global, "fetch").mockResolvedValue(Response.json(payload));
+      await expect(
+        getOrganizationPathFromMaia("person@example.com"),
+      ).resolves.toBeNull();
+    },
+  );
 
   it("borne une vraie requête lorsque le serveur ne répond pas", async () => {
     await serve((_request, _response) => undefined);
@@ -224,6 +267,11 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     await expect(
       getOrganizationPathFromMaia("person@example.com"),
     ).resolves.toBe("ORG/MOCK");
+    await expect(getFullNameFromMaia("person@example.com")).resolves.toEqual({
+      firstName: "John",
+      lastName: "DOE",
+      fullName: "John DOE",
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

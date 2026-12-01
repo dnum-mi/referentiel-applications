@@ -91,6 +91,36 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
     expect(line).toMatch(/\(\d+ ms\)/);
   });
 
+  it("refuse un protocole local avant tout accès réseau", async () => {
+    await expect(
+      calculateEcoIndexMetricsFromUrl("file:///etc/hosts"),
+    ).rejects.toThrow("L'URL cible EcoIndex doit être en http(s)");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dispatcherMock).not.toHaveBeenCalled();
+  });
+
+  it("refuse une URL malformée avant tout accès réseau", async () => {
+    await expect(
+      calculateEcoIndexMetricsFromUrl("pas une URL"),
+    ).rejects.toThrow("URL cible EcoIndex invalide");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(dispatcherMock).not.toHaveBeenCalled();
+  });
+
+  it("calcule des indicateurs bornés même pour une page sans balise HTML", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => "",
+    } as unknown as FetchResponse);
+    const result = await calculateEcoIndexMetricsFromUrl(TARGET);
+    expect(result.score).toBeGreaterThanOrEqual(0);
+    expect(result.score).toBeLessThanOrEqual(100);
+    expect(result.ges).toBeGreaterThan(0);
+    expect(result.water).toBeGreaterThan(0);
+    expect(result.calculatedAt).toBeInstanceOf(Date);
+  });
+
   it("signale un statut HTTP non 2xx comme avant, corps libéré", async () => {
     const cancel = jest.fn().mockResolvedValue(undefined);
     fetchMock.mockResolvedValue({
@@ -106,6 +136,34 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toContain("statut HTTP 503");
+  });
+
+  it("préserve le statut HTTP lorsque la libération du corps échoue", async () => {
+    const cancel = jest.fn().mockRejectedValue(new Error("stream closed"));
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 502,
+      body: { cancel },
+    } as unknown as FetchResponse);
+
+    await expect(calculateEcoIndexMetricsFromUrl(TARGET)).rejects.toThrow(
+      "EcoIndex target responded with status 502",
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining("statut HTTP 502"),
+    );
+  });
+
+  it("signale aussi un échec HTTP sans corps de réponse", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 503,
+      body: null,
+    } as FetchResponse);
+    await expect(calculateEcoIndexMetricsFromUrl(TARGET)).rejects.toThrow(
+      "EcoIndex target responded with status 503",
+    );
   });
 
   it.each([
