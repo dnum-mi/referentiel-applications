@@ -209,7 +209,7 @@ export class ApplicationSearchResultDto extends PaginatedResponseDto<Application
 
   @ApiProperty({
     description:
-      "Liste des applications correspondant aux critères de recherche et legitime au technical debt point",
+      "Liste des applications correspondant aux critères de recherche et disposant des données nécessaires au calcul de la dette technique",
     type: [ApplicationSearchItemDto],
   })
   technicalDebtPoints: ApplicationSearchItemDto[];

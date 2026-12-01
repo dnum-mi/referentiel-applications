@@ -974,25 +974,25 @@ paths:
         - name: createdAtGte
           required: false
           in: query
-          description: Date de création minimum (inclusive)
+          description: Date de création minimale (inclusive)
           schema:
             example: 2023-01-01T00:00:00.000Z
             type: string
         - name: createdAtLte
           required: false
           in: query
-          description: Date de création maximum (inclusive)
+          description: Date de création maximale (inclusive)
           schema:
             example: 2023-12-31T23:59:59.999Z
             type: string
       responses:
         "200":
-          description: Liste des metadatas
+          description: Liste des métadonnées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMetadataDto"
-      summary: Récupérer toutes les metadatas d'une application
+      summary: Récupérer toutes les métadonnées d'une application
       tags: &a6
         - Metadatas
   /api/v2/applications/{applicationId}/metadatas/first-last:
@@ -1007,12 +1007,12 @@ paths:
             type: string
       responses:
         "200":
-          description: La première et la dernière metadata
+          description: La première et la dernière métadonnée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FirstLastMetadataDto"
-      summary: Retourne la première et la dernière metadata d'une application
+      summary: Retourne la première et la dernière métadonnée d'une application
       tags: *a6
   /api/v2/metadatas:
     get:
@@ -1056,25 +1056,25 @@ paths:
         - name: createdAtGte
           required: false
           in: query
-          description: Date de création minimum (inclusive)
+          description: Date de création minimale (inclusive)
           schema:
             example: 2023-01-01T00:00:00.000Z
             type: string
         - name: createdAtLte
           required: false
           in: query
-          description: Date de création maximum (inclusive)
+          description: Date de création maximale (inclusive)
           schema:
             example: 2023-12-31T23:59:59.999Z
             type: string
       responses:
         "200":
-          description: Récupérer toutes les metadatas
+          description: Récupérer toutes les métadonnées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMetadataDto"
-      summary: Récupérer toutes les metadatas
+      summary: Récupérer toutes les métadonnées
       tags: &a7
         - Metadatas
   /api/v2/metadatas/{id}:
@@ -1084,17 +1084,17 @@ paths:
         - name: id
           required: true
           in: path
-          description: ID de la metadata
+          description: ID de la métadonnée
           schema:
             type: string
       responses:
         "200":
-          description: Détails de la metadata
+          description: Détails de la métadonnée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MetadataDto"
-      summary: Récupérer une metadata par son ID
+      summary: Récupérer une métadonnée par son ID
       tags: *a7
   /api/v2/applications:
     post:
@@ -1121,7 +1121,7 @@ paths:
 
         \  - **plannedDecommissioningDate**: Date prévue de déclassement.
 
-        \  - **source**: La source du libelé.
+        \  - **source**: La source du libellé.
 
         \  - **value**: Le libellé alternatif.
 
@@ -1337,7 +1337,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -1361,14 +1361,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -1620,7 +1620,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -1628,7 +1628,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -1947,7 +1947,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -1971,14 +1971,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -2230,7 +2230,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -2238,7 +2238,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -2461,7 +2461,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -2485,14 +2485,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -2744,7 +2744,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -2752,7 +2752,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -2982,7 +2982,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -3006,14 +3006,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -3265,7 +3265,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -3273,7 +3273,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -4926,14 +4926,14 @@ paths:
         - name: withAncestors
           required: false
           in: query
-          description: Renvoi les organisations parentes de chaque organisation
+          description: Renvoie les organisations parentes de chaque organisation
           schema:
             default: true
             type: boolean
         - name: usedOnly
           required: false
           in: query
-          description: Renvoi uniquement les organisations utilisées (qui ont des acteurs
+          description: Renvoie uniquement les organisations utilisées (qui ont des acteurs
             ou des utilisateurs)
           schema:
             default: false
@@ -6164,7 +6164,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -6188,14 +6188,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -6447,7 +6447,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -6455,7 +6455,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -7462,7 +7462,7 @@ paths:
         - name: currentStatus__in
           required: false
           in: query
-          description: Filtrer par un ou plusieurs status du statut courant
+          description: Filtrer par un ou plusieurs statuts courants
           schema:
             type: array
             items:
@@ -7486,14 +7486,14 @@ paths:
         - name: subscribersEmail
           required: false
           in: query
-          description: Filtrer les applications abonné
+          description: Filtrer les applications auxquelles l'utilisateur est abonné
           schema:
             example: true
             type: boolean
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe acteurs
+          description: Filtrer les applications par acteur et groupe d'acteurs
           schema:
             example: true
             type: boolean
@@ -7745,7 +7745,7 @@ paths:
         - name: businessDivisionId
           required: false
           in: query
-          description: Filtrage des directions de metier MOA (une ou plusieurs)
+          description: Filtrage des directions de métier MOA (une ou plusieurs)
           schema:
             type: array
             items:
@@ -7753,7 +7753,7 @@ paths:
         - name: is_mediation_service
           required: false
           in: query
-          description: Filtrée sur la mediation de service
+          description: Filtrage sur le service de médiation
           schema:
             type: string
             enum:
@@ -10136,7 +10136,7 @@ components:
         - update
         - delete
         - export
-      description: Action effectuée sur la metadata
+      description: Action effectuée sur la métadonnée
     ApplicationLightDto:
       type: object
       properties:
@@ -10244,7 +10244,7 @@ components:
       properties:
         id:
           type: string
-          description: ID de la metadata
+          description: ID de la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         applicationId:
           type: string
@@ -10252,68 +10252,68 @@ components:
           description: ID de l'application liée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         action:
-          description: Action effectuée sur la metadata
+          description: Action effectuée sur la métadonnée
           example: add
           allOf:
             - $ref: "#/components/schemas/MetadataAction"
         actorId:
           type: string
           nullable: true
-          description: ID de l'acteur lié à la metadata
+          description: ID de l'acteur lié à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         createdAt:
           type: string
-          description: Date de création de la metadata
+          description: Date de création de la métadonnée
           example: 2023-10-01T12:00:00Z
         complianceId:
           type: string
           nullable: true
-          description: ID de la conformité liée à la metadata
+          description: ID de la conformité liée à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         createdById:
           type: string
-          description: ID de l'utilisateur qui a créé la metadata
+          description: ID de l'utilisateur qui a créé la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         dataOwnerId:
           type: string
           nullable: true
-          description: ID du propriétaire des données lié à la metadata
+          description: ID du propriétaire des données lié à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         description:
           type: string
           nullable: true
-          description: Description de la metadata
-          example: Initial metadata
+          description: Description de la métadonnée
+          example: Métadonnée initiale
         externalRessourceId:
           type: string
           nullable: true
-          description: ID de la ressource externe liée à la metadata
+          description: ID de la ressource externe liée à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         hostingId:
           type: string
           nullable: true
-          description: ID de l'hébergement lié à la metadata
+          description: ID de l'hébergement lié à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         labelId:
           type: string
           nullable: true
-          description: ID du label liée à la metadata
+          description: ID du label lié à la métadonnée
           example: 5708d232-8338-4abf-8f38-8370acc89497
         application:
           $ref: "#/components/schemas/ApplicationLightDto"
         createdBy:
-          description: Utilisateur qui a créé la metadata
+          description: Utilisateur qui a créé la métadonnée
           allOf:
             - $ref: "#/components/schemas/UserEntity"
         impersonatorId:
           type: string
           nullable: true
-          description: ID de l'administrateur réel si la metadata a été créée sous
+          description: ID de l'administrateur réel si la métadonnée a été créée sous
             impersonation
           example: 5708d232-8338-4abf-8f38-8370acc89497
         impersonator:
           nullable: true
-          description: Administrateur réel si la metadata a été créée sous impersonation
+          description: Administrateur réel si la métadonnée a été créée sous impersonation
           type: object
           allOf:
             - $ref: "#/components/schemas/UserEntity"
@@ -10351,13 +10351,13 @@ components:
       properties:
         first:
           nullable: true
-          description: La première metadata de l'application
+          description: La première métadonnée de l'application
           type: object
           allOf:
             - $ref: "#/components/schemas/MetadataDto"
         last:
           nullable: true
-          description: La dernière metadata de l'application
+          description: La dernière métadonnée de l'application
           type: object
           allOf:
             - $ref: "#/components/schemas/MetadataDto"
@@ -10471,7 +10471,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/CreateApplicationStatusDto"
         businessDivisionIds:
-          description: Ids des directions de metier de l'application MOA
+          description: Identifiants des directions de métier de l'application MOA
           type: array
           items:
             type: string
@@ -11050,7 +11050,7 @@ components:
           nullable: false
         technicalDebtPoints:
           description: Liste des applications correspondant aux critères de recherche et
-            legitime au technical debt point
+            disposant des données nécessaires au calcul de la dette technique
           type: array
           items:
             $ref: "#/components/schemas/ApplicationSearchItemDto"
@@ -11245,7 +11245,7 @@ components:
           items:
             type: string
         businessDivisionIds:
-          description: Ids des directions de metier de l'application MOA
+          description: Identifiants des directions de métier de l'application MOA
           type: array
           items:
             type: string
@@ -11694,7 +11694,7 @@ components:
           type: string
           maxLength: 255
           description: Chemin hiérarchique de la famille
-          example: Identité / Etat civil
+          example: Identité / État civil
       required:
         - path
     PaginatedDataFamilyDto:
@@ -11719,7 +11719,7 @@ components:
           type: string
           maxLength: 255
           description: Chemin hiérarchique de la famille
-          example: Identité / Etat civil
+          example: Identité / État civil
     CreateDataSensibilityDto:
       type: object
       properties:
@@ -12092,7 +12092,7 @@ components:
           type: string
           format: email
           example: example@example.com
-          description: Email de l'acteur (Optionel)
+          description: Email de l'acteur (optionnel)
         firstname:
           type: string
           example: Jean
@@ -12109,12 +12109,12 @@ components:
           type: string
           nullable: true
           example: 9965dc19-1c5a-472d-83e3-8bf65093c86c
-          description: ID de l'organization lié (Optionel)
+          description: ID de l'organisation liée (optionnel)
         applicationId:
           type: string
           nullable: true
           example: 035869dc-47a6-4cee-828f-f6a28d050b35
-          description: ID de l'application lié (Optionel)
+          description: ID de l'application liée (optionnel)
         isGroup:
           type: boolean
           description: Indique si l'acteur est un groupe d'acteurs ou non
@@ -12127,7 +12127,7 @@ components:
           type: string
           format: email
           example: example@example.com
-          description: Email de l'acteur (Optionel)
+          description: Email de l'acteur (optionnel)
         firstname:
           type: string
           example: Jean
@@ -12144,12 +12144,12 @@ components:
           type: string
           nullable: true
           example: 9965dc19-1c5a-472d-83e3-8bf65093c86c
-          description: ID de l'organization lié (Optionel)
+          description: ID de l'organisation liée (optionnel)
         applicationId:
           type: string
           nullable: true
           example: 035869dc-47a6-4cee-828f-f6a28d050b35
-          description: ID de l'application lié (Optionel)
+          description: ID de l'application liée (optionnel)
         isGroup:
           type: boolean
           description: Indique si l'acteur est un groupe d'acteurs ou non
@@ -12182,7 +12182,7 @@ components:
           type: string
           format: email
           example: example@example.com
-          description: Email de l'acteur (Optionel)
+          description: Email de l'acteur (optionnel)
         firstname:
           type: string
           example: Jean
@@ -12199,12 +12199,12 @@ components:
           type: string
           nullable: true
           example: 9965dc19-1c5a-472d-83e3-8bf65093c86c
-          description: ID de l'organization lié (Optionel)
+          description: ID de l'organisation liée (optionnel)
         applicationId:
           type: string
           nullable: true
           example: 035869dc-47a6-4cee-828f-f6a28d050b35
-          description: ID de l'application lié (Optionel)
+          description: ID de l'application liée (optionnel)
         isGroup:
           type: boolean
           description: Indique si l'acteur est un groupe d'acteurs ou non
@@ -12238,7 +12238,7 @@ components:
           type: string
           format: email
           example: example@example.com
-          description: Email de l'acteur (Optionel)
+          description: Email de l'acteur (optionnel)
         firstname:
           type: string
           example: Jean
@@ -12255,12 +12255,12 @@ components:
           type: string
           nullable: true
           example: 9965dc19-1c5a-472d-83e3-8bf65093c86c
-          description: ID de l'organization lié (Optionel)
+          description: ID de l'organisation liée (optionnel)
         applicationId:
           type: string
           nullable: true
           example: 035869dc-47a6-4cee-828f-f6a28d050b35
-          description: ID de l'application lié (Optionel)
+          description: ID de l'application liée (optionnel)
         isGroup:
           type: boolean
           description: Indique si l'acteur est un groupe d'acteurs ou non
@@ -13839,7 +13839,7 @@ components:
             - $ref: "#/components/schemas/ReportStatus"
         createdAt:
           type: string
-          description: Date de création de la metadata
+          description: Date de création du signalement
           example: 2023-10-01T12:00:00Z
         id:
           type: string

@@ -38,8 +38,8 @@ function tabLink(tabId: string) {
 
     <template v-else>
       <p class="fr-text--sm fr-mb-2w">
-        Ces éléments contribuent à l'indice de qualité. Leur impact réel dépend de ce qui est déjà renseigné : le renseigner ne garantit pas
-        un gain de points fixe, mais y contribue toujours favorablement.
+        Ces éléments contribuent à l'indice de qualité. Leur impact réel dépend de ce qui est déjà renseigné : les renseigner ne garantit
+        pas un gain de points fixe, mais y contribue toujours favorablement.
       </p>
       <ul class="next-actions-list" data-testid="quality-next-actions-list">
         <li v-for="action in nextActions" :key="action.key" class="next-action-item">

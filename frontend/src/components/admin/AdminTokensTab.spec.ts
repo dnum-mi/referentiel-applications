@@ -227,7 +227,7 @@ describe("AdminTokensTab : modes des tokens applicatifs", () => {
     expect(screen.getByRole("checkbox", { name: /Créer une application/ })).toBeChecked();
     await fireEvent.click(screen.getByRole("checkbox", { name: /Gérer les campagnes de mise en qualité/ }));
     await fireEvent.update(screen.getByRole("combobox", { name: /Rôle/ }), "READER");
-    await fireEvent.click(screen.getByRole("checkbox", { name: /Export les données/ }));
+    await fireEvent.click(screen.getByRole("checkbox", { name: /Exporter les données/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Créer le token" }));
     expect(createMock).toHaveBeenCalledWith({
       body: expect.objectContaining({
@@ -237,7 +237,7 @@ describe("AdminTokensTab : modes des tokens applicatifs", () => {
     });
     await screen.findByText("new-service-token-secret");
     await openCreateForm();
-    expect(screen.getByRole("checkbox", { name: /Export les données/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Exporter les données/ })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: /Gérer les campagnes de mise en qualité/ })).not.toBeChecked();
   });
 

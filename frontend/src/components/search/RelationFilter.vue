@@ -82,7 +82,7 @@ const relationFields: { field: RelationField; label: string; testId: string; too
   },
   {
     field: IS_MEDIATION_SERVICE,
-    label: "Mediation de service",
+    label: "Service de médiation",
     testId: "relation-mediation-service-select",
     tooltip:
       "Applications qui assurent un service de médiation pour l’application sélectionnée ci-dessus. Inclure pour ne garder que celles-ci, Exclure pour les retirer, Neutre pour ignorer ce critère.",

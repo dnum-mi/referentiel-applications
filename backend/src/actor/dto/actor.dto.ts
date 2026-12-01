@@ -12,7 +12,7 @@ import { PaginationDto } from "src/common/dto";
 export class CreateActorDto {
   @ApiProperty({
     example: "example@example.com",
-    description: "Email de l'acteur (Optionel)",
+    description: "Email de l'acteur (optionnel)",
     required: false,
   })
   @IsOptional()
@@ -48,7 +48,7 @@ export class CreateActorDto {
 
   @ApiProperty({
     example: "9965dc19-1c5a-472d-83e3-8bf65093c86c",
-    description: "ID de l'organization lié (Optionel)",
+    description: "ID de l'organisation liée (optionnel)",
     required: false,
   })
   @IsOptional()
@@ -56,7 +56,7 @@ export class CreateActorDto {
 
   @ApiProperty({
     example: "035869dc-47a6-4cee-828f-f6a28d050b35",
-    description: "ID de l'application lié (Optionel)",
+    description: "ID de l'application liée (optionnel)",
     required: false,
   })
   @IsOptional()
