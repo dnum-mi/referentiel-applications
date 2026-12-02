@@ -662,7 +662,7 @@ export class ApplicationPage extends BasePage {
   // --- Conformités : éco-conception & homologation (#1825, CMP-*) ---
   // Libellés de ligne du tableau des conformités (`labels` du composant).
   private static readonly HOMOLOGATION_LABEL = "Homologation";
-  private static readonly ECO_INDEX_LABEL = "Ecoconception";
+  private static readonly ECO_INDEX_LABEL = "Écoconception";
 
   /** Ligne du tableau des conformités correspondant à un type (ciblée par son libellé). */
   private complianceRow(label: string): Locator {

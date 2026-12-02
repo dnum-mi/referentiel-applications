@@ -29,9 +29,9 @@ export class MetadatasController {
 
   @Get()
   @RequiredPermissions([Permission.GlobalAdminManage])
-  @ApiOperation({ summary: "Récupérer toutes les metadatas" })
+  @ApiOperation({ summary: "Récupérer toutes les métadonnées" })
   @ApiOkResponse({
-    description: "Récupérer toutes les metadatas",
+    description: "Récupérer toutes les métadonnées",
     type: PaginatedResponseDto.of(MetadataDto),
   })
   find(@Query() filters: MetadataFiltersDto) {
@@ -40,10 +40,10 @@ export class MetadatasController {
 
   @Get(":id")
   @RequiredPermissions([Permission.GlobalAdminManage])
-  @ApiOperation({ summary: "Récupérer une metadata par son ID" })
-  @ApiParam({ name: "id", description: "ID de la metadata" })
+  @ApiOperation({ summary: "Récupérer une métadonnée par son ID" })
+  @ApiParam({ name: "id", description: "ID de la métadonnée" })
   @ApiOkResponse({
-    description: "Détails de la metadata",
+    description: "Détails de la métadonnée",
     type: MetadataDto,
   })
   findOne(@Param("id") id: string) {
@@ -63,10 +63,12 @@ export class ApplicationMetadatasController {
 
   @Get()
   @RequiredPermissions([Permission.MetadataRead])
-  @ApiOperation({ summary: "Récupérer toutes les metadatas d'une application" })
+  @ApiOperation({
+    summary: "Récupérer toutes les métadonnées d'une application",
+  })
   @ApiParam({ name: "applicationId", description: "ID de l'application" })
   @ApiOkResponse({
-    description: "Liste des metadatas",
+    description: "Liste des métadonnées",
     type: PaginatedResponseDto.of(MetadataDto),
   })
   find(
@@ -80,11 +82,11 @@ export class ApplicationMetadatasController {
   @UseGuards(PermissionGuard)
   @RequiredPermissions([Permission.MetadataRead])
   @ApiOperation({
-    summary: "Retourne la première et la dernière metadata d'une application",
+    summary: "Retourne la première et la dernière métadonnée d'une application",
   })
   @ApiParam({ name: "applicationId", description: "ID de l'application" })
   @ApiOkResponse({
-    description: "La première et la dernière metadata",
+    description: "La première et la dernière métadonnée",
     type: FirstLastMetadataDto,
   })
   getFirstAndLastMetadata(

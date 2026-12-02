@@ -37,7 +37,7 @@ const headers: (DsfrDataTableHeaderCellObject & { isSortable?: boolean })[] = [
   },
   {
     key: "role",
-    label: "Role",
+    label: "Rôle",
     isSortable: true,
   },
   {

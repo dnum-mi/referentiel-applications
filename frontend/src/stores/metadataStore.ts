@@ -38,7 +38,7 @@ export const useMetadataStore = defineStore("metadataStore", () => {
     const data = await callApi(() => api.applicationMetadatasControllerGetFirstAndLastMetadata({ path: { applicationId } }), {
       isLoading,
       toaster,
-      errorMessage: "Erreur lors de la récupération des metadatas.",
+      errorMessage: "Erreur lors de la récupération des métadonnées.",
     });
     // Navigation rapide : une réponse arrivée en retard ne doit pas écraser
     // celle de la fiche courante.
@@ -63,7 +63,7 @@ export const useMetadataStore = defineStore("metadataStore", () => {
     const data = await callApi(() => api.applicationMetadatasControllerFind({ path: { applicationId }, query }), {
       isLoading,
       toaster,
-      errorMessage: "Erreur lors de la récupération des metadatas.",
+      errorMessage: "Erreur lors de la récupération des métadonnées.",
     });
     metadatas.value = data?.results ?? [];
     total.value = data?.total ?? 0;
@@ -77,7 +77,7 @@ export const useMetadataStore = defineStore("metadataStore", () => {
     const data = await callApi(() => api.metadatasControllerFind({ query }), {
       isLoading,
       toaster,
-      errorMessage: "Erreur lors de la récupération des metadatas globales.",
+      errorMessage: "Erreur lors de la récupération des métadonnées globales.",
     });
     metadatas.value = data?.results ?? [];
     total.value = data?.total ?? 0;

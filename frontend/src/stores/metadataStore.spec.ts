@@ -72,7 +72,7 @@ describe("metadataStore — metadatas de fiche", () => {
     expect(store.metadatas).toEqual([]);
     expect(store.total).toBe(0);
     expect(store.isLoading).toBe(false);
-    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith("Erreur lors de la récupération des metadatas globales.");
+    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith("Erreur lors de la récupération des métadonnées globales.");
   });
 
   it("expose les metadatas de l'application demandée", async () => {

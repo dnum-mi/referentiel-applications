@@ -166,7 +166,7 @@ const total = computed(() => {
           <CampaignFilter v-if="isTimeRoute" />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Informations génerales" data-testid="sidebar-accordion-general">
+        <DsfrAccordion title="Informations générales" data-testid="sidebar-accordion-general">
           <ApplicationFilter />
           <PriorityRestartFilter />
         </DsfrAccordion>

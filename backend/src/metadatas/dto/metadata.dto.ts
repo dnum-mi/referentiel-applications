@@ -6,7 +6,7 @@ import { UserEntity } from "src/user/entities/user.entity";
 
 export class MetadataFiltersDto extends PaginationDto {
   @ApiPropertyOptional({
-    description: "Date de création minimum (inclusive)",
+    description: "Date de création minimale (inclusive)",
     example: "2023-01-01T00:00:00.000Z",
     type: String,
   })
@@ -15,7 +15,7 @@ export class MetadataFiltersDto extends PaginationDto {
   createdAtGte?: string;
 
   @ApiPropertyOptional({
-    description: "Date de création maximum (inclusive)",
+    description: "Date de création maximale (inclusive)",
     example: "2023-12-31T23:59:59.999Z",
     type: String,
   })
@@ -34,7 +34,7 @@ export class ApplicationLightDto {
 
 export class MetadataDto {
   @ApiProperty({
-    description: "ID de la metadata",
+    description: "ID de la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
   })
   id: string;
@@ -47,7 +47,7 @@ export class MetadataDto {
   applicationId: string | null;
 
   @ApiProperty({
-    description: "Action effectuée sur la metadata",
+    description: "Action effectuée sur la métadonnée",
     example: MetadataAction.add,
     enum: MetadataAction,
     enumName: "MetadataAction",
@@ -55,62 +55,62 @@ export class MetadataDto {
   action: MetadataAction;
 
   @ApiProperty({
-    description: "ID de l'acteur lié à la metadata",
+    description: "ID de l'acteur lié à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
   actorId: string | null;
 
   @ApiProperty({
-    description: "Date de création de la metadata",
+    description: "Date de création de la métadonnée",
     example: "2023-10-01T12:00:00Z",
     type: String,
   })
   createdAt: Date;
 
   @ApiProperty({
-    description: "ID de la conformité liée à la metadata",
+    description: "ID de la conformité liée à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
   complianceId: string | null;
 
   @ApiProperty({
-    description: "ID de l'utilisateur qui a créé la metadata",
+    description: "ID de l'utilisateur qui a créé la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
   })
   createdById: string;
 
   @ApiProperty({
-    description: "ID du propriétaire des données lié à la metadata",
+    description: "ID du propriétaire des données lié à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
   dataOwnerId: string | null;
 
   @ApiProperty({
-    description: "Description de la metadata",
-    example: "Initial metadata",
+    description: "Description de la métadonnée",
+    example: "Métadonnée initiale",
     nullable: true,
   })
   description: string | null;
 
   @ApiProperty({
-    description: "ID de la ressource externe liée à la metadata",
+    description: "ID de la ressource externe liée à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
   externalRessourceId: string | null;
 
   @ApiProperty({
-    description: "ID de l'hébergement lié à la metadata",
+    description: "ID de l'hébergement lié à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
   hostingId: string | null;
 
   @ApiProperty({
-    description: "ID du label liée à la metadata",
+    description: "ID du label lié à la métadonnée",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
   })
@@ -120,14 +120,14 @@ export class MetadataDto {
   application?: ApplicationLightDto;
 
   @ApiProperty({
-    description: "Utilisateur qui a créé la metadata",
+    description: "Utilisateur qui a créé la métadonnée",
     type: UserEntity,
   })
   createdBy: UserEntity;
 
   @ApiProperty({
     description:
-      "ID de l'administrateur réel si la metadata a été créée sous impersonation",
+      "ID de l'administrateur réel si la métadonnée a été créée sous impersonation",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
     nullable: true,
     required: false,
@@ -136,7 +136,7 @@ export class MetadataDto {
 
   @ApiProperty({
     description:
-      "Administrateur réel si la metadata a été créée sous impersonation",
+      "Administrateur réel si la métadonnée a été créée sous impersonation",
     type: UserEntity,
     nullable: true,
     required: false,
@@ -146,14 +146,14 @@ export class MetadataDto {
 
 export class FirstLastMetadataDto {
   @ApiProperty({
-    description: "La première metadata de l'application",
+    description: "La première métadonnée de l'application",
     type: MetadataDto,
     nullable: true,
   })
   first: MetadataDto | null;
 
   @ApiProperty({
-    description: "La dernière metadata de l'application",
+    description: "La dernière métadonnée de l'application",
     type: MetadataDto,
     nullable: true,
   })
