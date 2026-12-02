@@ -19,13 +19,13 @@ overrides:
   katex: 0.18.2
   lodash: 4.18.1
   lodash-es: 4.18.1
-  minimatch@>=7.0.0 <11.0.1: 11.0.1
+  minimatch@>=7.0.0 <11.0.1: 11.0.10
   picomatch@4: 4.0.4
   postcss: 8.5.23
   serialize-javascript: 7.1.3
   shell-quote: 1.11.0
   tar: 7.5.21
   uuid: 11.1.1
-  ws@8: 8.21.0
+  ws@8: 8.23.1
 patchedDependencies:
   "@gouvminint/vue-dsfr@8.15.0": patches/@gouvminint__vue-dsfr@8.15.0.patch
