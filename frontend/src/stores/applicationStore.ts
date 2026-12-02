@@ -16,6 +16,7 @@ import api from "@/api/index";
 import router from "@/router";
 import { routeNames } from "@/router/route-names";
 import { useToasterStore } from "@/stores/toasterStore";
+import { useStatisticsStore } from "@/stores/statisticsStore";
 import { downloadBlob } from "@/utils/download-blob";
 
 /// Délai de la synchronisation Grist, bien au-delà du délai par défaut des appels d'API.
@@ -115,6 +116,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
       toaster.addErrorMessage(message);
       throw new Error(message);
     }
+    useStatisticsStore().invalidateApplicationCount();
     router.push({ name: routeNames.SEARCHAPP });
     toaster.addSuccessMessage("Application supprimée définitivement avec succès.");
   };

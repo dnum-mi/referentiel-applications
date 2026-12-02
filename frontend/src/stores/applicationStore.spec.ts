@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import type { GristColumnField } from "@/client/types.gen";
 import { useApplicationStore } from "./applicationStore";
+import { useStatisticsStore } from "./statisticsStore";
 import * as downloadUtils from "@/utils/download-blob";
 
 const {
@@ -103,6 +104,36 @@ describe("applicationStore.deleteApplication — retour d'erreur (#2542)", () =>
     expect(push).toHaveBeenCalledTimes(1);
     expect(addSuccessMessage).toHaveBeenCalledWith("Application supprimée définitivement avec succès.");
     expect(addErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it("invalide le total déjà chargé avant de revenir au catalogue après une suppression", async () => {
+    const statisticsStore = useStatisticsStore();
+    statisticsStore.totalApplications = 42;
+    let totalAtNavigation: number | null | undefined;
+    push.mockImplementation(() => {
+      totalAtNavigation = statisticsStore.totalApplications;
+      return Promise.resolve();
+    });
+    removeMock.mockResolvedValueOnce({ response: { ok: true, status: 204 } });
+
+    await useApplicationStore().deleteApplication("app-1");
+
+    expect(push).toHaveBeenCalledExactlyOnceWith({ name: "recherche-application" });
+    expect(totalAtNavigation).toBeNull();
+    expect(statisticsStore.totalApplications).toBeNull();
+    expect(addSuccessMessage).toHaveBeenCalledExactlyOnceWith("Application supprimée définitivement avec succès.");
+  });
+
+  it.each([404, 409, 500])("conserve le total déjà chargé si la suppression échoue avec HTTP %s", async (status) => {
+    const statisticsStore = useStatisticsStore();
+    statisticsStore.totalApplications = 42;
+    removeMock.mockResolvedValueOnce({ response: { ok: false, status }, error: { message: "Suppression refusée" } });
+
+    await expect(useApplicationStore().deleteApplication("app-1")).rejects.toThrow();
+
+    expect(statisticsStore.totalApplications).toBe(42);
+    expect(push).not.toHaveBeenCalled();
+    expect(addSuccessMessage).not.toHaveBeenCalled();
   });
 });
 

@@ -28,6 +28,12 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
   const iqStats = ref<GetIqAvgGroupedDto[]>([]);
   const totalCompliances = ref<number>(0);
   let latestIqRequest = 0;
+  let latestApplicationCountRequest = 0;
+
+  function invalidateApplicationCount() {
+    latestApplicationCountRequest++;
+    totalApplications.value = null;
+  }
 
   async function countApplications(force = false) {
     // Le total (non filtré) ne bouge pas au fil des recherches : on ne le
@@ -40,7 +46,9 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
     // Ce total sert de dénominateur à « X application(s) trouvée(s) sur Y », dont
     // le numérateur, lui, les compte : Y devenait plus petit que X (#2495).
     if (!force && totalApplications.value !== null) return;
+    const request = ++latestApplicationCountRequest;
     const response = await api.applicationControllerSearch({ query: { pageSize: 1, iq__isNull: true } });
+    if (request !== latestApplicationCountRequest) return;
     totalApplications.value = response.data?.total ?? 0;
   }
 
@@ -89,6 +97,7 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
     // Methods
     countCompliances,
     countApplications,
+    invalidateApplicationCount,
     countApplicationsByMonth,
     countApplicationsByIq,
     fetchIqStats,

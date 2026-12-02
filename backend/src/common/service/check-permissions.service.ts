@@ -147,15 +147,18 @@ export class CheckPermissions {
       }),
       userOrganization === null
         ? Promise.resolve([])
-        : this.prisma.$queryRaw<{ actorTypeId: string }[]>(
+        : this.prisma.$queryRaw<{ actorTypeId: string | null }[]>(
             this.queryBuilderGroupActor.buildByApplication(applicationId, user),
           ),
     ]);
 
+    const groupActorTypeIds = groupActors.flatMap(({ actorTypeId }) =>
+      actorTypeId === null ? [] : [actorTypeId],
+    );
     const groupActorTypes =
-      groupActors.length > 0
+      groupActorTypeIds.length > 0
         ? await this.prisma.actorType.findMany({
-            where: { id: { in: groupActors.map((a) => a.actorTypeId) } },
+            where: { id: { in: groupActorTypeIds } },
             include: { appPermissions: true },
           })
         : [];
@@ -163,13 +166,14 @@ export class CheckPermissions {
     // Aucun Actor ne correspond (ni par email, ni par groupe/organisation) : l'utilisateur
     // hérite des droits du type d'acteur système par défaut (isDefault), pilotés comme tout
     // autre type via la matrice AppPermissions éditable.
-    if (emailActors.length === 0 && groupActorTypes.length === 0) {
+    if (emailActors.length === 0 && groupActors.length === 0) {
       return this.getDefaultActorTypePermissions();
     }
 
+    // Un acteur historique sans type reste un acteur, mais n'accorde aucun droit de matrice.
     return [
       ...emailActors.flatMap((actor) =>
-        actor.actorType.appPermissions.flatMap((perm) =>
+        (actor.actorType?.appPermissions ?? []).flatMap((perm) =>
           transformAppPermissionsObjectToArray(perm),
         ),
       ),

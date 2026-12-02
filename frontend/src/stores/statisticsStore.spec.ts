@@ -40,6 +40,29 @@ describe("statisticsStore — total des applications", () => {
     expect(searchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("ignore un ancien comptage en vol après invalidation et recharge le total au prochain appel", async () => {
+    const store = useStatisticsStore();
+    await store.countApplications();
+    let resolvePreviousCount!: (response: { data: { total: number } }) => void;
+    searchMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePreviousCount = resolve;
+      }),
+    );
+    const previousCount = store.countApplications(true);
+
+    store.invalidateApplicationCount();
+    expect(store.totalApplications).toBeNull();
+    resolvePreviousCount({ data: { total: 2827 } });
+    await previousCount;
+    expect(store.totalApplications).toBeNull();
+
+    searchMock.mockResolvedValueOnce({ data: { total: 2826 } });
+    await store.countApplications();
+    expect(store.totalApplications).toBe(2826);
+    expect(searchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("retombe sur zéro quand l'API ne renvoie pas de total", async () => {
     searchMock.mockResolvedValueOnce({ data: undefined });
     const store = useStatisticsStore();
