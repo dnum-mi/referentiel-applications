@@ -5,27 +5,22 @@ import { PrismaService } from "../../../prisma/prisma.service";
 import {
   GraphEdgeDto,
   GraphNodeDto,
-  RelationApplicationDto,
   RelationDto,
   RelationGraphDto,
 } from "../../application/dto/relation-application.dto";
-import { IRelationRepository } from "./relation.repository.interface";
+import type {
+  IRelationRepository,
+  RelationData,
+  RelationEndpoints,
+} from "./relation.repository.interface";
 
 @Injectable()
 export class RelationRepository implements IRelationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  public async create(
-    applicationSourceId: string,
-    { applicationTargetId, type, mediationServiceId }: RelationApplicationDto,
-  ): Promise<RelationDto> {
+  public async create(data: RelationData): Promise<RelationDto> {
     return await this.prisma.relation.create({
-      data: {
-        applicationSourceId,
-        applicationTargetId,
-        mediationServiceId,
-        type,
-      },
+      data,
       include: {
         sourceApplication: {
           select: { id: true, label: true },
@@ -86,12 +81,12 @@ export class RelationRepository implements IRelationRepository {
   }
 
   public async update(
-    id: string,
-    dto: RelationApplicationDto,
+    { id, applicationSourceId, applicationTargetId }: RelationEndpoints,
+    data: RelationData,
   ): Promise<RelationDto> {
     return await this.prisma.relation.update({
-      where: { id },
-      data: dto,
+      where: { id, applicationSourceId, applicationTargetId },
+      data,
       include: {
         sourceApplication: {
           select: { id: true, label: true },

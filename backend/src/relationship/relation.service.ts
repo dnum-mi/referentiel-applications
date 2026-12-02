@@ -9,6 +9,18 @@ import { MetadatasService } from "src/metadatas/metadatas.service";
 import { RelationType } from "@prisma/client";
 import { normalizeCorrelationPair } from "./correlation/correlation-pair.util";
 
+function relationData(
+  applicationSourceId: string,
+  dto: RelationApplicationDto,
+) {
+  const { applicationTargetId, type, mediationServiceId } = dto;
+  const pair =
+    type === RelationType.is_correlated_with
+      ? normalizeCorrelationPair(applicationSourceId, applicationTargetId)
+      : { applicationSourceId, applicationTargetId };
+  return { ...pair, type, mediationServiceId };
+}
+
 @Injectable()
 export class RelationService {
   constructor(
@@ -22,22 +34,8 @@ export class RelationService {
     dto: RelationApplicationDto,
     requestorId: string,
   ): Promise<RelationDto> {
-    // La corrélation est symétrique (#2281) : sans ordre canonique, la même
-    // paire créée à la main dans l'autre sens échapperait au @@unique et
-    // produirait un doublon A→B / B→A. La détection normalise déjà ses paires.
-    let sourceId = applicationSourceId;
-    let relationDto = dto;
-    if (dto.type === RelationType.is_correlated_with) {
-      const pair = normalizeCorrelationPair(
-        applicationSourceId,
-        dto.applicationTargetId,
-      );
-      sourceId = pair.applicationSourceId;
-      relationDto = { ...dto, applicationTargetId: pair.applicationTargetId };
-    }
     const createdRelation = await this.relationRepository.create(
-      sourceId,
-      relationDto,
+      relationData(applicationSourceId, dto),
     );
     await this.metadataService.createMetadata({
       applicationId: createdRelation.sourceApplication.id,
@@ -89,7 +87,10 @@ export class RelationService {
     requestorId: string,
   ): Promise<RelationDto> {
     const oldRelation = await this.findOne(id, applicationId);
-    const updated = await this.relationRepository.update(id, dto);
+    const updated = await this.relationRepository.update(
+      oldRelation,
+      relationData(oldRelation.applicationSourceId, dto),
+    );
 
     await this.metadataService.createMetadata({
       applicationId: updated.sourceApplication.id,

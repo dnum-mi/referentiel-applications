@@ -188,6 +188,93 @@ describe("Relations End-to-End", () => {
       .expect(204);
   });
 
+  it("normalise la conversion et le changement de cible depuis la fiche cible", async () => {
+    const [a, b, c] = [
+      applicationSource.id,
+      applicationTarget.id,
+      applicationUpdates.id,
+    ].sort();
+    const http = request(app().getHttpServer());
+    const auth = `Bearer ${TOKEN}`;
+    const correlation = RelationType.is_correlated_with;
+    const created = await http
+      .post(`/applications/${c}/relations`)
+      .set("Authorization", auth)
+      .send({ type: RelationType.is_part_of, applicationTargetId: b })
+      .expect(201);
+    const id = created.body.id;
+    const converted = await http
+      .patch(`/applications/${b}/relations/${id}`)
+      .set("Authorization", auth)
+      .send({
+        type: correlation,
+        applicationTargetId: b,
+        mediationServiceId: c,
+      })
+      .expect(200);
+    expect(converted.body).toMatchObject({
+      id,
+      applicationSourceId: b,
+      applicationTargetId: c,
+      type: correlation,
+      mediationServiceId: c,
+    });
+
+    await http
+      .patch(`/applications/${c}/relations/${id}`)
+      .set("Authorization", auth)
+      .send({ type: correlation, applicationTargetId: b })
+      .expect(400);
+
+    const changed = await http
+      .patch(`/applications/${c}/relations/${id}`)
+      .set("Authorization", auth)
+      .send({ type: correlation, applicationTargetId: a })
+      .expect(200);
+    expect(changed.body).toMatchObject({
+      id,
+      applicationSourceId: a,
+      applicationTargetId: b,
+      mediationServiceId: c,
+    });
+  });
+
+  it("refuse la conversion si la corrélation inverse existe déjà", async () => {
+    const other = await ApplicationFaker.create(user);
+    const [a, b] = [applicationSource.id, other.id].sort();
+    const http = request(app().getHttpServer());
+    const auth = `Bearer ${TOKEN}`;
+    const target = { applicationTargetId: a, type: RelationType.is_part_of };
+    const correlation = { ...target, type: RelationType.is_correlated_with };
+    const url = `/applications/${b}/relations`;
+    const directional = await http
+      .post(url)
+      .set("Authorization", auth)
+      .send(target)
+      .expect(201);
+    const existing = await http
+      .post(url)
+      .set("Authorization", auth)
+      .send(correlation)
+      .expect(201);
+
+    await http
+      .patch(`${url}/${directional.body.id}`)
+      .set("Authorization", auth)
+      .send(correlation)
+      .expect(409);
+
+    const read = await http
+      .get(`${url}/${directional.body.id}`)
+      .set("Authorization", auth)
+      .expect(200);
+    expect(read.body).toEqual(directional.body);
+    expect(existing.body).toMatchObject({
+      applicationSourceId: a,
+      applicationTargetId: b,
+    });
+  });
+
   it("should return 404 when retrieving a deleted relation", async () => {
     const applicationSourceId = applicationSource.id;
     // When

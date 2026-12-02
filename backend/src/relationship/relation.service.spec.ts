@@ -43,8 +43,10 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     );
 
     expect(repository.create).toHaveBeenCalledWith(
-      SOURCE,
-      expect.objectContaining({ applicationTargetId: TARGET }),
+      expect.objectContaining({
+        applicationSourceId: SOURCE,
+        applicationTargetId: TARGET,
+      }),
     );
   });
 
@@ -58,8 +60,10 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     );
 
     expect(repository.create).toHaveBeenCalledWith(
-      SOURCE,
-      expect.objectContaining({ applicationTargetId: TARGET }),
+      expect.objectContaining({
+        applicationSourceId: SOURCE,
+        applicationTargetId: TARGET,
+      }),
     );
   });
 
@@ -87,8 +91,10 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     );
 
     expect(repository.create).toHaveBeenCalledWith(
-      TARGET,
-      expect.objectContaining({ applicationTargetId: SOURCE }),
+      expect.objectContaining({
+        applicationSourceId: TARGET,
+        applicationTargetId: SOURCE,
+      }),
     );
   });
 });

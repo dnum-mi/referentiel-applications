@@ -157,7 +157,7 @@ enum RelationType {
   /// Les deux applications sont corrélées (doublons potentiels, périmètres proches).
   /// Relation symétrique : la direction source/cible n'a pas de sens métier.
   /// Convention d'ordre canonique (applicationSourceId < applicationTargetId, ordre
-  /// lexicographique) à respecter à la création pour que
+  /// lexicographique) appliquée par l’API à la création et à la modification pour que
   /// @@unique([applicationSourceId, applicationTargetId, type]) empêche bien le
   /// doublon A→B / B→A (cf. normalizeCorrelationPair, correlation-pair.util.ts).
   is_correlated_with

@@ -4,16 +4,24 @@ import type {
   RelationGraphDto,
 } from "../../application/dto/relation-application.dto";
 
+export type RelationData = RelationApplicationDto & {
+  applicationSourceId: string;
+};
+export type RelationEndpoints = Pick<
+  RelationDto,
+  "id" | "applicationSourceId" | "applicationTargetId"
+>;
+
 export interface IRelationRepository {
-  create: (
-    applicationSourceId: string,
-    { applicationTargetId, type, mediationServiceId }: RelationApplicationDto,
-  ) => Promise<RelationDto>;
+  create: (data: RelationData) => Promise<RelationDto>;
   findAllForApplicationSource: (
     applicationSourceId: string,
   ) => Promise<RelationDto[]>;
   findOne: (id: string) => Promise<RelationDto>;
-  update: (id: string, dto: RelationApplicationDto) => Promise<RelationDto>;
+  update: (
+    previous: RelationEndpoints,
+    data: RelationData,
+  ) => Promise<RelationDto>;
   delete: (id: string) => Promise<void>;
   getRelationGraph: (
     applicationId: string,
