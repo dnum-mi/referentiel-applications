@@ -26,6 +26,17 @@ describe("authLevelConfig", () => {
     process.env = { ...initial };
   });
 
+  it("décrit le mode appliqué sans reconnexion ni URL userinfo explicite", () => {
+    process.env.AUTH_LEVEL_MODE = "enforce";
+    process.env.AUTH_LEVEL_CLAIM = "auth_mode";
+    process.env.AUTH_LEVEL_STRONG_VALUES = "CARD";
+    process.env.AUTH_LEVEL_REAUTH_ENABLED = "false";
+    process.env.AUTH_LEVEL_USERINFO_FALLBACK = "true";
+    const config = authLevelConfig();
+    expect(config.reauth.enabled).toBe(false);
+    expect(config.userinfo).toMatchObject({ enabled: true, url: undefined });
+  });
+
   // La fonctionnalité doit être inerte à la livraison : l'activation est un acte
   // d'exploitation, environnement par environnement.
   it("reste désactivée tant que le mode n'est pas explicitement posé", () => {

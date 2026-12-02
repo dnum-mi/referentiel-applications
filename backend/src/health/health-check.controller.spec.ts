@@ -17,6 +17,19 @@ const config: ConfigType<typeof appConfig> = {
 } satisfies AppConfig;
 
 describe("HealthCheckController", () => {
+  it("renvoie un message stable pour une erreur de connexion non standard", async () => {
+    const controller = new HealthCheckController(
+      {
+        $queryRaw: jest.fn().mockRejectedValue("offline"),
+      } as unknown as PrismaService,
+      { isForced: () => false } as unknown as MaintenanceService,
+      config,
+    );
+    await expect(controller.checkHealth()).rejects.toMatchObject({
+      status: 503,
+      response: { message: "La base de données est indisponible" },
+    });
+  });
   it("returns the backend version and maintenance state", async () => {
     const prisma = {
       $queryRaw: jest.fn().mockResolvedValue([{ "?column?": 1 }]),

@@ -51,6 +51,23 @@ describe("Impersonation — contrôle de périmètre (#2217)", () => {
     SCOPED_ADMIN_TOKEN = await getToken(scopedAdmin);
   });
 
+  it("ferme la session de l'administrateur identifié sur la requête", async () => {
+    const server = app().getHttpServer();
+    await request(server)
+      .post("/users/impersonate/stop")
+      .set("Authorization", "Bearer " + GLOBAL_ADMIN_TOKEN)
+      .expect(400);
+    await request(server)
+      .post("/users/" + targetInScope.id + "/impersonate")
+      .set("Authorization", "Bearer " + GLOBAL_ADMIN_TOKEN)
+      .expect(200);
+    await request(server)
+      .post("/users/impersonate/stop")
+      .set("Authorization", "Bearer " + GLOBAL_ADMIN_TOKEN)
+      .set(IMPERSONATE_HEADER, targetInScope.id)
+      .expect(204);
+  });
+
   it("POST /users/:id/impersonate - a global admin can impersonate anyone", async () => {
     const response = await request(app().getHttpServer())
       .post(`/users/${targetOutOfScope.id}/impersonate`)

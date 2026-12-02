@@ -214,7 +214,7 @@ export function mapRelationsOut(app: ApplicationWithAllRelations) {
       sourceId: app.id,
       targetId: rel.targetApplication?.id,
       "relationsAsSource.targetApplication.label": rel.targetApplication?.label,
-      type: RelationTypeLabelsBidirectional[rel.type]?.source ?? rel.type,
+      type: RelationTypeLabelsBidirectional[rel.type].source,
     })) ?? []
   );
 }
@@ -227,7 +227,7 @@ export function mapRelationsIn(app: ApplicationWithAllRelations) {
       targetId: app.id,
       sourceId: rel.sourceApplication?.id,
       "relationsAsTarget.sourceApplication.label": rel.sourceApplication?.label,
-      type: RelationTypeLabelsBidirectional[rel.type]?.target ?? rel.type,
+      type: RelationTypeLabelsBidirectional[rel.type].target,
     })) ?? []
   );
 }

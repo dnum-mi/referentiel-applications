@@ -206,7 +206,7 @@ export class UserService {
           userEmail: user.email,
           role: user.role,
           additionalPermissions: user.additionalPermissions,
-          changedByEmail: requestor.email ?? null,
+          changedByEmail: requestor.email,
         });
       const changeDetails = [
         roleChanged
@@ -262,7 +262,7 @@ export class UserService {
       blockedEmailLog = await this.emailService.sendUserBlockedNotification({
         to: user.email,
         userEmail: user.email,
-        changedByEmail: requestor.email ?? null,
+        changedByEmail: requestor.email,
       });
     }
     await this.notificationService.create(
@@ -303,7 +303,7 @@ export class UserService {
         {
           to: user.email,
           userEmail: user.email,
-          changedByEmail: requestor.email ?? null,
+          changedByEmail: requestor.email,
         },
       );
     }

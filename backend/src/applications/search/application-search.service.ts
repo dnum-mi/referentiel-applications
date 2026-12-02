@@ -97,8 +97,8 @@ export class ApplicationSearchService
   private setCached(key: string, rows: SearchCandidate[]): void {
     if (this.resultCache.size >= CACHE_MAX_ENTRIES) {
       // Éviction simple de la plus ancienne entrée (ordre d'insertion).
-      const oldest = this.resultCache.keys().next().value;
-      if (oldest !== undefined) this.resultCache.delete(oldest);
+      const oldest = this.resultCache.keys().next().value!;
+      this.resultCache.delete(oldest);
     }
     this.resultCache.set(key, { at: Date.now(), rows });
   }

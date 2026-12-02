@@ -28,9 +28,9 @@ export class TagsService extends BaseService<Tag, PrismaService["tag"]> {
   }
 
   async findByNames(tagNames: string[]): Promise<{ name: string }[]> {
-    const normalizedNames = tagNames?.map((name) => name.trim().toLowerCase());
+    const normalizedNames = tagNames.map((name) => name.trim().toLowerCase());
     const existingTags = await this.prisma.tag.findMany({
-      where: normalizedNames ? { name: { in: normalizedNames } } : undefined,
+      where: { name: { in: normalizedNames } },
     });
 
     if (existingTags.length !== normalizedNames.length) {

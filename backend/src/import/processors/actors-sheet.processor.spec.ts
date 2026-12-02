@@ -262,3 +262,54 @@ describe("ActorsSheetProcessor", () => {
     expect(actorService.create).not.toHaveBeenCalled();
   });
 });
+it("signale le numéro de ligne pour un acteur sans application", async () => {
+  const { processor } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet([{ role: "MOA", email: "a@example.test" }]),
+    requestor,
+    report,
+  );
+  expect(report.entries[0]).toMatchObject({
+    status: "error",
+    row: 2,
+    message: expect.stringContaining("ID Application"),
+  });
+});
+
+it("conserve les erreurs primitives et signale une ligne sans identité", async () => {
+  const { processor, actorService } = setup();
+  actorService.create.mockRejectedValue("service indisponible");
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet([
+      { applicationId: "app-1", role: "MOA", email: "a@b.fr" },
+      { lastname: "Sans identité" },
+    ]),
+    requestor,
+    report,
+  );
+  expect(report.entries).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        status: "error",
+        message: "service indisponible",
+      }),
+      expect.objectContaining({ status: "error", identifier: undefined }),
+    ]),
+  );
+});
+it("une recherche par code peut se replier sur un libellé absent", async () => {
+  const { processor, prisma } = setup();
+  prisma.actorType.findFirst.mockResolvedValue(null);
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet([
+      { applicationId: "app-1", role: "MOA", type: "Absent", email: "a@b.fr" },
+    ]),
+    requestor,
+    report,
+  );
+  expect(report.summary.errors).toBe(1);
+  expect(prisma.actorType.findFirst).toHaveBeenCalledTimes(2);
+});

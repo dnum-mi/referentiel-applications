@@ -1,4 +1,10 @@
 import {
+  getFullField,
+  mapHostings,
+  mapCompliances,
+  mapApplications,
+  mapLabels,
+  mapReports,
   mapRelationsIn,
   mapRelationsOut,
   mapTechnologies,
@@ -112,5 +118,117 @@ describe("export des technologies", () => {
     expect(
       mapTechnologies({ id: "app", label: "Application", technologies: [] }),
     ).toEqual([]);
+  });
+});
+
+it("exporte les champs imbriqués, les hébergeurs, les libellés et les signalements", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    currentStatus: { status: "deleted" },
+    hostings: [
+      { hostingOption: { provider: "Interne", site: "Paris" } },
+      { hostingOption: { provider: "Prestataire" } },
+    ],
+    labels: [{ value: "Alias", labelSource: { source: "MAIA" } }],
+    reports: [{ description: "Coquille", status: "done" }],
+  } as unknown as ApplicationWithAllRelations;
+  expect(getFullField(app, "currentStatus.status")).toBe("deleted");
+  expect(getFullField(app, "absent")).toBe("");
+  expect(getFullField(app, "currentStatus")).toBe(
+    JSON.stringify(app.currentStatus),
+  );
+  expect(getFullField(app, "hostings")).toBe("Interne (Paris), Prestataire");
+  expect(mapLabels(app)).toEqual([
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      "labels.value": "Alias",
+      "labels.labelSource.source": "MAIA",
+    },
+  ]);
+  expect(mapReports(app)).toEqual([
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      "report.description": "Coquille",
+      "report.status": "Terminée",
+    },
+  ]);
+});
+
+it("exporte chaque hébergement et conserve une ligne lorsque son option a été supprimée", () => {
+  const app = {
+    id: "app",
+    label: "Portail",
+    hostings: [
+      {
+        id: "primary",
+        label: "Principal",
+        hostingOption: {
+          provider: "Interne",
+          site: "Paris",
+          platform: "Cloud",
+          building: "B",
+          room: "12",
+        },
+      },
+      { id: "legacy", label: null, hostingOption: null },
+    ],
+  } as unknown as ApplicationWithAllRelations;
+
+  expect(mapHostings(app)).toEqual([
+    {
+      applicationId: "app",
+      applicationLabel: "Portail",
+      "hostings.id": "primary",
+      "hostings.label": "Principal",
+      "hostings.provider": "Interne",
+      "hostings.site": "Paris",
+      "hostings.platform": "Cloud",
+      "hostings.building": "B",
+      "hostings.room": "12",
+    },
+    {
+      applicationId: "app",
+      applicationLabel: "Portail",
+      "hostings.id": "legacy",
+      "hostings.label": "",
+      "hostings.provider": "",
+      "hostings.site": "",
+      "hostings.platform": "",
+      "hostings.building": "",
+      "hostings.room": "",
+    },
+  ]);
+});
+
+it("conserve les options absentes et les booléens de conformité dans les exports", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    hostings: [{ hostingOption: null }],
+    compliance: { dima_is_hno: true, dima_recovery_plan: false },
+  } as unknown as ApplicationWithAllRelations;
+  expect(getFullField(app, "hostings")).toBe("");
+  expect(mapCompliances(app)).toEqual([
+    expect.objectContaining({ dima_is_hno: "Oui", dima_recovery_plan: "Non" }),
+  ]);
+  expect(
+    mapApplications([{ id: "a", label: "A" } as ApplicationWithAllRelations]),
+  ).toEqual([
+    expect.objectContaining({ tags: "", purposes: "", targetPopulations: "" }),
+  ]);
+});
+
+it("préserve un alias sans source lors de l'export", () => {
+  const app = {
+    id: "a",
+    label: "A",
+    labels: [{ value: "Alias", labelSource: null }],
+  } as unknown as ApplicationWithAllRelations;
+  expect(mapLabels(app)[0]).toMatchObject({
+    "labels.value": "Alias",
+    "labels.labelSource.source": "",
   });
 });

@@ -148,7 +148,7 @@ export class ApplicationsSheetProcessor {
         );
         report.entries.push(entry);
         if (entry.status === "created") report.summary.created++;
-        else if (entry.status === "updated") report.summary.updated++;
+        else report.summary.updated++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         report.entries.push({
@@ -181,7 +181,7 @@ export class ApplicationsSheetProcessor {
     },
     requestor: Requestor,
     jsonLists: Record<"tags" | "purposes" | "targetPopulations", boolean>,
-  ): Promise<ImportReportEntryDto> {
+  ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
     const identifier = data.label || data.id;
 
     const baseFields = this.compact({

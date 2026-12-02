@@ -1,4 +1,4 @@
-import { BaseService } from "src/common/base.service";
+import type { BaseService } from "src/common/base.service";
 import type { HostingOptionService } from "src/hosting-option/hosting-option.service";
 import type { LabelsService } from "src/labels/labels.service";
 import type { PrismaService } from "src/prisma/prisma.service";
@@ -6,69 +6,70 @@ import type { Tag } from "src/tag/entities/tag.entity";
 import type { TagsService } from "src/tag/tags.service";
 import type { TechnicalDebtInfoService } from "src/technical-debt-info/technical-debt-info.service";
 
-// Contrat vérifié par `pnpm type-check`, sans exécution ni accès à la base.
-// Une régression vers des arguments non typés rend les @ts-expect-error inutilisés.
-export function checkBaseServiceTypes(
-  prisma: PrismaService,
-  tags: TagsService,
-  labels: LabelsService,
-  hostingOptions: HostingOptionService,
-  technicalDebt: TechnicalDebtInfoService,
-) {
-  new BaseService<Tag, PrismaService["tag"]>(prisma.tag, prisma);
-  // @ts-expect-error Le délégué d'un autre modèle ne peut pas être injecté.
-  new BaseService<Tag, PrismaService["tag"]>(prisma.label, prisma);
+// Ces contrats sont vérifiés par tsc. Un élargissement à des arguments non
+// typés rend les @ts-expect-error inutilisés et fait échouer la compilation.
+type Accepts<Expected, Actual extends Expected> = Actual;
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+type NoFields = Record<never, never>;
+type TagDelegate = ConstructorParameters<
+  typeof BaseService<Tag, PrismaService["tag"]>
+>[0];
+type TagCreate = Parameters<TagsService["create"]>;
+type TagUpdate = Parameters<TagsService["update"]>;
+type TagFind = Parameters<TagsService["findOne"]>;
+type TagList = Parameters<TagsService["findAll"]>;
+type TagDelete = Parameters<TagsService["delete"]>;
+type LabelCreate = Parameters<LabelsService["create"]>;
+type LabelByName = {
+  value: string;
+  application: { connect: { name: string } };
+};
+type HostingCreate = Parameters<HostingOptionService["create"]>;
+type DebtCreate = Parameters<TechnicalDebtInfoService["create"]>;
 
-  void tags.create({ name: "Exemple" });
-  void tags.update("tag-id", { name: { set: "Renommé" } });
-  void tags.findOne("tag-id", { applications: { select: { id: true } } });
-  void tags.findAll({ where: { name: { contains: "Ex" } }, pageSize: 10 });
-  void tags.delete("tag-id", { include: { applications: true } });
-
-  // @ts-expect-error Le nom d'un tag est obligatoire à la création.
-  void tags.create({});
-  // @ts-expect-error Le nom doit rester une chaîne.
-  void tags.update("tag-id", { name: 42 });
-  // @ts-expect-error Ce champ appartient aux labels, pas aux tags.
-  void tags.update("tag-id", { value: "Invalide" });
-  // @ts-expect-error Les filtres restent spécifiques au modèle.
-  void tags.findAll({ where: { value: "Invalide" } });
-  // @ts-expect-error Une relation inconnue ne peut pas être chargée.
-  void tags.findOne("tag-id", { labelSource: true });
-  // @ts-expect-error Le select imbriqué est également contrôlé.
-  void tags.findOne("tag-id", { applications: { select: { unknown: true } } });
+export type BaseServiceContracts = [
+  Accepts<TagDelegate, PrismaService["tag"]>,
+  // @ts-expect-error Le délégué doit correspondre au modèle.
+  Accepts<TagDelegate, PrismaService["label"]>,
+  Accepts<TagCreate, [{ name: string }]>,
+  Accepts<TagUpdate, [string, { name: { set: string } }]>,
+  Accepts<TagFind, [string, { applications: { select: { id: true } } }]>,
+  Accepts<TagList, [{ where: { name: { contains: string } }; pageSize: 10 }]>,
+  Accepts<TagDelete, [string, { include: { applications: true } }]>,
+  // @ts-expect-error Le nom est obligatoire.
+  Accepts<TagCreate, [NoFields]>,
+  // @ts-expect-error Le nom reste textuel.
+  Accepts<TagUpdate, [string, { name: number }]>,
+  // @ts-expect-error value appartient aux labels.
+  Accepts<KeysOfUnion<TagUpdate[1]>, "value">,
+  // @ts-expect-error Les filtres sont spécifiques au modèle.
+  Accepts<TagList, [{ where: { value: string } }]>,
+  // @ts-expect-error La relation labelSource est inconnue pour un tag.
+  Accepts<TagFind, [string, { labelSource: true }]>,
+  // @ts-expect-error Les champs d'un select imbriqué restent contrôlés.
+  Accepts<TagFind, [string, { applications: { select: { unknown: true } } }]>,
   // @ts-expect-error Les includes de création restent spécifiques au modèle.
-  void tags.create({ name: "Exemple" }, { include: { labelSource: true } });
+  Accepts<TagCreate, [{ name: string }, { include: { labelSource: true } }]>,
   // @ts-expect-error Les includes de mise à jour restent spécifiques au modèle.
-  void tags.update("tag-id", {}, { include: { labelSource: true } });
+  Accepts<TagUpdate, [string, NoFields, { include: { labelSource: true } }]>,
   // @ts-expect-error Les includes de suppression restent spécifiques au modèle.
-  void tags.delete("tag-id", { include: { labelSource: true } });
-
-  void labels.create({ value: "Alias", applicationId: "application-id" });
-  void labels.create({
-    value: "Alias",
-    application: { connect: { id: "application-id" } },
-  });
+  Accepts<TagDelete, [string, { include: { labelSource: true } }]>,
+  Accepts<LabelCreate, [{ value: string; applicationId: string }]>,
+  Accepts<
+    LabelCreate,
+    [{ value: string; application: { connect: { id: string } } }]
+  >,
   // @ts-expect-error Le lien à une application reste obligatoire.
-  void labels.create({ value: "Alias" });
-  void labels.create({
-    value: "Alias",
-    // @ts-expect-error Une relation imbriquée ne permet pas des champs inconnus.
-    application: { connect: { name: "X" } },
-  });
-
-  void hostingOptions.create({
-    provider: "Test",
-    platform: "Test",
-    site: "Test",
-  });
-  // @ts-expect-error Les champs requis des autres services sont conservés.
-  void hostingOptions.create({ site: "Test" });
-
-  void technicalDebt.create({
-    applicationId: "application-id",
-    technicalMaturity: 3,
-  });
-  // @ts-expect-error Une surcharge de create ne doit pas perdre le typage.
-  void technicalDebt.create({ unknown: true });
-}
+  Accepts<LabelCreate, [{ value: string }]>,
+  // @ts-expect-error Une relation imbriquée refuse les champs inconnus.
+  Accepts<LabelCreate, [LabelByName]>,
+  Accepts<
+    HostingCreate,
+    [{ provider: string; platform: string; site: string }]
+  >,
+  // @ts-expect-error Le site seul est insuffisant.
+  Accepts<HostingCreate, [{ site: string }]>,
+  Accepts<DebtCreate, [{ applicationId: string; technicalMaturity: 3 }]>,
+  // @ts-expect-error Le service de dette technique conserve le typage de create.
+  Accepts<DebtCreate, [{ unknown: true }]>,
+];

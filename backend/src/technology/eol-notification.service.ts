@@ -213,8 +213,10 @@ export class EolNotificationService {
     row: { id: string; eolDate: Date | null; eoasDate: Date | null },
     status: EolStatus,
   ): string {
-    const deadline = status === "eoas-passed" ? row.eoasDate : row.eolDate;
-    const dateKey = deadline ? deadline.toISOString().slice(0, 10) : "none";
+    // Les seuls appelants ont obtenu ce statut de computeEolStatus : une
+    // échéance correspondante existe nécessairement pour un statut non nul.
+    const deadline = (status === "eoas-passed" ? row.eoasDate : row.eolDate)!;
+    const dateKey = deadline.toISOString().slice(0, 10);
     return `${this.legacyLogKey(row.id, status)}:${dateKey}`;
   }
 

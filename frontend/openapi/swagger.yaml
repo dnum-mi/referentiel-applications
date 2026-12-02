@@ -9646,6 +9646,10 @@ components:
     UserWithPermissions:
       type: object
       properties:
+        id:
+          type: string
+        email:
+          type: string
         role:
           description: Role attribué a un utilisateur
           allOf:
@@ -9726,10 +9730,6 @@ components:
             off et pour les jetons API)
           allOf:
             - $ref: "#/components/schemas/AuthLevelDto"
-        id:
-          type: string
-        email:
-          type: string
         organizationId:
           type: string
           nullable: true
@@ -9737,12 +9737,12 @@ components:
           type: string
           nullable: true
       required:
+        - id
+        - email
         - role
         - type
         - additionalPermissions
         - isBlocked
-        - id
-        - email
         - organizationId
         - scopeOrganizationId
     ContactAdminDto:
@@ -10149,6 +10149,10 @@ components:
     UserEntity:
       type: object
       properties:
+        id:
+          type: string
+        email:
+          type: string
         role:
           description: Role attribué a un utilisateur
           allOf:
@@ -10219,10 +10223,6 @@ components:
           type: string
           nullable: true
           description: Date à laquelle l'utilisateur a été bloqué
-        id:
-          type: string
-        email:
-          type: string
         organizationId:
           type: string
           nullable: true
@@ -10230,12 +10230,12 @@ components:
           type: string
           nullable: true
       required:
+        - id
+        - email
         - role
         - type
         - additionalPermissions
         - isBlocked
-        - id
-        - email
         - organizationId
         - scopeOrganizationId
     MetadataDto:
@@ -10547,6 +10547,10 @@ components:
     ApplicationDto:
       type: object
       properties:
+        id:
+          type: string
+        label:
+          type: string
         logo:
           type: string
           nullable: true
@@ -10577,10 +10581,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
-        id:
-          type: string
-        label:
-          type: string
         shortName:
           type: string
           nullable: true
@@ -10598,9 +10598,9 @@ components:
           type: number
           nullable: true
       required:
-        - logo
         - id
         - label
+        - logo
         - shortName
         - description
         - targetPopulations
@@ -10938,6 +10938,10 @@ components:
     ApplicationSearchItemDto:
       type: object
       properties:
+        id:
+          type: string
+        label:
+          type: string
         logo:
           type: string
           nullable: true
@@ -10994,10 +10998,6 @@ components:
         applicationViews:
           type: number
           description: Nombre de consultations de la fiche sur les 12 derniers mois
-        id:
-          type: string
-        label:
-          type: string
         shortName:
           type: string
           nullable: true
@@ -11015,6 +11015,8 @@ components:
           type: number
           nullable: true
       required:
+        - id
+        - label
         - logo
         - hostings
         - tags
@@ -11022,8 +11024,6 @@ components:
         - compliance
         - rgaaScorePercentage
         - applicationViews
-        - id
-        - label
         - shortName
         - description
         - targetPopulations

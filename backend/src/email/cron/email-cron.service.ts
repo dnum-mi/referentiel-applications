@@ -158,7 +158,9 @@ export class EmailDigestCronService {
       }
 
       for (const app of applicationsWithSubscribers) {
-        const appMetadata = metadataByApp.get(app.id) || [];
+        // La requête sélectionne uniquement les identifiants présents dans
+        // yesterdayMetadata : chaque application possède donc son entrée.
+        const appMetadata = metadataByApp.get(app.id)!;
 
         for (const subscriber of app.subscribers) {
           if (!userDigestMap[subscriber.id]) {

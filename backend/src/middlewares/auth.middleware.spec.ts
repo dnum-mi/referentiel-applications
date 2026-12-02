@@ -226,6 +226,13 @@ function run(
 }
 
 describe("AuthMiddleware", () => {
+  it("refuse un en-tête de jeton vide", async () => {
+    const { middleware } = buildMiddleware({});
+    await expect(
+      run(middleware, bearerRequest({}, { "x-refapp-token": "  " })),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
   describe("JWT verification", () => {
     const initialEnv = { ...process.env };
     let server: Server;
@@ -1169,6 +1176,29 @@ describe("AuthMiddleware", () => {
   });
 
   describe("impersonation", () => {
+    it("refuse une cible bloquée même pour un administrateur en session forte", async () => {
+      const { middleware, userService } = buildMiddleware({
+        authLevel: authLevelEnforce,
+        user: adminUser,
+      });
+      userService.findByIdWithRelations.mockResolvedValue({
+        ...existingUser,
+        isBlocked: true,
+      });
+      await expect(
+        run(
+          middleware,
+          bearerRequest(
+            { email: adminUser.email, auth_mode: "CARD" },
+            { "x-impersonate-user-id": existingUser.id },
+          ),
+        ),
+      ).rejects.toMatchObject({
+        status: 403,
+        message: expect.stringContaining("bloqué"),
+      });
+    });
+
     it("still lets a strong administrator impersonate", async () => {
       const { middleware, userService, scopedPermissionService } =
         buildMiddleware({ authLevel: authLevelEnforce, user: adminUser });

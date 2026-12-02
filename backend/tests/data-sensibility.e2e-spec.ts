@@ -59,6 +59,27 @@ describe("DataSensibility", () => {
     });
   });
 
+  it("filters sensibilities using a case-insensitive fragment", async () => {
+    const created = await request(app().getHttpServer())
+      .post("/data-catalog/sensibilities")
+      .set("Authorization", `Bearer ${WRITER_TOKEN}`)
+      .send({ label: "Diffusion restreinte", color: "#666666" })
+      .expect(201);
+    const { body } = await request(app().getHttpServer())
+      .get("/data-catalog/sensibilities")
+      .query({ label: "FUSION REST" })
+      .set("Authorization", `Bearer ${READER_TOKEN}`)
+      .expect(200);
+    expect(body.results).toContainEqual(
+      expect.objectContaining({ id: created.body.id }),
+    );
+    expect(
+      body.results.every((row: { label: string }) =>
+        row.label.toLowerCase().includes("fusion rest"),
+      ),
+    ).toBe(true);
+  });
+
   describe("PATCH /data-catalog/sensibilities/:id", () => {
     it("updates a sensibility level and returns 200", async () => {
       const created = await request(app().getHttpServer())

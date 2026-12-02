@@ -19,6 +19,14 @@ describe("OIDC access-token configuration", () => {
     process.env = { ...initialEnv };
   });
 
+  it.each(["OIDC_JWKS_URL", "OIDC_CONFIG_URL", "OIDC_CLIENT_ID"])(
+    "exige %s",
+    (key) => {
+      delete process.env[key];
+      expect(oidcConfig).toThrow(key + " is not defined");
+    },
+  );
+
   it("keeps resource audiences independent of the browser client and issuer independent of JWKS", () => {
     expect(oidcConfig()).toMatchObject({
       issuer: "https://idp.example.test/realm/",

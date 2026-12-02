@@ -11,13 +11,13 @@ overrides:
   # Le chargeur NYC utilise yaml.load, conservé en v4 ; celle-ci retire
   # argparse 1 et sprintf-js de l'arbre de couverture.
   "@istanbuljs/load-nyc-config>js-yaml": 4.3.2
-  cross-spawn@<6.0.6: ">=6.0.6"
-  cross-spawn@>=7.0.0 <7.0.5: ">=7.0.5"
+  cross-spawn@<6.0.7: ">=6.0.7"
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
   deepmerge: file:patches/deepmerge
   fast-uri: 3.1.9
   file-type@>=13.0.0 <21.3.1: ">=21.3.1"
   form-data: 4.0.6
-  glob@>=9.0.0 <14.0.2: 14.0.2
+  glob@>=9.0.0 <14.0.6: 14.0.6
   handlebars: 4.7.10
   http-cache-semantics: 4.3.0
   pptxgenjs>image-size: 2.0.4

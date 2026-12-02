@@ -51,6 +51,12 @@ describe("QueryBuilderGroupActor — requêtes paramétrées (#2366)", () => {
     expect(sql.values).toContain(null);
     expect(sql.strings.join("")).not.toContain("null");
   });
+
+  it("construit le filtre d'une fiche sans organisation de rattachement", () => {
+    expect(builder.buildByApplication("app-1", userIn(null)).values).toContain(
+      null,
+    );
+  });
 });
 
 /**

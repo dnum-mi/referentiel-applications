@@ -9,27 +9,26 @@ export function cellToString(value: ExcelJS.CellValue): string {
     return String(value);
   }
   if (value instanceof Date) return value.toISOString();
-  if (typeof value === "object") {
-    const obj = value as {
-      text?: string;
-      hyperlink?: string;
-      result?: unknown;
-      richText?: { text: string }[];
-    };
-    if (typeof obj.text === "string") return obj.text.trim();
-    if (Array.isArray(obj.richText)) {
-      return obj.richText
-        .map((part) => part.text)
-        .join("")
-        .trim();
-    }
-    if (obj.result !== undefined && obj.result !== null) {
-      const { result } = obj;
-      if (result instanceof Date) return result.toISOString();
-      if (typeof result === "object") return JSON.stringify(result).trim();
-      return String(result).trim();
-    }
+  const obj = value as {
+    text?: string;
+    hyperlink?: string;
+    result?: unknown;
+    richText?: { text: string }[];
+  };
+  if (typeof obj.text === "string") return obj.text.trim();
+  if (Array.isArray(obj.richText)) {
+    return obj.richText
+      .map((part) => part.text)
+      .join("")
+      .trim();
   }
+  if (obj.result !== undefined && obj.result !== null) {
+    const { result } = obj;
+    if (result instanceof Date) return result.toISOString();
+    if (typeof result === "object") return JSON.stringify(result).trim();
+    return String(result).trim();
+  }
+
   return "";
 }
 

@@ -36,6 +36,37 @@ describe("EmailDigestCronService — journées Europe/Paris", () => {
 
   afterEach(() => jest.useRealTimers());
 
+  it("réessaie trois fois avec un délai croissant puis termine le lot", async () => {
+    prisma.metadata.findMany.mockResolvedValue([
+      {
+        id: "change",
+        applicationId: "app",
+        action: "add",
+        createdAt: new Date(),
+      },
+    ]);
+    prisma.application.findMany.mockResolvedValue([
+      {
+        id: "app",
+        label: "A",
+        subscribers: [{ id: "u", email: "u@example.org" }],
+      },
+    ]);
+    const error = new Error("indisponible");
+    email.sendDailyDigestNotification.mockRejectedValue(error);
+    const job = service.handleDailyCron();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(2000);
+    await job;
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(3);
+    prisma.metadata.findMany.mockRejectedValue(error);
+    await expect(service.handleDailyCron()).resolves.toBeUndefined();
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(3);
+  });
+
   it.each([
     [
       "reproduction #2947",
@@ -179,6 +210,58 @@ describe("EmailDigestCronService — journées Europe/Paris", () => {
     }).compile();
     await module.get(EmailDigestCronService).handleDailyCron();
     expect(prisma.metadata.findMany).not.toHaveBeenCalled();
+    expect(email.sendDailyDigestNotification).not.toHaveBeenCalled();
+  });
+
+  it("agrège un même abonné sur plusieurs applications et tolère les descriptions absentes", async () => {
+    prisma.metadata.findMany.mockResolvedValue([
+      {
+        applicationId: "a",
+        action: "update",
+        description: null,
+        createdAt: new Date(),
+      },
+      {
+        applicationId: "b",
+        action: "add",
+        description: "Ajout",
+        createdAt: new Date(),
+      },
+    ]);
+    const subscriber = { id: "u", email: "u@example.org" };
+    prisma.application.findMany.mockResolvedValue([
+      { id: "a", label: "A", subscribers: [subscriber] },
+      { id: "b", label: "B", subscribers: [subscriber] },
+    ]);
+    await service.sendDailyDigest();
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledWith(
+      "u@example.org",
+      [
+        expect.objectContaining({
+          applicationId: "a",
+          changes: [expect.objectContaining({ description: "" })],
+        }),
+        expect.objectContaining({
+          applicationId: "b",
+          changes: [expect.objectContaining({ description: "Ajout" })],
+        }),
+      ],
+    );
+  });
+
+  it("ne tente aucun envoi quand l'application n'a plus d'abonnés", async () => {
+    prisma.metadata.findMany.mockResolvedValue([
+      {
+        applicationId: "a",
+        action: "update",
+        description: "D",
+        createdAt: new Date(),
+      },
+    ]);
+    prisma.application.findMany.mockResolvedValue([
+      { id: "a", label: "A", subscribers: [] },
+    ]);
+    await service.sendDailyDigest();
     expect(email.sendDailyDigestNotification).not.toHaveBeenCalled();
   });
 });

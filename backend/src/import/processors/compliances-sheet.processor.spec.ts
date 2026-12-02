@@ -32,7 +32,12 @@ function setup() {
   };
   const compliancesService = {
     findByApplicationId: jest.fn().mockResolvedValue(null),
-    createOrUpdateByApplicationId: jest.fn().mockResolvedValue({ id: "c-1" }),
+    createOrUpdateByApplicationId: jest
+      .fn<
+        Promise<{ id: string }>,
+        [string, unknown, { metadata: { getColumn: () => string } }]
+      >()
+      .mockResolvedValue({ id: "c-1" }),
   };
   const checkPermissions = { can: jest.fn().mockResolvedValue(true) };
   const processor = new CompliancesSheetProcessor(
@@ -280,4 +285,54 @@ describe("CompliancesSheetProcessor", () => {
       compliancesService.createOrUpdateByApplicationId,
     ).not.toHaveBeenCalled();
   });
+});
+it("convertit une date DIMA importée en ISO", async () => {
+  const { processor, compliancesService } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(
+      ["ID Application", "DIMA Date dernier test"],
+      [["app-1", "2026-01-07"]],
+    ),
+    requestor,
+    report,
+  );
+  expect(
+    compliancesService.createOrUpdateByApplicationId.mock.calls[0],
+  ).toContainEqual(
+    expect.objectContaining({
+      dima_last_test_date: "2026-01-07T00:00:00.000Z",
+    }),
+  );
+});
+
+it("rapporte aussi les rejets primitifs du stockage", async () => {
+  const { processor, compliancesService } = setup();
+  compliancesService.createOrUpdateByApplicationId.mockRejectedValue(
+    "service indisponible",
+  );
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(["ID Application", "DSFR Implémenté"], [["app-1", "Oui"]]),
+    requestor,
+    report,
+  );
+  expect(report.entries[0]).toMatchObject({
+    status: "error",
+    message: "service indisponible",
+  });
+});
+
+it("fournit le nom de la section modifiée aux métadonnées", async () => {
+  const { processor, compliancesService } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(["ID Application", "DSFR Implémenté"], [["app-1", "Oui"]]),
+    requestor,
+    report,
+  );
+  expect(report.summary.created).toBe(1);
+  const [, , options] =
+    compliancesService.createOrUpdateByApplicationId.mock.calls[0];
+  expect(options.metadata.getColumn()).toBe(" (DSFR)");
 });

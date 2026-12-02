@@ -22,7 +22,7 @@ export class UserPermissionsInterceptor implements NestInterceptor {
         // Certaines routes du contrôleur ne renvoient pas un UserEntity (ex: un
         // tableau, comme l'historique des permissions) : on les laisse passer
         // inchangées, seul un User(s) doit voir ses permissions dérivées du rôle.
-        if (Array.isArray(data)) return data;
+        if (data == null || Array.isArray(data)) return data;
         if (data && typeof data === "object" && "results" in data) {
           return this.mapPaginated(data as PaginatedResponseDto<UserEntity>);
         }
