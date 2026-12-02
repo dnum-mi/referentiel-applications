@@ -20,6 +20,7 @@ import { Requestor } from "src/user/entities/user.entity";
 import {
   ApplicationService,
   describeBlockingDependency,
+  objectEntries,
 } from "./application.service";
 import { ApplicationSearchDto } from "./dto/search-application.dto";
 import { ApplicationRepository } from "./infrastructure/repository/application.repository";
@@ -590,12 +591,14 @@ describe("ApplicationService.deleteApplication — erreurs de suppression (#2542
     );
   });
 
-  it("toute autre erreur est propagée telle quelle", async () => {
-    const boom = new Error("db down");
-    const { service } = setup(Promise.reject(boom));
+  it.each([new Error("db down"), prismaError("P1001")])(
+    "propage toute autre erreur de suppression",
+    async (boom) => {
+      const { service } = setup(Promise.reject(boom));
 
-    await expect(service.deleteApplication("app-1")).rejects.toBe(boom);
-  });
+      await expect(service.deleteApplication("app-1")).rejects.toBe(boom);
+    },
+  );
 });
 
 describe("describeBlockingDependency", () => {
@@ -713,4 +716,12 @@ describe("ApplicationService.update — protection des champs (B22)", () => {
     expect(updatedData(prisma)).not.toHaveProperty("label");
     expect(updatedData(prisma)).not.toHaveProperty("logo");
   });
+});
+
+it("préserve les clés et les valeurs falsy dans les entrées de l’objet", () => {
+  expect(objectEntries({ quality: 0, label: "", active: false })).toEqual([
+    ["quality", 0],
+    ["label", ""],
+    ["active", false],
+  ]);
 });

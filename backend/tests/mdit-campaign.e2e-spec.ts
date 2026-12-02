@@ -107,6 +107,14 @@ describe("MditCampaign", () => {
     expect(years).toEqual([...years].sort((a, b) => b - a));
   });
 
+  it("refuses to move a campaign to an occupied year", async () => {
+    await request(app().getHttpServer())
+      .patch(`/mdit-campaigns/${createdIds[1]}`)
+      .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
+      .send({ year: YEAR_A })
+      .expect(409);
+  });
+
   it("/GET mdit-campaigns?onlyActive=true - should exclude inactive campaigns", async () => {
     const list = await request(app().getHttpServer())
       .get("/mdit-campaigns")

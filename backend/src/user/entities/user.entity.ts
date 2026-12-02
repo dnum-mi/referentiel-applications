@@ -28,9 +28,11 @@ export const UserType = {
 } as const;
 
 export class UserEntity {
+  @ApiProperty()
   @IsString()
   id: string;
 
+  @ApiProperty()
   @IsString()
   email: string;
 

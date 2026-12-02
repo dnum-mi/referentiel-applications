@@ -73,3 +73,23 @@ describe("Homologation deadlines", () => {
     },
   );
 });
+
+it.each([
+  [
+    { homologationDateFrom: "2026-01-15" },
+    { gte: new Date("2026-01-14T23:00:00Z") },
+  ],
+  [
+    { homologationDateTo: "2026-07-15" },
+    { lt: new Date("2026-07-15T22:00:00Z") },
+  ],
+])(
+  "accepte une période ouverte avec une seule borne %j",
+  (bounds, expected) => {
+    expect(
+      homologationWhere({ homologationDateMode: "range", ...bounds }),
+    ).toEqual({
+      AND: [{ compliance: { homologation_date_end: expected } }],
+    });
+  },
+);

@@ -39,3 +39,22 @@ describe("Request header sanitization (#2927)", () => {
     expect(headers["x-refapp-token"]).toBe("SYNTHETIC_REFAPP_SECRET");
   });
 });
+it("lit l'identité des claims et journalise les erreurs non standard", () => {
+  const pino = { trace: jest.fn(), error: jest.fn() };
+  const logger = new LoggerService(
+    pino as unknown as ConstructorParameters<typeof LoggerService>[0],
+  );
+  const payload = { sub: "u-7", email: "u@example.test" };
+  const token = [
+    "e30",
+    Buffer.from(JSON.stringify(payload)).toString("base64url"),
+    "",
+  ].join(".");
+  expect(
+    new LoggingService(logger).extractUserFromToken("Bearer " + token, "corr"),
+  ).toEqual({ user: "u-7", email: payload.email });
+  logger.verbose("détail");
+  logger.error(42);
+  expect(pino.trace).toHaveBeenCalledWith("détail");
+  expect(pino.error).toHaveBeenCalledWith({ trace: "" }, "Unknown error");
+});

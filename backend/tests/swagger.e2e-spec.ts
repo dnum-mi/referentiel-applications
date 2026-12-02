@@ -122,11 +122,44 @@ describe("Test Swagger documentation", () => {
     }
   });
 
-  // Skipped: certaines réponses générées contiennent encore "properties: {}"
-  // (schémas DTO partiels). À réactiver une fois la génération OpenAPI corrigée.
-  it.skip("test all schemas", async () => {
+  it("does not expose empty DTO schemas", async () => {
     const response = await request(app().getHttpServer()).get("/swagger/yaml");
     const openapiYaml = response.text;
     expect(openapiYaml).not.toContain("properties: {}");
   });
+
+  it.each([
+    {
+      name: "ApplicationMinimalDto",
+      properties: { id: { type: "string" }, label: { type: "string" } },
+      required: ["id", "label"],
+    },
+    {
+      name: "Notifier",
+      properties: { id: { type: "string" }, email: { type: "string" } },
+      required: ["id", "email"],
+    },
+    {
+      name: "ActionLogUserDto",
+      properties: { id: { type: "string" }, email: { type: "string" } },
+      required: ["id", "email"],
+    },
+    {
+      name: "CreateReportRequestDto",
+      properties: {
+        applicationId: { type: "string" },
+        description: { type: "string" },
+        notes: { type: "string", default: "" },
+      },
+      required: ["description"],
+    },
+  ])(
+    "documents the $name contract without the CLI plugin",
+    ({ name, ...schema }) => {
+      expect(openapiSpec.components?.schemas?.[name]).toEqual({
+        type: "object",
+        ...schema,
+      });
+    },
+  );
 });

@@ -19,9 +19,11 @@ import { TagDto } from "src/tag/dto/tag.dto";
 import { TechnicalDebtInfoDto } from "src/technical-debt-info/dto/create-technical-debt-info.dto";
 
 export class ApplicationDto {
+  @ApiProperty()
   @IsString()
   id: string;
 
+  @ApiProperty()
   @IsString()
   label: string;
 

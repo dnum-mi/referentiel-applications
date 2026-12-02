@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { Permission } from "@prisma/client";
 import { CheckPermissions } from "src/common/service/check-permissions.service";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -37,6 +38,45 @@ describe("ApplicationSearchService", () => {
     return { service, prisma, permissions };
   };
 
+  it("recharge une entrée expirée et évince la requête la plus ancienne à saturation", async () => {
+    jest.useFakeTimers();
+    try {
+      const { service, prisma } = makeService();
+      await service.fullTextSearch("initiale", requestor);
+      await service.fullTextSearch("initiale", requestor);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+      jest.advanceTimersByTime(31000);
+      await service.fullTextSearch("initiale", requestor);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      for (let index = 0; index < 500; index++)
+        await service.fullTextSearch("fiche" + index, requestor);
+      await service.fullTextSearch("initiale", requestor);
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(503);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+  it("reprend le rafraîchissement demandé pendant une opération qui échoue", async () => {
+    jest.useFakeTimers();
+    try {
+      const { service, prisma } = makeService();
+      let fail: (error: Error) => void;
+      prisma.$executeRawUnsafe.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      service.handlePeriodicRefresh();
+      service.handlePeriodicRefresh();
+      expect(prisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+      fail(new Error("index indisponible"));
+      await jest.advanceTimersByTimeAsync(1);
+      expect(prisma.$executeRawUnsafe).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
   describe("fullTextSearch", () => {
     it("retourne une liste vide sans interroger la base pour une requête vide", async () => {
       const { service, prisma } = makeService();
@@ -351,4 +391,26 @@ describe("ApplicationSearchService", () => {
       expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
     });
   });
+});
+
+it("journalise aussi un rejet non Error du rafraîchissement", async () => {
+  const prisma = {
+    $executeRawUnsafe: jest.fn().mockRejectedValue("indisponible"),
+  };
+  const log = jest
+    .spyOn(Logger.prototype, "error")
+    .mockImplementation(() => {});
+  const service = new ApplicationSearchService(prisma as never, {} as never);
+  try {
+    service.handlePeriodicRefresh();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(prisma.$executeRawUnsafe).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      "Échec du rafraîchissement de l'index de recherche full-text",
+      "indisponible",
+    );
+  } finally {
+    service.onModuleDestroy();
+    log.mockRestore();
+  }
 });

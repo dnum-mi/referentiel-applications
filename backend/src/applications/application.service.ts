@@ -499,7 +499,7 @@ export class ApplicationService {
             if (useRelevance) {
               // Conserver l'ordre de pertinence renvoyé par le moteur de recherche.
               const matchingSet = new Set(matching.map((app) => app.id));
-              return (rankedIds ?? []).filter((id) => matchingSet.has(id));
+              return rankedIds!.filter((id) => matchingSet.has(id));
             }
             return this.prismaQueryBuilder.sortApplicationIdsRaw(
               matching.map((app) => app.id),
@@ -527,7 +527,8 @@ export class ApplicationService {
 
         return {
           ...rest,
-          applicationViews: _count?.applicationViews ?? 0,
+          // Les deux requêtes du dépôt sélectionnent toujours ce compteur Prisma.
+          applicationViews: _count!.applicationViews,
         };
       },
     );

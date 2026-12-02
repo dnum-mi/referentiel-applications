@@ -178,3 +178,27 @@ describe("Fiche produit PowerPoint (#434)", () => {
     expect(zero.text).toContain("0 %");
   });
 });
+
+it("signale un format de sortie inattendu du générateur", async () => {
+  const write = jest
+    .spyOn(pptxgen.prototype, "write")
+    .mockResolvedValue("sortie texte");
+  try {
+    await expect(createProductPowerpoint(product)).rejects.toThrow(
+      "fichier binaire",
+    );
+  } finally {
+    write.mockRestore();
+  }
+});
+
+it("préserve les accents décomposés et remplace un titre vide", async () => {
+  const buffer = await createProductPowerpoint({
+    ...product,
+    label: " ",
+    description: "Cafe\u0301 et the\u0301",
+  });
+  const { text, slides } = await readSlides(buffer);
+  expect(text).toContain("Cafe\u0301 et the\u0301");
+  expect(readText(slides[0])[0]).toBe("Non renseigné");
+});

@@ -81,6 +81,13 @@ describe("endoflife.utils", () => {
   describe("buildProductIndex / lookupProductSlug", () => {
     const index = buildProductIndex(CATALOG);
 
+    it("indexe le nom du produit même si son libellé est absent", () => {
+      const unlabeled = buildProductIndex([
+        { name: "nodejs", label: null, category: null, aliases: [] },
+      ]);
+      expect(lookupProductSlug(unlabeled, "Node.js")).toBe("nodejs");
+    });
+
     it("résout un produit par son slug, son label ou un alias officiel", () => {
       expect(lookupProductSlug(index, "nodejs")).toBe("nodejs");
       expect(lookupProductSlug(index, "Node.js")).toBe("nodejs");
@@ -141,6 +148,19 @@ describe("endoflife.utils", () => {
     it("ignore un alias dont le produit cible est absent du catalogue", () => {
       expect(withInternalAliases([])).toEqual([]);
     });
+
+    it("enrichit aussi un produit dépourvu de libellé", () => {
+      const product: EndoflifeProduct = {
+        name: "oracle-jdk",
+        label: null,
+        category: null,
+        aliases: [],
+      };
+      expect(withInternalAliases([product])).toEqual([
+        { ...product, aliases: ["java", "jdk"] },
+      ]);
+      expect(product.aliases).toEqual([]);
+    });
   });
 
   describe("matchRelease", () => {
@@ -156,6 +176,11 @@ describe("endoflife.utils", () => {
     it("renvoie null si aucun cycle ne correspond", () => {
       expect(matchRelease(RELEASES, "12.0")).toBeNull();
       expect(matchRelease(RELEASES, "")).toBeNull();
+    });
+
+    it("ignore un cycle vide avant de chercher un cycle nommé", () => {
+      const releases = [{ name: "" }, { name: "20" }];
+      expect(matchRelease(releases, "20.11")?.name).toBe("20");
     });
 
     it("se replie sur le libellé commercial du cycle (ex. SQL Server)", () => {
@@ -225,6 +250,12 @@ describe("endoflife.utils", () => {
     it("renvoie null si le cycle n'a pas de date de fin de vie", () => {
       const releases: EndoflifeRelease[] = [{ name: "1", eolFrom: null }];
       expect(parseEolDate(releases, "1.0")).toBeNull();
+    });
+
+    it("ne transforme pas une date invalide en échéance exploitable", () => {
+      expect(
+        parseEolDate([{ name: "1", eolFrom: "invalide" }], "1.0"),
+      ).toBeNull();
     });
   });
 

@@ -1,3 +1,8 @@
+import { plainToInstance } from "class-transformer";
+import { Requestor } from "../user/entities/user.entity";
+import { QualityCampaignController } from "./quality-campaign.controller";
+import { CreateQualityCampaignDto } from "./dto/create-quality-campaign.dto";
+import { QualityCampaignTargetQueryDto } from "./dto/quality-campaign-target.dto";
 import type { CheckPermissions } from "src/common/service/check-permissions.service";
 import { NotificationType } from "@prisma/client";
 import { emailIn } from "src/common/utils/email.utils";
@@ -39,6 +44,62 @@ const baseCampaign = {
 };
 
 describe("QualityCampaignService", () => {
+  function setupScheduled() {
+    const campaign = { ...baseCampaign, targets: [] };
+    const qualityCampaign = {
+      paginate: jest.fn().mockResolvedValue({ total: 1, results: [campaign] }),
+      findUnique: jest.fn().mockResolvedValue(campaign),
+      delete: jest.fn(),
+    };
+    const search = jest
+      .fn()
+      .mockResolvedValue({ results: [], total: 3, averageIq: 51 });
+    const controller = new QualityCampaignController(
+      buildService({
+        prisma: { qualityCampaign } as never,
+        applicationService: { search },
+      }),
+    );
+    const user = { id: "admin" } as Requestor;
+    return { user, controller, qualityCampaign, campaign };
+  }
+
+  it("prévisualise les cibles d'une campagne et permet sa suppression", async () => {
+    const { controller, user, campaign, qualityCampaign } = setupScheduled();
+    await expect(controller.preview(user, campaign.id)).resolves.toEqual({
+      matchedCount: 3,
+      averageIq: 51,
+    });
+    await expect(controller.findOne(user, campaign.id)).resolves.toMatchObject({
+      id: campaign.id,
+    });
+    await controller.remove(campaign.id);
+    expect(qualityCampaign.delete).toHaveBeenCalledWith({
+      where: { id: campaign.id },
+    });
+  });
+
+  it.each([
+    ["name", { name: "asc" }],
+    ["endDate", { endDate: "asc" }],
+    ["status", { status: "asc" }],
+    ["targetCount", { targets: { _count: "asc" } }],
+    ["startDate", { startDate: "asc" }],
+  ] as const)(
+    "trie la liste par %s et utilise les cibles calculées pour une campagne à venir",
+    async (sortBy, orderBy) => {
+      const { controller, user, qualityCampaign } = setupScheduled();
+      const list = await controller.findAll(user, {
+        sortBy,
+        order: "asc",
+      });
+      expect(list.results[0].targetCount).toBe(3);
+      expect(qualityCampaign.paginate).toHaveBeenCalledWith(
+        expect.objectContaining({ orderBy }),
+      );
+    },
+  );
+
   it("creates a campaign owned by the requesting user", async () => {
     const create = jest
       .fn()
@@ -51,15 +112,16 @@ describe("QualityCampaignService", () => {
       applicationService: { search } as never,
     });
 
-    await service.create(
-      "user-1",
-      {
-        name: "Campagne test",
-        filters: { iqLte: 50 },
-        startDate: new Date("2026-01-01"),
-      },
-      {} as never,
-    );
+    const user = { id: "user-1" } as Requestor;
+    const dto = plainToInstance(CreateQualityCampaignDto, {
+      name: "Campagne test",
+      filters: { iqLte: 50 },
+      startDate: "2026-01-01",
+      endDate: "2026-02-01",
+    });
+    expect(dto.startDate).toEqual(new Date("2026-01-01"));
+    expect(dto.endDate).toEqual(new Date("2026-02-01"));
+    await new QualityCampaignController(service).create(user, dto);
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -259,7 +321,10 @@ describe("QualityCampaignService", () => {
       applicationService: { search } as never,
     });
 
-    await service.sendCampaign("campaign-1");
+    await new QualityCampaignController(service).send(
+      { id: "admin" } as Requestor,
+      "campaign-1",
+    );
 
     // Le verrou atomique est posé sur `sentAt: null` AVANT l'envoi (#2376).
     expect(updateMany).toHaveBeenCalledWith({
@@ -363,7 +428,11 @@ describe("QualityCampaignService", () => {
       applicationService: { search } as never,
     });
 
-    const dto = await service.updateStatus("campaign-1", "done" as never);
+    const dto = await new QualityCampaignController(service).updateStatus(
+      { id: "admin" } as Requestor,
+      "campaign-1",
+      { status: "done" },
+    );
 
     expect(update).toHaveBeenCalledWith({
       where: { id: "campaign-1" },
@@ -486,7 +555,11 @@ describe("QualityCampaignService", () => {
       status: "in_progress",
       sponsorEmails: ["sponsor-a@example.com", "sponsor-b@example.com"],
       targets: [
-        { iqAtStart: 40, application: { label: "App A", quality: 60 } },
+        {
+          applicationId: "app",
+          iqAtStart: 40,
+          application: { label: "App A", quality: 60 },
+        },
       ],
     });
     const sendQualityCampaignSponsorReportEmail = jest
@@ -496,7 +569,9 @@ describe("QualityCampaignService", () => {
       .fn()
       .mockResolvedValue([{ id: "user-sponsor-a" }, { id: "user-sponsor-b" }]);
     const createForUsers = jest.fn().mockResolvedValue(undefined);
-    const actionLogFindMany = jest.fn().mockResolvedValue([]);
+    const actionLogFindMany = jest
+      .fn()
+      .mockResolvedValue([{ applicationId: "app", actionKey: "description" }]);
     const service = buildService({
       prisma: {
         qualityCampaign: { findUnique },
@@ -507,7 +582,13 @@ describe("QualityCampaignService", () => {
       notificationService: { createForUsers } as never,
     });
 
-    await service.sendSponsorReport("campaign-1");
+    await new QualityCampaignController(service).sendSponsorReport(
+      "campaign-1",
+    );
+    expect(
+      sendQualityCampaignSponsorReportEmail.mock.calls[0][0].targets[0]
+        .completedActions,
+    ).toEqual(["Description renseignée"]);
 
     expect(sendQualityCampaignSponsorReportEmail).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -547,7 +628,10 @@ describe("QualityCampaignService", () => {
       } as never,
     });
 
-    await service.update("campaign-1", { message: null, endDate: null });
+    await new QualityCampaignController(service).update("campaign-1", {
+      message: null,
+      endDate: null,
+    });
 
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -557,6 +641,49 @@ describe("QualityCampaignService", () => {
     );
   });
 
+  it("préserve la notification dans l'application après un échec du courriel", async () => {
+    const create = jest.fn();
+    const send = jest.fn().mockRejectedValue(new Error("impossible"));
+    const campaign = { ...baseCampaign, targets: [] };
+    const service = buildService({
+      prisma: {
+        actor: {
+          findMany: jest.fn().mockResolvedValue([{ email: "a@example.org" }]),
+        },
+        user: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: "u",
+              email: "a@example.org",
+              emailNotificationsEnabled: true,
+            },
+          ]),
+        },
+        qualityCampaign: {
+          findUnique: jest.fn().mockResolvedValue(campaign),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn(),
+        },
+        qualityCampaignTarget: { createMany: jest.fn() },
+      } as never,
+      applicationService: {
+        search: jest.fn().mockResolvedValue({
+          results: [{ id: "app", label: "A", quality: 40 }],
+          total: 1,
+        }),
+      },
+      emailService: { sendQualityCampaignReminderEmail: send },
+      notificationService: { create },
+    });
+    await service.sendCampaign(campaign.id);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(
+      "u",
+      NotificationType.campaign_quality_reminder,
+      expect.any(String),
+      expect.objectContaining({ applicationId: "app", emailLogId: undefined }),
+    );
+  });
   it("respecte l'opt-out email même si la casse diffère entre acteur et compte (#2381)", async () => {
     const actorFindMany = jest
       .fn()
@@ -780,4 +907,133 @@ describe("QualityCampaignService — frozen targets", () => {
       service.findTargets(campaign.id, query, {} as never),
     ).rejects.toThrow(BadRequestException);
   });
+});
+
+it("utilise le tri par défaut sans paramètres de liste", async () => {
+  const paginate = jest.fn().mockResolvedValue({ results: [], total: 0 });
+  const service = buildService({
+    prisma: { qualityCampaign: { paginate } } as never,
+  });
+  await service.findAll({}, {} as Requestor);
+  expect(paginate).toHaveBeenCalledWith(
+    expect.objectContaining({ orderBy: { startDate: "desc" } }),
+  );
+});
+
+it("départage les cibles dont les deux IQ sont absents de façon stable", async () => {
+  const campaign = {
+    ...baseCampaign,
+    sentAt: new Date(),
+    targets: [
+      {
+        applicationId: "b",
+        iqAtStart: null,
+        application: { label: "B", quality: null },
+      },
+      {
+        applicationId: "a",
+        iqAtStart: null,
+        application: { label: "A", quality: null },
+      },
+    ],
+  };
+  const service = buildService({
+    prisma: {
+      qualityCampaign: { findUnique: jest.fn().mockResolvedValue(campaign) },
+    } as never,
+    checkPermissions: { can: jest.fn().mockResolvedValue(true) },
+  });
+  for (const sortBy of ["iqAtStart", "iqCurrent"] as const) {
+    const result = await service.findTargets(
+      campaign.id,
+      Object.assign(new QualityCampaignTargetQueryDto(), { sortBy }),
+      {} as Requestor,
+    );
+    expect(result.results.map((target) => target.applicationId)).toEqual([
+      "a",
+      "b",
+    ]);
+  }
+});
+
+it("inclut les cibles sans action dans le bilan et conserve la notification sans courriel", async () => {
+  const campaign = {
+    ...baseCampaign,
+    sentAt: new Date(),
+    sponsorEmails: ["sponsor@example.org"],
+    targets: [
+      {
+        applicationId: "app",
+        iqAtStart: 10,
+        application: { label: "A", quality: 20 },
+      },
+    ],
+  };
+  const sendQualityCampaignSponsorReportEmail = jest
+    .fn()
+    .mockResolvedValue(null);
+  const createForUsers = jest.fn();
+  const service = buildService({
+    prisma: {
+      qualityCampaign: { findUnique: jest.fn().mockResolvedValue(campaign) },
+      qualityCampaignActionLog: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findMany: jest.fn().mockResolvedValue([{ id: "sponsor" }]) },
+    } as never,
+    emailService: { sendQualityCampaignSponsorReportEmail },
+    notificationService: { createForUsers },
+  });
+  await service.sendSponsorReport(campaign.id);
+  expect(sendQualityCampaignSponsorReportEmail).toHaveBeenCalledWith(
+    expect.objectContaining({
+      targets: [expect.objectContaining({ completedActions: [] })],
+    }),
+  );
+  expect(createForUsers).toHaveBeenCalledWith(
+    ["sponsor"],
+    NotificationType.campaign_quality_sponsor_report,
+    expect.any(String),
+    expect.objectContaining({ emailLogId: undefined }),
+  );
+});
+
+it("conserve la notification de relance lorsque le transport ne produit pas de journal", async () => {
+  const create = jest.fn();
+  const service = buildService({
+    prisma: {
+      actor: {
+        findMany: jest.fn().mockResolvedValue([{ email: "a@example.org" }]),
+      },
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: "u",
+            email: "a@example.org",
+            emailNotificationsEnabled: true,
+          },
+        ]),
+      },
+    } as never,
+    emailService: {
+      sendQualityCampaignReminderEmail: jest.fn().mockResolvedValue(null),
+    },
+    notificationService: { create },
+  });
+  await (
+    service as unknown as {
+      notifyApplicationActors: (
+        campaign: unknown,
+        application: unknown,
+      ) => Promise<void>;
+    }
+  ).notifyApplicationActors(baseCampaign, {
+    id: "app",
+    label: "A",
+    quality: 10,
+  });
+  expect(create).toHaveBeenCalledWith(
+    "u",
+    NotificationType.campaign_quality_reminder,
+    expect.any(String),
+    expect.objectContaining({ emailLogId: undefined }),
+  );
 });

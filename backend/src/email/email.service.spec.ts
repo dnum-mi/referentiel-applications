@@ -14,7 +14,12 @@ const sendMail = jest.fn();
 
 const makeService = (
   enabled: boolean,
-  { port = 587, secure = false, realTemplates = false } = {},
+  {
+    port = 587,
+    secure = false,
+    realTemplates = false,
+    appUrl = "http://localhost:5173",
+  } = {},
 ) => {
   const configValues: Record<string, unknown> = {
     "email.host": "smtp.example.com",
@@ -22,7 +27,7 @@ const makeService = (
     "email.secure": secure,
     "email.from": "noreply@example.com",
     "email.enabled": enabled,
-    BASE_URL: "http://localhost:5173",
+    BASE_URL: appUrl,
   };
   const configService = {
     get: jest.fn((key: string, fallback?: unknown) => {
@@ -57,7 +62,7 @@ const makeService = (
     logger,
   );
 
-  return { service, emailLogService, logger };
+  return { service, emailLogService, logger, templateService };
 };
 
 describe("EmailService — #2411 e-mail journalisé même quand les envois sont désactivés", () => {
@@ -200,4 +205,285 @@ describe("Traduction des droits dans les e-mails", () => {
     expect(html).toContain("Aucune");
     expect(text).toContain("Aucune");
   });
+});
+
+describe("Anomalies de distribution", () => {
+  const contact = { userEmail: "user@example.org", changedByEmail: null };
+  const campagne = {
+    applicationId: "app",
+    applicationLabel: "Alpha",
+    campaignName: "Qualité",
+    currentIq: 50,
+    message: "À vérifier",
+  };
+  const bilan = {
+    campaignName: "Qualité",
+    averageIqAtStart: 10,
+    averageIqCurrent: 25,
+    averageDelta: 15,
+    targets: [
+      {
+        applicationId: "app",
+        applicationLabel: "Alpha",
+        iqAtStart: 10,
+        iqCurrent: 25,
+        completedActions: ["Renseigner les contacts"],
+      },
+    ],
+  };
+  const notifications: [
+    string,
+    (service: EmailService, to: string) => Promise<unknown>,
+  ][] = [
+    ["ajout acteur", (s, to) => s.sendActorAddedNotification(to, "Acteur")],
+    [
+      "modification acteur",
+      (s, to) => s.sendActorModifiedNotification(to, "Acteur"),
+    ],
+    [
+      "organisation",
+      (s, to) =>
+        s.sendUserOrganizationChangedNotification({
+          ...contact,
+          to,
+          oldOrganization: null,
+          newOrganization: "Unité",
+        }),
+    ],
+    [
+      "permissions",
+      (s, to) =>
+        s.sendUserPermissionsChangedNotification({
+          ...contact,
+          to,
+          role: Roles.READER,
+          additionalPermissions: [],
+        }),
+    ],
+    ["blocage", (s, to) => s.sendUserBlockedNotification({ ...contact, to })],
+    [
+      "déblocage",
+      (s, to) => s.sendUserUnblockedNotification({ ...contact, to }),
+    ],
+    [
+      "relance qualité",
+      (s, to) =>
+        s.sendQualityCampaignReminderEmail({ ...campagne, recipientEmail: to }),
+    ],
+    [
+      "bilan qualité",
+      (s, to) =>
+        s.sendQualityCampaignSponsorReportEmail({
+          ...bilan,
+          recipientEmails: to ? [to] : [],
+        }),
+    ],
+  ];
+  beforeEach(() => jest.clearAllMocks());
+  it.each(notifications)(
+    "ignore un destinataire absent et isole la panne SMTP pour %s",
+    async (_name, send) => {
+      const { service, logger, emailLogService } = makeService(true);
+      await expect(send(service, "")).resolves.toBeNull();
+      expect(sendMail).not.toHaveBeenCalled();
+      const error = new Error("SMTP indisponible");
+      sendMail.mockRejectedValueOnce(error);
+      await expect(send(service, contact.userEmail)).resolves.toBeNull();
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), error);
+      expect(emailLogService.log).not.toHaveBeenCalled();
+    },
+  );
+  it("journalise la relance qualité et rend le message texte dans son modèle", async () => {
+    const { service, emailLogService } = makeService(false, {
+      realTemplates: true,
+    });
+    await expect(
+      service.sendQualityCampaignReminderEmail({
+        ...campagne,
+        recipientEmail: contact.userEmail,
+      }),
+    ).resolves.toMatchObject({ wasSent: false });
+    const { html, text } = jest.mocked(emailLogService.log).mock.calls[0][0];
+    expect(html).toContain(campagne.applicationLabel);
+    expect(text).toContain(campagne.message);
+  });
+  it("conserve le gain en points et les actions dans le bilan sponsor", async () => {
+    const { service, emailLogService } = makeService(false, {
+      realTemplates: true,
+    });
+    await service.sendQualityCampaignSponsorReportEmail({
+      ...bilan,
+      recipientEmails: [contact.userEmail],
+    });
+    const { text } = jest.mocked(emailLogService.log).mock.calls[0][0];
+    expect(text).toContain("+15 pts");
+    expect(text).toContain("Renseigner les contacts");
+  });
+  it("journalise la relance de validation et propage les erreurs pour le cron", async () => {
+    const { service, emailLogService } = makeService(true);
+    const reminder = {
+      recipientEmail: contact.userEmail,
+      applicationId: "app",
+      applicationLabel: "Alpha",
+      lastModifiedDate: new Date(),
+    };
+    await expect(
+      service.sendApplicationValidationReminderEmail({
+        ...reminder,
+        recipientEmail: "",
+      }),
+    ).resolves.toBeNull();
+    await service.sendApplicationValidationReminderEmail(reminder);
+    expect(emailLogService.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: contact.userEmail,
+        subject: expect.stringContaining("Alpha"),
+      }),
+    );
+    const error = new Error("SMTP indisponible");
+    sendMail.mockRejectedValueOnce(error);
+    await expect(
+      service.sendApplicationValidationReminderEmail(reminder),
+    ).rejects.toBe(error);
+  });
+  it("écarte les résumés vides et permet au cron de réessayer un échec SMTP", async () => {
+    const { service } = makeService(true, { realTemplates: true });
+    const changes = ["add", "update", "delete"].map((action) => ({
+      action,
+      description: "Fiche",
+      createdAt: new Date(),
+    }));
+    const digest = [
+      { applicationId: "app", applicationLabel: "Alpha", changes },
+    ];
+    await service.sendDailyDigestNotification("", digest);
+    await service.sendDailyDigestNotification(contact.userEmail, []);
+    expect(sendMail).not.toHaveBeenCalled();
+    const error = new Error("SMTP indisponible");
+    sendMail.mockRejectedValueOnce(error);
+    await expect(
+      service.sendDailyDigestNotification(contact.userEmail, digest),
+    ).rejects.toBe(error);
+    const [{ text }] = sendMail.mock.calls[0];
+    for (const word of ["Ajout", "Modification", "Suppression"])
+      expect(text).toContain(word);
+  });
+});
+
+it("signale une modification d'acteur sans détail disponible", async () => {
+  const { service, logger } = makeService(false);
+  await service.sendActorModifiedNotification("actor@example.org", "Acteur");
+  expect(logger.log).toHaveBeenCalledWith(
+    expect.stringContaining("not available"),
+  );
+});
+
+it("ne produit aucun lien de navigation pour une URL de base non sûre", async () => {
+  const { service, templateService } = makeService(false, {
+    appUrl: "javascript:alert(1)",
+  });
+  await service.sendDailyDigestNotification("u@example.org", [
+    {
+      applicationId: "a",
+      applicationLabel: "A",
+      changes: [{ action: "add", description: "D", createdAt: new Date() }],
+    },
+    { applicationId: "b", applicationLabel: "B", changes: [] },
+  ]);
+  const variables = jest.mocked(templateService.render).mock.calls[0][1];
+  expect(variables.title).toContain("2 applications");
+  expect(variables.applicationsSummary).not.toContain("href=");
+  expect(variables.applicationsSummary).toContain("1 modification");
+});
+
+it("affiche les valeurs absentes de la relance sans message vide", async () => {
+  const { service, templateService } = makeService(false);
+  await service.sendQualityCampaignReminderEmail({
+    recipientEmail: "u@example.org",
+    applicationId: "a",
+    applicationLabel: "A",
+    currentIq: null,
+    campaignName: "C",
+    message: null,
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "quality-campaign-actor-reminder",
+    expect.objectContaining({ currentIq: "non calculé", messageBlock: "" }),
+  );
+});
+
+it.each([null, -5])(
+  "formate un bilan avec des indicateurs absents ou en baisse (%s)",
+  async (averageDelta) => {
+    const { service, templateService } = makeService(false);
+    await service.sendQualityCampaignSponsorReportEmail({
+      recipientEmails: ["sponsor@example.org"],
+      campaignName: "C",
+      averageIqAtStart: null,
+      averageIqCurrent: null,
+      averageDelta,
+      targets: [
+        {
+          applicationId: "a",
+          applicationLabel: "A",
+          iqAtStart: null,
+          iqCurrent: null,
+          completedActions: [],
+        },
+        {
+          applicationId: "b",
+          applicationLabel: "B",
+          iqAtStart: 10,
+          iqCurrent: 5,
+          completedActions: [],
+        },
+      ],
+    });
+    expect(templateService.render).toHaveBeenCalledWith(
+      "quality-campaign-sponsor-report",
+      expect.objectContaining({
+        averageIqAtStart: "—",
+        averageIqCurrent: "—",
+        averageDelta: averageDelta === null ? "—" : "-5.0",
+      }),
+    );
+    const variables = jest.mocked(templateService.render).mock.calls[0][1];
+    expect(variables.targetsRows).toContain("—");
+    expect(variables.targetsRows).toContain("-5 pts");
+  },
+);
+
+it("nomme un signalement global sans application", async () => {
+  const { service, templateService } = makeService(false);
+  await service.sendSignalementUpdateEmail({
+    recipientEmail: "u@example.org",
+    description: "D",
+    status: ReportStatus.in_progress,
+    notes: "",
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "report-status-update",
+    expect.objectContaining({ applicationName: "Signalement global" }),
+  );
+});
+
+it("signale les changements d'acteur inclus et la suppression d'organisation", async () => {
+  const { service, logger, templateService } = makeService(false);
+  await service.sendActorModifiedNotification(
+    "u@example.org",
+    "Acteur",
+    "Application",
+    "<p>Organisation modifiée</p>",
+  );
+  expect(logger.log).toHaveBeenCalledWith(expect.stringContaining("included"));
+  await service.sendUserOrganizationChangedNotification({
+    to: "u@example.org",
+    userEmail: "u@example.org",
+    oldOrganization: "Ancienne",
+    newOrganization: null,
+  });
+  expect(templateService.render).toHaveBeenCalledWith(
+    "user-organization-changed",
+    expect.objectContaining({ newOrganization: "Aucune" }),
+  );
 });

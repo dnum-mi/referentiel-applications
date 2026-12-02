@@ -83,8 +83,9 @@ export function calculateIQFromSummary(summary: QualitySummaryDto): number {
     3: [20, 15, 10, 5, 1],
   };
 
-  const score1 = noCounts[1] > 4 ? 0 : positions[1][noCounts[1]];
-  const score2 = noCounts[2] > 4 ? 0 : positions[2][noCounts[2]];
+  // Les règles contiennent trois critères d'importance 1 et deux d'importance 2.
+  const score1 = positions[1][noCounts[1]];
+  const score2 = positions[2][noCounts[2]];
   const score3 = noCounts[3] > 4 ? 0 : positions[3][noCounts[3]];
 
   return score1 + score2 + score3;

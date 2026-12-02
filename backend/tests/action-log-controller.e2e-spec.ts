@@ -66,7 +66,12 @@ describe("GET /action-logs — consultation du journal d'audit (#2061)", () => {
 
     const response = await request(app().getHttpServer())
       .get("/action-logs")
-      .query({ search: target.email, pageSize: 50 })
+      .query({
+        search: target.email,
+        pageSize: 50,
+        createdAtGte: written!.createdAt.toISOString(),
+        createdAtLte: written!.createdAt.toISOString(),
+      })
       .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
       .expect(200);
 
@@ -76,5 +81,17 @@ describe("GET /action-logs — consultation du journal d'audit (#2061)", () => {
     expect(entry).toBeDefined();
     expect(entry.user.email).toBe(target.email);
     expect(entry.impersonator.email).toBe(admin.email);
+
+    const outside = await request(app().getHttpServer())
+      .get("/action-logs")
+      .query({
+        search: target.email,
+        createdAtLte: new Date(written!.createdAt.getTime() - 1).toISOString(),
+      })
+      .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
+      .expect(200);
+    expect(
+      outside.body.results.map((log: { id: string }) => log.id),
+    ).not.toContain(written!.id);
   });
 });

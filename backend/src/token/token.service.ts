@@ -248,7 +248,6 @@ export class TokenService {
         this.generateHash(tokenHeader, ServiceTokenMode.delegated),
       ));
 
-    const userImpersonate = token?.userImpersonate ?? null;
     const isInvalid = isTokenInvalid(token);
     if (isInvalid === "undetectedExpired" && !options.readOnly) {
       // Handle undetected expired token case
@@ -269,6 +268,9 @@ export class TokenService {
       return null;
     }
 
+    // La relation est obligatoire en base et chargée par TOKEN_INCLUDE.
+    const userImpersonate = token.userImpersonate;
+
     const roleOrder: Record<Roles, number> = {
       [Roles.VISITOR]: 0,
       [Roles.READER]: 1,
@@ -278,27 +280,22 @@ export class TokenService {
     const minRole = (a: Roles, b: Roles): Roles =>
       roleOrder[a] <= roleOrder[b] ? a : b;
 
-    const effectiveRole = userImpersonate
-      ? minRole(
-          token.role ?? Roles.VISITOR,
-          userImpersonate.role ?? Roles.VISITOR,
-        )
-      : (token.role ?? Roles.VISITOR);
+    const effectiveRole = minRole(
+      token.role ?? Roles.VISITOR,
+      userImpersonate.role,
+    );
 
     // #2504 : le rôle effectif est plafonné par celui du jeton ; les permissions déléguées du
     // compte impersonné suivent la même règle — un jeton émis plus faible que son compte ne les
     // porte pas, sinon le plafond était contournable (ex. DataExport via un jeton VISITOR).
-    const isCapped =
-      !!userImpersonate &&
-      roleOrder[effectiveRole] <
-        roleOrder[userImpersonate.role ?? Roles.VISITOR];
+    const isCapped = roleOrder[effectiveRole] < roleOrder[userImpersonate.role];
 
     return {
       ...userImpersonate,
       role: effectiveRole,
       additionalPermissions: isCapped
         ? []
-        : (userImpersonate?.additionalPermissions ?? []),
+        : userImpersonate.additionalPermissions,
       [SERVICE_TOKEN_MODE]: token.serviceMode,
       [API_TOKEN]: { id: token.id, name: token.name },
     };

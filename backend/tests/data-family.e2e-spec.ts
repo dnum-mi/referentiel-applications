@@ -71,6 +71,25 @@ describe("DataFamily", () => {
     });
   });
 
+  it("matches a fragment of a family path without case sensitivity", async () => {
+    const family = await DataFamilyFaker.create({
+      path: "Recherche > Cartographie > Parcelles",
+    });
+    const { body } = await request(app().getHttpServer())
+      .get("/data-catalog/families")
+      .query({ path: "cartographie > par" })
+      .set("Authorization", `Bearer ${READER_TOKEN}`)
+      .expect(200);
+    expect(body.results).toContainEqual(
+      expect.objectContaining({ id: family.id }),
+    );
+    expect(
+      body.results.every((row: { path: string }) =>
+        row.path.toLowerCase().includes("cartographie > par"),
+      ),
+    ).toBe(true);
+  });
+
   describe("PATCH /data-catalog/families/:id", () => {
     it("returns 403 without DataWrite permission", async () => {
       const family = await DataFamilyFaker.create();

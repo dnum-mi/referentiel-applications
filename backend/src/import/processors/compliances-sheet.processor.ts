@@ -97,7 +97,7 @@ export class CompliancesSheetProcessor {
         );
         report.entries.push(entry);
         if (entry.status === "created") report.summary.created++;
-        else if (entry.status === "updated") report.summary.updated++;
+        else report.summary.updated++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         report.entries.push({
@@ -121,11 +121,12 @@ export class CompliancesSheetProcessor {
   ): Record<string, string | number | boolean> {
     const values: Record<string, string | number | boolean> = {};
     for (const { key, coerce } of FIELDS) {
-      const column = columnLabels[key] ?? key;
+      const column = columnLabels[key];
       const raw = getCell(column);
       if (raw === "") continue;
       const value = this.coerceValue(coerce, raw, column);
-      if (value !== undefined) values[key] = value;
+      // makeCellReader renvoie une chaîne nettoyée ; la branche vide est déjà écartée.
+      values[key] = value!;
     }
     return values;
   }
@@ -153,7 +154,7 @@ export class CompliancesSheetProcessor {
     applicationId: string,
     values: Record<string, string | number | boolean>,
     requestor: Requestor,
-  ): Promise<ImportReportEntryDto> {
+  ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
     if (!applicationId) {
       throw new Error("Colonne « ID Application » vide.");
     }

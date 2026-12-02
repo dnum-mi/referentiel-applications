@@ -24,8 +24,8 @@ export function userCreateCommand(program: Command): void {
     .action(createUser);
 }
 
-async function createUser(options: { email: string; role: string }) {
-  const role = options.role;
+async function createUser(options: { email: string; adminLevel: string }) {
+  const role = options.adminLevel;
   if (
     !typeguardIncludes(role, [
       Roles.ADMIN,

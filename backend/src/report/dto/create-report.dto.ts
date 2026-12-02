@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { ReportStatus } from "@prisma/client";
 import { IsEnum, IsOptional, IsString } from "class-validator";
 
@@ -30,13 +30,16 @@ export class CreateReportDto {
 }
 
 export class CreateReportRequestDto {
+  @ApiPropertyOptional()
   @IsString()
   @IsOptional()
   applicationId?: string;
 
+  @ApiProperty()
   @IsString()
   description: string;
 
+  @ApiPropertyOptional({ default: "" })
   @IsString()
   @IsOptional()
   notes?: string = "";

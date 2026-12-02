@@ -166,7 +166,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           body: {
             statusCode: mapping.status,
             message: mapping.message,
-            error: STATUS_LABELS[mapping.status] ?? "Error",
+            error: STATUS_LABELS[mapping.status],
           },
         };
       }

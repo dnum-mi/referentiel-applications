@@ -118,6 +118,13 @@ describe("outbound-dispatcher", () => {
   });
 
   describe("describeFetchError", () => {
+    it.each([
+      [{ name: "AbortError" }, "appel interrompu"],
+      [{ cause: {} }, "erreur réseau inconnue ()"],
+      [{}, "Error : "],
+    ])("décrit une erreur partielle %j", (error, expected) => {
+      expect(describeFetchError(error)).toBe(expected);
+    });
     it("reconnaît le dépassement du délai (AbortSignal.timeout)", () => {
       const timeout = Object.assign(new Error("The operation was aborted"), {
         name: "TimeoutError",
@@ -175,6 +182,18 @@ describe("outbound-dispatcher", () => {
   });
 
   describe("createWarnThrottle", () => {
+    it("utilise l'horloge courante si l'appelant ne fournit pas de date", () => {
+      const clock = jest.spyOn(Date, "now").mockReturnValue(100);
+      try {
+        const shouldWarn = createWarnThrottle(50);
+        expect(shouldWarn("key")).toBe(true);
+        expect(shouldWarn("key")).toBe(false);
+        clock.mockReturnValue(151);
+        expect(shouldWarn("key")).toBe(true);
+      } finally {
+        clock.mockRestore();
+      }
+    });
     it("laisse passer un avertissement par clé et par fenêtre", () => {
       const shouldWarn = createWarnThrottle(60_000);
       expect(shouldWarn("a", 0)).toBe(true);

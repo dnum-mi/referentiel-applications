@@ -1,6 +1,7 @@
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { Permission, Roles } from "@prisma/client";
 import request from "supertest";
+import { DataCatalogService } from "src/data-catalog/data-catalog.service";
 import { ApplicationFaker } from "./fakers/application.faker";
 import { DataApplicationFaker } from "./fakers/data-application.faker";
 import { DataDescriptionFaker } from "./fakers/data-description.faker";
@@ -59,6 +60,7 @@ describe("DataCatalog", () => {
 
     it("creates a description with all optional fields", async () => {
       const family = await DataFamilyFaker.create();
+      const tag = await TagFaker.create();
 
       const response = await request(app().getHttpServer())
         .post("/data-catalog/descriptions")
@@ -67,6 +69,8 @@ describe("DataCatalog", () => {
           name: "Données de paie",
           description: "Données relatives aux paies mensuelles.",
           familyIds: [family.id],
+          tagIds: [tag.id],
+          applicationSourceIds: [application.id],
           officialUrl: "https://www.data.gouv.fr/fr/datasets/base-sirene",
         })
         .expect(201);
@@ -75,6 +79,8 @@ describe("DataCatalog", () => {
         name: "Données de paie",
         description: "Données relatives aux paies mensuelles.",
         families: [{ id: family.id }],
+        tags: [{ id: tag.id }],
+        applicationsSource: [{ id: application.id }],
       });
     });
   });
@@ -131,13 +137,29 @@ describe("DataCatalog", () => {
     it("updates a description and returns 200", async () => {
       const description = await DataDescriptionFaker.create();
 
+      const family = await DataFamilyFaker.create();
+      const tag = await TagFaker.create();
       const response = await request(app().getHttpServer())
         .patch(`/data-catalog/descriptions/${description.id}`)
         .set("Authorization", `Bearer ${WRITER_TOKEN}`)
-        .send({ name: "Updated data name" })
+        .send({
+          name: "Updated data name",
+          familyIds: [family.id],
+          tagIds: [tag.id],
+          applicationSourceIds: [application.id],
+        })
         .expect(200);
 
-      expect(response.body).toMatchObject({ name: "Updated data name" });
+      expect(response.body.name).toBe("Updated data name");
+      const persisted = await app()
+        .get(DataCatalogService)
+        .findDescriptionById(description.id);
+      expect(persisted).toMatchObject({
+        id: description.id,
+        families: [{ id: family.id }],
+        tags: [{ id: tag.id }],
+        applicationsSource: [{ id: application.id }],
+      });
     });
 
     // Le PATCH validait un `Partial<Dto>` (type effacé à l'exécution) : le corps n'était pas
@@ -304,12 +326,20 @@ describe("DataCatalog", () => {
       await request(app().getHttpServer())
         .post(`/data-catalog/applications/${sortApplication.id}`)
         .set("Authorization", `Bearer ${WRITER_TOKEN}`)
-        .send({ dataDescriptionId: descTrue.id, isReference: true })
+        .send({
+          dataDescriptionId: descTrue.id,
+          isReference: true,
+          openDataStatus: "EXPOSED",
+        })
         .expect(201);
       await request(app().getHttpServer())
         .post(`/data-catalog/applications/${sortApplication.id}`)
         .set("Authorization", `Bearer ${WRITER_TOKEN}`)
-        .send({ dataDescriptionId: descFalse.id, isReference: false })
+        .send({
+          dataDescriptionId: descFalse.id,
+          isReference: false,
+          openDataStatus: "NOT_EXPOSABLE",
+        })
         .expect(201);
 
       const response = await request(app().getHttpServer())
@@ -323,6 +353,17 @@ describe("DataCatalog", () => {
           (r: { isReference: boolean }) => r.isReference,
         ),
       ).toEqual([false, true]);
+
+      const byOpenData = await request(app().getHttpServer())
+        .get(`/data-catalog/applications/${sortApplication.id}`)
+        .query({ sortBy: "openDataStatus", order: "desc" })
+        .set("Authorization", `Bearer ${READER_TOKEN}`)
+        .expect(200);
+      expect(
+        byOpenData.body.results.map(
+          (row: { openDataStatus: string }) => row.openDataStatus,
+        ),
+      ).toEqual(["NOT_EXPOSABLE", "EXPOSED"]);
     });
 
     it("sorts by tag count (sortBy=tags)", async () => {
