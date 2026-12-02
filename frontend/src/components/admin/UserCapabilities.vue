@@ -4,7 +4,7 @@ import { RolesWording } from "@/utils/roles-utils";
 import type { DsfrCheckboxProps } from "@gouvminint/vue-dsfr";
 import { computed } from "vue";
 
-const props = defineProps<{ role: Roles; canGrantBeta: boolean }>();
+const props = defineProps<{ role: Roles; disabled?: boolean }>();
 const permissions = defineModel<Permission[]>({ required: true });
 
 // Miroir des capacités héritées dans backend/src/permissions/role-to-permissions.ts.
@@ -61,7 +61,6 @@ const additionalPermissionsOptions = computed<Omit<DsfrCheckboxProps, "modelValu
       label: "Accéder aux fonctionnalités bêta",
       value: Permission.BETA_FEATURES,
       name: "capability-beta-features",
-      disabled: !props.canGrantBeta,
       hint: "Accès accordé explicitement, y compris pour les administrateurs. Les droits habituels de chaque fonctionnalité restent nécessaires.",
     },
     {
@@ -88,7 +87,7 @@ const additionalPermissionsOptions = computed<Omit<DsfrCheckboxProps, "modelValu
     },
   ].map((option) => ({
     ...option,
-    disabled: option.disabled || inheritedPermissions.value.includes(option.value),
+    disabled: props.disabled || option.disabled || inheritedPermissions.value.includes(option.value),
     hint: inheritedPermissions.value.includes(option.value)
       ? `Accès inclus dans le rôle ${RolesWording[props.role]}, dans son périmètre.`
       : option.hint,
@@ -99,7 +98,7 @@ const additionalPermissionsOptions = computed<Omit<DsfrCheckboxProps, "modelValu
 <template>
   <DsfrCheckboxSet
     v-model="displayedAdditionalPermissions"
-    legend="Capacités"
+    :legend="disabled ? 'Capacités (seul un administrateur global peut les modifier)' : 'Capacités'"
     :options="additionalPermissionsOptions"
     name="additional-permissions-checkbox"
     data-testid="additional-permissions-checkbox"

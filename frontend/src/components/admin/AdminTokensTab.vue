@@ -401,7 +401,7 @@ onMounted(() => {
             :options="RolesOptions.map((option) => ({ text: option.label, value: option.value }))"
           />
 
-          <UserCapabilities v-model="newToken.additionalPermissions" :role="newToken.role" :can-grant-beta="true" />
+          <UserCapabilities v-model="newToken.additionalPermissions" :role="newToken.role" />
 
           <OrganizationSearchSelect
             v-show="!isScopeDisabled"

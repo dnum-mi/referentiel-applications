@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
 import { Permission, Roles, type MaiaOrganizationSuggestionDto, type OrganizationDto, type UserEntity } from "@/client/types.gen";
 import UserActions from "./UserActions.vue";
@@ -7,6 +7,7 @@ const { currentUserMock, hasPermissionsMock, syncOrganizationMock, syncDirectMoc
   currentUserMock: {
     user: {
       id: "current-user",
+      role: "ADMIN",
       scopeOrganization: null as { path: string } | null,
     },
   },
@@ -41,17 +42,23 @@ vi.mock("@/stores/toasterStore", () => ({
   }),
 }));
 
+vi.mock("@/stores/organizationStore", () => ({
+  useOrganizationStore: () => ({
+    organizations: {},
+    find: async () => [createOrganization("/MI/SG/Bureau"), createOrganization("/MI/DGPN")],
+  }),
+}));
+
 vi.mock("@/stores/userStore", () => ({
   useUserStore: () => ({
     get user() {
       return currentUserMock.user;
     },
     hasPermissions: hasPermissionsMock,
-    // Même règle que le vrai store : sans scope tout est permis, sinon préfixe de chemin.
     isWithinScope: (targetOrganizationPath?: string | null) => {
       const scopePath = currentUserMock.user.scopeOrganization?.path;
       if (!scopePath) return true;
-      return !targetOrganizationPath || targetOrganizationPath.startsWith(scopePath);
+      return targetOrganizationPath === scopePath || !!targetOrganizationPath?.startsWith(`${scopePath}/`);
     },
     startImpersonation: impersonateMock,
     fetchUser: fetchUserMock,
@@ -157,6 +164,7 @@ describe("UserActions", () => {
     fetchUserMock.mockReset();
     currentUserMock.user.scopeOrganization = null;
     currentUserMock.user.id = "current-user";
+    currentUserMock.user.role = Roles.ADMIN;
     syncOrganizationMock.mockResolvedValue({
       response: { ok: true },
       data: null,
@@ -205,11 +213,56 @@ describe("UserActions", () => {
     });
   });
 
-  it("réserve la délégation bêta à la capacité d'administration globale", async () => {
+  it("permet à un admin local de changer le rôle en conservant les capacités supplémentaires", async () => {
     hasPermissionsMock.mockImplementation((permissions: Permission[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE));
-    render(UserActions, { props: { user: targetUser }, global: { ...global, stubs: { ...global.stubs, DsfrCheckboxSet: false } } });
+    currentUserMock.user.scopeOrganization = createOrganization("/MI/SG");
+    const user = { ...createTargetUser("/MI/SG"), additionalPermissions: [Permission.BETA_FEATURES] };
+    updateUserMock.mockResolvedValue({ data: user });
+    render(UserActions, {
+      props: { user },
+      global: { ...global, stubs: { ...global.stubs, DsfrCheckboxSet: false, DsfrRadioButtonSet: false } },
+    });
     await fireEvent.click(screen.getByTestId("admin-user-edit-btn"));
-    expect(screen.getByRole("checkbox", { name: /Accéder aux fonctionnalités bêta/ })).toBeDisabled();
+    expect(screen.getByText(/seul un administrateur global peut les modifier/i)).toBeVisible();
+    for (const checkbox of screen.getAllByRole("checkbox")) expect(checkbox).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /Accéder aux fonctionnalités bêta/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Administrateur/ })).toBeDisabled();
+    await fireEvent.click(screen.getByRole("radio", { name: /Lecture totale/ }));
+    await fireEvent.click(screen.getByTestId("admin-save-perms-btn"));
+    expect(updateUserMock).toHaveBeenCalledWith({
+      path: { id: user.id },
+      body: {
+        role: Roles.READER,
+        organizationId: user.organizationId,
+        scopeOrganizationId: null,
+        additionalPermissions: [Permission.BETA_FEATURES],
+      },
+    });
+  });
+
+  it.each([null, "/MI/SG"])("limite le choix du périmètre pour un admin local (périmètre initial %s)", async (initialScope) => {
+    hasPermissionsMock.mockImplementation((permissions: Permission[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE));
+    currentUserMock.user.scopeOrganization = createOrganization("/MI/SG");
+    const user = {
+      ...createTargetUser("/MI/SG"),
+      role: Roles.ADMIN,
+      scopeOrganizationId: initialScope,
+      scopeOrganization: initialScope ? createOrganization(initialScope) : null,
+    };
+    render(UserActions, {
+      props: { user },
+      global: { ...global, stubs: { ...global.stubs, OrganizationSearchSelect: false, DsfrRadioButtonSet: false } },
+    });
+    await fireEvent.click(screen.getByTestId("admin-user-edit-btn"));
+    expect(screen.getByRole("radio", { name: /Administrateur/ })).toBeEnabled();
+    const scope = within(screen.getByTestId("user-organization-search-scope"));
+    expect(scope.getByText(/Seul un administrateur global peut retirer un périmètre existant/)).toBeVisible();
+    await fireEvent.update(scope.getByRole("textbox"), "MI/");
+    expect(await scope.findByRole("option", { name: "/MI/DGPN" })).toBeDisabled();
+    expect(scope.getByRole("option", { name: "/MI/SG/Bureau" })).toBeEnabled();
+    const emptyOption = scope.getByRole("option", { name: "" });
+    if (initialScope) expect(emptyOption).toBeDisabled();
+    else expect(emptyOption).toBeEnabled();
   });
 
   it("garde le focus et l’erreur de blocage dans la fenêtre et refuse le double envoi", async () => {
@@ -636,6 +689,13 @@ describe("UserActions", () => {
     expect(screen.queryByTestId("admin-edit-user-modal")).not.toBeInTheDocument();
     expect(syncOrganizationMock).not.toHaveBeenCalled();
     expect(hasPermissionsMock).toHaveBeenCalledWith([Permission.ADMIN_PANEL_MANAGE]);
+  });
+
+  it("désactive la modification quand la permission du panneau est déléguée à un non-administrateur", () => {
+    hasPermissionsMock.mockReturnValue(true);
+    currentUserMock.user.role = Roles.CONTRIBUTOR;
+    render(UserActions, { props: { user: targetUser }, global });
+    expect(screen.getByTestId("admin-user-edit-btn")).toBeDisabled();
   });
 
   it("allows a global administrator to edit any user", async () => {

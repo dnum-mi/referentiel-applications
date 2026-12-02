@@ -23,6 +23,7 @@ const props = defineProps({
     type: Object as PropType<OrganizationDto | null>,
     default: null,
   },
+  canSelect: Function as PropType<(id: string, path: string) => boolean>,
   required: {
     type: Boolean,
     default: false,
@@ -99,7 +100,6 @@ const searchStatus = computed(() => {
 const selectOptions = computed(() => {
   const options = [];
 
-  // Always allow empty option
   options.push({ text: "", value: "", path: "" });
 
   // Conserver la sélection pendant l'invalidation ou le chargement d'une autre recherche.
@@ -130,7 +130,10 @@ const selectOptions = computed(() => {
   });
   matches.sort((a, b) => a.priority - b.priority || a.path.localeCompare(b.path, "fr"));
 
-  return [...options, ...matches];
+  return [...options, ...matches].map((option) => ({
+    ...option,
+    disabled: props.canSelect ? !props.canSelect(option.value, option.path) : false,
+  }));
 });
 
 // Watch for external model value changes
@@ -157,7 +160,7 @@ watch(selectedOrganizationId, (newValue) => {
 function clearSearch() {
   searchQuery.value = "";
   reset();
-  selectedOrganizationId.value = "";
+  if (!props.canSelect || props.canSelect("", "")) selectedOrganizationId.value = "";
 }
 
 watch(searchQuery, () => reset(), { flush: "sync" });
@@ -173,7 +176,7 @@ watchDebounced(searchQuery, onQuery, { debounce: 300 });
         v-model.trim="searchQuery"
         :label="searchLabel"
         placeholder="Rechercher une organisation..."
-        :description="description"
+        :hint="description"
         :error-message="errorMessage"
         :description-id="errorId"
         :aria-invalid="errorMessage ? true : undefined"
