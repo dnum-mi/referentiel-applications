@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.108.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.107.1...v1.108.0) (2026-12-02)
+
+
+### Features
+
+* implement successor declaration for applications with validation and UI updates ([#3407](https://github.com/dnum-mi/referentiel-applications/issues/3407)) ([fbe9f68](https://github.com/dnum-mi/referentiel-applications/commit/fbe9f68b843f9c2a3a0130c847171238db664da6))
+
+
+### Bug Fixes
+
+* correct French spelling in application text ([#3411](https://github.com/dnum-mi/referentiel-applications/issues/3411)) ([4594dd4](https://github.com/dnum-mi/referentiel-applications/commit/4594dd472fc1bec7722180792998961d2e370705))
+* restore application deletion for untyped actors ([#3412](https://github.com/dnum-mi/referentiel-applications/issues/3412)) ([56e5d6a](https://github.com/dnum-mi/referentiel-applications/commit/56e5d6a00f10b951291761c22ce3d1b1a254447b))
+* update vulnerable build dependencies ([#3415](https://github.com/dnum-mi/referentiel-applications/issues/3415)) ([609b3a4](https://github.com/dnum-mi/referentiel-applications/commit/609b3a400b3ba754522d7949488ff3540e2ca49a))
+
 ## [1.107.1](https://github.com/dnum-mi/referentiel-applications/compare/v1.107.0...v1.107.1) (2026-11-30)
 
 
