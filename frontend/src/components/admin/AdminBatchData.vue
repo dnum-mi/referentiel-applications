@@ -138,7 +138,7 @@ async function runMaiaActorSync() {
       />
     </div>
     <div class="section-card--mt">
-      <h2 class="fr-h2">Synchronisation des organisation avec MAIA</h2>
+      <h2 class="fr-h2">Synchronisation des organisations avec MAIA</h2>
       <div class="maia-sync-organization-container">
         <DsfrButton
           :label="

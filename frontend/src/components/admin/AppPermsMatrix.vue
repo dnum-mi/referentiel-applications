@@ -197,7 +197,10 @@ async function createActorType() {
         <th v-for="key in gridKeys" :key="key" scope="col" style="min-width: 6rem" :title="permissionSuffixes[key].title">
           {{ permissionSuffixes[key].label }}
         </th>
-        <th scope="col" title="Voir et créer un signalement sont acquis à tout utilisateur authentifié : seule « Gérer » a un effet">
+        <th
+          scope="col"
+          title="Voir et créer un signalement sont acquis à tout utilisateur authentifié : seule l’option « Gestion » a un effet"
+        >
           Signalements
         </th>
         <th scope="col" style="min-width: 6rem" title="Modifications">Modifications</th>

@@ -199,7 +199,7 @@ export class ApplicationSearchDto extends PaginationDto {
   @ApiPropertyOptional({
     type: [String],
     enum: Status,
-    description: "Filtrer par un ou plusieurs status du statut courant",
+    description: "Filtrer par un ou plusieurs statuts courants",
   })
   @IsOptional()
   @IsEnum(Status, { each: true })
@@ -216,7 +216,7 @@ export class ApplicationSearchDto extends PaginationDto {
   currentStatus__isNull?: boolean;
 
   @ApiPropertyOptional({
-    description: "Filtrer les applications abonné",
+    description: "Filtrer les applications auxquelles l'utilisateur est abonné",
     example: true,
   })
   @IsOptional()
@@ -225,7 +225,7 @@ export class ApplicationSearchDto extends PaginationDto {
   subscribersEmail?: boolean;
 
   @ApiPropertyOptional({
-    description: "Filtrer les applications par acteur et groupe acteurs",
+    description: "Filtrer les applications par acteur et groupe d'acteurs",
     example: true,
   })
   @IsOptional()
@@ -470,7 +470,7 @@ export class ApplicationSearchDto extends PaginationDto {
   relationAppId?: string;
 
   @ApiPropertyOptional({
-    description: "Filtrage des directions de metier MOA (une ou plusieurs)",
+    description: "Filtrage des directions de métier MOA (une ou plusieurs)",
   })
   @IsOptional()
   @IsArray()
@@ -479,7 +479,7 @@ export class ApplicationSearchDto extends PaginationDto {
   businessDivisionId?: string[];
 
   @ApiPropertyOptional({
-    description: "Filtrée sur la mediation de service",
+    description: "Filtrage sur le service de médiation",
     enum: ["NEUTRAL", "INCLUDE", "EXCLUDE"],
   })
   @IsOptional()

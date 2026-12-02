@@ -115,7 +115,7 @@ export class CreateApplicationDto {
 
   @ApiProperty({
     type: [String],
-    description: "Ids des directions de metier de l'application MOA",
+    description: "Identifiants des directions de métier de l'application MOA",
     required: false,
   })
   @IsArray()

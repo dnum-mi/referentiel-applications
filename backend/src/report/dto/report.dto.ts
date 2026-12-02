@@ -62,7 +62,7 @@ export class ReportDto {
 
   @IsString()
   @ApiProperty({
-    description: "Date de création de la metadata",
+    description: "Date de création du signalement",
     example: "2023-10-01T12:00:00Z",
     type: String,
   })

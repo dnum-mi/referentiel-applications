@@ -5,7 +5,7 @@ import { PaginationDto } from "src/common/dto";
 export class CreateDataFamilyDto {
   @ApiProperty({
     description: "Chemin hiérarchique de la famille",
-    example: "Identité / Etat civil",
+    example: "Identité / État civil",
   })
   @IsString()
   @MaxLength(255)

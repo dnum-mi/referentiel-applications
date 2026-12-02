@@ -86,7 +86,7 @@ defineExpose({ focusField });
             Cet acteur est rattaché(e) à une entité
             <DsfrTooltip
               aria-label="Aide : rattachement du contact MOA à une entité"
-              content="Établir le lien entre une personne physique et une boîte e-mail fonctionnelle (ex: equipe, service)"
+              content="Établir le lien entre une personne physique et une boîte e-mail fonctionnelle (ex. : équipe, service)"
             />
           </span>
         </template>

@@ -68,7 +68,7 @@ export class BusinessDivisionController {
   @ApiOperation({
     summary: "Créer une direction métier.",
     description: `
-Ce endpoint permet de créer une nouvelle direction métier (business division).
+Cet endpoint permet de créer une nouvelle direction métier (business division).
 
 Information requise :
 - **label** : nom unique de la direction métier

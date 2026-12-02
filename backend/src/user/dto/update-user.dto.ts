@@ -21,7 +21,7 @@ export class UpdateUserDto {
     required: false,
     enum: Roles,
     enumName: "Roles",
-    description: "Role attribué a un utilisateur",
+    description: "Rôle attribué à un utilisateur",
   })
   @IsOptional()
   @IsEnum(Roles)
@@ -41,7 +41,8 @@ export class UpdateUserDto {
     enum: Permission,
     enumName: "Permission",
     isArray: true,
-    description: "Liste des permissions supplémentaire accordé a un user",
+    description:
+      "Liste des permissions supplémentaires accordées à un utilisateur",
   })
   // #2498 : seules les permissions déléguables sont acceptées (liste fermée), jamais
   // AdminPanelManage/GlobalAdminManage ni une permission applicative — sinon un contributeur

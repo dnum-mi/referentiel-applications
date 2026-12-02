@@ -62,7 +62,7 @@
             <div class="fr-tile__body">
               <img src="/assets/svg-stats.svg" alt="" />
               <h3 class="fr-tile__title">Amélioration de l'exploitabilité</h3>
-              <p class="fr-tile__desc fr-text--sm">mesurer les impactes d'incidents opérationnels.</p>
+              <p class="fr-tile__desc fr-text--sm">Mesurer les impacts d'incidents opérationnels.</p>
             </div>
           </div>
         </div>

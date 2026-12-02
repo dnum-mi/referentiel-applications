@@ -112,7 +112,7 @@ async function confirmCreate() {
         data-testid="create-quality-campaign-name"
       />
 
-      <p class="fr-text--sm fr-mb-1w">Sponsors (optionnel)</p>
+      <p class="fr-text--sm fr-mb-1w">Sponsors (optionnels)</p>
       <p class="fr-text--sm fr-hint-text fr-mb-1w">Destinataires des rapports de résultats de la campagne</p>
       <SponsorEmailsInput
         v-model="sponsorEmails"
@@ -145,7 +145,7 @@ async function confirmCreate() {
         v-model="endDate"
         class="fr-mb-3w"
         type="date"
-        label="Date de fin (optionnel)"
+        label="Date de fin (optionnelle)"
         label-visible
         data-testid="create-quality-campaign-end-date"
       />

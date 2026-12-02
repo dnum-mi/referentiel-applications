@@ -45,7 +45,7 @@ export const NatureLabels: Record<string, string> = {
 /// exports et UI doivent afficher le même libellé pour un même statut.
 export const ApplicationStatusLabels = {
   under_construction: "En construction",
-  to_validate: "A valider",
+  to_validate: "À valider",
   poc: "POC (Preuve de concept)",
   in_production_mvp: "MVP en production",
   in_production: "En production",

@@ -52,9 +52,9 @@ const labels: Record<ManagedComplianceType, string> = {
   dima: "Délai d'Indisponibilité Maximale Admissible (DIMA)",
   pdma: "Perte de données maximale admissible (PDMA)",
   homologation: "Homologation",
-  dsfr: "Design Système de l'état (DSFR)",
+  dsfr: "Système de design de l'État (DSFR)",
   rgpd: "Règlement Général sur la Protection des Données (RGPD)",
-  eco_index: "Ecoconception",
+  eco_index: "Écoconception",
 };
 const fieldsByType: Record<ManagedComplianceType, string[]> = {
   dima: [

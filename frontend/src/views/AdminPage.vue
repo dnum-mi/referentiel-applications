@@ -149,7 +149,7 @@ const allTabs: DsfrTab[] = [
     // suggestions de corrélation, qui peuvent porter sur des applications hors de son périmètre.
   },
   {
-    title: "Gestions des tags",
+    title: "Gestion des tags",
     icon: "ri-price-tag-line",
     tabId: "tab-tags",
     panelId: "panel-tags",
@@ -157,7 +157,7 @@ const allTabs: DsfrTab[] = [
     themeId: "management",
   },
   {
-    title: "Gestions des sources",
+    title: "Gestion des sources",
     icon: "ri-database-2-line",
     tabId: "tab-label-sources",
     panelId: "panel-label-sources",

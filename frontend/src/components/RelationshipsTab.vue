@@ -49,7 +49,7 @@ const fieldMap: Record<string, string> = {
   "Application Source": "applicationSource",
   Relation: "relation",
   "Application Cible": "applicationCible",
-  "Mediation Service": "mediationService",
+  "Service de médiation": "mediationService",
   Actions: "actions",
 };
 
@@ -66,8 +66,8 @@ const normalizedRows = computed(() =>
     relation: row.Relation,
     applicationCible: row["Application Cible"].label,
     applicationCibleId: row["Application Cible"].id,
-    mediationService: row["Mediation Service"].label || "",
-    mediationServiceId: row["Mediation Service"].id,
+    mediationService: row["Service de médiation"].label || "",
+    mediationServiceId: row["Service de médiation"].id,
     actions: row.Actions,
     originalRow: row,
   })),

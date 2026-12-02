@@ -19,7 +19,7 @@ export class OrganizationFilterDto extends PaginationDto {
   @IsOptional()
   @Type(() => Boolean)
   @ApiProperty({
-    description: "Renvoi les organisations parentes de chaque organisation",
+    description: "Renvoie les organisations parentes de chaque organisation",
     default: true,
   })
   @IsBoolean()
@@ -33,7 +33,7 @@ export class OrganizationFilterDto extends PaginationDto {
   @Type(() => Boolean)
   @ApiProperty({
     description:
-      "Renvoi uniquement les organisations utilisées (qui ont des acteurs ou des utilisateurs)",
+      "Renvoie uniquement les organisations utilisées (qui ont des acteurs ou des utilisateurs)",
     default: false,
   })
   @IsBoolean()
