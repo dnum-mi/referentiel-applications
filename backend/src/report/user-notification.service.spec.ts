@@ -69,3 +69,80 @@ describe("UserNotificationService — notification de changement de statut (#237
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+it("notifie une prise en compte globale malgré un rejet email non Error", async () => {
+  const { service, sendSignalementUpdateEmail, create } = makeService();
+  sendSignalementUpdateEmail.mockRejectedValue("smtp indisponible");
+  await service.notifyUserOnStatusChange(true, {
+    ...report,
+    status: ReportStatus.in_progress,
+    application: null,
+    applicationId: null,
+  } as never);
+  expect(create).toHaveBeenCalledWith(
+    "notifier-1",
+    NotificationType.report_status_changed,
+    "Votre signalement a été pris en compte.",
+    expect.objectContaining({
+      applicationId: undefined,
+      emailLogId: undefined,
+    }),
+  );
+});
+
+it("affiche le libellé complet lorsque l'application n'a pas de sigle", async () => {
+  const { service, create } = makeService();
+  await service.notifyUserOnStatusChange(true, {
+    ...report,
+    application: { shortName: null, label: "Application complète" },
+  } as never);
+  expect(create).toHaveBeenCalledWith(
+    "notifier-1",
+    NotificationType.report_status_changed,
+    "Votre signalement sur Application complète a été traité.",
+    expect.any(Object),
+  );
+});
+
+it.each([
+  { application: null, applicationId: null, suffix: "" },
+  {
+    application: { shortName: null, label: "Application complète" },
+    applicationId: "app-1",
+    suffix: " sur Application complète",
+  },
+  {
+    application: report.application,
+    applicationId: "app-1",
+    suffix: " sur APP",
+  },
+])(
+  "prévient les gestionnaires sans renvoyer le signalement à son déclarant : $suffix",
+  async ({ application, applicationId, suffix }) => {
+    const findUsersWithReportManagePermission = jest
+      .fn()
+      .mockResolvedValue([report.notifierId, "manager"]);
+    const createForUsers = jest.fn().mockResolvedValue(undefined);
+    const service = new UserNotificationService(
+      {} as EmailService,
+      {
+        findUsersWithReportManagePermission,
+        createForUsers,
+      } as unknown as NotificationService,
+    );
+    await service.notifyManagersOnReportCreated({
+      ...report,
+      application,
+      applicationId,
+    } as never);
+    expect(findUsersWithReportManagePermission).toHaveBeenCalledWith(
+      applicationId ?? undefined,
+    );
+    expect(createForUsers).toHaveBeenCalledWith(
+      ["manager"],
+      NotificationType.report_created,
+      `Nouveau signalement${suffix}.`,
+      expect.objectContaining({ applicationId: applicationId ?? undefined }),
+    );
+  },
+);

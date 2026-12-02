@@ -344,3 +344,68 @@ describe("NotificationService", () => {
     });
   });
 });
+it("refuse l'accès à un e-mail supprimé après la création de la notification", async () => {
+  const service = new NotificationService({
+    notification: {
+      findFirst: jest.fn().mockResolvedValue({ emailLogId: "e1" }),
+    },
+    emailLog: { findUnique: jest.fn().mockResolvedValue(null) },
+  } as unknown as PrismaService);
+  await expect(service.findEmailForNotification("u", "n")).rejects.toThrow(
+    NotFoundException,
+  );
+});
+
+it("résout les utilisateurs à notifier d'une technologie à partir des seuls acteurs habilités", async () => {
+  const actors = jest
+    .fn()
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      { email: null },
+      { email: "Contact@example.test" },
+    ]);
+  const users = jest.fn().mockResolvedValue([{ id: "u" }, { id: "u" }]);
+  const service = new NotificationService({
+    actor: { findMany: actors },
+    user: { findMany: users },
+  } as unknown as PrismaService);
+  await expect(service.findUsersToNotifyForTechnology("app")).resolves.toEqual(
+    [],
+  );
+  expect(users).not.toHaveBeenCalled();
+  await expect(service.findUsersToNotifyForTechnology("app")).resolves.toEqual([
+    "u",
+  ]);
+  expect(actors).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        applicationId: "app",
+        isGroup: false,
+        actorType: { appPermissions: { some: { TechnologyWrite: true } } },
+      }),
+    }),
+  );
+  expect(users).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: {
+        OR: [
+          { email: { equals: "contact@example.test", mode: "insensitive" } },
+        ],
+      },
+    }),
+  );
+});
+
+it("utilise les filtres par défaut pour les notifications de l'utilisateur", async () => {
+  const paginate = jest.fn().mockResolvedValue({ results: [], total: 0 });
+  const service = new NotificationService({
+    notification: { paginate },
+  } as unknown as PrismaService);
+  await service.findAllForUser("user-1", {});
+  expect(paginate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { userId: "user-1" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+  );
+});

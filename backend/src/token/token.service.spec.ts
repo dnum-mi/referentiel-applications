@@ -75,7 +75,7 @@ describe("TokenService.findUserByToken — plafonnement", () => {
   };
   const service = new TokenService(prisma as never, {} as never, {} as never);
 
-  function tokenRow(tokenRole: Roles, userRole: Roles) {
+  function tokenRow(tokenRole: Roles | null, userRole: Roles) {
     return {
       id: "token-1",
       name: "Mon token",
@@ -97,6 +97,13 @@ describe("TokenService.findUserByToken — plafonnement", () => {
 
   it("retire les permissions déléguées quand le rôle du jeton est plus faible que celui du compte", async () => {
     findUnique.mockResolvedValue(tokenRow(Roles.VISITOR, Roles.CONTRIBUTOR));
+    const user = await service.findUserByToken("clear");
+    expect(user?.role).toBe(Roles.VISITOR);
+    expect(user?.additionalPermissions).toEqual([]);
+  });
+
+  it("limite à VISITOR un ancien jeton dont le rôle n'a pas été renseigné", async () => {
+    findUnique.mockResolvedValue(tokenRow(null, Roles.CONTRIBUTOR));
     const user = await service.findUserByToken("clear");
     expect(user?.role).toBe(Roles.VISITOR);
     expect(user?.additionalPermissions).toEqual([]);
@@ -182,6 +189,82 @@ describe("TokenService.findUserByToken — plafonnement", () => {
       expect(JSON.stringify(user)).not.toContain("serviceMode");
     },
   );
+});
+
+describe("TokenService — listes et création sans rôle explicite", () => {
+  function setup() {
+    const owner = {
+      id: "admin",
+      email: "admin@example.org",
+      type: UserType.human,
+    };
+    const bot = {
+      id: "bot",
+      email: "bot@example.org",
+      type: UserType.bot,
+      scopeOrganization: null,
+    };
+    const prisma = {
+      token: {
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue({
+          id: "token",
+          name: "Service",
+          description: "Service",
+          role: null,
+          expiresAt: new Date(Date.now() + 60_000),
+          createdBy: owner,
+          userImpersonate: bot,
+        }),
+      },
+      user: { create: jest.fn().mockResolvedValue(bot) },
+    };
+    const service = new TokenService(
+      prisma as never,
+      { can: jest.fn().mockResolvedValue(true) } as never,
+      { assertCanAssignScopeToNewPrincipal: jest.fn() } as never,
+    );
+    return { service, prisma, owner };
+  }
+
+  it("permet la liste d'administration sans restriction à un créateur", async () => {
+    const { service, prisma } = setup();
+    await expect(service.list({})).resolves.toEqual([]);
+    expect(prisma.token.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: { not: "revoked" } } }),
+    );
+  });
+
+  it("n'applique aucune limite quand pageSize vaut zéro", async () => {
+    const { service, prisma } = setup();
+    await expect(service.listPaginated({ pageSize: 0 })).resolves.toEqual({
+      results: [],
+      total: 0,
+    });
+    const args = prisma.token.findMany.mock.calls[0][0];
+    expect(args).not.toHaveProperty("skip");
+    expect(args).not.toHaveProperty("take");
+  });
+
+  it("crée le compte de service en VISITOR si aucun rôle n'est demandé", async () => {
+    const { service, prisma, owner } = setup();
+    await service.create(
+      { ...owner, role: Roles.ADMIN, additionalPermissions: [] } as Requestor,
+      false,
+      {
+        name: "Service",
+        description: "Service",
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    );
+    expect(prisma.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        role: Roles.VISITOR,
+        type: UserType.bot,
+      }),
+    });
+  });
 });
 
 // #1985 : un jeton personnel figerait le rôle rétrogradé (VISITOR à vie) ou, pire, contournerait
@@ -510,4 +593,59 @@ describe("TokenService.create — capacités du compte de service", () => {
       ).toEqual([Permission.DataExport]);
     },
   );
+});
+it.each(["service", "personal"] as const)(
+  "applique le filtre %s au total et à la page",
+  async (kind) => {
+    const token = {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
+    };
+    const service = new TokenService(
+      { token } as unknown as ConstructorParameters<typeof TokenService>[0],
+      undefined,
+      undefined,
+    );
+    await expect(
+      service.listPaginated({ kind, page: 1, pageSize: 5 }),
+    ).resolves.toEqual({ total: 0, results: [] });
+    const where = {
+      status: { not: "revoked" },
+      userImpersonate: { type: kind === "service" ? "bot" : "human" },
+    };
+    expect(token.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, skip: 5, take: 5 }),
+    );
+    expect(token.count).toHaveBeenCalledWith({ where });
+  },
+);
+it("refuse la création sans demandeur, au quota ou à date invalide", async () => {
+  const service = new TokenService(
+    undefined,
+    {
+      can: jest.fn().mockResolvedValue(true),
+    } as unknown as ConstructorParameters<typeof TokenService>[1],
+    undefined,
+  );
+  const list = jest.spyOn(service, "list").mockResolvedValue([]);
+  const dto = {
+    name: "jeton",
+    description: "test",
+    expiresAt: new Date(0),
+    role: Roles.READER,
+  };
+  const user = { id: "u", type: "human" } as Requestor;
+  await expect(service.create(undefined, true, dto)).rejects.toMatchObject({
+    status: 403,
+  });
+  list.mockResolvedValueOnce(
+    Array.from(
+      { length: 5 },
+      () => ({}) as Awaited<ReturnType<typeof service.list>>[number],
+    ),
+  );
+  await expect(service.create(user, true, dto)).rejects.toMatchObject({
+    status: 409,
+  });
+  await expect(service.create(user, true, dto)).rejects.toThrow("future");
 });

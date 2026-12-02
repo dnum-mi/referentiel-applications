@@ -228,8 +228,7 @@ export class QualityCampaignService {
         a.applicationId.localeCompare(b.applicationId)
       );
     });
-    const page = query.page ?? 0;
-    const pageSize = query.pageSize ?? 15;
+    const { page, pageSize } = query;
     return {
       results: targets.slice(page * pageSize, (page + 1) * pageSize),
       total: targets.length,

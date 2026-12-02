@@ -356,3 +356,49 @@ describe("ApplicationsSheetProcessor", () => {
     expect(applicationService.update).not.toHaveBeenCalled();
   });
 });
+
+it("ignore une ligne vide et préserve le libellé d'une mise à jour partielle", async () => {
+  const { processor, applicationService } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(
+      ["Identifiant", "Libellé", "Description"],
+      [
+        ["", "", ""],
+        ["app-1", "", "Description corrigée"],
+      ],
+    ),
+    requestor,
+    report,
+  );
+  expect(report.summary.updated).toBe(1);
+  expect(report.summary.errors).toBe(0);
+  expect(applicationService.update).toHaveBeenCalledWith(
+    expect.objectContaining({ data: { description: "Description corrigée" } }),
+  );
+});
+it("rapporte un rejet primitif et une ligne sans identifiant ni libellé", async () => {
+  const { processor, applicationService } = setup();
+  applicationService.update.mockRejectedValue("service indisponible");
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(
+      ["Identifiant", "Libellé", "Description"],
+      [
+        ["app-1", "", "Description"],
+        ["", "", "Orpheline"],
+      ],
+    ),
+    requestor,
+    report,
+  );
+  expect(report.entries[0]).toMatchObject({
+    status: "error",
+    identifier: "app-1",
+    message: "service indisponible",
+  });
+  expect(report.entries[1]).toMatchObject({
+    status: "error",
+    identifier: undefined,
+  });
+});

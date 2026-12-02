@@ -68,6 +68,28 @@ const HEADERS = [
 ];
 
 describe("HostingsSheetProcessor", () => {
+  it("identifie les hébergements sans libellé et signale les lignes sans application", async () => {
+    const { processor, prisma } = setup();
+    prisma.hostingOption.findFirst.mockResolvedValue({
+      id: "22222222-2222-4222-8222-222222222222",
+    });
+    const report = createEmptyReport();
+    await processor.process(
+      buildSheet(HEADERS, [
+        ["", "", "orphelin"],
+        ["", APP_UUID, "", "Hébergeur", "Paris", "Cloud"],
+        ["", APP_UUID, "", "Hébergeur", "", ""],
+        ["", APP_UUID, "Sans option"],
+      ]),
+      requestor,
+      report,
+    );
+    expect(report.entries[0].message).toContain("ID Application");
+    expect(report.entries[1].identifier).toBe("Hébergeur (Paris)");
+    expect(report.entries[2].identifier).toBe("Hébergeur");
+    expect(prisma.hostingOption.findFirst).toHaveBeenCalledTimes(2);
+  });
+
   it("crée un hébergement en créant l'option d'hébergement absente", async () => {
     const { processor, prisma, hostingsService } = setup();
     const report = createEmptyReport();
@@ -190,5 +212,71 @@ describe("HostingsSheetProcessor", () => {
       /Droits insuffisants.*HostingWrite/i,
     );
     expect(hostingsService.createHosting).not.toHaveBeenCalled();
+  });
+});
+
+it("ignore les lignes vides et conserve l'option d'un hébergement en mise à jour partielle", async () => {
+  const { processor, hostingsService } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(HEADERS, [
+      ["", "", "", "", "", ""],
+      ["host-1", APP_UUID, ""],
+    ]),
+    requestor,
+    report,
+  );
+  expect(report.summary.updated).toBe(1);
+  expect(hostingsService.updateHosting).toHaveBeenCalledWith(
+    "host-1",
+    APP_UUID,
+    expect.not.objectContaining({ hostingOptionId: expect.anything() }),
+    requestor.id,
+  );
+});
+it("signale les lignes partielles avec un identifiant adapté et les rejets primitifs", async () => {
+  const { processor, hostingsService } = setup();
+  hostingsService.updateHosting.mockRejectedValue("service indisponible");
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(HEADERS, [
+      ["host-1", APP_UUID, ""],
+      ["", "", "", "Fournisseur"],
+      ["", "", "", "", "Paris"],
+      ["", APP_UUID, ""],
+    ]),
+    requestor,
+    report,
+  );
+  expect(report.entries.map((entry) => entry.identifier)).toEqual([
+    "host-1",
+    "Fournisseur",
+    "Paris",
+    undefined,
+  ]);
+  expect(report.entries[0].message).toBe("service indisponible");
+});
+
+it("enregistre aussi le bâtiment et la salle de l'option créée", async () => {
+  const { processor, prisma } = setup();
+  const report = createEmptyReport();
+  await processor.process(
+    buildSheet(
+      [...HEADERS, "Bâtiment", "Salle"],
+      [["", APP_UUID, "Hébergement", "Interne", "Paris", "Cloud", "A", "12"]],
+    ),
+    requestor,
+    report,
+  );
+  expect(report.summary.created).toBe(1);
+  expect(prisma.hostingOption.create).toHaveBeenCalledWith({
+    data: {
+      provider: "Interne",
+      site: "Paris",
+      platform: "Cloud",
+      building: "A",
+      room: "12",
+    },
+    select: { id: true },
   });
 });

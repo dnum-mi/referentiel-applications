@@ -91,6 +91,36 @@ describe("HostingOptions", () => {
       .expect(403);
   });
 
+  it("combines building and room filters", async () => {
+    const matching = await HostingOptionFaker.create({
+      building: "Bâtiment-Est",
+      room: "Salle-Infra",
+    });
+    const other = await HostingOptionFaker.create({
+      building: "Bâtiment-Est",
+      room: "Bureau",
+    });
+    const { body } = await request(app().getHttpServer())
+      .get("/hosting-options")
+      .query({ building: "ment-est", room: "infra", pageSize: 0 })
+      .set("Authorization", `Bearer ${getToken(user)}`)
+      .expect(200);
+    const ids = body.results.map((row: { id: string }) => row.id);
+    expect(ids).toContain(matching.id);
+    expect(ids).not.toContain(other.id);
+  });
+
+  it("lists a site once even when it hosts multiple platforms", async () => {
+    const site = "Centre de calcul - test sites";
+    await HostingOptionFaker.create({ site, platform: "A" });
+    await HostingOptionFaker.create({ site, platform: "B" });
+    const { body } = await request(app().getHttpServer())
+      .get("/sites")
+      .set("Authorization", `Bearer ${getToken(user)}`)
+      .expect(200);
+    expect(body.filter((value: string) => value === site)).toEqual([site]);
+  });
+
   it("filters hosting-options by site", async () => {
     const TOKEN = await getToken(user);
     const hostingOption = await HostingOptionFaker.create();

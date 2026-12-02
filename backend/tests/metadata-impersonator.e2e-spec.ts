@@ -1,3 +1,6 @@
+import { requestContext } from "src/common/request-context";
+import { PrismaService } from "src/prisma/prisma.service";
+
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { Roles } from "@prisma/client";
 import request from "supertest";
@@ -20,6 +23,29 @@ describe("Metadata — impersonator (#2226)", () => {
     admin = await UserFaker.create({ role: Roles.ADMIN });
     target = await UserFaker.create({ role: Roles.ADMIN });
     ADMIN_TOKEN = await getToken(admin);
+  });
+
+  it("attribue les métadonnées créées en lot sans écraser un impersonateur explicite", async () => {
+    const db = app().get(PrismaService);
+    const row = {
+      createdById: target.id,
+      action: "add" as const,
+      description: "création en lot",
+    };
+    await requestContext.run(
+      { impersonatorId: admin.id },
+      async () =>
+        await db.metadata.createMany({
+          data: [row, { ...row, impersonatorId: target.id }],
+        }),
+    );
+    const entries = await db.metadata.findMany({
+      where: { createdById: target.id, description: row.description },
+      select: { impersonatorId: true },
+    });
+    expect(entries.map((e) => e.impersonatorId).sort()).toEqual(
+      [admin.id, target.id].sort(),
+    );
   });
 
   it("renseigne l'admin réel sur les metadata créées sous impersonation", async () => {

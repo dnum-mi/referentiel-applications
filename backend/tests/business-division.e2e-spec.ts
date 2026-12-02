@@ -68,22 +68,37 @@ describe("BusinessDivision", () => {
   });
 
   it("/GET business-division - should list divisions filtered by label", async () => {
+    const secondLabel = `${LABEL_A}-annexe`;
+    const second = await request(app().getHttpServer())
+      .post("/business-division")
+      .send({ label: secondLabel })
+      .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
+      .expect(201);
+    createdIds.push(second.body.id);
     const list = await request(app().getHttpServer())
       .get("/business-division")
-      .query({ label: LABEL_A, pageSize: 100 })
+      .query({ label: LABEL_A, pageSize: 100, sortBy: "label", order: "desc" })
       .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
       .expect(200);
 
     const labels: string[] = list.body.results.map(
       (d: { label: string }) => d.label,
     );
-    expect(labels).toContain(LABEL_A);
+    expect(labels).toEqual([secondLabel, LABEL_A]);
 
     // Le décompte des liaisons est exposé pour l'onglet admin (0 pour une division neuve).
     const created = list.body.results.find(
       (d: { label: string }) => d.label === LABEL_A,
     );
     expect(created._count).toEqual({ organizations: 0, applications: 0 });
+  });
+
+  it("returns a division by ID", async () => {
+    const { body } = await request(app().getHttpServer())
+      .get(`/business-division/${createdIds[0]}`)
+      .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
+      .expect(200);
+    expect(body).toMatchObject({ id: createdIds[0], label: LABEL_A });
   });
 
   it("/PATCH business-division/:id - should update a division as admin", async () => {
@@ -120,10 +135,11 @@ describe("BusinessDivision", () => {
   });
 
   it("/DELETE business-division/:id - should delete a division as admin", async () => {
-    const id = createdIds.pop()!;
+    const id = createdIds[0];
     await request(app().getHttpServer())
       .delete(`/business-division/${id}`)
       .set("Authorization", `Bearer ${ADMIN_TOKEN}`)
       .expect(204);
+    createdIds.shift();
   });
 });

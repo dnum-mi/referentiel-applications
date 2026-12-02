@@ -73,6 +73,7 @@
     "@types/express": "^4.17.25",
     "@types/html-to-text": "^9.0.4",
     "@types/jest": "^30.0.0",
+    "@types/jsdom": "21.1.7",
     "@types/lodash": "^4.17.25",
     "@types/lodash-es": "^4.17.12",
     "@types/node": "^24.19.0",
@@ -81,6 +82,7 @@
     "@vue/tsconfig": "^0.7.0",
     "chokidar": "^5.0.0",
     "jest": "^30.5.2",
+    "jsdom": "26.1.0",
     "jszip": "^3.10.1",
     "prisma-markdown": "3.0.1",
     "source-map-support": "^0.5.21",
@@ -111,9 +113,18 @@
     },
     "collectCoverageFrom": [
       "**/*.(t|j)s",
-      "!dist/**"
+      "!dist/**",
+      "!coverage/**"
     ],
     "coverageDirectory": "./coverage",
+    "coverageThreshold": {
+      "global": {
+        "lines": 100,
+        "functions": 100,
+        "statements": 100,
+        "branches": 100
+      }
+    },
     "coverageReporters": [
       "text",
       "cobertura",
@@ -132,6 +143,7 @@
       "/dist/"
     ],
     "maxWorkers": 2,
+    "workerIdleMemoryLimit": "2GB",
     "testTimeout": 30000,
     "globalSetup": "<rootDir>/tests/global-setup.ts",
     "globalTeardown": "<rootDir>/tests/global-teardown.ts",

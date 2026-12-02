@@ -123,7 +123,9 @@ export function swaggerAccessibilityPlugin(system: SwaggerSystem) {
             ["aria-label", "aria-labelledby", "title"].some((attribute) =>
               control.getAttribute(attribute)?.trim(),
             ) ||
-            Array.from(control.labels ?? []).some((label) =>
+            // These selectors contain only labelable controls (hidden inputs
+            // are excluded), whose labels collection is always present.
+            Array.from(control.labels!).some((label) =>
               label.textContent?.trim(),
             );
           if (hasLabel) continue;
@@ -159,9 +161,9 @@ export function swaggerAccessibilityPlugin(system: SwaggerSystem) {
           const text = element.matches(".info .title")
             ? Array.from(element.childNodes)
                 .filter((node) => node.nodeType === Node.TEXT_NODE)
-                .map((node) => node.textContent ?? "")
+                .map((node) => node.textContent!)
                 .join("")
-            : (element.textContent ?? "");
+            : element.textContent!;
           const language = authoredTextLanguage(text);
           if (language) element.lang = language;
           else element.removeAttribute("lang");

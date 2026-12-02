@@ -29,6 +29,14 @@ describe("CorrelationSuggestionRepository (#2285)", () => {
     );
   });
 
+  it("accepte un champ de tri présent dans la liste blanche", async () => {
+    const { repository, findMany } = makeRepository();
+    await repository.findAllPaginated({ sortBy: "createdAt", order: "asc" });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { createdAt: "asc" } }),
+    );
+  });
+
   it("refuse un champ de tri hors liste blanche (retombe sur le score)", async () => {
     const { repository, findMany } = makeRepository();
 
@@ -59,4 +67,29 @@ describe("CorrelationSuggestionRepository (#2285)", () => {
     expect(args.skip).toBeUndefined();
     expect(args.take).toBeUndefined();
   });
+});
+it("enregistre la décision, la date et l'auteur de la revue", async () => {
+  const findUnique = jest.fn().mockResolvedValue({ id: "s" });
+  const update = jest.fn().mockResolvedValue({ id: "s", status: "REJECTED" });
+  const repository = new CorrelationSuggestionRepository({
+    correlationSuggestion: { findUnique, update },
+  } as unknown as PrismaService);
+  await expect(repository.findOne("s")).resolves.toEqual({ id: "s" });
+  expect(findUnique).toHaveBeenCalledWith({
+    where: { id: "s" },
+    include: expect.any(Object),
+  });
+  await expect(
+    repository.updateStatus("s", "REJECTED", "u"),
+  ).resolves.toMatchObject({ status: "REJECTED" });
+  expect(update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { id: "s" },
+      data: {
+        status: "REJECTED",
+        reviewedById: "u",
+        reviewedAt: expect.any(Date),
+      },
+    }),
+  );
 });

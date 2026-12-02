@@ -1,3 +1,5 @@
+import type { Requestor } from "./entities/user.entity";
+
 import { Test } from "@nestjs/testing";
 import { Roles } from "@prisma/client";
 import { EmailService } from "src/email/email.service";
@@ -41,6 +43,8 @@ describe("UserService — MAIA", () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue(user),
+        paginate: jest.fn().mockResolvedValue({ results: [], total: 0 }),
+
         findMany: jest.fn(),
         update: jest.fn(),
       },
@@ -56,7 +60,10 @@ describe("UserService — MAIA", () => {
         { provide: PrismaService, useValue: prisma },
         { provide: UserPermissionLogService, useValue: permissions },
         { provide: OrganizationMaiaReferencesService, useValue: references },
-        { provide: ScopedPermissionService, useValue: {} },
+        {
+          provide: ScopedPermissionService,
+          useValue: { assertCanBlock: jest.fn() },
+        },
         { provide: LoggerService, useValue: logger },
         { provide: EmailService, useValue: {} },
         { provide: NotificationService, useValue: {} },
@@ -73,6 +80,79 @@ describe("UserService — MAIA", () => {
   }
 
   beforeEach(() => jest.resetAllMocks());
+
+  it("trie les utilisateurs par chemin d'organisation", async () => {
+    const { service, prisma } = await setup();
+    await service.findAll(
+      { type: ["human"], sortBy: "organisation", order: "desc" },
+      { id: "admin" } as Requestor,
+    );
+    expect(prisma.user.paginate).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { organization: { path: "desc" } } }),
+    );
+  });
+
+  it("refuse les opérations sur un utilisateur disparu", async () => {
+    const { service } = await setup();
+    const admin = { id: "admin" } as Requestor;
+    await expect(service.block("absent", admin)).rejects.toThrow(
+      "Utilisateur introuvable",
+    );
+    await expect(service.unblock("absent", admin)).rejects.toThrow(
+      "Utilisateur introuvable",
+    );
+    await expect(
+      service.syncOrganizationFromMaia("absent", admin),
+    ).rejects.toThrow("Utilisateur non trouvé");
+  });
+  it("signale l'absence d'organisation MAIA sans modifier le profil", async () => {
+    const { service, prisma, user } = await setup();
+    prisma.user.findUnique.mockResolvedValue(user);
+    lookup.mockResolvedValue(null);
+    await expect(
+      service.syncOrganizationFromMaia(user.id, { id: "admin" } as Requestor),
+    ).rejects.toThrow("Aucune organisation trouvée");
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+  it("réserve la synchronisation globale aux administrateurs sans périmètre et journalise l'échec asynchrone", async () => {
+    const { service, logger } = await setup();
+    const error = new Error("indisponible");
+    const run = jest
+      .spyOn(service, "syncOrganizationsFromMaia")
+      .mockRejectedValue(error);
+    expect(() =>
+      service.startSyncOrganizationsFromMaiaInBackground({}, {
+        scopeOrganization: { id: "org" },
+      } as Requestor),
+    ).toThrow("sans périmètre");
+    expect(run).not.toHaveBeenCalled();
+    expect(
+      service.startSyncOrganizationsFromMaiaInBackground({}, {
+        id: "admin",
+      } as Requestor).status,
+    ).toBe("queued");
+    await Promise.resolve();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining("synchronisation"),
+      error,
+    );
+  });
+  it("refuse une impersonation de soi-même, d'un robot ou d'un utilisateur bloqué", async () => {
+    const { service, prisma } = await setup();
+    const admin = { id: "admin", role: Roles.ADMIN } as Requestor;
+    await expect(service.startImpersonation(admin, admin.id)).rejects.toThrow(
+      "vous impersonner",
+    );
+    prisma.user.findUnique
+      .mockResolvedValueOnce({ type: "bot" })
+      .mockResolvedValueOnce({ isBlocked: true });
+    await expect(service.startImpersonation(admin, "bot")).rejects.toThrow(
+      "compte de service",
+    );
+    await expect(service.startImpersonation(admin, "blocked")).rejects.toThrow(
+      "bloqué",
+    );
+  });
 
   it("récupère un acteur externe depuis MAIA sans créer de compte RefApp", async () => {
     const { service, prisma, references, permissions } = await setup();

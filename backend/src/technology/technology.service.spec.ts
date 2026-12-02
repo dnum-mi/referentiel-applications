@@ -6,15 +6,20 @@ jest.mock("src/metadatas/metadatas.service", () => ({
 }));
 
 // Appel réseau vers endoflife.date, mocké pour les cas du rafraîchissement paresseux.
+const fetchProductCatalog = jest.fn();
+
 const resolveProductReleases = jest.fn();
 
 jest.mock("./utils/endoflife.utils", () => ({
   ...jest.requireActual("./utils/endoflife.utils"),
+  fetchProductCatalog: () => fetchProductCatalog(),
+
   resolveProductReleases: (product: string) => resolveProductReleases(product),
 }));
 
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { TechnologyStack } from "./entities/technology.entity";
 import { ApplicationService } from "src/applications/application.service";
 import { ApplicationSearchService } from "src/applications/search/application-search.service";
 import { MetadatasService } from "src/metadatas/metadatas.service";
@@ -77,6 +82,51 @@ describe("TechnologyService — upsert de la stack technique", () => {
     );
     return { service, prisma, searchService };
   };
+
+  it("refuse d'ajouter une technologie à une application absente", async () => {
+    const { service, prisma } = makeService();
+    prisma.application.findUnique.mockResolvedValue(null);
+    await expect(
+      service.createTechnology("ghost", {
+        technology: "Base",
+        product: "sqlite",
+      }),
+    ).rejects.toThrow("Application introuvable");
+    expect(prisma.technologyStack.create).not.toHaveBeenCalled();
+  });
+  it("renvoie le catalogue et calcule une échéance à la création", async () => {
+    const { service, prisma } = makeService();
+    jest
+      .spyOn(
+        service as unknown as { eolDisabled: () => boolean },
+        "eolDisabled",
+      )
+      .mockReturnValue(false);
+    fetchProductCatalog.mockResolvedValue([
+      { name: "postgresql", label: "PostgreSQL", aliases: [] },
+    ]);
+    expect(await service.listEolProducts()).toEqual([
+      expect.objectContaining({ name: "postgresql", label: "PostgreSQL" }),
+    ]);
+    resolveProductReleases.mockResolvedValue({
+      status: "resolved",
+      slug: "postgresql",
+      releases: [{ name: "13", eolFrom: "2025-11-13" }],
+    });
+    await service.createTechnology("app-1", {
+      technology: "Base",
+      product: "PostgreSQL",
+      version: "13",
+    });
+    expect(prisma.technologyStack.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          eolCycle: "13",
+          eolProduct: "postgresql",
+        }),
+      }),
+    );
+  });
 
   it("crée une nouvelle ligne quand le couple technologie/produit est absent", async () => {
     const { service, prisma, searchService } = makeService();
@@ -739,7 +789,7 @@ describe("TechnologyService — changement de produit pendant une panne (#2516)"
 // #2527 : hygiène — conflit d'index rendu 409, statut calculé côté backend, écriture paresseuse
 // conditionnée à l'origine.
 describe("TechnologyService — hygiène (#2527)", () => {
-  const row = {
+  const row = Object.assign(new TechnologyStack(), {
     id: "tech-1",
     applicationId: "app-1",
     technology: "Base de données",
@@ -753,7 +803,7 @@ describe("TechnologyService — hygiène (#2527)", () => {
     eoasDate: null,
     latestVersion: null,
     eolCheckedAt: new Date(),
-  };
+  });
   const makeService = () => {
     const technologyStack = {
       findFirst: jest.fn().mockResolvedValue(null),
@@ -810,6 +860,31 @@ describe("TechnologyService — hygiène (#2527)", () => {
     expect((first as unknown as { eolStatus: string }).eolStatus).toBe("eol");
   });
 
+  it("restitue la dernière ligne connue si l'enregistrement et la relecture échouent", async () => {
+    const { service, technologyStack } = makeService();
+    jest
+      .spyOn(
+        service as unknown as { eolDisabled: () => boolean },
+        "eolDisabled",
+      )
+      .mockReturnValue(false);
+    const stale = { ...row, eolCheckedAt: new Date(0) };
+    technologyStack.findMany.mockResolvedValue([stale]);
+    resolveProductReleases.mockResolvedValue({ status: "unknown-product" });
+    technologyStack.updateMany.mockRejectedValue(
+      new Error("écriture indisponible"),
+    );
+    technologyStack.findUnique.mockRejectedValue(
+      new Error("lecture indisponible"),
+    );
+    await expect(service.findAllByApplicationId("app-1")).resolves.toEqual([
+      expect.objectContaining(stale),
+    ]);
+    expect(technologyStack.findUnique).toHaveBeenCalledWith({
+      where: { id: row.id, applicationId: "app-1" },
+    });
+  });
+
   it("conditionne l'écriture paresseuse à une origine automatique", async () => {
     const { service, technologyStack, searchService } = makeService();
     // Appels endoflife.date coupés en test : rétablis pour ce seul cas.
@@ -833,5 +908,80 @@ describe("TechnologyService — hygiène (#2527)", () => {
       eolSource: "endoflife",
     });
     expect(searchService.scheduleRefresh).not.toHaveBeenCalled();
+  });
+
+  it("ne recalcule pas une ligne fraîche et conserve une ligne périmée lorsque le réseau échoue", async () => {
+    const { service, technologyStack } = makeService();
+    jest
+      .spyOn(
+        service as unknown as { eolDisabled: () => boolean },
+        "eolDisabled",
+      )
+      .mockReturnValue(false);
+    resolveProductReleases
+      .mockClear()
+      .mockResolvedValue({ status: "unavailable" });
+    const stale = { ...row, id: "stale", eolCheckedAt: null };
+    technologyStack.findMany.mockResolvedValue([row, stale]);
+    const result = await service.findAllByApplicationId("app-1");
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ id: row.id });
+    expect(result[1]).toMatchObject(stale);
+    expect(resolveProductReleases).toHaveBeenCalledTimes(1);
+    expect(technologyStack.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("tolère un catalogue indisponible et une version non renseignée", async () => {
+    const { service, technologyStack } = makeService();
+    jest
+      .spyOn(
+        service as unknown as { eolDisabled: () => boolean },
+        "eolDisabled",
+      )
+      .mockReturnValue(false);
+    fetchProductCatalog.mockResolvedValue(null);
+    expect(await service.listEolProducts()).toEqual([]);
+    resolveProductReleases.mockResolvedValue({
+      status: "resolved",
+      slug: "postgresql",
+      releases: [{ name: "13" }],
+    });
+    await service.createTechnology("app-1", {
+      technology: "Base",
+      product: "PostgreSQL",
+    });
+    expect(technologyStack.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ eolCycle: null, eolDate: null }),
+      }),
+    );
+  });
+
+  it("ne remet pas à zéro une origine déjà automatique lors d'un effacement manuel sans changement d'entrée", async () => {
+    const { service, technologyStack } = makeService();
+    await service.updateTechnology("tech-1", "app-1", { manualEolDate: null });
+    const { data } = technologyStack.update.mock.calls[0][0];
+    expect(data.eolSource).toBe("endoflife");
+    expect(data).not.toHaveProperty("eolCheckedAt");
+  });
+
+  it("partage une résolution entre deux versions périmées du même produit", async () => {
+    const { service, technologyStack } = makeService();
+    jest
+      .spyOn(
+        service as unknown as { eolDisabled: () => boolean },
+        "eolDisabled",
+      )
+      .mockReturnValue(false);
+    resolveProductReleases
+      .mockClear()
+      .mockResolvedValue({ status: "unknown-product" });
+    technologyStack.findMany.mockResolvedValue([
+      { ...row, eolCheckedAt: null },
+      { ...row, id: "autre-version", version: "14", eolCheckedAt: null },
+    ]);
+    await service.findAllByApplicationId("app-1");
+    expect(resolveProductReleases).toHaveBeenCalledTimes(1);
+    expect(technologyStack.updateMany).toHaveBeenCalledTimes(2);
   });
 });

@@ -100,6 +100,13 @@ const baseUser = (): Requestor =>
     additionalPermissions: [],
   }) as unknown as Requestor;
 
+it("autorise une opération sans permission requise sans consulter les acteurs", async () => {
+  const { service, prisma } = makeService();
+  await expect(service.can([], baseUser(), "app-1")).resolves.toBe(true);
+  expect(prisma.actor.findMany).not.toHaveBeenCalled();
+  expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+});
+
 describe("CheckPermissions.getUserAppPermissions", () => {
   it("acteur : dispose exactement des droits de la matrice de son type (lecture seule)", async () => {
     const { service } = makeService({ emailActors: [emailActor()] });

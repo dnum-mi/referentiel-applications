@@ -109,3 +109,8 @@ describe("Impersonation privilege ceiling (#2925)", () => {
     expect(principal[IMPERSONATION_AUTH]).toBeUndefined();
   });
 });
+it("réserve l'impersonation à un administrateur", () => {
+  expect(() =>
+    impersonateWithinCeiling(administrator({ role: Roles.READER }), target()),
+  ).toThrow(ScopePermissionsException);
+});
