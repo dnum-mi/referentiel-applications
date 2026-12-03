@@ -6,13 +6,13 @@ import { Type } from "@nestjs/common";
  */
 export class PaginatedResponseDto<T> {
   @ApiProperty({
-    description: "Array of results",
+    description: "Liste des résultats",
     isArray: true,
   })
   results: T[];
 
   @ApiProperty({
-    description: "Total number of items",
+    description: "Nombre total d’éléments",
     example: 100,
   })
   total: number;

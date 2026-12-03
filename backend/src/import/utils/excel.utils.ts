@@ -1,3 +1,5 @@
+import type { Permission } from "@prisma/client";
+import { PERMISSIONS_LABELS } from "src/permissions/permission-labels";
 import { validate } from "class-validator";
 import * as ExcelJS from "exceljs";
 
@@ -93,11 +95,11 @@ export function coerceDate(value: string): string | undefined {
  * concernée — pour distinguer un refus de droits d'une erreur générique.
  */
 export function insufficientRightsMessage(
-  permission: string,
+  permission: Permission,
   applicationId?: string,
 ): string {
   const scope = applicationId ? ` sur l'application ${applicationId}` : "";
-  return `Droits insuffisants : permission « ${permission} » requise${scope}.`;
+  return `Droits insuffisants : permission « ${PERMISSIONS_LABELS[permission]} » requise${scope}.`;
 }
 
 /**

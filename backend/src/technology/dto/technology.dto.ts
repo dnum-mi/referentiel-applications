@@ -19,24 +19,31 @@ export class CreateTechnologyDto {
   })
   // #2527 : vide ou démesuré partait en 500 (colonne VarChar) ; 100 caractères suffisent à
   // n'importe quel libellé de famille ou de produit.
-  @IsString()
-  @IsNotEmpty()
+  @IsString({ message: "La famille de technologie doit être un texte." })
+  @IsNotEmpty({ message: "La famille de technologie doit être renseignée." })
   @Matches(/\S/, {
-    message: "technology ne peut pas être composé uniquement d'espaces",
+    message:
+      "La famille de technologie doit contenir au moins un caractère autre qu’une espace.",
   })
-  @MaxLength(100)
+  @MaxLength(100, {
+    message:
+      "La famille de technologie ne peut pas dépasser $constraint1 caractères.",
+  })
   technology: string;
 
   @ApiProperty({
     example: "PostgreSQL",
     description: "Produit concret (sert à résoudre la fin de vie)",
   })
-  @IsString()
-  @IsNotEmpty()
+  @IsString({ message: "Le produit doit être un texte." })
+  @IsNotEmpty({ message: "Le produit doit être renseigné." })
   @Matches(/\S/, {
-    message: "product ne peut pas être composé uniquement d'espaces",
+    message:
+      "Le produit doit contenir au moins un caractère autre qu’une espace.",
   })
-  @MaxLength(100)
+  @MaxLength(100, {
+    message: "Le produit ne peut pas dépasser $constraint1 caractères.",
+  })
   product: string;
 
   @ApiProperty({
@@ -46,8 +53,10 @@ export class CreateTechnologyDto {
     nullable: true,
   })
   @IsOptional()
-  @IsString()
-  @MaxLength(50)
+  @IsString({ message: "La version doit être un texte." })
+  @MaxLength(50, {
+    message: "La version ne peut pas dépasser $constraint1 caractères.",
+  })
   version?: string | null;
 
   @ApiProperty({
@@ -58,8 +67,14 @@ export class CreateTechnologyDto {
   })
   @IsOptional()
   // #2527 : schéma obligatoire — « www.exemple.fr » passait puis donnait un lien relatif cassé.
-  @IsUrl({ require_protocol: true, protocols: ["http", "https"] })
-  @MaxLength(2048)
+  @IsUrl(
+    { require_protocol: true, protocols: ["http", "https"] },
+    { message: "Le lien documentaire doit être une URL HTTP ou HTTPS valide." },
+  )
+  @MaxLength(2048, {
+    message:
+      "Le lien documentaire ne peut pas dépasser $constraint1 caractères.",
+  })
   docUrl?: string | null;
 
   // Chaîne AAAA-MM-JJ (pas de `format: date`, qui ferait typer le champ `Date` côté client
@@ -77,9 +92,12 @@ export class CreateTechnologyDto {
   // et `strict` refuse les dates calendaires impossibles (« 2027-02-30 »).
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: "manualEolDate doit être au format AAAA-MM-JJ",
+    message: "La date de fin de vie doit être au format AAAA-MM-JJ.",
   })
-  @IsDateString({ strict: true })
+  @IsDateString(
+    { strict: true },
+    { message: "La date de fin de vie est invalide." },
+  )
   manualEolDate?: string | null;
 }
 

@@ -37,16 +37,18 @@ export function isNewTokenInvalid(
 ): newTokenInvalidReason | false {
   const now = new Date();
   if (!Number.isFinite(token.expiresAt.getTime())) {
-    return new BadRequestException("The expiration date must be valid");
+    return new BadRequestException("La date d’expiration est invalide.");
   }
   if (token.expiresAt <= now) {
-    return new BadRequestException("The expiration date must be in the future");
+    return new BadRequestException(
+      "La date d’expiration doit être dans le futur.",
+    );
   }
   const maxDate = new Date(now);
   maxDate.setFullYear(maxDate.getFullYear() + 1);
   if (token.expiresAt > maxDate) {
     return new BadRequestException(
-      "The expiration date must be less than 1 year",
+      "La durée de validité du token ne peut pas dépasser un an.",
     );
   }
   return false;

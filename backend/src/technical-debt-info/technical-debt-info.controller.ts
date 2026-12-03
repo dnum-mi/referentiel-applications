@@ -38,16 +38,22 @@ export class ApplicationTechnicalDebtInfoController {
 
   @Post()
   @RequiredPermissions([Permission.AppWrite])
-  @ApiOperation({ summary: "Create technical debt info for an application" })
+  @ApiOperation({
+    summary: "Créer les informations de dette technique d’une application",
+  })
   @HttpCode(201)
   @ApiCreatedResponse({
-    description: "Technical debt info created successfully",
+    description: "Informations de dette technique créées",
     type: TechnicalDebtInfoDto,
   })
   @ApiConflictResponse({
-    description: "Technical debt info already exists for this application",
+    description:
+      "Des informations de dette technique existent déjà pour cette application",
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async create(
     @UserId() userId: string,
     @Body() createDto: CreateTechnicalDebtInfoDto,
@@ -76,13 +82,16 @@ export class ApplicationTechnicalDebtInfoController {
   @Get()
   @RequiredPermissions([Permission.AppRead])
   @ApiOperation({
-    summary: "Retrieve the technical debt info for an application",
+    summary: "Consulter les informations de dette technique d’une application",
   })
   @ApiOkResponse({
-    description: "Technical debt info found successfully",
+    description: "Informations de dette technique trouvées",
     type: PaginatedResponseDto.of(TechnicalDebtInfoDto),
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async find(
     @Param("applicationId") applicationId: string,
     @Query() filters: PaginationDto,

@@ -562,6 +562,7 @@ describe("GristService.setup", () => {
     expect(report).toMatchObject({
       columnsAdded: ["tags"],
       columnsRemoved: ["nom"],
+      columnLabels: { tags: "Tags", nom: "Nom" },
     });
     expect(applied(calls)).toContainEqual(["RemoveColumn", "RefApp", "nom"]);
     expect(

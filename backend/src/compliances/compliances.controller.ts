@@ -56,13 +56,16 @@ export class ApplicationCompliancesController {
 
   @Post()
   @RequiredPermissions([Permission.ComplianceWrite])
-  @ApiOperation({ summary: "Create a new compliance for an application" })
+  @ApiOperation({ summary: "Créer une conformité pour une application" })
   @HttpCode(200)
   @ApiOkResponse({
-    description: "Compliance created or updated successfully",
+    description: "Conformité créée ou mise à jour",
     type: ComplianceDto,
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async create(
     @UserId() userId: string,
     @Body() createComplianceDto: CreateComplianceDto,
@@ -87,24 +90,30 @@ export class ApplicationCompliancesController {
 
   @Get()
   @RequiredPermissions([Permission.ComplianceRead])
-  @ApiOperation({ summary: "Retrieve the compliance for an application" })
+  @ApiOperation({ summary: "Consulter la conformité d’une application" })
   @ApiOkResponse({
-    description: "Compliance found successfully",
+    description: "Conformité trouvée",
     type: ComplianceDto,
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async findOne(@Param("applicationId") applicationId: string) {
     return this.compliancesService.findByApplicationId(applicationId);
   }
 
   @Patch()
   @RequiredPermissions([Permission.ComplianceWrite])
-  @ApiOperation({ summary: "Update the compliance for an application" })
+  @ApiOperation({ summary: "Modifier la conformité d’une application" })
   @ApiOkResponse({
-    description: "Compliance updated successfully",
+    description: "Conformité mise à jour",
     type: ComplianceDto,
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async update(
     @UserId() userId: string,
     @Param("applicationId") applicationId: string,
@@ -149,7 +158,10 @@ export class ApplicationCompliancesController {
       "Le site cible est injoignable ou a renvoyé une erreur : le score n'a pas pu être calculé.",
     type: ApiErrorDto,
   })
-  @ApiParam({ name: "applicationId", description: "ID of the application" })
+  @ApiParam({
+    name: "applicationId",
+    description: "Identifiant de l’application",
+  })
   async scanEcoIndex(@Param("applicationId") applicationId: string) {
     return this.compliancesService.calculateAndStoreLatestEcoIndex(
       applicationId,

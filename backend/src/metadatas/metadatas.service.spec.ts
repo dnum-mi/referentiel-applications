@@ -218,3 +218,29 @@ it("préserve les valeurs nulles imbriquées dans une modification structurée",
     expect.objectContaining({ description: expect.stringContaining("[null]") }),
   );
 });
+
+it("traduit les champs de type et d’homologation et conserve le texte saisi", async () => {
+  const { service, create } = buildService();
+  await service.createMetadata({
+    createdById: "u",
+    title: "données",
+    fields: { type: "Type", homologation_status: "Homologation", label: "Nom" },
+    oldData: {
+      type: "business",
+      homologation_status: "non_realisee",
+      label: "",
+    },
+    newData: {
+      type: "core_service",
+      homologation_status: "en_cours",
+      label: "business",
+    },
+  });
+  const description = create.mock.calls[0][0].description;
+  expect(description).toContain(
+    '"Type":"Application métier","Homologation":"Non réalisée"',
+  );
+  expect(description).toContain(
+    '"Type":"Service socle","Homologation":"En cours d\'homologation","Nom":"business"',
+  );
+});

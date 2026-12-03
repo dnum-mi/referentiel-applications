@@ -66,7 +66,7 @@ describe("UserConnexionLogHistory (#1985)", () => {
     findConnexionLogsMock.mockResolvedValue({ data: [{ ...logs[0], authSource: "userinfo" }], response: { ok: true } });
     const { getByTestId } = renderHistory();
     await flushPromises();
-    expect(getByTestId("row-l-1")).toHaveTextContent("Userinfo");
+    expect(getByTestId("row-l-1")).toHaveTextContent("Informations utilisateur (UserInfo)");
   });
 
   it("indique l'absence de connexion", async () => {

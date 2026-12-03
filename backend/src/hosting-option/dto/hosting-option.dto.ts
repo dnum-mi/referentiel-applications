@@ -13,7 +13,7 @@ const trimToNull = ({ value }: { value: unknown }) =>
 
 export class CreateHostingOptionDto {
   @ApiProperty({
-    description: "Site name (géographique)",
+    description: "Nom du site géographique",
     example: "CER(RENNES)",
   })
   @Transform(trim)
@@ -23,7 +23,7 @@ export class CreateHostingOptionDto {
   site: string;
 
   @ApiProperty({
-    description: "Platform name",
+    description: "Nom de la plateforme",
     example: "PHYSIQUE",
   })
   @Transform(trim)
@@ -33,7 +33,7 @@ export class CreateHostingOptionDto {
   platform: string;
 
   @ApiProperty({
-    description: "Provider name",
+    description: "Nom du fournisseur",
     example: "DTNUM",
   })
   @Transform(trim)
@@ -43,7 +43,7 @@ export class CreateHostingOptionDto {
   provider: string;
 
   @ApiProperty({
-    description: "Building (optional)",
+    description: "Bâtiment (facultatif)",
     example: "B15",
     required: false,
     nullable: true,
@@ -55,7 +55,7 @@ export class CreateHostingOptionDto {
   building?: string | null;
 
   @ApiProperty({
-    description: "Room (optional)",
+    description: "Salle (facultatif)",
     example: "IT2",
     required: false,
     nullable: true,
@@ -107,7 +107,7 @@ export class HostingOptionFiltersDto extends PaginationDto {
 
 export class HostingOptionDto extends CreateHostingOptionDto {
   @ApiProperty({
-    description: "Unique identifier of the hosting option",
+    description: "Identifiant unique de l’option d’hébergement",
     example: "12345678-1234-1234-1234-123456789012",
   })
   @IsString()

@@ -58,6 +58,11 @@ const FIXED_DEFINITIONS = [
   },
 ];
 const FIXED_COLUMNS = FIXED_DEFINITIONS.map(({ id }) => id);
+const COLUMN_LABELS: Record<string, string> = Object.fromEntries([
+  ...GRIST_COLUMNS.map(({ colId, label }) => [colId, label]),
+  ...FIXED_DEFINITIONS.map(({ id, fields }) => [id, fields.label]),
+  ["motif_sortie", "Motif de sortie"],
+]);
 /// Formule vide = règle « Everyone » : le verrou s'applique à tous, propriétaires compris. La
 /// synchronisation (clé d'un propriétaire) le lève le temps d'écrire, puis le remet.
 const ACL_FORMULA = "";
@@ -436,7 +441,7 @@ export class GristService {
   private async syncColumns(
     table: GristTable,
     columns: GristColumnDefinition[],
-  ): Promise<{ columnsAdded: string[]; columnsRemoved: string[] }> {
+  ) {
     const { tableId, request } = table;
     const existing = await this.columnIds(request, tableId);
     const wanted = [...FIXED_COLUMNS, ...columns.map(({ colId }) => colId)];
@@ -461,7 +466,11 @@ export class GristService {
       });
       await this.placeRefAppColumnsFirst(table, wanted);
     }
+    const changedIds = [...added.map(({ id }) => id), ...removed];
     return {
+      columnLabels: Object.fromEntries(
+        changedIds.map((id) => [id, COLUMN_LABELS[id]]),
+      ),
       columnsAdded: added.map(({ id }) => id),
       columnsRemoved: removed,
     };

@@ -1,5 +1,29 @@
 import { RelationType, Status, TechnologyEolSource } from "@prisma/client";
+import type { ApplicationType, HomologationStatus } from "@prisma/client";
+import type { EolStatus } from "src/technology/utils/eol-status";
 import { RelationTypeLabelsBidirectional } from "./relation-type-labels";
+
+export const ApplicationTypeLabels = {
+  business: "Application métier",
+  core_service: "Service socle",
+  intranet_citizen: "Intranet citoyen",
+  intranet_staff: "Intranet agent",
+  data_hub: "Hub de données",
+} satisfies Record<ApplicationType, string>;
+
+export const HomologationStatusLabels = {
+  homologuee: "Homologuée",
+  en_cours: "En cours d'homologation",
+  dispensee: "Dispensée d'homologation",
+  non_realisee: "Non réalisée",
+  a_mettre_en_place: "À mettre en place",
+} satisfies Record<HomologationStatus, string>;
+
+export const EolStatusLabels = {
+  eol: "Fin de vie dépassée",
+  "eol-soon": "Fin de vie proche",
+  "eoas-passed": "Fin de support actif dépassée",
+} satisfies Record<EolStatus, string>;
 
 export const ReportStatusLabels: Record<string, string> = {
   in_pending: "En attente",

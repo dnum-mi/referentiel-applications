@@ -8,7 +8,12 @@ import { MetadataTypes } from "../utils/constants.util";
 import { MetadataDto, MetadataFiltersDto } from "./dto/metadata.dto";
 import { MetadataRepository } from "./infrastructure/metadata.repository";
 import { PaginatedResponseDto } from "src/common/dto/paginated-response.dto";
-import { ALL_ENUM_LABELS } from "src/applications/constants/enum-label";
+import { translateEnum } from "src/common/utils/enum.utils";
+import {
+  ALL_ENUM_LABELS,
+  ApplicationTypeLabels,
+  HomologationStatusLabels,
+} from "src/applications/constants/enum-label";
 
 @Injectable()
 export class MetadatasService extends BaseService<
@@ -94,7 +99,17 @@ export class MetadatasService extends BaseService<
       const result: Record<string, unknown> = {};
       for (const path in fields) {
         const label = fields[path];
-        result[label] = extractValue(source, path);
+        const value = extractValue(source, path);
+        if (typeof value === "string" && path === "type" && !entity) {
+          result[label] = translateEnum(ApplicationTypeLabels, value);
+        } else if (
+          typeof value === "string" &&
+          path === "homologation_status"
+        ) {
+          result[label] = translateEnum(HomologationStatusLabels, value);
+        } else {
+          result[label] = value;
+        }
       }
       return result;
     };

@@ -1,24 +1,16 @@
 import type { ApplicationWithAllRelations } from "src/applications/types/application.type";
 import { translateEnum } from "src/common/utils/enum.utils";
 import {
+  EolStatusLabels,
   ReportStatusLabels,
   ApplicationStatusLabels,
   ExternalRessourceTypeLabels,
   PriorityRestartLabels,
 } from "src/applications/constants/enum-label";
 import { RelationTypeLabelsBidirectional } from "src/applications/constants/relation-type-labels";
-import {
-  computeEolStatus,
-  type EolStatus,
-} from "src/technology/utils/eol-status";
+import { computeEolStatus } from "src/technology/utils/eol-status";
 import type { TechnologyEolSource } from "@prisma/client";
 import { serializeExcelList } from "src/common/utils/excel-list.util";
-
-const eolStatusLabels: Record<EolStatus, string> = {
-  eol: "Fin de vie dépassée",
-  "eol-soon": "Fin de vie proche",
-  "eoas-passed": "Fin de support actif dépassée",
-};
 
 type ApplicationWithExportTechnologies = {
   id: string;
@@ -56,7 +48,7 @@ export function mapTechnologies(
           ? "Saisie manuelle"
           : "endoflife.date",
       "technologies.status": status
-        ? eolStatusLabels[status]
+        ? EolStatusLabels[status]
         : "Sans alerte de fin de vie",
     };
   });

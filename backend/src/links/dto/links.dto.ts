@@ -5,13 +5,13 @@ import { PaginationDto } from "src/common/dto";
 
 export class CreateLinkDto {
   @IsUrl()
-  @ApiProperty({ description: "The URL of the link" })
+  @ApiProperty({ description: "URL du lien" })
   link: string;
 
   @IsEnum(ExternalRessourceType)
   @ApiProperty({
     enum: ExternalRessourceType,
-    description: "Type of the external resource",
+    description: "Type de ressource externe",
     enumName: "ExternalRessourceType",
   })
   type: ExternalRessourceType;
@@ -20,7 +20,7 @@ export class CreateLinkDto {
   @IsOptional()
   @ApiProperty({
     required: false,
-    description: "Optional description of the link",
+    description: "Description facultative du lien",
   })
   description?: string;
 }
@@ -28,19 +28,19 @@ export class CreateLinkDto {
 export class UpdateLinkDto extends PartialType(CreateLinkDto) {}
 
 export class LinkDto {
-  @ApiProperty({ description: "Unique identifier of the link" })
+  @ApiProperty({ description: "Identifiant unique du lien" })
   id: string;
 
-  @ApiProperty({ description: "The URL of the link" })
+  @ApiProperty({ description: "URL du lien" })
   link: string;
 
   @ApiProperty({
     enum: ExternalRessourceType,
-    description: "Type of the external resource",
+    description: "Type de ressource externe",
   })
   type: ExternalRessourceType;
 
-  @ApiProperty({ description: "Description of the link", required: false })
+  @ApiProperty({ description: "Description du lien", required: false })
   description?: string;
 }
 

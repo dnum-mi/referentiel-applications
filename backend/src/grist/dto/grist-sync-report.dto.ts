@@ -1,4 +1,4 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class GristDocumentReportDto {
   @ApiProperty({ description: "Identifiant du document Grist" })
@@ -64,6 +64,14 @@ export class GristDocumentReportDto {
       "Colonnes RefApp retirées de la table par cet appel (plus affichées dans la page de recherche, ou d'une version précédente)",
   })
   columnsRemoved?: string[];
+
+  @ApiPropertyOptional({
+    type: "object",
+    additionalProperties: { type: "string" },
+    description:
+      "Libellés des colonnes ajoutées ou retirées, par identifiant Grist",
+  })
+  columnLabels?: Record<string, string>;
 }
 
 export class GristSyncReportDto {

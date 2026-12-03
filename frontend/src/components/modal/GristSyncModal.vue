@@ -75,8 +75,8 @@ function announce(report: GristDocumentReportDto[]) {
     // La sélection est la même pour toutes les tables : seules les lignes conservées et retirées varient.
     const sum = (key: "rowsKept" | "rowsDeleted") => synced.reduce((count, document) => count + (document[key] ?? 0), 0);
     const changed = (key: "columnsAdded" | "columnsRemoved", text: string) => {
-      const ids = [...new Set(synced.flatMap((document) => document[key] ?? []))];
-      return ids.length ? ` ${text} : ${ids.join(", ")}.` : "";
+      const labels = [...new Set(synced.flatMap((document) => (document[key] ?? []).map((id) => document.columnLabels?.[id] ?? id)))];
+      return labels.length ? ` ${text} : ${labels.join(", ")}.` : "";
     };
     toaster.addSuccessMessage(
       `Grist synchronisé (${synced.map(label).join(", ")}) : ${synced[0].rowsWritten ?? 0} applications, ${sum("rowsKept")} conservées hors sélection, ${sum("rowsDeleted")} retirées.` +

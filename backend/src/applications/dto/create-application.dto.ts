@@ -14,16 +14,16 @@ import { CreateApplicationStatusDto } from "src/statuses/dto/application-status.
 
 export class CreateApplicationDto {
   @ApiProperty({
-    example: "My Application",
-    description: "Label of the application",
+    example: "Mon application",
+    description: "Label de l’application",
   })
   @IsString()
   @MinLength(2, { message: "Le label doit contenir au moins 2 caractères" })
   label: string;
 
   @ApiProperty({
-    example: "short-app-name",
-    description: "Short name of the application",
+    example: "nom-court",
+    description: "Nom court de l’application",
     required: false,
   })
   @IsOptional()
@@ -32,7 +32,7 @@ export class CreateApplicationDto {
 
   @ApiProperty({
     example: "http://example.com/logo.png",
-    description: "Logo URL of the application",
+    description: "URL du logo de l’application",
     required: false,
   })
   @IsOptional()
@@ -40,8 +40,8 @@ export class CreateApplicationDto {
   logo?: string;
 
   @ApiProperty({
-    example: "An amazing application",
-    description: "Description of the application",
+    example: "Application de gestion des demandes",
+    description: "Description de l’application",
   })
   @IsString()
   @IsNotEmpty({ message: "La description ne peut pas être vide" })
@@ -50,7 +50,7 @@ export class CreateApplicationDto {
   @ApiProperty({
     type: [String],
     example: ["population 1", "population 2"],
-    description: "population associated with the application",
+    description: "Population associée à l’application",
     required: false,
   })
   @IsArray()
@@ -70,8 +70,8 @@ export class CreateApplicationDto {
 
   @ApiProperty({
     type: [String],
-    example: ["finance", "HR"],
-    description: "Purposes of the application",
+    example: ["finances", "RH"],
+    description: "Finalités de l’application",
     required: false,
   })
   @IsArray()
@@ -83,7 +83,7 @@ export class CreateApplicationDto {
     enum: ApplicationType,
     required: false,
     enumName: "ApplicationType",
-    description: "Type of the application",
+    description: "Type d’application",
     example: "business",
   })
   @IsOptional()

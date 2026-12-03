@@ -308,7 +308,7 @@ describe("TokenService.create — session rétrogradée (#1985)", () => {
       .catch((e: unknown) => e);
     expect(error).not.toBeInstanceOf(StepDownException);
     expect((error as Error).message).toBe(
-      "Only admins can create service tokens",
+      "Seuls les administrateurs peuvent créer des tokens de service.",
     );
     expect(prisma.token.create).not.toHaveBeenCalled();
   });
@@ -647,5 +647,7 @@ it("refuse la création sans demandeur, au quota ou à date invalide", async () 
   await expect(service.create(user, true, dto)).rejects.toMatchObject({
     status: 409,
   });
-  await expect(service.create(user, true, dto)).rejects.toThrow("future");
+  await expect(service.create(user, true, dto)).rejects.toThrow(
+    "dans le futur",
+  );
 });

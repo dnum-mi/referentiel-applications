@@ -117,7 +117,7 @@ export class TokenService {
   ): Promise<ExposedTokenDto> {
     if (!requestor) {
       throw new ForbiddenException(
-        "Requestor must be defined to create a token",
+        "Vous devez être connecté pour créer un token.",
       );
     }
     if (
@@ -141,7 +141,9 @@ export class TokenService {
       requestor,
     );
     if (!personal && !hasPermission) {
-      throw new ForbiddenException("Only admins can create service tokens");
+      throw new ForbiddenException(
+        "Seuls les administrateurs peuvent créer des tokens de service.",
+      );
     }
     if (!personal) {
       await this.scopedPermissionService.assertCanAssignScopeToNewPrincipal(
@@ -153,7 +155,7 @@ export class TokenService {
     const tokenCount = existingTokens.length;
     if (tokenCount >= ACTIVE_TOKEN_LIMIT) {
       throw new ConflictException(
-        `Token limit of ${ACTIVE_TOKEN_LIMIT} reached. You currently have ${tokenCount} active tokens. Please revoke unused tokens before creating a new one.`,
+        `Limite de ${ACTIVE_TOKEN_LIMIT} tokens actifs atteinte. Vous en avez ${tokenCount}. Révoquez un token inutilisé avant d’en créer un autre.`,
       );
     }
 
@@ -220,7 +222,7 @@ export class TokenService {
     );
     if (!isRequestorAllowedToUpdateToken(hasPermission, token, requestor)) {
       throw new NotFoundException(
-        "Token not found or you don't have permission to delete it",
+        "Token introuvable ou droits insuffisants pour le supprimer.",
       );
     }
     await this.prisma.token.update({
@@ -328,7 +330,7 @@ export class TokenService {
     );
     if (!isRequestorAllowedToUpdateToken(hasPermission, token, requestor)) {
       throw new NotFoundException(
-        "Token not found or you don't have permission to regenerate it",
+        "Token introuvable ou droits insuffisants pour le régénérer.",
       );
     }
     const invalidReason = isNewTokenInvalid({ expiresAt });
@@ -356,7 +358,7 @@ export class TokenService {
           error.code === "P2025"
         ) {
           throw new NotFoundException(
-            "Token not found or you don't have permission to regenerate it",
+            "Token introuvable ou droits insuffisants pour le régénérer.",
           );
         }
         throw error;
