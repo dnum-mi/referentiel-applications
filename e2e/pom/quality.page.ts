@@ -119,4 +119,22 @@ export class QualityPage extends BasePage {
     await expect(this.trendError()).toBeHidden();
     await expect(this.trendToggle()).toBeVisible();
   }
+
+  async expectClearedIqDateUsesDefault(bound: "start" | "end"): Promise<void> {
+    await expect(this.trendCanvas()).toBeVisible();
+    const title = await this.page
+      .getByRole("heading", { name: /^Évolution de l’IQ moyen/ })
+      .innerText();
+    const responsePromise = this.page.waitForResponse((response) =>
+      response.url().includes("/stats/iq-avg/period"),
+    );
+    await (bound === "start" ? this.trendStart() : this.trendEnd()).fill("");
+    const response = await responsePromise;
+    expect([200, 304]).toContain(response.status());
+    await expect(this.trendError()).toBeHidden();
+    await expect(this.trendCanvas()).toBeVisible();
+    await expect(
+      this.page.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
+  }
 }

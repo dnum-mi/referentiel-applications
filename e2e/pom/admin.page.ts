@@ -721,6 +721,16 @@ export class AdminPage extends BasePage {
     await expect(this.labelSourcesTable()).toContainText(source);
   }
 
+  async expectCurrentLabelSourceRow(source: string): Promise<void> {
+    await expect(this.labelSourcesTable()).toContainText(source);
+  }
+
+  async expectNoLabelSourceResults(): Promise<void> {
+    await expect(this.labelSourcesTable()).toContainText(
+      "Aucune donnée ne correspond à votre recherche.",
+    );
+  }
+
   async editLabelSource(source: string, newSource: string): Promise<void> {
     await this.searchLabelSource(source);
     const row = this.labelSourcesTable().locator("tr", {

@@ -10,6 +10,18 @@ import { captureStepScreenshot } from "../support/screenshots";
  * connectés la fixture `data` (admin) ou `loginAs`.
  */
 test.describe("Accueil & chrome", () => {
+  test("ACC-16 - une recherche trop longue annonce la limite et reprend après correction", async ({
+    page,
+    data,
+  }) => {
+    const application = await data.firstApplication();
+    expect(application).toBeTruthy();
+    const chrome = new ChromePage(page);
+    await chrome.open();
+    await chrome.expectQuickSearchLengthValidation(
+      application!.label.slice(0, 4),
+    );
+  });
   // --- Cas publics (sans session) ---
   base.describe("public", () => {
     base.use({ storageState: { cookies: [], origins: [] } });

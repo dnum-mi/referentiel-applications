@@ -127,3 +127,10 @@
   produisant un lexème absent de l'index et rendant l'application introuvable par son nom ; la
   saisie est désormais **découpée** sur la ponctuation (« O'Kon » → `o` + `kon`), comme le parseur
   plein-texte Postgres.
+
+### ACC-16 — Une recherche trop longue annonce la limite et reprend après correction ✅
+
+- **Action** : saisir 201 caractères dans la recherche rapide, puis remplacer cette saisie par le
+  préfixe d'une application existante.
+- **Résultat attendu** : l'aide indique « 200 caractères maximum » ; la saisie trop longue est
+  annoncée en alerte sans requête API. La correction retire l'erreur et rétablit les suggestions.

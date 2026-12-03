@@ -8255,14 +8255,16 @@ paths:
         - name: from
           required: false
           in: query
-          description: Date de début au format ISO (ex. 2025-07-01)
+          description: Date de début au format ISO (ex. 2025-07-01). Une valeur vide
+            utilise la borne par défaut.
           schema:
             example: 2025-07-01
             type: string
         - name: to
           required: false
           in: query
-          description: Date de fin au format ISO (ex. 2025-07-23)
+          description: Date de fin au format ISO (ex. 2025-07-23). Une valeur vide utilise
+            la borne par défaut.
           schema:
             example: 2025-07-23
             type: string
@@ -8286,6 +8288,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GetIqAvgGroupedDto"
+        "400":
+          description: Une borne de période n'est pas une date ISO valide.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer la moyenne des IQ par période
       tags:
         - Stats

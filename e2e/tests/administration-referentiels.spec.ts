@@ -141,8 +141,11 @@ test.describe("Administration des référentiels", () => {
     const admin = new AdminPage(page);
     await admin.open();
     await admin.openLabelSourcesTab();
+    await admin.searchLabelSource(source);
+    await admin.expectNoLabelSourceResults();
     await admin.createLabelSource(source);
-    await admin.expectLabelSourceRow(source);
+    // La création doit rafraîchir la liste déjà filtrée, sans relancer la recherche.
+    await admin.expectCurrentLabelSourceRow(source);
     await admin.editLabelSource(source, renamedSource);
     await admin.expectLabelSourceRow(renamedSource);
     await admin.deleteLabelSource(renamedSource);
