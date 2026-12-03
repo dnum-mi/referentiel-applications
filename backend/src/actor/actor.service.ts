@@ -81,8 +81,10 @@ export class ActorService {
           getColumn: (entity) => {
             const actorInformation = entity.email || entity.organization?.path;
             return entity.isGroup
-              ? `groupe ${entity.organization?.path}`
-              : `${entity.actorType?.code} : ${actorInformation}`;
+              ? ["groupe", entity.organization?.path].filter(Boolean).join(" ")
+              : [entity.actorType?.label, actorInformation]
+                  .filter(Boolean)
+                  .join(" : ");
           },
           entity: "actorId",
         },
@@ -321,13 +323,15 @@ export class ActorService {
           gender: "de l'acteur",
           getColumn: (entity) =>
             entity.isGroup
-              ? `groupe d'acteur ${entity.organization?.path}`
-              : `${entity.actorType?.code}`,
+              ? ["groupe d'acteur", entity.organization?.path]
+                  .filter(Boolean)
+                  .join(" ")
+              : (entity.actorType?.label ?? ""),
           entity: "actorId",
           fields: {
             lastname: "nom",
             firstname: "prénom",
-            email: "email",
+            email: "adresse électronique",
             isGroup: "groupe",
             "organization.sigle": "organisation",
             "actorType.label": "rôle",
@@ -360,7 +364,7 @@ export class ActorService {
     const fieldLabels = {
       firstname: "Prénom",
       lastname: "Nom",
-      email: "Email",
+      email: "Adresse électronique",
     } as const;
 
     type Field = keyof typeof fieldLabels;
@@ -413,8 +417,12 @@ export class ActorService {
         gender: "de l'acteur",
         getColumn: (entity) =>
           entity.isGroup
-            ? `groupe d'acteur ${entity.organization?.path}`
-            : `${entity.actorType?.code} : ${entity.email}`,
+            ? ["groupe d'acteur", entity.organization?.path]
+                .filter(Boolean)
+                .join(" ")
+            : [entity.actorType?.label, entity.email]
+                .filter(Boolean)
+                .join(" : "),
         entity: "actorId",
       },
     });

@@ -168,7 +168,7 @@ export class ApplicationService {
       await this.metadataService.createMetadata({
         applicationId: application.id,
         createdById: requestorId,
-        title: `de l'acteur : ${CREATOR_ACTOR_TYPE_CODE} : ${creatorActor.email}`,
+        title: `de l'acteur créateur : ${creatorActor.email}`,
         type: "add",
         entity: "actorId",
         entityId: creatorActor.id,
@@ -268,7 +268,7 @@ export class ApplicationService {
           description: "description",
           targetPopulations: "populations cibles",
           priorityRestart: "priorité de redémarrage",
-          tags: "tags",
+          tags: "mots-clés",
           purposes: "objectifs",
           type: "type d'application",
         },

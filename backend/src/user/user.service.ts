@@ -30,7 +30,7 @@ import { encryptGristApiKey } from "src/grist/grist-api-key";
 
 import {
   RolesWording,
-  PERMISSIONS_LABELS,
+  formatPermissionList,
 } from "src/permissions/permission-labels";
 
 @Injectable()
@@ -213,7 +213,7 @@ export class UserService {
           ? `rôle : ${previousUser ? RolesWording[previousUser.role] : "Non renseigné"} → ${RolesWording[user.role]}`
           : null,
         permissionsChanged
-          ? `permissions supplémentaires : ${user.additionalPermissions.length ? user.additionalPermissions.map((permission) => PERMISSIONS_LABELS[permission]).join(", ") : "aucune"}`
+          ? `permissions supplémentaires : ${formatPermissionList(user.additionalPermissions) || "aucune"}`
           : null,
       ]
         .filter(Boolean)

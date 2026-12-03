@@ -13,7 +13,7 @@ import { safeExportLink } from "src/utils/export.util";
 
 import {
   RolesWording,
-  PERMISSIONS_LABELS,
+  formatPermissionList,
 } from "src/permissions/permission-labels";
 
 @Injectable()
@@ -400,11 +400,8 @@ export class EmailService {
       headerTitle: "Référentiel des Applications",
       userEmail,
       role: RolesWording[role],
-      additionalPermissions: additionalPermissions.length
-        ? additionalPermissions
-            .map((permission) => PERMISSIONS_LABELS[permission])
-            .join(", ")
-        : "Aucune",
+      additionalPermissions:
+        formatPermissionList(additionalPermissions) || "Aucune",
       changedByEmail: changedByEmail ?? "un administrateur",
       changeDate: new Date().toLocaleString("fr-FR"),
     });

@@ -121,6 +121,13 @@ describe("Administration des acteurs", () => {
       expect(create.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
         "groupe ORG",
       );
+      const contact = {
+        ...row,
+        actorType: { code: "OWNER", label: "Responsable" },
+      };
+      expect(create.mock.calls[0][1].metadata.getColumn(contact as never)).toBe(
+        "Responsable : a@example.org",
+      );
       await service.update(
         row.id,
         { organizationId },
@@ -131,10 +138,23 @@ describe("Administration des acteurs", () => {
       expect(update.mock.calls[0][2].metadata.getColumn(group as never)).toBe(
         "groupe d'acteur ORG",
       );
+      expect(
+        update.mock.calls[0][2].metadata.getColumn({
+          ...row,
+          actorType: null,
+        } as never),
+      ).toBe("");
       await service.delete(row.id, row.applicationId, admin.id);
       expect(remove.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
         "groupe d'acteur ORG",
       );
+      expect(
+        remove.mock.calls[0][1].metadata.getColumn({
+          ...row,
+          email: null,
+          actorType: null,
+        } as never),
+      ).toBe("");
     },
   );
 

@@ -2,17 +2,17 @@ openapi: 3.0.0
 paths:
   /api/v2:
     get:
-      description: Returns a simple greeting message from the application.
+      description: Renvoie le message d’accueil de l’application.
       operationId: AppController_getHello
       parameters: []
       responses:
         "200":
-          description: Returns a greeting message.
+          description: Renvoie un message d’accueil.
           content:
             application/json:
               schema:
                 type: string
-      summary: Get application greeting
+      summary: Consulter le message d’accueil
       tags:
         - App
   /api/v2/config:
@@ -3780,7 +3780,7 @@ paths:
 
         \ \ 
 
-        \    - Retourne une liste paginée ou non de business division.
+        \    - Retourne une liste paginée ou non de directions métier.
 
         \    - Filtrage possible par nom.
 
@@ -3842,14 +3842,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedBusinessDivisionDTO"
-      summary: Rechercher des Business division.
+      summary: Rechercher des directions métier.
       tags: &a11
         - Business Division
     post:
       description: "
 
-        Cet endpoint permet de créer une nouvelle direction métier (business
-        division).
+        Cet endpoint permet de créer une nouvelle direction métier.
 
 
         Information requise :
@@ -3933,19 +3932,19 @@ paths:
         - name: id
           required: true
           in: path
-          description: ID du Business Division à trouver
+          description: Identifiant de la direction métier recherchée
           schema:
             type: string
       responses:
         "200":
-          description: Business division
+          description: Direction métier
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BusinessDivisionDTO"
         "404":
-          description: Business Division non trouvé
-      summary: Rechercher un Business division par id.
+          description: Direction métier introuvable
+      summary: Rechercher une direction métier par identifiant.
       tags: *a11
   /api/v2/data-catalog/descriptions:
     post:
@@ -4060,7 +4059,7 @@ paths:
             type: string
       responses:
         "204":
-          description: Data description deleted successfully
+          description: Description de la donnée supprimée
       security: *a12
       summary: Supprimer une data description
       tags: *a13
@@ -4132,7 +4131,7 @@ paths:
             type: string
       responses:
         "204":
-          description: Data application deleted successfully
+          description: Donnée applicative supprimée
       security: *a12
       summary: Détacher une donnée d'une application
       tags: *a13
@@ -4299,7 +4298,7 @@ paths:
             type: string
       responses:
         "204":
-          description: Exposure deleted successfully
+          description: Exposition supprimée
       security: *a12
       summary: Supprimer une exposition
       tags: *a13
@@ -5638,7 +5637,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -5649,12 +5648,12 @@ paths:
               $ref: "#/components/schemas/CreateComplianceDto"
       responses:
         "200":
-          description: Compliance created or updated successfully
+          description: Conformité créée ou mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Create a new compliance for an application
+      summary: Créer une conformité pour une application
       tags: &a24
         - Compliances
     get:
@@ -5663,17 +5662,17 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       responses:
         "200":
-          description: Compliance found successfully
+          description: Conformité trouvée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Retrieve the compliance for an application
+      summary: Consulter la conformité d’une application
       tags: *a24
     patch:
       operationId: ApplicationCompliancesController_update
@@ -5681,7 +5680,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -5692,12 +5691,12 @@ paths:
               $ref: "#/components/schemas/UpdateComplianceDto"
       responses:
         "200":
-          description: Compliance updated successfully
+          description: Conformité mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Update the compliance for an application
+      summary: Modifier la conformité d’une application
       tags: *a24
   /api/v2/applications/{applicationId}/compliances/ecoindex/scan:
     post:
@@ -5706,7 +5705,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       responses:
@@ -6556,14 +6555,14 @@ paths:
               $ref: "#/components/schemas/CreateHostingOptionDto"
       responses:
         "201":
-          description: Hosting option created successfully
+          description: Option d’hébergement créée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingOptionDto"
         "409":
-          description: Hosting option already exists
-      summary: Create a new hosting option
+          description: Cette option d’hébergement existe déjà
+      summary: Créer une option d’hébergement
       tags: &a27
         - HostingOptions
     get:
@@ -6638,12 +6637,12 @@ paths:
             type: string
       responses:
         "200":
-          description: Paginated list of hosting options
+          description: Liste paginée des options d’hébergement
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedHostingOptionWithUsageDto"
-      summary: Get all hosting options with optional filtering
+      summary: Lister les options d’hébergement avec des filtres facultatifs
       tags: *a27
   /api/v2/hosting-options/{id}:
     patch:
@@ -6662,16 +6661,16 @@ paths:
               $ref: "#/components/schemas/UpdateHostingOptionDto"
       responses:
         "200":
-          description: Hosting option updated successfully
+          description: Option d’hébergement mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingOptionDto"
         "404":
-          description: Hosting option not found
+          description: Option d’hébergement introuvable
         "409":
-          description: Hosting option already exists
-      summary: Update hosting option by ID
+          description: Cette option d’hébergement existe déjà
+      summary: Modifier une option d’hébergement par son identifiant
       tags: *a27
     delete:
       operationId: HostingOptionController_remove
@@ -6683,10 +6682,10 @@ paths:
             type: string
       responses:
         "204":
-          description: Hosting option deleted successfully
+          description: Option d’hébergement supprimée
         "404":
-          description: Hosting option not found
-      summary: Delete hosting option by ID
+          description: Option d’hébergement introuvable
+      summary: Supprimer une option d’hébergement par son identifiant
       tags: *a27
   /api/v2/applications/{applicationId}/labels:
     post:
@@ -7070,7 +7069,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -7081,22 +7080,22 @@ paths:
               $ref: "#/components/schemas/CreateLinkDto"
       responses:
         "201":
-          description: Link created successfully
+          description: Lien créé
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-      summary: Create a new link for an application
+      summary: Créer un lien pour une application
       tags: &a31
         - Links
     get:
-      description: Get list of links for an application
+      description: Lister les liens d’une application
       operationId: ApplicationLinksController_findAll
       parameters:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: page
@@ -7136,12 +7135,12 @@ paths:
               - desc
       responses:
         "200":
-          description: List of links for the application
+          description: Liste des liens de l’application
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedLinkDto"
-      summary: Retrieve links for an application
+      summary: Consulter les liens d’une application
       tags: *a31
   /api/v2/applications/{applicationId}/links/{id}:
     patch:
@@ -7150,13 +7149,13 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: id
           required: true
           in: path
-          description: ID of the link to update
+          description: Identifiant du lien à modifier
           schema:
             type: string
       requestBody:
@@ -7167,12 +7166,12 @@ paths:
               $ref: "#/components/schemas/UpdateLinkDto"
       responses:
         "200":
-          description: Link updated successfully
+          description: Lien mis à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-      summary: Update a link for an application
+      summary: Modifier un lien d’une application
       tags: *a31
     delete:
       operationId: ApplicationLinksController_delete
@@ -7180,19 +7179,19 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: id
           required: true
           in: path
-          description: ID of the link to delete
+          description: Identifiant du lien à supprimer
           schema:
             type: string
       responses:
         "204":
-          description: Link deleted successfully
-      summary: Delete a link for an application
+          description: Lien supprimé
+      summary: Supprimer un lien d’une application
       tags: *a31
   /api/v2/applications/{applicationId}/technical-debt-info:
     post:
@@ -7201,7 +7200,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -7212,14 +7211,15 @@ paths:
               $ref: "#/components/schemas/CreateTechnicalDebtInfoDto"
       responses:
         "201":
-          description: Technical debt info created successfully
+          description: Informations de dette technique créées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnicalDebtInfoDto"
         "409":
-          description: Technical debt info already exists for this application
-      summary: Create technical debt info for an application
+          description: Des informations de dette technique existent déjà pour cette
+            application
+      summary: Créer les informations de dette technique d’une application
       tags: &a32
         - Technical Debt Info
     get:
@@ -7228,7 +7228,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: page
@@ -7268,12 +7268,12 @@ paths:
               - desc
       responses:
         "200":
-          description: Technical debt info found successfully
+          description: Informations de dette technique trouvées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedTechnicalDebtInfoDto"
-      summary: Retrieve the technical debt info for an application
+      summary: Consulter les informations de dette technique d’une application
       tags: *a32
   /api/v2/technical-debts:
     get:
@@ -8386,7 +8386,7 @@ paths:
         - name: notify
           required: true
           in: query
-          description: Send Notification Email
+          description: Envoyer un e-mail de notification
           schema:
             example: "true"
             type: boolean
@@ -8535,7 +8535,7 @@ paths:
         - name: notify
           required: true
           in: query
-          description: Send Notification Email
+          description: Envoyer un e-mail de notification
           schema:
             example: "true"
             type: boolean
@@ -9069,14 +9069,14 @@ components:
           tokenUrl: http://localhost:8082/realms/referentiel-applications/protocol/openid-connect/token
           refreshUrl: http://localhost:8082/realms/referentiel-applications/protocol/openid-connect/token
           scopes:
-            openid: OpenID scope
-            profile: Profile scope
-      description: OAuth2 authentication using OIDC
+            openid: Scope OpenID
+            profile: Scope du profil
+      description: Authentification OAuth2 avec OIDC
     api_key:
       type: apiKey
       in: header
       name: x-refapp-token
-      description: Token authentication
+      description: Authentification par token
   schemas:
     FeatureId:
       type: string
@@ -9094,15 +9094,15 @@ components:
       properties:
         label:
           type: string
-          description: Link label
+          description: Label du lien
           example: Documentation
         title:
           type: string
-          description: Link title (tooltip)
+          description: Titre du lien (infobulle)
           example: Aller à la documentation
         href:
           type: string
-          description: Link URL
+          description: URL du lien
           example: https://documentation.example.com
       required:
         - label
@@ -9164,26 +9164,26 @@ components:
             BetaFeatures
         oidcConfigUrl:
           type: string
-          description: OIDC configuration URL
+          description: URL de configuration OIDC
           example: https://auth.sso.interieur.rie.gouv.fr/.well-known/openid-configuration
         oidcClientId:
           type: string
-          description: OIDC client ID
+          description: Identifiant du client OIDC
           example: my-client-id
         oidcScope:
           type: string
-          description: OIDC scopes requested by the frontend
+          description: Scopes OIDC demandés par l’interface
           example: openid profile email
         version:
           type: string
-          description: Backend version
+          description: Version du backend
           example: 1.0.0
         environmentLabel:
           type: string
-          description: Environment label displayed in the header badge
+          description: Label de l’environnement affiché dans le badge de l’en-tête
           example: developpement
         footerLinks:
-          description: Footer links to display in the application footer
+          description: Liens à afficher en pied de page
           type: array
           items:
             $ref: "#/components/schemas/FooterLinkDto"
@@ -9400,13 +9400,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TokenDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -9964,13 +9964,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/UserWithPermissions"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -9993,13 +9993,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/OrganizationMaiaReferenceDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10042,13 +10042,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/EmailLogDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10107,13 +10107,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/NotificationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10343,13 +10343,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/MetadataDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10388,7 +10388,7 @@ components:
         - intranet_citizen
         - intranet_staff
         - data_hub
-      description: Type of the application
+      description: Type d’application
     ApplicationStatus:
       type: string
       enum:
@@ -10425,25 +10425,25 @@ components:
         label:
           type: string
           minLength: 2
-          example: My Application
-          description: Label of the application
+          example: Mon application
+          description: Label de l’application
         shortName:
           type: string
-          example: short-app-name
-          description: Short name of the application
+          example: nom-court
+          description: Nom court de l’application
         logo:
           type: string
           example: http://example.com/logo.png
-          description: Logo URL of the application
+          description: URL du logo de l’application
         description:
           type: string
-          example: An amazing application
-          description: Description of the application
+          example: Application de gestion des demandes
+          description: Description de l’application
         targetPopulations:
           example: &a42
             - population 1
             - population 2
-          description: population associated with the application
+          description: Population associée à l’application
           type: array
           items:
             type: string
@@ -10453,14 +10453,14 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
           example: &a43
-            - finance
-            - HR
-          description: Purposes of the application
+            - finances
+            - RH
+          description: Finalités de l’application
           type: array
           items:
             type: string
         type:
-          description: Type of the application
+          description: Type d’application
           example: business
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
@@ -10522,19 +10522,22 @@ components:
           minimum: 1
           maximum: 5
           example: 3.2
-          description: Technical maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité technique (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         businessMaturity:
           type: number
           minimum: 1
           maximum: 5
           example: 4.5
-          description: Business maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité métier (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         costContainment:
           type: number
           minimum: 1
           maximum: 5
           example: 2.75
-          description: Cost containment score (1-5). Omit / null = not rated.
+          description: Note de maîtrise des coûts (de 1 à 5). Une valeur absente ou nulle
+            indique que la maîtrise des coûts n’a pas été évaluée.
         millesime:
           type: number
           minimum: 2000
@@ -10545,11 +10548,11 @@ components:
         id:
           type: string
           example: uuid-example
-          description: Unique identifier
+          description: Identifiant unique
         applicationId:
           type: string
           example: uuid-example
-          description: Application ID
+          description: Identifiant de l’application
       required:
         - id
         - applicationId
@@ -10564,9 +10567,9 @@ components:
           type: string
           nullable: true
           example: https://example.com/logo.png
-          description: URL of the application logo
+          description: URL du logo de l’application
         status:
-          description: Current status of the application
+          description: Statut actuel de l’application
           allOf:
             - $ref: "#/components/schemas/ApplicationStatus"
         priorityRestart:
@@ -10575,18 +10578,18 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         currentStatus:
           nullable: true
-          description: Current status of the application with full details
+          description: Détails du statut actuel de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/ApplicationStatusDto"
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/TechnicalDebtInfoDto"
         businessDivisions:
-          description: Business divisions MOA for the application
+          description: Directions métier assurant la maîtrise d’ouvrage de l’application
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
@@ -10620,11 +10623,11 @@ components:
       properties:
         month:
           type: string
-          description: Month in YYYY-MM format
+          description: Mois au format AAAA-MM
           example: 2023-10
         total:
           type: number
-          description: Total number of applications for the month
+          description: Nombre total d’applications pour le mois
           example: 150
       required:
         - month
@@ -10649,33 +10652,33 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
         id:
           type: string
-          description: Unique identifier of the hosting option
+          description: Identifiant unique de l’option d’hébergement
           example: 12345678-1234-1234-1234-123456789012
       required:
         - site
@@ -10811,7 +10814,7 @@ components:
             - 1
             - 0
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -10819,29 +10822,29 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
           enum: &a46
             - OK
             - KO
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
           enum: &a47
@@ -10850,40 +10853,40 @@ components:
             - 2
             - 0
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
           enum: &a48
             - S3
             - LOCAL
             - EXTERNE
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
           enum: &a49
             - OK
             - KO
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
           enum: &a50
             - homologuee
@@ -10892,56 +10895,56 @@ components:
             - non_realisee
             - a_mettre_en_place
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
+          description: URL analysée par EcoIndex
         id:
           type: string
           example: 12345678-1234-1234-1234-123456789012
-          description: Unique identifier of the compliance record
+          description: Identifiant unique de la conformité
         eco_index_score:
           type: number
           example: 72.5
-          description: EcoIndex score (0-100)
+          description: Score EcoIndex (de 0 à 100)
         eco_index_ges:
           type: number
           example: 1.77
-          description: EcoIndex greenhouse gas emissions (gCO2e)
+          description: Émissions de gaz à effet de serre selon EcoIndex (gCO2e)
         eco_index_water:
           type: number
           example: 2.65
-          description: EcoIndex water consumption (cl)
+          description: Consommation d’eau selon EcoIndex (cl)
         eco_index_last_calculated_at:
           type: string
           format: date-time
           example: 2026-03-20T10:30:00.000Z
-          description: EcoIndex last calculation datetime
+          description: Date et heure du dernier calcul EcoIndex
       required:
         - id
     ApplicationSearchItemDto:
@@ -10955,9 +10958,9 @@ components:
           type: string
           nullable: true
           example: https://example.com/logo.png
-          description: URL of the application logo
+          description: URL du logo de l’application
         status:
-          description: Current status of the application
+          description: Statut actuel de l’application
           allOf:
             - $ref: "#/components/schemas/ApplicationStatus"
         priorityRestart:
@@ -10966,18 +10969,18 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         currentStatus:
           nullable: true
-          description: Current status of the application with full details
+          description: Détails du statut actuel de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/ApplicationStatusDto"
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/TechnicalDebtInfoDto"
         businessDivisions:
-          description: Business divisions MOA for the application
+          description: Directions métier assurant la maîtrise d’ouvrage de l’application
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
@@ -11048,7 +11051,7 @@ components:
             $ref: "#/components/schemas/ApplicationSearchItemDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
         averageIq:
           type: number
@@ -11212,23 +11215,23 @@ components:
         label:
           type: string
           minLength: 2
-          example: My Application
-          description: Label of the application
+          example: Mon application
+          description: Label de l’application
         shortName:
           type: string
-          example: short-app-name
-          description: Short name of the application
+          example: nom-court
+          description: Nom court de l’application
         logo:
           type: string
           example: http://example.com/logo.png
-          description: Logo URL of the application
+          description: URL du logo de l’application
         description:
           type: string
-          example: An amazing application
-          description: Description of the application
+          example: Application de gestion des demandes
+          description: Description de l’application
         targetPopulations:
           example: *a42
-          description: population associated with the application
+          description: Population associée à l’application
           type: array
           items:
             type: string
@@ -11238,12 +11241,12 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
           example: *a43
-          description: Purposes of the application
+          description: Finalités de l’application
           type: array
           items:
             type: string
         type:
-          description: Type of the application
+          description: Type d’application
           example: business
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
@@ -11288,13 +11291,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TagDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11312,13 +11315,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11582,13 +11585,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataApplicationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11709,13 +11712,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataFamilyDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11748,13 +11751,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataSensibilityDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11985,13 +11988,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/CorrelationSuggestionDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12057,13 +12060,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/OrganizationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12172,13 +12175,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActorDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12397,13 +12400,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActorTypeDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12431,7 +12434,7 @@ components:
           type: number
           enum: *a45
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -12439,92 +12442,92 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
           enum: *a46
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
           enum: *a47
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
           enum: *a48
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
           enum: *a49
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
           enum: *a50
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
+          description: URL analysée par EcoIndex
     UpdateComplianceDto:
       type: object
       properties:
@@ -12532,7 +12535,7 @@ components:
           type: number
           enum: *a45
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -12540,92 +12543,92 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
           enum: *a46
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
           enum: *a47
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
           enum: *a48
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
           enum: *a49
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
           enum: *a50
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
+          description: URL analysée par EcoIndex
     ApiErrorDto:
       type: object
       properties:
@@ -12750,15 +12753,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
       required:
         - applicationId
         - isActive
@@ -12769,15 +12771,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
         id:
           type: string
         hostingOption:
@@ -12794,15 +12795,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
     GristSyncTargetDto:
       type: object
       properties:
@@ -12894,6 +12894,11 @@ components:
           type: array
           items:
             type: string
+        columnLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Libellés des colonnes ajoutées ou retirées, par identifiant Grist
       required:
         - docId
         - status
@@ -12955,29 +12960,29 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
       required:
         - site
@@ -12989,33 +12994,33 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
         id:
           type: string
-          description: Unique identifier of the hosting option
+          description: Identifiant unique de l’option d’hébergement
           example: 12345678-1234-1234-1234-123456789012
         hostingsCount:
           type: number
@@ -13032,13 +13037,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/HostingOptionWithUsageDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13049,29 +13054,29 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
       required:
         - site
@@ -13086,8 +13091,8 @@ components:
           description: ID de la source du label
         value:
           type: string
-          example: short-app-name
-          description: Value of the label
+          example: nom-court
+          description: Valeur du label
       required:
         - value
     LabelDto:
@@ -13099,16 +13104,16 @@ components:
           description: ID de la source du label
         value:
           type: string
-          example: short-app-name
-          description: Value of the label
+          example: nom-court
+          description: Valeur du label
         id:
           type: string
           example: 5708d232-8338-4abf-8f38-8370acc89497
-          description: ID of the label
+          description: Identifiant du label
         applicationId:
           type: string
           example: 5708d232-8338-4abf-8f38-8370acc89497
-          description: ID of the application to which the label belongs
+          description: Identifiant de l’application à laquelle appartient le label
       required:
         - value
         - id
@@ -13118,7 +13123,7 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
       required:
         - source
@@ -13127,11 +13132,11 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
         id:
           type: string
-          description: Unique identifier of the label source
+          description: Identifiant unique de la source du label
           example: 5708d232-8338-4abf-8f38-8370acc89497
       required:
         - source
@@ -13140,13 +13145,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/LabelSourceDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13156,7 +13161,7 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
       required:
         - source
@@ -13209,13 +13214,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/MditCampaignDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13246,21 +13251,21 @@ components:
         - service
         - audience_metrics
         - main_service
-      description: Type of the external resource
+      description: Type de ressource externe
     CreateLinkDto:
       type: object
       properties:
         link:
           type: string
           format: uri
-          description: The URL of the link
+          description: URL du lien
         type:
-          description: Type of the external resource
+          description: Type de ressource externe
           allOf:
             - $ref: "#/components/schemas/ExternalRessourceType"
         description:
           type: string
-          description: Optional description of the link
+          description: Description facultative du lien
       required:
         - link
         - type
@@ -13269,10 +13274,10 @@ components:
       properties:
         id:
           type: string
-          description: Unique identifier of the link
+          description: Identifiant unique du lien
         link:
           type: string
-          description: The URL of the link
+          description: URL du lien
         type:
           enum:
             - documentation
@@ -13281,10 +13286,10 @@ components:
             - audience_metrics
             - main_service
           type: string
-          description: Type of the external resource
+          description: Type de ressource externe
         description:
           type: string
-          description: Description of the link
+          description: Description du lien
       required:
         - id
         - link
@@ -13293,13 +13298,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/LinkDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13310,14 +13315,14 @@ components:
         link:
           type: string
           format: uri
-          description: The URL of the link
+          description: URL du lien
         type:
-          description: Type of the external resource
+          description: Type de ressource externe
           allOf:
             - $ref: "#/components/schemas/ExternalRessourceType"
         description:
           type: string
-          description: Optional description of the link
+          description: Description facultative du lien
     CreateTechnicalDebtInfoDto:
       type: object
       properties:
@@ -13326,19 +13331,22 @@ components:
           minimum: 1
           maximum: 5
           example: 3.2
-          description: Technical maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité technique (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         businessMaturity:
           type: number
           minimum: 1
           maximum: 5
           example: 4.5
-          description: Business maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité métier (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         costContainment:
           type: number
           minimum: 1
           maximum: 5
           example: 2.75
-          description: Cost containment score (1-5). Omit / null = not rated.
+          description: Note de maîtrise des coûts (de 1 à 5). Une valeur absente ou nulle
+            indique que la maîtrise des coûts n’a pas été évaluée.
         millesime:
           type: number
           minimum: 2000
@@ -13350,13 +13358,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TechnicalDebtInfoDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13373,7 +13381,7 @@ components:
           nullable: true
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/CreateTechnicalDebtInfoDto"
@@ -13767,13 +13775,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/EndOfLifeApplicationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13823,7 +13831,7 @@ components:
       type: object
       properties:
         notifier:
-          description: The user who reported the issue
+          description: Utilisateur à l’origine du signalement
           allOf:
             - $ref: "#/components/schemas/Notifier"
         impersonatorId:
@@ -13881,13 +13889,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ReportDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14081,13 +14089,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/QualityCampaignDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14118,13 +14126,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/QualityCampaignTargetDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14293,13 +14301,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActionLogDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14309,123 +14317,3 @@ security:
   - api_key: []
 x-refapp-documentation-language:
   default: fr
-  englishTexts:
-    - Application ID
-    - Array of results
-    - Backend version
-    - Building (optional)
-    - Business division
-    - Business divisions MOA for the application
-    - Business maturity score (1-5). Omit / null = not rated.
-    - Compliance created or updated successfully
-    - Compliance found successfully
-    - Compliance updated successfully
-    - Cost containment score (1-5). Omit / null = not rated.
-    - Create a new compliance for an application
-    - Create a new hosting option
-    - Create a new link for an application
-    - Create technical debt info for an application
-    - Current status of the application
-    - Current status of the application with full details
-    - DIMA business impact of interruption
-    - DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
-    - DIMA last test date
-    - DIMA recovery manager
-    - DIMA recovery plan exists
-    - DIMA recovery solutions
-    - DIMA test result
-    - DSFR implemented
-    - DSFR version used
-    - Data application deleted successfully
-    - Data description deleted successfully
-    - Delete a link for an application
-    - Delete hosting option by ID
-    - Description of the application
-    - Description of the link
-    - EcoIndex greenhouse gas emissions (gCO2e)
-    - EcoIndex last calculation datetime
-    - EcoIndex score (0-100)
-    - EcoIndex target URL used for scan
-    - EcoIndex water consumption (cl)
-    - Environment label displayed in the header badge
-    - Exposure deleted successfully
-    - Footer links to display in the application footer
-    - Get all hosting options with optional filtering
-    - Get application greeting
-    - Get list of links for an application
-    - Homologation RSSI actor ID
-    - Homologation date end
-    - Homologation status
-    - Hosting option already exists
-    - Hosting option created successfully
-    - Hosting option deleted successfully
-    - Hosting option not found
-    - Hosting option updated successfully
-    - ID of the application
-    - ID of the application to which the label belongs
-    - ID of the hosting option
-    - ID of the label
-    - ID of the link to delete
-    - ID of the link to update
-    - Indicates whether the hosting is active, passif or not specified (null).
-    - Label of the application
-    - Link URL
-    - Link created successfully
-    - Link deleted successfully
-    - Link label
-    - Link title (tooltip)
-    - Link updated successfully
-    - List of links for the application
-    - Logo URL of the application
-    - Month in YYYY-MM format
-    - OAuth2 authentication using OIDC
-    - OIDC client ID
-    - OIDC configuration URL
-    - OIDC scopes requested by the frontend
-    - Optional description of the link
-    - PDMA backup frequency
-    - PDMA backup method used
-    - PDMA backup storage
-    - PDMA data types concerned
-    - PDMA duration in hours (one of 48, 24, 2, 0)
-    - PDMA last test date
-    - PDMA restoration manager
-    - PDMA test result
-    - Paginated list of hosting options
-    - Platform name
-    - Provider name
-    - Purposes of the application
-    - RGPD DPO name
-    - RGPD has AIPD
-    - Retrieve links for an application
-    - Retrieve the compliance for an application
-    - Retrieve the technical debt info for an application
-    - Returns a greeting message.
-    - Returns a simple greeting message from the application.
-    - Room (optional)
-    - Send Notification Email
-    - Short name of the application
-    - Source name
-    - Technical debt info already exists for this application
-    - Technical debt info created successfully
-    - Technical debt info found successfully
-    - Technical debt information for the application
-    - Technical maturity score (1-5). Omit / null = not rated.
-    - The URL of the link
-    - The user who reported the issue
-    - Token authentication
-    - Total number of applications for the month
-    - Total number of items
-    - Type of the application
-    - Type of the external resource
-    - URL of the application logo
-    - Unique identifier
-    - Unique identifier of the compliance record
-    - Unique identifier of the hosting option
-    - Unique identifier of the label source
-    - Unique identifier of the link
-    - Update a link for an application
-    - Update hosting option by ID
-    - Update the compliance for an application
-    - Value of the label
-    - population associated with the application
