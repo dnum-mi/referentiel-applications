@@ -39,11 +39,15 @@ test("saisie en création : confirmation native du rechargement", async ({ page 
 test("saisie en édition : fermeture, Échap, focus, échec puis succès", async ({ page }) => {
   await gotoSearchPage(page);
   await page.locator('a[href^="/applications/"]:not([href="/applications/creer"])').first().click();
-  await page.getByTestId("info-edit-btn").click();
+  const editButton = page.getByTestId("info-edit-btn");
+  await editButton.focus();
+  await editButton.press("Enter");
   const label = page.getByTestId("application-label");
   const original = await label.inputValue();
   await label.fill(`${original} modifiée`);
-  await page.getByTestId("info-edit-modal").getByRole("button", { name: "Fermer", exact: true }).click();
+  const closeButton = page.getByTestId("info-edit-modal").getByRole("button", { name: "Fermer", exact: true });
+  await closeButton.focus();
+  await closeButton.press("Enter");
   const confirmation = page.getByTestId("application-cancel-modal");
   await expect(confirmation).toBeVisible();
   await confirmation.getByTestId("application-cancel-modal-close").focus();
@@ -51,19 +55,25 @@ test("saisie en édition : fermeture, Échap, focus, échec puis succès", async
   await expect(confirmation).toBeHidden();
   await expect(page.getByTestId("info-edit-modal")).toBeVisible();
   await expect(label).toHaveValue(`${original} modifiée`);
-  await expect(page.getByTestId("info-edit-modal").getByRole("button", { name: "Fermer", exact: true })).toBeFocused();
+  await expect(closeButton).toBeFocused();
 
   // Intercepter la mutation évite de modifier les données partagées de recette.
   await page.route("**/applications/*", async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
-    await route.fulfill({ status: 500, json: { message: "Échec simulé" } });
+    await route.fulfill({ status: 500, json: { statusCode: 500, code: "INTERNAL_ERROR", message: "An internal error occurred." } });
   });
   await page.getByTestId("application-submit-btn").click();
-  await expect(page.getByTestId("application-save-error")).toContainText("Échec simulé");
+  await expect(page.getByTestId("application-save-error")).toContainText("Une erreur interne est survenue.");
   await page.getByTestId("application-cancel-btn").click();
   await expect(confirmation).toBeVisible();
   await page.getByTestId("application-cancel-modal-close").click();
-  await page.route("**/applications/*", async (route) => {
+  const savedLabel = await label.inputValue();
+  const applicationUrl = new URL(page.url()).pathname;
+  await page.route(`**${applicationUrl}`, async (route) => {
+    if (route.request().method() === "GET") {
+      const response = await route.fetch();
+      return route.fulfill({ response, json: { ...(await response.json()), label: savedLabel } });
+    }
     if (route.request().method() !== "PATCH") return route.fallback();
     await route.fulfill({
       status: 200,
@@ -74,7 +84,7 @@ test("saisie en édition : fermeture, Échap, focus, échec puis succès", async
   await expect(page.getByTestId("info-edit-modal")).toBeHidden();
   await expect(page.getByTestId("info-edit-btn")).toBeFocused();
   await page.getByTestId("info-edit-btn").click();
-  await expect(label).toHaveValue(original);
+  await expect(label).toHaveValue(savedLabel);
   await page.getByTestId("application-cancel-btn").click();
   await expect(page.getByTestId("info-edit-modal")).toBeHidden();
 });

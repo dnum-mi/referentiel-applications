@@ -154,10 +154,10 @@
 
 - **Datafeature** : une application de test avec deux produits distincts dans la même famille de technologie, accessible en écriture au compte `admin`.
 - **Action** : dans l’onglet Technologies, modifier une ligne pour reprendre le couple famille/produit de l’autre, puis enregistrer.
-- **Résultat attendu** : l’API répond HTTP 409 avec un message en anglais. La fiche explique en français que ce produit est déjà renseigné pour cette technologie et cette application.
+- **Résultat attendu** : l’API répond HTTP 409 avec un message en anglais. La modale reste ouverte et explique en français que ce produit est déjà renseigné pour cette technologie et cette application.
 
 ### FIC-27 — Deux champs de technologie trop longs ✅
 
 - **Datafeature** : une application de test accessible en écriture au compte `admin`.
-- **Action** : dans l’onglet Technologies, ajouter un produit avec une famille de 101 caractères et une version de 51 caractères, puis enregistrer.
-- **Résultat attendu** : l’API répond HTTP 400 avec le code `VALIDATION_FAILED`, les messages en anglais et les limites des deux champs. La fiche indique en français que la famille accepte au maximum 100 caractères et la version 50 caractères.
+- **Action** : dans l’onglet Technologies, enregistrer un premier produit valide. Ajouter un autre produit avec une famille de 101 caractères et une version de 51 caractères. Après le refus, corriger ces deux champs et enregistrer à nouveau.
+- **Résultat attendu** : l’API répond HTTP 400 avec le code `VALIDATION_FAILED`, les messages en anglais et les limites des deux champs. La modale reste ouverte avec les valeurs saisies et indique en français les limites de 100 et 50 caractères. Le succès précédent a disparu. Après correction, l’API répond HTTP 201, la modale se ferme et le succès s’affiche.

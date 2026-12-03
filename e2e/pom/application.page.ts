@@ -1022,6 +1022,41 @@ export class ApplicationPage extends BasePage {
     await this.byTestId("technology-version-input").fill(version);
   }
 
+  async expectTechnologySaveError(message: string | RegExp): Promise<void> {
+    const error = this.byTestId("technology-form-error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText(message);
+    await expect(this.byTestId("app-toaster")).not.toContainText(
+      "Technologie sauvegardée avec succès",
+    );
+  }
+
+  async expectTechnologyDraft(
+    technology: string,
+    product: string,
+    version: string,
+  ): Promise<void> {
+    await expect(this.byTestId("technology-name-input")).toHaveValue(
+      technology,
+    );
+    await expect(this.byTestId("technology-product-input")).toHaveValue(
+      product,
+    );
+    await expect(this.byTestId("technology-version-input")).toHaveValue(
+      version,
+    );
+  }
+
+  async correctTechnology(technology: string, version: string): Promise<void> {
+    await this.byTestId("technology-name-input").fill(technology);
+    await this.byTestId("technology-version-input").fill(version);
+  }
+
+  async expectTechnologySaved(): Promise<void> {
+    await expect(this.byTestId("technology-form-container")).toBeHidden();
+    await this.expectToaster("Technologie sauvegardée avec succès");
+  }
+
   async submitTechnology(method: "POST" | "PATCH") {
     const [response] = await Promise.all([
       this.page.waitForResponse(
