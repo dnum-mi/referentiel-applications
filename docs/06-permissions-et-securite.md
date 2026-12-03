@@ -380,6 +380,8 @@ Dans `getUserRolePermissions` (`check-permissions.service.ts:85-126`) :
 - Les permissions déléguables (couche 2) forment une liste fermée (`DELEGABLE_PERMISSIONS`, #2498) : `CreateApplication`, `CreateGlobalReport`, `DataExport`, `MDITList`, `QualityCampaignManage`, `MditCampaignManage`, `TechnologyList`.
 - Règle dédiée : **seul un administrateur global peut supprimer le périmètre d'un utilisateur** (`assertScopeOrganizationAction`, action `REMOVE` → exception), et seul un administrateur global peut attribuer le rôle `ADMIN`.
 
+Dans **Gestion des utilisateurs → Modifier**, un administrateur local voit les capacités supplémentaires en lecture seule. Le formulaire grise le rôle **Administrateur** lorsque l’utilisateur ne le possède pas déjà. Le sélecteur de périmètre indique la restriction et permet de conserver la valeur actuelle ou de choisir une organisation dans le périmètre de l’administrateur.
+
 ### 6.3. Effet sur l'impersonation
 
 La même règle de périmètre s'applique à l'impersonation (#2217, `assertCanImpersonate`) : un admin scopé ne peut se faire passer que pour un utilisateur dont l'organisation est dans son périmètre ; un utilisateur **sans organisation n'est pas impersonnable** par un admin scopé (#2371), comme pour l'édition. Le rôle `ADMIN` est exigé (#2505), et le contrôle est appliqué à **deux niveaux** :

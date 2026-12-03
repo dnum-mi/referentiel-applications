@@ -26,7 +26,13 @@ const emit = defineEmits<{
 const toaster = useToasterStore();
 const userStore = useUserStore();
 const canEditUser = computed(
-  () => userStore.hasPermissions([Permission.ADMIN_PANEL_MANAGE]) && userStore.isWithinScope(props.user.organization?.path),
+  () =>
+    userStore.user?.role === Roles.ADMIN &&
+    userStore.hasPermissions([Permission.ADMIN_PANEL_MANAGE]) &&
+    userStore.isWithinScope(props.user.organization?.path),
+);
+const isGlobalAdmin = computed(
+  () => userStore.hasPermissions([Permission.GLOBAL_ADMIN_MANAGE]) && !userStore.user?.scopeOrganization?.path,
 );
 
 // On peut impersonner tout utilisateur humain, sauf soi-même — et pour un
@@ -107,6 +113,19 @@ const editingUserRole = ref<RolesType>(Roles.VISITOR);
 const editingOrganizationId = ref<string>("");
 const editingAdditionalPermissions = ref<Permission[]>([]);
 const editingScopePermissions = ref<string>("");
+const roleOptions = computed(() =>
+  RolesOptions.map((option) =>
+    option.value === Roles.ADMIN && !isGlobalAdmin.value && editingUser.value?.role !== Roles.ADMIN
+      ? { ...option, disabled: true, hint: "Seul un administrateur global peut attribuer ce rôle." }
+      : option,
+  ),
+);
+
+function canSelectScope(id: string, path: string) {
+  if (isGlobalAdmin.value || id === (editingUser.value?.scopeOrganizationId ?? "")) return true;
+  return !!id && userStore.isWithinScope(path);
+}
+
 const maiaSuggestion = ref<MaiaOrganizationSuggestionDto | null>(null);
 const maiaSuggestionState = ref<"idle" | "loading" | "ready" | "error">("idle");
 let maiaSuggestionRequest = 0;
@@ -379,7 +398,7 @@ const isScopeDisabled = computed(() => {
           v-model="editingOrganizationId"
           class="fr-mb-1w"
           description="Recherchez et sélectionnez une organisation pour cet utilisateur"
-          :initial-organization="user.organization"
+          :initial-organization="editingUser?.organization"
           data-testid="user-organization-search"
         />
 
@@ -413,21 +432,21 @@ const isScopeDisabled = computed(() => {
           v-model="editingScopePermissions"
           class="fr-mb-2w"
           :label="labelScope"
-          :initial-organization="user.scopeOrganization"
+          :initial-organization="editingUser?.scopeOrganization"
+          :can-select="canSelectScope"
+          :description="
+            isGlobalAdmin ? '' : 'Choisissez un périmètre dans le vôtre. Seul un administrateur global peut retirer un périmètre existant.'
+          "
           data-testid="user-organization-search-scope"
         />
       </fieldset>
 
-      <UserCapabilities
-        v-model="editingAdditionalPermissions"
-        :role="editingUserRole"
-        :can-grant-beta="userStore.hasPermissions([Permission.GLOBAL_ADMIN_MANAGE])"
-      />
+      <UserCapabilities v-model="editingAdditionalPermissions" :role="editingUserRole" :disabled="!isGlobalAdmin" />
 
       <DsfrRadioButtonSet
         v-model="editingUserRole"
         legend="Niveau de privilège"
-        :options="RolesOptions"
+        :options="roleOptions"
         name="admin-level-radio"
         data-testid="admin-level-radio"
       />
