@@ -6,6 +6,7 @@ import { computed, ref } from "vue";
 const props = defineProps({
   initialData: Object as PropType<TechnologyDto>,
   isSubmitting: Boolean,
+  errorMessage: String,
   eolProducts: {
     type: Array as PropType<EolProductDto[]>,
     default: () => [],
@@ -188,8 +189,18 @@ function handleSubmit() {
       class="fr-mb-3w"
     />
 
+    <div role="alert" data-testid="technology-form-error">
+      <p v-if="errorMessage" class="fr-error-text">{{ errorMessage }}</p>
+    </div>
     <div class="fr-btns-group fr-btns-group--right fr-mt-4w">
-      <DsfrButton type="button" secondary label="Annuler" data-testid="technology-cancel-btn" @click="$emit('cancel')" />
+      <DsfrButton
+        type="button"
+        secondary
+        :disabled="isSubmitting"
+        label="Annuler"
+        data-testid="technology-cancel-btn"
+        @click="$emit('cancel')"
+      />
       <DsfrButton
         type="submit"
         :disabled="isSubmitting || !isFormValid"

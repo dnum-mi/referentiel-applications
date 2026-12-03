@@ -400,7 +400,7 @@ test.describe("Fiche application", () => {
             "This product already exists for this technology and application.",
         },
       });
-      await fiche.expectToaster(
+      await fiche.expectTechnologySaveError(
         "Ce produit est déjà renseigné pour cette technologie et cette application",
       );
     } finally {
@@ -418,6 +418,9 @@ test.describe("Fiche application", () => {
     try {
       const fiche = new ApplicationPage(page);
       await fiche.open(app.id, "tab-technologies");
+      await fiche.enterNewTechnology("Logiciel", "Premier produit", "1");
+      expect((await fiche.submitTechnology("POST")).status).toBe(201);
+      await fiche.expectTechnologySaved();
       await fiche.enterNewTechnology(
         "A".repeat(101),
         "Produit valide",
@@ -438,8 +441,16 @@ test.describe("Fiche application", () => {
           ]),
         },
       });
-      await fiche.expectToaster(/technologie[^.]*100 caractères/i);
-      await fiche.expectToaster(/version[^.]*50 caractères/i);
+      await fiche.expectTechnologySaveError(/technologie[^.]*100 caractères/i);
+      await fiche.expectTechnologySaveError(/version[^.]*50 caractères/i);
+      await fiche.expectTechnologyDraft(
+        "A".repeat(101),
+        "Produit valide",
+        "1".repeat(51),
+      );
+      await fiche.correctTechnology("Logiciel", "2");
+      expect((await fiche.submitTechnology("POST")).status).toBe(201);
+      await fiche.expectTechnologySaved();
     } finally {
       expect(await data.removeApplication(app.id)).toBe(true);
     }

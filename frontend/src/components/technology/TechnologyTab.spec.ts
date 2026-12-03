@@ -31,7 +31,7 @@ vi.mock("@/api/index", () => ({
 }));
 
 vi.mock("@/stores/toasterStore", () => ({
-  useToasterStore: () => ({ addErrorMessage, addSuccessMessage }),
+  useToasterStore: () => ({ addErrorMessage, addSuccessMessage, removeMessage: vi.fn() }),
 }));
 
 vi.mock("@/stores/userStore", () => ({
@@ -313,7 +313,7 @@ describe("technologyTab — titre", () => {
 });
 
 // #2512 : le client généré ne lève pas sur un 4xx/5xx. Un 409 (doublon) ou un 403 doit se
-// solder par un toast d'erreur portant le message du backend, jamais par un succès.
+// afficher le motif du refus et permettre une nouvelle tentative.
 describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)", () => {
   const httpError = (status: number, code: string) => ({
     response: { ok: false, status },
@@ -352,9 +352,8 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
     await openCreateFormAndSubmit();
 
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(addErrorMessage).toHaveBeenCalledWith("Ce produit est déjà renseigné pour cette technologie et cette application"),
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Ce produit est déjà renseigné pour cette technologie et cette application");
+    expect(screen.getByTestId("technology-product-input")).toHaveValue("PostgreSQL");
     expect(addSuccessMessage).not.toHaveBeenCalled();
     expect(findAllMock).not.toHaveBeenCalled();
   });
@@ -367,7 +366,7 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
     await openCreateFormAndSubmit();
 
-    await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Erreur lors de la sauvegarde de la technologie."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors de la sauvegarde de la technologie."));
     expect(addSuccessMessage).not.toHaveBeenCalled();
   });
 
@@ -380,7 +379,9 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
     await openCreateFormAndSubmit();
 
-    await waitFor(() => expect(addSuccessMessage).toHaveBeenCalledWith("Technologie sauvegardée avec succès !"));
+    await waitFor(() =>
+      expect(addSuccessMessage).toHaveBeenCalledWith(expect.objectContaining({ description: "Technologie sauvegardée avec succès !" })),
+    );
     expect(addErrorMessage).not.toHaveBeenCalled();
     expect(findAllMock).toHaveBeenCalledTimes(1);
   });
