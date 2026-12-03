@@ -1,16 +1,11 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import { ref, nextTick } from "vue";
 import type { TagDto } from "@/client/types.gen";
 import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
-
-interface BadRequestResponse {
-  error: string;
-  message: string[];
-  statusCode: number;
-}
 
 const props = defineProps<{
   tag?: TagDto;
@@ -83,12 +78,7 @@ async function saveTag() {
     closeEditModal();
     emit("fetchTags");
   } else {
-    if (response.response?.status === 400) {
-      const error = response.error as BadRequestResponse;
-      errorMessage.value = error.message.join(", ");
-    } else {
-      errorMessage.value = "Erreur lors de la sauvegarde du tag";
-    }
+    errorMessage.value = backendErrorMessage(response.error, "Erreur lors de la sauvegarde du tag");
     // 12.8 : porter le focus sur le champ en erreur après l'activation d'« Enregistrer ».
     focusTagField(focusOrigin);
   }

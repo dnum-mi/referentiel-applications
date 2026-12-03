@@ -110,7 +110,10 @@ describe("organizationActions — suppression", () => {
   it("relaie le refus 409 quand un périmètre est utilisé sans administrateur listé", async () => {
     const message = "Cette organisation définit le périmètre d'utilisateurs : réaffectez leur périmètre avant de la supprimer.";
     findScopedAdminsMock.mockResolvedValue({ response: { ok: true, status: 200 }, data: [] });
-    deleteMock.mockResolvedValue({ response: { ok: false, status: 409 }, error: { message } });
+    deleteMock.mockResolvedValue({
+      response: { ok: false, status: 409 },
+      error: { code: "ORGANIZATION_SCOPE_IN_USE", message: "Reassign the users scoped to this organization before deleting it." },
+    });
     renderActions();
 
     await openDeleteModal();

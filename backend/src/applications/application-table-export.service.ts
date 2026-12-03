@@ -121,9 +121,10 @@ export class ApplicationTableExportService {
       columns.some((column) => column.restricted) &&
       !(await this.checkPermissions.can([Permission.ColumnRead], requestor))
     ) {
-      throw new ForbiddenException(
-        "Vous n’avez plus accès à certaines colonnes demandées.",
-      );
+      throw new ForbiddenException({
+        code: "EXPORT_COLUMNS_FORBIDDEN",
+        message: "You no longer have access to some of the requested columns.",
+      });
     }
 
     const { results } = await this.applicationService.search(

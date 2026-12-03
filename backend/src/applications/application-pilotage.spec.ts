@@ -271,9 +271,7 @@ it.each(["P2025", "P2002"])(
       data: { description: "Corrigée" },
     });
     if (code === "P2025")
-      await expect(promise).rejects.toThrow(
-        "Application non trouvée pour l'ID: a",
-      );
+      await expect(promise).rejects.toThrow("Application not found.");
     else await expect(promise).rejects.toBe(error);
   },
 );

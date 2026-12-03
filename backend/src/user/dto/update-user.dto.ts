@@ -89,6 +89,7 @@ export class UpdateUserPreferencesDto {
   @ArrayMaxSize(GRIST_DOC_IDS_MAX)
   @IsString({ each: true })
   @Matches(GRIST_DOC_ID_PATTERN, {
+    context: { code: "gristDocument" },
     each: true,
     message: "gristDocIds ne contient que des identifiants de document Grist",
   })
@@ -105,7 +106,10 @@ export class UpdateUserPreferencesDto {
   @IsOptional()
   @IsUrl(
     { protocols: ["https"], require_protocol: true },
-    { message: "gristUrl doit être une URL HTTPS" },
+    {
+      context: { code: "httpsUrl" },
+      message: "gristUrl doit être une URL HTTPS",
+    },
   )
   gristUrl?: string | null;
 
@@ -120,6 +124,9 @@ export class UpdateUserPreferencesDto {
   @IsOptional()
   @IsString()
   @Length(1, 256)
-  @Matches(/^\S+$/, { message: "gristApiKey ne contient pas d'espaces" })
+  @Matches(/^\S+$/, {
+    context: { code: "noSpaces" },
+    message: "gristApiKey ne contient pas d'espaces",
+  })
   gristApiKey?: string | null;
 }

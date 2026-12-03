@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import { hasFullReadAppPermissions, type ApplicationWithPerms } from "@/models/Application";
 import ApplicationOverview from "@/components/ApplicationOverview.vue";
 import ApplicationProductExport from "@/components/ApplicationProductExport.vue";
@@ -204,7 +205,7 @@ const actions = computed(() => [
         resetModal();
       } catch (error) {
         if (deleteModalOpened.value) {
-          deletionError.value = error instanceof Error ? error.message : "Erreur lors de la suppression définitive de l'application.";
+          deletionError.value = backendErrorMessage(error, "Erreur lors de la suppression définitive de l'application.");
         }
       } finally {
         isDeleting.value = false;

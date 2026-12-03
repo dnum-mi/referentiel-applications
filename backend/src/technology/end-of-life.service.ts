@@ -1,3 +1,7 @@
+import {
+  INVALID_AUTH_SCOPE,
+  TECHNOLOGY_ROLE_REQUIRED,
+} from "src/common/http/error-responses";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { Prisma, Roles, type TechnologyEolSource } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -164,16 +168,14 @@ export class EndOfLifeService {
       requestor.role !== Roles.CONTRIBUTOR &&
       requestor.role !== Roles.ADMIN
     ) {
-      throw new ForbiddenException(
-        "L'accès aux technologies nécessite un rôle lecteur, contributeur ou administrateur.",
-      );
+      throw new ForbiddenException(TECHNOLOGY_ROLE_REQUIRED);
     }
 
     // AuthMiddleware fournit le principal effectif : en délégation, ce périmètre
     // est déjà l'intersection de ceux de l'utilisateur et du service.
     const scope = requestor.scopeOrganization?.path;
     if (requestor.scopeOrganizationId && !scope) {
-      throw new ForbiddenException("Périmètre d'authentification invalide.");
+      throw new ForbiddenException(INVALID_AUTH_SCOPE);
     }
     if (!scope) return undefined;
 

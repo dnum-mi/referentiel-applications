@@ -10,6 +10,14 @@ import {
   CreateDataExposureDto,
 } from "./dto/create-data-application.dto";
 import { CreateDataDescriptionDto } from "./dto/create-data-description.dto";
+const APPLICATION_DATA_NOT_FOUND = {
+  code: "APPLICATION_DATA_NOT_FOUND",
+  message: "Application data not found.",
+};
+const DATA_EXPOSURE_NOT_FOUND = {
+  code: "DATA_EXPOSURE_NOT_FOUND",
+  message: "Data exposure not found.",
+};
 
 @Injectable()
 export class DataCatalogService {
@@ -83,7 +91,7 @@ export class DataCatalogService {
       applicationId,
       dataApplicationId,
     );
-    if (!result) throw new NotFoundException();
+    if (!result) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
     return result;
   }
 
@@ -135,7 +143,7 @@ export class DataCatalogService {
       dataApplicationId,
       dto,
     );
-    if (!updated) throw new NotFoundException();
+    if (!updated) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
 
     await this.metadataService.create({
       action: MetadataAction.update,
@@ -157,7 +165,7 @@ export class DataCatalogService {
       applicationId,
       dataApplicationId,
     );
-    if (!deleted) throw new NotFoundException();
+    if (!deleted) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
 
     await this.metadataService.create({
       action: MetadataAction.delete,
@@ -182,7 +190,7 @@ export class DataCatalogService {
       dataApplicationId,
       dto,
     );
-    if (!created) throw new NotFoundException();
+    if (!created) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
 
     await this.metadataService.create({
       action: MetadataAction.add,
@@ -208,7 +216,7 @@ export class DataCatalogService {
       exposureId,
       dto,
     );
-    if (!updated) throw new NotFoundException();
+    if (!updated) throw new NotFoundException(DATA_EXPOSURE_NOT_FOUND);
 
     await this.metadataService.create({
       action: MetadataAction.update,
@@ -232,7 +240,7 @@ export class DataCatalogService {
       dataApplicationId,
       exposureId,
     );
-    if (!deleted) throw new NotFoundException();
+    if (!deleted) throw new NotFoundException(DATA_EXPOSURE_NOT_FOUND);
 
     await this.metadataService.create({
       action: MetadataAction.delete,

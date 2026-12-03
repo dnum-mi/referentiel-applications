@@ -15,6 +15,14 @@ import { captureStepScreenshot } from "../support/screenshots";
 
 const USER_EMAIL = "user@example.com";
 const ADMIN_WEAK_EMAIL = "admin-weak@example.com";
+const strongAuthError = {
+  statusCode: 403,
+  code: "STRONG_AUTH_REQUIRED",
+  correlationId: expect.stringMatching(/\S/),
+  strongAuthRequired: true,
+  message:
+    "Strong authentication (agent card or two-factor authentication) is required to access the application.",
+};
 
 /**
  * Non-régression — Permissions & rôles (protocole `qa/protocoles/permissions.md`).
@@ -272,9 +280,7 @@ test.describe("Permissions & rôles", () => {
         expect(await api.accessResponse(path)).toEqual({
           status: 403,
           body: {
-            statusCode: 403,
-            strongAuthRequired: true,
-            message: expect.stringContaining("authentification forte"),
+            ...strongAuthError,
             authLevel: {
               level: "weak",
               downgraded: true,
@@ -380,10 +386,10 @@ test.describe("Permissions & rôles", () => {
       await chrome.expectStrongAuthRequired(/non transmis par le fournisseur/);
       await chrome.expectReauthButtonLabel("Se reconnecter");
       const api = await ApiClient.fromPage(page);
-      expect(await api.accessResponse("/users/me")).toMatchObject({
+      expect(await api.accessResponse("/users/me")).toEqual({
         status: 403,
         body: {
-          strongAuthRequired: true,
+          ...strongAuthError,
           authLevel: {
             level: "unknown",
             downgraded: true,

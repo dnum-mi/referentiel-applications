@@ -3,6 +3,10 @@ import { NotificationType, Permission, Roles } from "@prisma/client";
 import { emailIn } from "src/common/utils/email.utils";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationFiltersDto } from "./dto/notification-filters.dto";
+const NOTIFICATION_EMAIL_NOT_FOUND = {
+  code: "NOTIFICATION_EMAIL_NOT_FOUND",
+  message: "No email is associated with this notification.",
+};
 
 // ReportManage est accordé globalement dès CONTRIBUTOR (cf. WRITE_PERMISSIONS,
 // backend/src/permissions/role-to-permissions.ts) : ces rôles n'ont pas besoin d'être
@@ -80,7 +84,11 @@ export class NotificationService {
       data: { isRead: true },
     });
     if (count === 0) {
-      throw new NotFoundException(`Notification avec l'id ${id} non trouvée`);
+      throw new NotFoundException({
+        code: "NOTIFICATION_NOT_FOUND",
+        message: `Notification ${id} not found.`,
+        params: { id },
+      });
     }
   }
 
@@ -96,7 +104,11 @@ export class NotificationService {
       where: { id, userId },
     });
     if (count === 0) {
-      throw new NotFoundException(`Notification avec l'id ${id} non trouvée`);
+      throw new NotFoundException({
+        code: "NOTIFICATION_NOT_FOUND",
+        message: `Notification ${id} not found.`,
+        params: { id },
+      });
     }
   }
 
@@ -118,17 +130,13 @@ export class NotificationService {
       select: { emailLogId: true },
     });
     if (!notification?.emailLogId) {
-      throw new NotFoundException(
-        "Aucun e-mail n'est associé à cette notification",
-      );
+      throw new NotFoundException(NOTIFICATION_EMAIL_NOT_FOUND);
     }
     const emailLog = await this.prisma.emailLog.findUnique({
       where: { id: notification.emailLogId },
     });
     if (!emailLog) {
-      throw new NotFoundException(
-        "Aucun e-mail n'est associé à cette notification",
-      );
+      throw new NotFoundException(NOTIFICATION_EMAIL_NOT_FOUND);
     }
     return emailLog;
   }

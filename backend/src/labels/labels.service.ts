@@ -18,7 +18,10 @@ export class LabelsService extends BaseService<Label, PrismaService["label"]> {
   private async assertBelongsToApplication(id: string, applicationId: string) {
     const label = await this.findOne(id);
     if (label.applicationId !== applicationId) {
-      throw new NotFoundException("Nom alternatif introuvable");
+      throw new NotFoundException({
+        code: "LABEL_NOT_FOUND",
+        message: "Label not found.",
+      });
     }
   }
 
@@ -85,9 +88,11 @@ export class LabelsService extends BaseService<Label, PrismaService["label"]> {
     });
 
     if (!labels.length) {
-      throw new NotFoundException(
-        `Aucun label trouvé pour l'application ${applicationId}.`,
-      );
+      throw new NotFoundException({
+        code: "APPLICATION_LABEL_NOT_FOUND",
+        message: `No label was found for application ${applicationId}.`,
+        params: { applicationId },
+      });
     }
 
     return labels[0];

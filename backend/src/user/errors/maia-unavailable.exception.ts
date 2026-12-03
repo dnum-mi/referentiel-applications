@@ -1,11 +1,20 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 
 const messages = {
-  configuration: "Le service MAIA n'est pas configuré.",
-  timeout: "Le service MAIA n'a pas répondu dans le délai imparti.",
-  network: "Le service MAIA est injoignable.",
-  http: "Le service MAIA a renvoyé une erreur HTTP.",
-  response: "Le service MAIA a renvoyé une réponse illisible ou invalide.",
+  configuration: {
+    code: "MAIA_CONFIGURATION_ERROR",
+    message: "MAIA is not configured.",
+  },
+  timeout: {
+    code: "MAIA_TIMEOUT_ERROR",
+    message: "MAIA did not respond in time.",
+  },
+  network: { code: "MAIA_NETWORK_ERROR", message: "MAIA is unreachable." },
+  http: { code: "MAIA_HTTP_ERROR", message: "MAIA returned an HTTP error." },
+  response: {
+    code: "MAIA_RESPONSE_ERROR",
+    message: "MAIA returned an invalid response.",
+  },
 };
 
 export class MaiaUnavailableException extends ServiceUnavailableException {

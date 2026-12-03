@@ -75,7 +75,17 @@ describe("BetaFeatureGuard", () => {
         ExportController.prototype.exportExcel,
       );
       await expect(betaGuard.canActivate(context)).resolves.toBe(true);
-      await expect(businessGuard.canActivate(context)).resolves.toBe(granted);
+      const access = businessGuard.canActivate(context);
+      if (granted) await expect(access).resolves.toBe(true);
+      else
+        await expect(access).rejects.toMatchObject({
+          status: 403,
+          response: {
+            code: "PERMISSION_DENIED",
+            message: "Missing required permission: DataExport.",
+            params: { permissions: ["DataExport"] },
+          },
+        });
     },
   );
 
@@ -122,7 +132,10 @@ describe("BetaFeatureGuard", () => {
   it("n'accorde aucun droit métier implicite", async () => {
     const context = contextFor(principal([Permission.BetaFeatures]));
     await expect(betaGuard.canActivate(context)).resolves.toBe(true);
-    await expect(businessGuard.canActivate(context)).resolves.toBe(false);
+    await expect(businessGuard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      response: { code: "PERMISSION_DENIED" },
+    });
   });
 
   it("garde AppRead et BetaFeatures comme deux contrôles indépendants pour une fiche", async () => {
@@ -137,7 +150,10 @@ describe("BetaFeatureGuard", () => {
       ExportController.prototype.exportProductHtml,
     );
     await expect(betaGuard.canActivate(context)).resolves.toBe(true);
-    await expect(businessGuard.canActivate(context)).resolves.toBe(false);
+    await expect(businessGuard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      response: { code: "PERMISSION_DENIED" },
+    });
     expect(can).toHaveBeenCalledWith([Permission.BetaFeatures], user);
     expect(can).toHaveBeenCalledWith([Permission.AppRead], user, undefined);
   });
@@ -146,6 +162,9 @@ describe("BetaFeatureGuard", () => {
     jest.spyOn(betaFeatures, "isBetaFeature").mockReturnValue(false);
     const context = contextFor(principal());
     await expect(betaGuard.canActivate(context)).resolves.toBe(true);
-    await expect(businessGuard.canActivate(context)).resolves.toBe(false);
+    await expect(businessGuard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      response: { code: "PERMISSION_DENIED" },
+    });
   });
 });

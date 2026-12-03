@@ -147,7 +147,10 @@ describe("TokenService.findUserByToken — plafonnement", () => {
     // La ligne a été renouvelée ou révoquée entre lecture et mise à jour :
     // l'écriture conditionnelle ne trouve plus l'état observé.
     prisma.token.updateMany.mockResolvedValue({ count: 0 });
-    expect(await service.findUserByToken("clear")).toBeNull();
+    await expect(service.findUserByToken("clear")).rejects.toMatchObject({
+      status: 401,
+      response: { code: "TOKEN_EXPIRED", message: "The token has expired." },
+    });
     expect(prisma.token.updateMany).toHaveBeenCalledWith({
       where: {
         id: "token-1",
@@ -164,9 +167,12 @@ describe("TokenService.findUserByToken — plafonnement", () => {
       ...tokenRow(Roles.READER, Roles.READER),
       expiresAt: new Date(Date.now() - 60_000),
     });
-    expect(
-      await service.findUserByToken("clear", { readOnly: true }),
-    ).toBeNull();
+    await expect(
+      service.findUserByToken("clear", { readOnly: true }),
+    ).rejects.toMatchObject({
+      status: 401,
+      response: { code: "TOKEN_EXPIRED" },
+    });
     expect(prisma.token.updateMany).not.toHaveBeenCalled();
     expect(prisma.token.update).not.toHaveBeenCalled();
   });
@@ -247,6 +253,36 @@ describe("TokenService — listes et création sans rôle explicite", () => {
     expect(args).not.toHaveProperty("take");
   });
 
+  it("expose le plafond et le nombre de tokens lors du refus", async () => {
+    const { service, prisma, owner } = setup();
+    prisma.token.findMany.mockResolvedValue(
+      Array.from({ length: 6 }, () => ({
+        createdBy: owner,
+        userImpersonate: owner,
+        expiresAt: new Date(),
+      })),
+    );
+    await expect(
+      service.create(
+        { ...owner, role: Roles.ADMIN, additionalPermissions: [] } as Requestor,
+        true,
+        {
+          name: "test",
+          description: "test",
+          expiresAt: new Date(Date.now() + 60000),
+        },
+      ),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: "ACTIVE_TOKEN_LIMIT_REACHED",
+        params: { limit: 5, count: 6 },
+        message:
+          "The limit of 5 active tokens has been reached. You have 6. Revoke an unused token before creating another.",
+      },
+    });
+  });
+
   it("crée le compte de service en VISITOR si aucun rôle n'est demandé", async () => {
     const { service, prisma, owner } = setup();
     await service.create(
@@ -308,7 +344,7 @@ describe("TokenService.create — session rétrogradée (#1985)", () => {
       .catch((e: unknown) => e);
     expect(error).not.toBeInstanceOf(StepDownException);
     expect((error as Error).message).toBe(
-      "Seuls les administrateurs peuvent créer des tokens de service.",
+      "Only administrators can create service tokens.",
     );
     expect(prisma.token.create).not.toHaveBeenCalled();
   });
@@ -648,6 +684,6 @@ it("refuse la création sans demandeur, au quota ou à date invalide", async () 
     status: 409,
   });
   await expect(service.create(user, true, dto)).rejects.toThrow(
-    "dans le futur",
+    "The expiration date must be in the future.",
   );
 });

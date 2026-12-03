@@ -90,7 +90,10 @@ export class OrganizationsService extends BaseService<
       where: { id: businessDivisionId },
     });
     if (!division) {
-      throw new NotFoundException("Direction métier non trouvée");
+      throw new NotFoundException({
+        code: "BUSINESS_DIVISION_NOT_FOUND",
+        message: "Business division not found.",
+      });
     }
   }
 
@@ -103,9 +106,11 @@ export class OrganizationsService extends BaseService<
       select: { id: true },
     });
     if (scopedUser) {
-      throw new ConflictException(
-        "Cette organisation définit le périmètre d'utilisateurs : réaffectez leur périmètre avant de la supprimer.",
-      );
+      throw new ConflictException({
+        code: "ORGANIZATION_SCOPE_IN_USE",
+        message:
+          "Reassign the users scoped to this organization before deleting it.",
+      });
     }
 
     if (!force) {
@@ -115,9 +120,11 @@ export class OrganizationsService extends BaseService<
       });
       if (children.length > 0) {
         // #2292 : une `Error` brute partait en 500. C'est un refus métier attendu.
-        throw new ConflictException(
-          "Cette organisation possède des organisations filles : supprimez-les d'abord ou utilisez la suppression forcée.",
-        );
+        throw new ConflictException({
+          code: "ORGANIZATION_HAS_CHILDREN",
+          message:
+            "Delete the child organizations first or use force deletion.",
+        });
       }
     }
     await this.prisma.organization.delete({ where: { id } });

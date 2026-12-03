@@ -66,7 +66,7 @@ it.each([false, true])("garde la commande EcoIndex focalisée en attente et apr�
   complete();
   await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "false"));
   expect(button).toHaveFocus();
-  expect(mocks.error).toHaveBeenCalledWith("Scan refusé AT");
+  expect(mocks.error).toHaveBeenCalledWith("Erreur lors du scan EcoIndex.");
   expect(mocks.success).not.toHaveBeenCalled();
 });
 
@@ -96,7 +96,10 @@ it.each([false, true])("recharge la cible après un conflit sans relancer le sca
   mocks.mobile = mobile;
   const message =
     "La cible EcoIndex a été modifiée ou supprimée pendant le calcul. Résultat ignoré. Vérifiez l’URL actuelle puis relancez le calcul.";
-  mocks.scan.mockResolvedValue({ response: { ok: false, status: 409 }, error: { message } });
+  mocks.scan.mockResolvedValue({
+    response: { ok: false, status: 409 },
+    error: { code: "ECOINDEX_TARGET_CHANGED", message: "The target changed during the scan. Check the URL and retry." },
+  });
   renderManager();
   await flushPromises();
   mocks.find.mockResolvedValue({

@@ -2,6 +2,7 @@ const { interceptors, assignMock, setConfigMock } = vi.hoisted(() => ({
   interceptors: {
     request: { use: vi.fn() },
     response: { use: vi.fn() },
+    error: { use: vi.fn() },
   },
   assignMock: vi.fn(),
   setConfigMock: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/services/authentication", () => ({
   USER_MANAGER: { getUser: vi.fn().mockResolvedValue(null), signinSilent: vi.fn(), signinRedirect: vi.fn() },
 }));
 
+import { backendErrorMessage } from "@/utils/api-error";
 import { configureClients } from "./init-clients";
 import { fetchWithTimeout } from "./fetch-with-timeout";
 import { USER_MANAGER } from "@/services/authentication";
@@ -40,6 +42,8 @@ describe("init-clients — 403 liés au niveau d'authentification (#1985)", () =
     assignMock.mockReset();
     localStorage.clear();
     sessionStorage.clear();
+    vi.mocked(USER_MANAGER.signinSilent).mockClear();
+    vi.mocked(USER_MANAGER.signinRedirect).mockClear();
     downgraded = false;
     onStrongAuthRequired.mockReset();
     vi.mocked(USER_MANAGER.getUser).mockResolvedValue(null);
@@ -52,8 +56,25 @@ describe("init-clients — 403 liés au niveau d'authentification (#1985)", () =
     vi.unstubAllGlobals();
   });
 
+  it("explique une seule fois le token expiré pendant le renouvellement", async () => {
+    const response = new Response(JSON.stringify({ code: "TOKEN_EXPIRED", message: "The token has expired." }), { status: 401 });
+    await interceptor(response);
+    expect(USER_MANAGER.signinSilent).toHaveBeenCalledOnce();
+    expect(toaster.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Le token a expiré.");
+    const onError = interceptors.error.use.mock.calls.at(-1)![0];
+    const error = onError({ code: "TOKEN_EXPIRED" }, response);
+    expect(backendErrorMessage(error, "Échec de la sauvegarde.")).toBe("");
+  });
+
   it("branche le timeout sur le transport du client généré", () => {
     expect(setConfigMock).toHaveBeenLastCalledWith(expect.objectContaining({ fetch: fetchWithTimeout, credentials: "include" }));
+  });
+
+  it("explique l’échec de la reconnexion pour une ancienne réponse illisible", async () => {
+    vi.mocked(USER_MANAGER.signinSilent).mockRejectedValueOnce(new Error("unavailable"));
+    vi.mocked(USER_MANAGER.signinRedirect).mockRejectedValueOnce(new Error("unavailable"));
+    await interceptor(new Response("Unauthorized", { status: 401 }));
+    expect(toaster.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Veuillez vous reconnecter.");
   });
 
   it("purge l'impersonation et recharge une fois sur un refus d'impersonation", async () => {
@@ -68,7 +89,7 @@ describe("init-clients — 403 liés au niveau d'authentification (#1985)", () =
 
   it("affiche le message dédié pour un jeton personnel refusé", async () => {
     await interceptor(forbidden({ statusCode: 403, stepDown: true, reason: "personal-token" }));
-    expect(toaster.addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("jeton personnel"));
+    expect(toaster.addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("token personnel"));
     expect(assignMock).not.toHaveBeenCalled();
   });
 

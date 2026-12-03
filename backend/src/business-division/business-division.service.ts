@@ -42,9 +42,11 @@ export class BusinessDivisionService extends BaseService<
       where: { label },
     });
     if (existing && existing.id !== excludedId) {
-      throw new ConflictException(
-        `Une direction métier existe déjà avec le nom « ${label} »`,
-      );
+      throw new ConflictException({
+        code: "BUSINESS_DIVISION_DUPLICATE",
+        message: `A business division named « ${label} » already exists.`,
+        params: { label },
+      });
     }
   }
 

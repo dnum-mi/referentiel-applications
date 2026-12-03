@@ -16,7 +16,6 @@ import {
 import {
   ApiBody,
   ApiCreatedResponse,
-  ApiExtraModels,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
@@ -50,7 +49,6 @@ import { ScopedPermissionService } from "./scope-permission/scoped-permission.se
 import { UserConnexionLogService } from "./user-connexion-log.service";
 import { UserPermissionsInterceptor } from "./user-permissions.interceptor";
 import { UserService } from "./user.service";
-import { RgaaComplianceErrorResponseDto } from "src/rgaa/dto/rgaa-compliance.dto";
 
 @ApiTags("users")
 @Controller("/users")
@@ -251,7 +249,10 @@ export class UserController {
     @User() current: UserEntity,
   ): Promise<void> {
     if (!impersonator) {
-      throw new BadRequestException("Aucune impersonation en cours");
+      throw new BadRequestException({
+        code: "NO_IMPERSONATION_ACTIVE",
+        message: "No impersonation is in progress.",
+      });
     }
     return this.userService.stopImpersonation(impersonator.id, current.id);
   }
@@ -337,13 +338,9 @@ export class UserController {
   })
   @ApiForbiddenResponse({
     description: "Accès refusé - Privilège admin requis",
+    type: ScopePermissionsErrorDto,
   })
   @ApiNotFoundResponse({ description: "Utilisateur non trouvé" })
-  @ApiForbiddenResponse({
-    description: "Une conformité RGAA existe déjà pour cette application",
-    type: RgaaComplianceErrorResponseDto,
-  })
-  @ApiExtraModels(ScopePermissionsErrorDto)
   async update(
     @Param("id") id: string,
     @Body() updateUserDto: UpdateUserDto,

@@ -1,3 +1,4 @@
+import { resolveCorrelationId } from "src/common/http/correlation-id";
 import { HttpStatus, Injectable, NestMiddleware } from "@nestjs/common";
 import { NextFunction, Request, Response } from "express";
 import {
@@ -29,6 +30,8 @@ export class MaintenanceMiddleware implements NestMiddleware {
         res.status(HttpStatus.SERVICE_UNAVAILABLE).json({
           statusCode: HttpStatus.SERVICE_UNAVAILABLE,
           maintenance: true,
+          code: "MAINTENANCE",
+          correlationId: resolveCorrelationId(req, res),
           message: MAINTENANCE_MESSAGE,
           error: "Service Unavailable",
         });

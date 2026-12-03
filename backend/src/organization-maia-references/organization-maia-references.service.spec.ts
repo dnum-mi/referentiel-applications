@@ -14,7 +14,7 @@ it("vérifie l'organisation puis remonte les erreurs de création hors doublon",
   } as unknown as PrismaService);
   const reference = { organizationId: "org", maiaRef: "MAIA" };
   await expect(service.createReference(reference)).rejects.toThrow(
-    "Organisation org non trouvée",
+    "Organization not found.",
   );
   expect(create).not.toHaveBeenCalled();
   await expect(service.createReference(reference)).rejects.toBe(error);

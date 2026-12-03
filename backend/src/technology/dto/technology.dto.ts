@@ -1,3 +1,4 @@
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
 import { TechnologyEolSource } from "@prisma/client";
 import {
@@ -22,6 +23,7 @@ export class CreateTechnologyDto {
   @IsString({ message: "La famille de technologie doit être un texte." })
   @IsNotEmpty({ message: "La famille de technologie doit être renseignée." })
   @Matches(/\S/, {
+    context: { code: "nonBlank" },
     message:
       "La famille de technologie doit contenir au moins un caractère autre qu’une espace.",
   })
@@ -38,6 +40,7 @@ export class CreateTechnologyDto {
   @IsString({ message: "Le produit doit être un texte." })
   @IsNotEmpty({ message: "Le produit doit être renseigné." })
   @Matches(/\S/, {
+    context: { code: "nonBlank" },
     message:
       "Le produit doit contenir au moins un caractère autre qu’une espace.",
   })
@@ -69,7 +72,10 @@ export class CreateTechnologyDto {
   // #2527 : schéma obligatoire — « www.exemple.fr » passait puis donnait un lien relatif cassé.
   @IsUrl(
     { require_protocol: true, protocols: ["http", "https"] },
-    { message: "Le lien documentaire doit être une URL HTTP ou HTTPS valide." },
+    {
+      context: { code: "httpUrl" },
+      message: "Le lien documentaire doit être une URL HTTP ou HTTPS valide.",
+    },
   )
   @MaxLength(2048, {
     message:
@@ -92,6 +98,7 @@ export class CreateTechnologyDto {
   // et `strict` refuse les dates calendaires impossibles (« 2027-02-30 »).
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    context: { code: "isoCalendarDate" },
     message: "La date de fin de vie doit être au format AAAA-MM-JJ.",
   })
   @IsDateString(
@@ -255,11 +262,7 @@ export class EolProductDto {
   aliases: string[];
 }
 
-export class TechnologyErrorResponseDto {
-  @ApiProperty({
-    example: "Cette technologie est déjà renseignée pour cette application",
-    description: "Message d'erreur en cas de conflit",
-  })
-  @IsString()
+export class TechnologyErrorResponseDto extends ApiErrorDto {
+  @ApiProperty({ type: String, description: "Message d’erreur en anglais." })
   message: string;
 }

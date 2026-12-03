@@ -57,10 +57,16 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
   try {
     url = new URL(rawUrl);
   } catch {
-    throw rejectTarget("(URL invalide)", "URL cible EcoIndex invalide");
+    throw rejectTarget("(URL invalide)", {
+      code: "ECOINDEX_INVALID_URL",
+      message: "Invalid EcoIndex target URL.",
+    });
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw rejectTarget(url.host, "L'URL cible EcoIndex doit être en http(s)");
+    throw rejectTarget(url.host, {
+      code: "ECOINDEX_INVALID_PROTOCOL",
+      message: "The EcoIndex target URL must use HTTP or HTTPS.",
+    });
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = isIP(host)
@@ -71,15 +77,18 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
         // résoudre de son côté. Sans trace, l'exploitant ne verrait qu'un 400.
         throw rejectTarget(
           url.host,
-          "Hôte de l'URL cible EcoIndex introuvable",
+          {
+            code: "ECOINDEX_HOST_NOT_FOUND",
+            message: "The EcoIndex target host could not be resolved.",
+          },
           "le pod ne résout pas cet hôte (derrière un proxy, la garde exige tout de même le DNS local)",
         );
       });
   if (addresses.some(({ address }) => isPrivateAddress(address))) {
-    throw rejectTarget(
-      url.host,
-      "L'URL cible EcoIndex pointe vers une adresse interne non autorisée",
-    );
+    throw rejectTarget(url.host, {
+      code: "ECOINDEX_INTERNAL_ADDRESS",
+      message: "The EcoIndex target resolves to a prohibited internal address.",
+    });
   }
 }
 
@@ -88,13 +97,13 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
 /// n'est jamais sollicité ici, aucune ligne « OutboundHttp » n'apparaîtra).
 function rejectTarget(
   host: string,
-  message: string,
+  body: { code: string; message: string },
   hint?: string,
 ): BadRequestException {
   logger.warn(
-    `Scan EcoIndex de ${host} refusé avant tout appel : ${message}${hint ? ` — ${hint}` : ""}`,
+    `Scan EcoIndex de ${host} refusé avant tout appel : ${body.message}${hint ? ` — ${hint}` : ""}`,
   );
-  return new BadRequestException(message);
+  return new BadRequestException(body);
 }
 
 const REQUEST_COUNT = 1;

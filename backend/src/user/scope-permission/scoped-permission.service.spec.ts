@@ -251,7 +251,7 @@ describe("ScopedPermissionService — assertCanReadTarget", () => {
     await expect(
       service.assertCanReadTarget("target-1", buildRequestor("DTNUM/TOTO")),
     ).rejects.toMatchObject({
-      message: expect.stringContaining("consulter"),
+      message: expect.stringContaining("view"),
     });
   });
 
@@ -278,7 +278,9 @@ it("vérifie l'organisation de destination à la première affectation", async (
       { type: "SET", to: "destination" },
       "ORG",
     );
-  await expect(check()).rejects.toThrow("Organisation introuvable");
-  await expect(check()).rejects.toThrow("hors de votre périmètre");
+  await expect(check()).rejects.toThrow("Organization not found.");
+  await expect(check()).rejects.toThrow(
+    "The assigned organization must be within your scope.",
+  );
   await expect(check()).resolves.toBeUndefined();
 });

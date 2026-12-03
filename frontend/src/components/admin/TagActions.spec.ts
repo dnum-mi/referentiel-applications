@@ -75,9 +75,7 @@ describe("TagActions — focus après une réponse différée", () => {
     await flushPromises();
     expect(cancel.element).toHaveFocus();
     expect(input.element).toHaveValue("tag-qa-new");
-    expect(wrapper.get('[data-testid="admin-edit-tag-modal"]').text()).toContain(
-      status === 400 ? "Le tag est invalide." : "Erreur lors de la sauvegarde du tag",
-    );
+    expect(wrapper.get('[data-testid="admin-edit-tag-modal"]').text()).toContain("Erreur lors de la sauvegarde du tag");
     expect(wrapper.emitted("fetchTags")).toBeUndefined();
     await cancel.trigger("click");
     expect(wrapper.find('[data-testid="admin-edit-tag-modal"]').exists()).toBe(false);

@@ -22,9 +22,10 @@ export function normalizeCorrelationPair(
   applicationIdB: string,
 ): CorrelationPair {
   if (applicationIdA === applicationIdB) {
-    throw new BadRequestException(
-      "Une application ne peut pas être corrélée avec elle-même",
-    );
+    throw new BadRequestException({
+      code: "SELF_CORRELATION",
+      message: "An application cannot be correlated with itself.",
+    });
   }
   return applicationIdA < applicationIdB
     ? {

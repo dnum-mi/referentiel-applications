@@ -31,11 +31,15 @@ export function homologationWhere(
     homologationDateTo: to,
   } = filters;
   if (from && to && from > to)
-    throw new BadRequestException(
-      "La date de début doit précéder la date de fin.",
-    );
+    throw new BadRequestException({
+      code: "INVALID_DATE_RANGE",
+      message: "The start date must precede the end date.",
+    });
   if (mode === "range" && !from && !to)
-    throw new BadRequestException("Indiquez au moins une borne de dates.");
+    throw new BadRequestException({
+      code: "DATE_BOUND_REQUIRED",
+      message: "Provide at least one date bound.",
+    });
   if (mode === "expired") {
     return {
       compliance: {

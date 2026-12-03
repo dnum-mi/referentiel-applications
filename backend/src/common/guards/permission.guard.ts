@@ -1,4 +1,9 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
+import {
+  ForbiddenException,
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Permission } from "@prisma/client";
 import { Requestor } from "src/user/entities/user.entity";
@@ -26,6 +31,12 @@ export class PermissionGuard implements CanActivate {
       return false;
     }
     const applicationId = request?.params?.applicationId;
-    return this.checkPermissions.can(required, user, applicationId);
+    if (await this.checkPermissions.can(required, user, applicationId))
+      return true;
+    throw new ForbiddenException({
+      code: "PERMISSION_DENIED",
+      message: `Missing required permission: ${required.join(" or ")}.`,
+      params: { permissions: required },
+    });
   }
 }

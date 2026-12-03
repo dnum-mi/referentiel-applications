@@ -25,7 +25,7 @@ const GRIST_SYNC_TARGETS_MAX = 20;
 export class GristSyncTargetDto {
   @ApiProperty({ description: "Identifiant d'un document Grist du profil" })
   @IsString()
-  @Matches(GRIST_DOC_ID_PATTERN)
+  @Matches(GRIST_DOC_ID_PATTERN, { context: { code: "gristDocument" } })
   docId: string;
 
   @ApiProperty({
@@ -37,6 +37,7 @@ export class GristSyncTargetDto {
   @IsOptional()
   @IsString()
   @Matches(GRIST_TABLE_ID_PATTERN, {
+    context: { code: "gristTable" },
     message: "tableId doit être RefApp, RefApp2, RefApp3…",
   })
   tableId?: string;

@@ -1,3 +1,4 @@
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto } from "@/client/types.gen.js";
 import { defineStore } from "pinia";
@@ -28,7 +29,7 @@ export const useActorTypeStore = defineStore("actorTypeStore", () => {
       actorTypes.value = responseData.results;
     } catch (err) {
       console.error("❌ Erreur lors du chargement des types d'acteurs :", err);
-      error.value = err instanceof Error ? err.message : "Erreur inconnue";
+      error.value = backendErrorMessage(err, "Erreur inconnue");
     } finally {
       isLoading.value = false;
     }

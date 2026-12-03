@@ -76,7 +76,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
         dto(RelationType.is_correlated_with, SOURCE),
         "user-1",
       ),
-    ).rejects.toThrow(/elle-même/);
+    ).rejects.toThrow(/itself/);
     expect(repository.create).not.toHaveBeenCalled();
   });
 

@@ -105,7 +105,7 @@ it("refuse l'impersonation depuis un compte de service ou une session délégué
   for (const principal of [{ ...requestor, type: UserType.bot }, delegated]) {
     await expect(
       service.startImpersonation(principal, "target"),
-    ).rejects.toThrow("connexion humaine directe");
+    ).rejects.toThrow("Impersonation requires a direct human login.");
   }
   expect(user.findUnique).not.toHaveBeenCalled();
 });

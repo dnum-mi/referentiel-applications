@@ -69,7 +69,7 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
     jest.mocked(lookup).mockRejectedValueOnce(new Error("ENOTFOUND"));
     await expect(
       calculateEcoIndexMetricsFromUrl("https://missing.example"),
-    ).rejects.toThrow("Hôte de l'URL cible EcoIndex introuvable");
+    ).rejects.toThrow("The EcoIndex target host could not be resolved.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -94,7 +94,7 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
   it("refuse un protocole local avant tout accès réseau", async () => {
     await expect(
       calculateEcoIndexMetricsFromUrl("file:///etc/hosts"),
-    ).rejects.toThrow("L'URL cible EcoIndex doit être en http(s)");
+    ).rejects.toThrow("The EcoIndex target URL must use HTTP or HTTPS.");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(dispatcherMock).not.toHaveBeenCalled();
   });
@@ -102,7 +102,7 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
   it("refuse une URL malformée avant tout accès réseau", async () => {
     await expect(
       calculateEcoIndexMetricsFromUrl("pas une URL"),
-    ).rejects.toThrow("URL cible EcoIndex invalide");
+    ).rejects.toThrow("Invalid EcoIndex target URL.");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(dispatcherMock).not.toHaveBeenCalled();
   });
@@ -184,7 +184,7 @@ describe("EcoIndex — appel sortant via le dispatcher commun (#2447)", () => {
       // et chercherait une panne réseau qui n'a pas eu lieu.
       expect(warnSpy).toHaveBeenCalledTimes(1);
       expect(warnSpy.mock.calls[0][0]).toContain("refusé avant tout appel");
-      expect(warnSpy.mock.calls[0][0]).toContain("adresse interne");
+      expect(warnSpy.mock.calls[0][0]).toContain("internal address");
     },
   );
 });

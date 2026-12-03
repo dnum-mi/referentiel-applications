@@ -1,4 +1,10 @@
 import {
+  IMPERSONATION_ADMIN_REQUIRED,
+  IMPERSONATION_DIRECT_LOGIN_REQUIRED,
+  IMPERSONATION_TARGET_BLOCKED,
+  USER_NOT_FOUND,
+} from "src/common/http/error-responses";
+import {
   BadRequestException,
   ForbiddenException,
   Injectable,
@@ -231,16 +237,17 @@ export class UserService {
 
   async block(id: string, requestor: Requestor) {
     if (id === requestor.id) {
-      throw new BadRequestException(
-        "Vous ne pouvez pas bloquer votre propre accès.",
-      );
+      throw new BadRequestException({
+        code: "SELF_BLOCK_FORBIDDEN",
+        message: "You cannot block your own access.",
+      });
     }
 
     await this.scopedPermissionService.assertCanBlock(id, requestor);
 
     const target = await this.prisma.user.findUnique({ where: { id } });
     if (!target) {
-      throw new NotFoundException("Utilisateur introuvable");
+      throw new NotFoundException(USER_NOT_FOUND);
     }
 
     const user = await this.prisma.user.update({
@@ -280,7 +287,7 @@ export class UserService {
 
     const target = await this.prisma.user.findUnique({ where: { id } });
     if (!target) {
-      throw new NotFoundException("Utilisateur introuvable");
+      throw new NotFoundException(USER_NOT_FOUND);
     }
 
     const user = await this.prisma.user.update({
@@ -481,34 +488,32 @@ export class UserService {
     targetId: string,
   ): Promise<UserEntity> {
     if (admin[DELEGATED_AUTH] || admin.type === UserType.bot) {
-      throw new ForbiddenException(
-        "L'impersonation nécessite une connexion humaine directe.",
-      );
+      throw new ForbiddenException(IMPERSONATION_DIRECT_LOGIN_REQUIRED);
     }
     if (admin.id === targetId) {
-      throw new BadRequestException("Vous ne pouvez pas vous impersonner.");
+      throw new BadRequestException({
+        code: "SELF_IMPERSONATION_FORBIDDEN",
+        message: "You cannot impersonate yourself.",
+      });
     }
     // #2505 : même verrou que le middleware `x-impersonate-user-id` — la permission
     // AdminPanelManage (déléguable) ne suffit pas, il faut le rôle administrateur.
     if (admin.role !== Roles.ADMIN) {
-      throw new ForbiddenException(
-        "Seul un administrateur peut impersonner un utilisateur.",
-      );
+      throw new ForbiddenException(IMPERSONATION_ADMIN_REQUIRED);
     }
 
     const target = await this.findByIdWithRelations(targetId);
     if (!target) {
-      throw new NotFoundException("Utilisateur introuvable");
+      throw new NotFoundException(USER_NOT_FOUND);
     }
     if (target.type === UserType.bot) {
-      throw new BadRequestException(
-        "Impossible d'impersonner un compte de service.",
-      );
+      throw new BadRequestException({
+        code: "SERVICE_ACCOUNT_IMPERSONATION_FORBIDDEN",
+        message: "A service account cannot be impersonated.",
+      });
     }
     if (target.isBlocked) {
-      throw new BadRequestException(
-        "Impossible d'impersonner un utilisateur bloqué.",
-      );
+      throw new BadRequestException(IMPERSONATION_TARGET_BLOCKED);
     }
 
     // Un admin scopé ne peut impersonner que dans son périmètre (#2217).
@@ -575,7 +580,7 @@ export class UserService {
     });
 
     if (!user) {
-      throw new NotFoundException("Utilisateur non trouvé");
+      throw new NotFoundException(USER_NOT_FOUND);
     }
 
     return this.syncOrganizationFromMaiaForUser(user);
@@ -588,9 +593,10 @@ export class UserService {
     const organizationPath = await getOrganizationPathFromMaia(user.email);
 
     if (!organizationPath) {
-      throw new NotFoundException(
-        "Aucune organisation trouvée dans MAIA pour cet utilisateur.",
-      );
+      throw new NotFoundException({
+        code: "MAIA_ORGANIZATION_NOT_FOUND",
+        message: "No organization was found in MAIA for this user.",
+      });
     }
 
     const { organization } =
@@ -658,9 +664,11 @@ export class UserService {
     // #2374 : la synchronisation batch réécrit potentiellement TOUS les utilisateurs — elle est
     // réservée aux administrateurs globaux (non scopés).
     if (requestor.scopeOrganization) {
-      throw new ForbiddenException(
-        "La synchronisation globale depuis MAIA est réservée aux administrateurs sans périmètre",
-      );
+      throw new ForbiddenException({
+        code: "MAIA_GLOBAL_SYNC_FORBIDDEN",
+        message:
+          "Global synchronization from MAIA is restricted to administrators without a scope.",
+      });
     }
     const onlyMissing = dto.onlyMissing ?? true;
 

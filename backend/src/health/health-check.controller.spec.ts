@@ -27,7 +27,10 @@ describe("HealthCheckController", () => {
     );
     await expect(controller.checkHealth()).rejects.toMatchObject({
       status: 503,
-      response: { message: "La base de données est indisponible" },
+      response: {
+        code: "DATA_SERVICE_UNAVAILABLE",
+        message: "The data service is temporarily unavailable.",
+      },
     });
   });
   it("returns the backend version and maintenance state", async () => {
@@ -71,7 +74,8 @@ describe("HealthCheckController", () => {
         maintenance: true,
         version: "v1.86.0",
         etat: "KO",
-        message: "connection refused",
+        code: "DATA_SERVICE_UNAVAILABLE",
+        message: "The data service is temporarily unavailable.",
       },
     });
   });

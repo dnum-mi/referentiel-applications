@@ -54,7 +54,10 @@ export class HostingsService extends BaseService<
     // Scoping (#2367) : sur une route `/applications/:applicationId/hostings`, l'hébergement doit
     // appartenir à cette application.
     if (applicationId && hosting.applicationId !== applicationId) {
-      throw new NotFoundException("Hébergement introuvable");
+      throw new NotFoundException({
+        code: "HOSTING_NOT_FOUND",
+        message: "Hosting not found.",
+      });
     }
     return hosting;
   }

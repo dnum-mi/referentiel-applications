@@ -11,6 +11,7 @@ import {
   swaggerAccessibilityPlugin,
   swaggerDownloadUrlPlugin,
 } from "./swagger-ui-accessibility";
+import { ApiErrorDto } from "./common/dto/api-error.dto";
 import { API_KEY_HEADER } from "./utils/constants.util";
 import { swaggerDocumentationLanguage } from "./swagger-documentation-language";
 
@@ -81,6 +82,11 @@ export function setupSwagger(
     )
     .addSecurityRequirements("oauth2")
     .addSecurityRequirements("api_key")
+    .addGlobalResponse({
+      status: "default",
+      description: "Erreur HTTP avec un code stable et un message en anglais.",
+      type: ApiErrorDto,
+    })
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

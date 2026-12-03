@@ -102,9 +102,11 @@ export class ApplicationTechnicalDebtInfoController {
       { page, pageSize },
     );
     if (!result?.results?.length) {
-      throw new NotFoundException(
-        "No technical debt info found for this application",
-      );
+      throw new NotFoundException({
+        code: "TECHNICAL_DEBT_NOT_FOUND",
+        message:
+          "No technical debt information was found for this application.",
+      });
     }
     return result;
   }

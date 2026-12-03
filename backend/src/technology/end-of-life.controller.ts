@@ -67,7 +67,11 @@ export class EndOfLifeController {
     if (
       !(await this.checkPermissions.can([Permission.DataExport], requestor))
     ) {
-      throw new ForbiddenException("La capacité DataExport est nécessaire.");
+      throw new ForbiddenException({
+        code: "DATA_EXPORT_FORBIDDEN",
+        params: { permission: "DataExport" },
+        message: "The DataExport permission is required.",
+      });
     }
     const buffer = await this.endOfLifeService.exportApplications(
       filters,

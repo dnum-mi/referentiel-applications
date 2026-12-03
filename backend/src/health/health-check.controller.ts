@@ -56,12 +56,11 @@ export class HealthCheckController {
           maintenance: this.maintenanceService.isForced(),
           version: this.config.version,
           etat: "KO",
-          message:
-            error instanceof Error
-              ? error.message
-              : "La base de données est indisponible",
+          code: "DATA_SERVICE_UNAVAILABLE",
+          message: "The data service is temporarily unavailable.",
         } satisfies HealthCheckErrorDto,
         HttpStatus.SERVICE_UNAVAILABLE,
+        { cause: error },
       );
     }
   }

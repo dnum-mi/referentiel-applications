@@ -69,11 +69,11 @@ describe("Administration des acteurs", () => {
   it("refuse de lire ou supprimer l'acteur depuis une autre application", async () => {
     const { service, row, actor } = setup();
     await expect(service.findOne(row.id, "another-app")).rejects.toThrow(
-      "Acteur introuvable",
+      "Actor not found.",
     );
     await expect(
       service.delete(row.id, "another-app", admin.id),
-    ).rejects.toThrow("Acteur introuvable");
+    ).rejects.toThrow("Actor not found.");
     expect(actor.delete).not.toHaveBeenCalled();
   });
   it("liste les acteurs sans filtre et trie par ordre croissant par défaut", async () => {

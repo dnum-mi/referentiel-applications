@@ -1,3 +1,4 @@
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
@@ -70,12 +71,7 @@ export class RgaaComplianceDto extends CreateRgaaComplianceDto {
   applicationId: string;
 }
 
-export class RgaaComplianceErrorResponseDto {
-  @ApiProperty({
-    example: "Une conformité RGAA existe déjà pour cette application",
-    description:
-      "Message d'erreur en cas de conflit lors de la création d'une conformité RGAA",
-  })
-  @IsString()
+export class RgaaComplianceErrorResponseDto extends ApiErrorDto {
+  @ApiProperty({ type: String, description: "Message d’erreur en anglais." })
   message: string;
 }

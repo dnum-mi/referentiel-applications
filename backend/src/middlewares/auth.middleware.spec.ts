@@ -406,7 +406,10 @@ describe("AuthMiddleware", () => {
           middleware,
           bearerRequest({}, { authorization: `Bearer ${token}` }),
         ),
-      ).rejects.toBeInstanceOf(UnauthorizedException);
+      ).rejects.toMatchObject({
+        status: 401,
+        response: { code: "TOKEN_EXPIRED", message: "The token has expired." },
+      });
       expect(userService.findOrCreateByEmail).not.toHaveBeenCalled();
     });
 
@@ -811,6 +814,8 @@ describe("AuthMiddleware", () => {
         expect(response.status).toHaveBeenCalledWith(403);
         expect(response.json).toHaveBeenCalledWith({
           statusCode: 403,
+          code: "STRONG_AUTH_REQUIRED",
+          correlationId: expect.any(String),
           strongAuthRequired: true,
           message: expect.any(String),
           authLevel: {
@@ -1195,7 +1200,7 @@ describe("AuthMiddleware", () => {
         ),
       ).rejects.toMatchObject({
         status: 403,
-        message: expect.stringContaining("bloqué"),
+        message: expect.stringContaining("blocked"),
       });
     });
 

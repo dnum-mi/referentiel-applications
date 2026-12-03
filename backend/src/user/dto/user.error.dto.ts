@@ -1,12 +1,7 @@
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { ApiProperty } from "@nestjs/swagger";
-import { IsString } from "class-validator";
 
-export class ScopePermissionsErrorDto {
-  @ApiProperty({
-    example: "Scope permissions denied",
-    description:
-      "Impossible de modifier un utilisateur en dehors de son scope d'organisation.",
-  })
-  @IsString()
+export class ScopePermissionsErrorDto extends ApiErrorDto {
+  @ApiProperty({ type: String, description: "Message d’erreur en anglais." })
   message: string;
 }

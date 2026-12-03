@@ -8,6 +8,10 @@ import { IRelationRepository } from "./infrastructure/repository/relation.reposi
 import { MetadatasService } from "src/metadatas/metadatas.service";
 import { RelationType } from "@prisma/client";
 import { normalizeCorrelationPair } from "./correlation/correlation-pair.util";
+const RELATION_NOT_FOUND = {
+  code: "RELATION_NOT_FOUND",
+  message: "Relation not found.",
+};
 
 function relationData(
   applicationSourceId: string,
@@ -64,7 +68,7 @@ export class RelationService {
   async findOne(id: string, applicationId?: string): Promise<RelationDto> {
     const relation = await this.relationRepository.findOne(id);
     if (!relation) {
-      throw new NotFoundException("Relation not found");
+      throw new NotFoundException(RELATION_NOT_FOUND);
     }
     // Scoping (#2367) : quand l'appel vient d'une route `/applications/:applicationId/relations`,
     // la relation doit impliquer cette application (comme source OU cible). Sans ce contrôle, un
@@ -75,7 +79,7 @@ export class RelationService {
       relation.sourceApplication.id !== applicationId &&
       relation.targetApplication.id !== applicationId
     ) {
-      throw new NotFoundException("Relation not found");
+      throw new NotFoundException(RELATION_NOT_FOUND);
     }
     return relation;
   }
