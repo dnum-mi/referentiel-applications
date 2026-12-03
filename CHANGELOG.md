@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.109.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.108.0...v1.109.0) (2026-12-03)
+
+
+### Features
+
+* enhance admin user management capabilities and permissions handling ([#3436](https://github.com/dnum-mi/referentiel-applications/issues/3436)) ([489bb0c](https://github.com/dnum-mi/referentiel-applications/commit/489bb0c82f350dcc90a2eb0a89b7b037e0eb281e))
+
+
+### Bug Fixes
+
+* corriger les trois regressions du monkey test ([#3439](https://github.com/dnum-mi/referentiel-applications/issues/3439)) ([1eaf047](https://github.com/dnum-mi/referentiel-applications/commit/1eaf0473bbdf6d601927b3bc7fa32c90dda128f8))
+
 ## [1.108.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.107.1...v1.108.0) (2026-12-02)
 
 
