@@ -59,3 +59,9 @@
 - **Action** : changer le regroupement de la frise (« Semaine » puis « Jour »).
 - **Résultat attendu** : la frise se recharge à chaque changement sans message d'erreur ; la bascule
   reste disponible.
+
+### QAL-08 / QAL-09 — Effacer une borne de période conserve un graphique valide ✅
+
+- **Action** : ouvrir la page avec sa période initiale puis vider « Du » (QAL-08) ou « Au » (QAL-09).
+- **Résultat attendu** : la borne par défaut annoncée sous le champ est utilisée ; le titre et le
+  graphique restent cohérents. L'API répond sans erreur 500 et aucun message d'échec n'apparaît.

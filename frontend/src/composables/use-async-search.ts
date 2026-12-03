@@ -3,12 +3,13 @@ import { MIN_CHAR_FOR_SEARCH } from "@/constants/min-char-for-search";
 
 interface AsyncSearchOptions {
   minLength?: number;
+  maxLength?: number;
   errorMessage?: string;
 }
 
 /** État isolé par champ ; seule la dernière requête peut publier son résultat. */
 export function useAsyncSearch<T>(search: (query: string) => Promise<T[]>, options: AsyncSearchOptions = {}) {
-  const { minLength = MIN_CHAR_FOR_SEARCH, errorMessage = "Erreur lors de la recherche." } = options;
+  const { minLength = MIN_CHAR_FOR_SEARCH, maxLength, errorMessage = "Erreur lors de la recherche." } = options;
   const results = shallowRef<T[]>([]);
   const isLoading = ref(false);
   const error = ref("");
@@ -29,6 +30,11 @@ export function useAsyncSearch<T>(search: (query: string) => Promise<T[]>, optio
   async function onQuery(query: string) {
     reset();
     if (disposed || !query || query.length < minLength) return [];
+
+    if (maxLength !== undefined && Array.from(query.trim()).length > maxLength) {
+      error.value = `La recherche est limitée à ${maxLength} caractères.`;
+      return [];
+    }
 
     const requestId = latestRequestId;
     isLoading.value = true;

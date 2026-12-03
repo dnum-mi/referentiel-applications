@@ -1,5 +1,7 @@
-import { Controller, Get, Query } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
+import { isISO8601 } from "class-validator";
 import {
+  ApiBadRequestResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -8,6 +10,21 @@ import {
 import { GetIqAvgGroupedDto } from "../application/dto/get-iq-avg-grouped.dto";
 import { StatsService } from "../application/stats.service";
 import { GroupBy } from "./types/stats-entry.type";
+import { ApiErrorDto } from "../../common/dto/api-error.dto";
+
+function parseOptionalDate(
+  value: unknown,
+  field: "from" | "to",
+): Date | undefined {
+  const date = typeof value === "string" ? value.trim() : value;
+  if (date === undefined || date === "") return undefined;
+  if (typeof date !== "string" || !isISO8601(date, { strict: true })) {
+    throw new BadRequestException(
+      `Le paramètre ${field} doit être une date ISO valide (AAAA-MM-JJ).`,
+    );
+  }
+  return new Date(date);
+}
 
 @ApiTags("Stats")
 @Controller("stats")
@@ -38,13 +55,15 @@ Authorization: Bearer <TOKEN>
   @ApiQuery({
     name: "from",
     required: false,
-    description: "Date de début au format ISO (ex. 2025-07-01)",
+    description:
+      "Date de début au format ISO (ex. 2025-07-01). Une valeur vide utilise la borne par défaut.",
     example: "2025-07-01",
   })
   @ApiQuery({
     name: "to",
     required: false,
-    description: "Date de fin au format ISO (ex. 2025-07-23)",
+    description:
+      "Date de fin au format ISO (ex. 2025-07-23). Une valeur vide utilise la borne par défaut.",
     example: "2025-07-23",
   })
   @ApiQuery({
@@ -59,14 +78,18 @@ Authorization: Bearer <TOKEN>
     type: GetIqAvgGroupedDto,
     isArray: true,
   })
+  @ApiBadRequestResponse({
+    description: "Une borne de période n'est pas une date ISO valide.",
+    type: ApiErrorDto,
+  })
   async getIqAvgGrouped(
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("groupBy") groupBy?: GroupBy,
   ) {
     return this.statsService.getIqAvgGrouped(
-      from && new Date(from),
-      to && new Date(to),
+      parseOptionalDate(from, "from"),
+      parseOptionalDate(to, "to"),
       groupBy,
     );
   }

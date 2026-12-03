@@ -132,6 +132,7 @@ function onConfirm(selection: ApplicationOption | null) {
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
+          :max-length="200"
           title="Rechercher une application"
           list-label="Applications proposées"
           :search="fetchSuggestions"

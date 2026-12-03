@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Request } from "@playwright/test";
 import { BasePage } from "./base.page";
 
 /**
@@ -310,6 +310,28 @@ export class ChromePage extends BasePage {
     await expect
       .poll(() => this.quickSearchOptions().count(), { timeout: 10000 })
       .toBeGreaterThan(0);
+  }
+
+  async expectQuickSearchLengthValidation(validQuery: string): Promise<void> {
+    const oversizedRequests: string[] = [];
+    const onRequest = (request: Request) => {
+      const query = new URL(request.url()).searchParams.get("qPrefix");
+      if (query && Array.from(query).length > 200)
+        oversizedRequests.push(request.url());
+    };
+    this.page.on("request", onRequest);
+    try {
+      await this.fillQuickSearch("a".repeat(201));
+      await expect(this.header().getByRole("alert")).toHaveText(
+        "La recherche est limitée à 200 caractères.",
+      );
+      await expect(this.quickSearchListbox()).toHaveCount(0);
+      await this.expectQuickSearchHasSuggestions(validQuery);
+      await expect(this.header().getByRole("alert")).toBeEmpty();
+      expect(oversizedRequests).toEqual([]);
+    } finally {
+      this.page.off("request", onRequest);
+    }
   }
 
   /**

@@ -31,11 +31,15 @@ const today = new Date();
 const fromDefault = new Date(today.getFullYear(), today.getMonth() - 5, 1);
 const toDefault = today;
 
-const startDate = ref(toDateInputValue(fromDefault));
-const endDate = ref(toDateInputValue(toDefault));
+const defaultStartDate = toDateInputValue(fromDefault);
+const defaultEndDate = toDateInputValue(toDefault);
+const startDate = ref(defaultStartDate);
+const endDate = ref(defaultEndDate);
+const effectiveStartDate = computed(() => startDate.value || defaultStartDate);
+const effectiveEndDate = computed(() => endDate.value || defaultEndDate);
 const groupBy = ref<"day" | "week" | "month">("month");
 const dateLabel = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value.split("-").reverse().join("/") : value);
-const periodLabel = computed(() => `du ${dateLabel(startDate.value)} au ${dateLabel(endDate.value)}`);
+const periodLabel = computed(() => `du ${dateLabel(effectiveStartDate.value)} au ${dateLabel(effectiveEndDate.value)}`);
 const figureCaption = computed(
   () =>
     `Évolution de l’IQ moyen ${periodLabel.value}. Les dates sont sur l’axe horizontal et l’IQ moyen en pourcentage sur l’axe vertical.`,
@@ -70,7 +74,7 @@ async function fetchAndUpdate() {
   const request = ++latestRequest;
   chartError.value = null;
   try {
-    await statsStore.fetchIqStats(startDate.value, endDate.value, groupBy.value);
+    await statsStore.fetchIqStats(effectiveStartDate.value, effectiveEndDate.value, groupBy.value);
     await nextTick();
     if (request === latestRequest) updateChart();
   } catch {
@@ -126,10 +130,24 @@ onBeforeUnmount(() => {
         <div class="fr-col-12 fr-mb-4w">
           <div class="fr-grid-row fr-grid-row--gutters">
             <div class="fr-col-12 fr-col-md-4">
-              <DsfrInput v-model="startDate" type="date" label="Du" label-visible data-testid="iq-chart-start-date" />
+              <DsfrInput
+                v-model="startDate"
+                type="date"
+                label="Du"
+                :hint="`Par défaut : ${dateLabel(defaultStartDate)}`"
+                label-visible
+                data-testid="iq-chart-start-date"
+              />
             </div>
             <div class="fr-col-12 fr-col-md-4">
-              <DsfrInput v-model="endDate" type="date" label="Au" label-visible data-testid="iq-chart-end-date" />
+              <DsfrInput
+                v-model="endDate"
+                type="date"
+                label="Au"
+                :hint="`Par défaut : ${dateLabel(defaultEndDate)}`"
+                label-visible
+                data-testid="iq-chart-end-date"
+              />
             </div>
             <div class="fr-col-12 fr-col-md-4">
               <DsfrSelect

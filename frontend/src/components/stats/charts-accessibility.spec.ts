@@ -186,6 +186,23 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it.each(["Du", "Au"])("conserve une période et un graphique valides quand la date %s est effacée", async (label) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T11:00:00Z"));
+    try {
+      render(IqChart, { global });
+      await flushPromises();
+      await fireEvent.update(screen.getByLabelText(label), "");
+      await flushPromises();
+      expect(fetchIq).toHaveBeenLastCalledWith({ query: { from: "2026-07-01", to: "2026-12-03", groupBy: "month" } });
+      expect(screen.getByRole("heading", { name: "Évolution de l’IQ moyen du 01/07/2026 au 03/12/2026" })).toBeVisible();
+      expect(screen.getByTestId("iq-chart-canvas")).toBeVisible();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     { component: ApplicationsChart, caption: "Nombre d’applications référencées par mois", canvas: "applications-chart-canvas" },
     {

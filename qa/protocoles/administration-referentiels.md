@@ -50,9 +50,11 @@
 
 ### ADM-06 — Cycle de vie d'une source de noms alternatifs ✅
 
-- **Action** : administration → onglet Sources de noms alternatifs → créer une source →
+- **Action** : administration → onglet Sources de noms alternatifs → rechercher le nom de la
+  future source (zéro résultat) → créer cette source sans changer la recherche →
   `admin-label-source-edit-btn` pour la modifier → `admin-label-source-delete-btn` pour la supprimer.
-- **Résultat attendu** : `admin-label-sources-table` reflète chaque étape ; le compteur de noms
+- **Résultat attendu** : la création rafraîchit immédiatement la liste filtrée, sans rechargement
+  ni nouvelle recherche ; `admin-label-sources-table` reflète chaque étape ; le compteur de noms
   alternatifs liés est cohérent.
 
 ### ADM-07 — Créer une campagne dette IT et la retrouver ✅

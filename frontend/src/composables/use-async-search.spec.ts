@@ -12,6 +12,23 @@ function deferred<T>() {
 }
 
 describe("useAsyncSearch", () => {
+  it("invalide la recherche en vol quand la saisie dépasse la limite, en comptant les caractères Unicode", async () => {
+    const pending = deferred<string[]>();
+    const search = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(["récent"]);
+    const state = useAsyncSearch<string>(search, { minLength: 1, maxLength: 2 });
+    const first = state.onQuery("ab");
+    await state.onQuery("abc");
+    pending.resolve(["obsolète"]);
+    await first;
+    expect(search).toHaveBeenCalledOnce();
+    expect(state.results.value).toEqual([]);
+    expect(state.error.value).toBe("La recherche est limitée à 2 caractères.");
+    expect(state.isLoading.value).toBe(false);
+    await state.onQuery("🙂🙂");
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(state.results.value).toEqual(["récent"]);
+    expect(state.error.value).toBe("");
+  });
   it("conserve les résultats de la dernière saisie si les réponses arrivent en désordre", async () => {
     const first = deferred<string[]>();
     const second = deferred<string[]>();

@@ -84,4 +84,19 @@ test.describe("Qualité générale", () => {
     await quality.changeIqTrendGroupBy("week");
     await quality.changeIqTrendGroupBy("day");
   });
+
+  for (const [id, bound] of [
+    ["QAL-08", "start"],
+    ["QAL-09", "end"],
+  ] as const) {
+    test(`${id} - évolution de l'IQ moyen : effacer la date ${bound} conserve la période par défaut`, async ({
+      page,
+      data,
+    }) => {
+      void data;
+      const quality = new QualityPage(page);
+      await quality.open();
+      await quality.expectClearedIqDateUsesDefault(bound);
+    });
+  }
 });

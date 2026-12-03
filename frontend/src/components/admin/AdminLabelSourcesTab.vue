@@ -75,7 +75,7 @@ onMounted(fetchLabelSources);
   <div class="header-row">
     <h2 class="fr-h1" data-testid="admin-label-sources-title">Gestion des sources de noms alternatifs</h2>
 
-    <LabelSourceActions @fetch-tags="fetchLabelSources" :is-creating="true" />
+    <LabelSourceActions @fetch-label-sources="fetchLabelSources" />
   </div>
 
   <div class="fr-mb-4w">

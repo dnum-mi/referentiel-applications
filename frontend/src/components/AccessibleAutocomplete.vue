@@ -9,6 +9,7 @@ export interface Props<T> {
   displayLabel: (item: T) => string;
   placeholder?: string;
   minLength?: number;
+  maxLength?: number;
   descriptionId?: string;
   displayNoResult?: boolean;
   /** Étiquette visible du champ (rendue en `title` — RGAA 11.1). */
@@ -29,7 +30,7 @@ const {
   hasSearched,
   onQuery,
   reset,
-} = useAsyncSearch<T>((query) => props.search(query), { minLength: props.minLength });
+} = useAsyncSearch<T>((query) => props.search(query), { minLength: props.minLength, maxLength: props.maxLength });
 const highlightedIndex = ref(-1);
 const showList = ref(false);
 const inputEl = ref<HTMLInputElement | null>(null);
@@ -41,6 +42,7 @@ const generatedId = `autocomplete-${useId()}`;
 const optionIdPrefix = computed(() => props.id ?? generatedId);
 const listId = computed(() => `${optionIdPrefix.value}-list`);
 const hintId = computed(() => `${optionIdPrefix.value}-hint`);
+const maxLengthHintId = computed(() => `${optionIdPrefix.value}-maxlength-hint`);
 const optionId = (index: number) => `${optionIdPrefix.value}-item-${index}`;
 
 function onInput(event: Event) {
@@ -151,7 +153,14 @@ const ariaActiveDescendant = computed(() => {
 
 const ariaDescribedById = computed(() => `${optionIdPrefix.value}-helptext`);
 const ariaDescribedBy = computed(() =>
-  [props.minLength > 1 ? hintId.value : undefined, props.descriptionId, ariaDescribedById.value].filter(Boolean).join(" "),
+  [
+    props.minLength > 1 ? hintId.value : undefined,
+    props.maxLength !== undefined ? maxLengthHintId.value : undefined,
+    props.descriptionId,
+    ariaDescribedById.value,
+  ]
+    .filter(Boolean)
+    .join(" "),
 );
 
 const liveRegionText = computed(() => {
@@ -174,6 +183,7 @@ onClickOutside(containerEl, () => {
 <template>
   <div ref="containerEl" class="autocomplete" @keydown="onKeydown">
     <span v-if="minLength > 1" :id="hintId" class="fr-hint-text">Saisissez au moins {{ minLength }} caractères</span>
+    <span v-if="maxLength !== undefined" :id="maxLengthHintId" class="fr-hint-text">{{ maxLength }} caractères maximum</span>
     <input
       :id="optionIdPrefix"
       ref="inputEl"

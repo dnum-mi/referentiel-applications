@@ -57,6 +57,25 @@ async function search(query = "technologie") {
   await flushPromises();
 }
 
+it("annonce la limite de 200 caractères, bloque la requête trop longue puis reprend après correction", async () => {
+  const hint = wrapper.get("#app-search-maxlength-hint");
+  expect(hint.text()).toBe("200 caractères maximum");
+  expect(wrapper.get("input").attributes("aria-describedby")).toContain(hint.attributes("id"));
+  await search("a".repeat(200));
+  expect(searchMock).toHaveBeenCalledOnce();
+  searchMock.mockClear();
+
+  await search("a".repeat(201));
+  expect(searchMock).not.toHaveBeenCalled();
+  expect(wrapper.get('[role="alert"]').text()).toBe("La recherche est limitée à 200 caractères.");
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+
+  await search("corrigée");
+  expect(searchMock).toHaveBeenCalledOnce();
+  expect(wrapper.get('[role="alert"]').text()).toBe("");
+  expect(wrapper.get('[role="option"]').text()).toContain("technologie privée");
+});
+
 it("retire les suggestions déjà affichées dès le retrait du droit de lecture des technologies", async () => {
   await search();
   expect(wrapper.get('[role="option"]').text()).toContain("technologie privée");
