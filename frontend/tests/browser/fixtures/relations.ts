@@ -14,6 +14,7 @@ import "@gouvminint/vue-dsfr/styles";
 
 client.setConfig({ baseUrl: location.origin });
 const readOnly = new URLSearchParams(location.search).has("readOnly");
+const isMobile = matchMedia("(max-width: 48rem)").matches;
 const application = {
   id: "root",
   label: "Application de démonstration",
@@ -35,8 +36,10 @@ createApp({
   render: () =>
     h("main", { class: "fr-p-3w" }, [
       h("h1", { class: "fr-h4" }, application.label),
-      h("h2", { class: "fr-sr-only" }, "Relations de l’application"),
-      h(RelationshipsTab, { application, isMobile: matchMedia("(max-width: 48rem)").matches }),
+      ...(isMobile
+        ? [h("h2", { class: "fr-sr-only" }, "Informations sur l’application"), h("h3", { class: "fr-sr-only" }, "Relations")]
+        : []),
+      h(RelationshipsTab, { application, isMobile }),
     ]),
 })
   .use(createPinia())

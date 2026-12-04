@@ -71,7 +71,7 @@ export function useD3Graph() {
       .attr("width", "100%")
       .attr("height", height)
       .attr("viewBox", `0 0 ${width} ${height}`)
-      .attr("role", "img")
+      .attr("role", "group")
       .attr("aria-labelledby", `${prefix}-title`)
       .attr("aria-describedby", [`${prefix}-description`, accessibility?.descriptionId].filter(Boolean).join(" "))
       .attr("aria-details", accessibility?.detailsId || null)
@@ -201,7 +201,7 @@ export function useD3Graph() {
         }),
       );
     node.append("title").text(nodeName);
-    const nodeRect = node
+    node
       .append("rect")
       .attr("aria-hidden", "true")
       .attr("width", (d) => (d.isRoot ? styles.root.width : styles.node.width))
@@ -259,9 +259,12 @@ export function useD3Graph() {
       .on("focus mouseenter", function () {
         d3.select(this).select("rect").attr("stroke-width", 4).attr("stroke", "var(--border-action-high-blue-france)");
       })
-      .on("blur mouseleave", function () {
+      .on("blur mouseleave", function (_event, d) {
         if (document.activeElement === this) return;
-        nodeRect.attr("stroke-width", 2).attr("stroke", (d) => (d.isRoot ? styles.root.stroke : styles.node.stroke));
+        d3.select(this)
+          .select("rect")
+          .attr("stroke-width", 2)
+          .attr("stroke", d.isRoot ? styles.root.stroke : styles.node.stroke);
       });
 
     function updatePositions() {

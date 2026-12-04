@@ -3,17 +3,19 @@ import type { RelationGraphDto } from "@/client";
 import { relationTypeLabels, statusApplicationDictionary } from "@/constants/dictionary";
 import { isDirectedRelation } from "@/composables/use-graph-style";
 
-defineProps<{ graph: RelationGraphDto; depth: number; id: string }>();
+defineProps<{ graph: RelationGraphDto; depth: number; id: string; isMobile?: boolean }>();
 </script>
 
 <template>
   <section :id="id" class="graph-transcription" tabindex="-1" :aria-labelledby="`${id}-title`" data-testid="relations-graph-transcription">
-    <h4 :id="`${id}-title`">Liste complète du réseau de relations — profondeur {{ depth }}</h4>
+    <component :is="isMobile ? 'h5' : 'h4'" :id="`${id}-title`" class="fr-h4"
+      >Liste complète du réseau de relations — profondeur {{ depth }}</component
+    >
     <p>
       Les applications et relations ci-dessous correspondent au graphe et aux types de relation sélectionnés. Les flèches vont de la source
       vers la cible ; les corrélations sont réciproques.
     </p>
-    <h5>Applications du réseau ({{ graph.nodes.length }})</h5>
+    <component :is="isMobile ? 'h6' : 'h5'" class="fr-h5">Applications du réseau ({{ graph.nodes.length }})</component>
     <ul>
       <li v-for="node in graph.nodes" :key="node.id">
         <RouterLink :to="{ name: 'application', params: { id: node.id } }">{{ node.label || node.id }}</RouterLink>

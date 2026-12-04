@@ -144,9 +144,10 @@ describe("Relations — navigation et alternative du réseau", () => {
     const oldTransform = link.getAttribute("transform");
     await fireEvent.keyDown(link, { key: "ArrowRight", shiftKey: true });
     expect(link.getAttribute("transform")).not.toBe(oldTransform);
-    const image = screen.getByRole("img", { name: "Relations de Application racine, profondeur 1" });
-    expect(image.getAttribute("aria-details")).toBe(screen.getByTestId("relations-graph-transcription").id);
-    const viewport = image.querySelector("g")!;
+    const graph = screen.getByRole("group", { name: "Relations de Application racine, profondeur 1" });
+    expect(within(graph).getByRole("link", { name: "Alpha" })).toBe(link);
+    expect(graph.getAttribute("aria-details")).toBe(screen.getByTestId("relations-graph-transcription").id);
+    const viewport = graph.querySelector("g")!;
     await fireEvent.click(screen.getByRole("button", { name: "Zoomer" }));
     expect(viewport.getAttribute("transform")).toContain("scale(1.25)");
     const zoomTransform = viewport.getAttribute("transform");
