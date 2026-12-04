@@ -87,6 +87,7 @@ onDeactivated(() => {
 const mainButtons = computed(() => [
   {
     label: "Liste",
+    icon: "fr-icon-list-unordered",
     iconOnly: false,
     title: "Vue liste des relations",
     onClick: () => (viewMode.value = "list"),
@@ -95,6 +96,7 @@ const mainButtons = computed(() => [
   },
   {
     label: "Graphe",
+    icon: "fr-icon-eye-line",
     iconOnly: false,
     title: "Vue graphe des relations",
     onClick: () => (viewMode.value = "graph"),
@@ -171,20 +173,31 @@ watch(
   <!-- Header avec boutons -->
   <div v-else class="fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="relations-header">
     <div class="fr-col">
-      <h3 class="fr-mb-0">Gestion des relations</h3>
+      <!-- Sur mobile, le titre de l’accordéon Relations introduit déjà le contenu. -->
+      <component :is="props.isMobile ? 'p' : 'h2'" class="fr-h3 fr-mb-0">Gestion des relations</component>
     </div>
-    <div class="fr-col main-buttons-row" aria-hidden="false">
+    <div class="fr-col main-buttons-row">
       <div>
-        <DsfrButtonGroup :buttons="mainButtons" class="fr-btns-group--inline" inline-layout-when="always" aria-label="Vue des relations" />
+        <DsfrButtonGroup
+          :buttons="mainButtons"
+          class="fr-btns-group--inline fr-btns-group--icon-left"
+          inline-layout-when="always"
+          aria-label="Vue des relations"
+        />
         <DsfrButton v-bind="addRelationButton" />
       </div>
     </div>
   </div>
-  <RelationshipGraph v-if="!isLoading" :application-id="props.application.id" :view-mode="viewMode" :refresh-key="graphRefreshKey" />
+  <RelationshipGraph
+    v-if="!isLoading"
+    :application-id="props.application.id"
+    :view-mode="viewMode"
+    :refresh-key="graphRefreshKey"
+    :is-mobile="props.isMobile"
+  />
 
   <!-- List View -->
-  <section v-if="!isLoading && viewMode === 'list'" class="fr-mt-4w">
-    <h4>Gérer les relations directes de l’application</h4>
+  <div v-if="!isLoading && viewMode === 'list'">
     <!-- Delete selected button -->
     <div v-if="!props.isMobile" class="global-delete" data-testid="relations-delete-container">
       <DsfrButton
@@ -210,6 +223,7 @@ watch(
     <div v-else-if="!props.isMobile">
       <RefAppTable
         :items="normalizedRows"
+        :caption="`Relations directes de ${props.application.label}`"
         :columns="tableColumns"
         :paginator="true"
         :rows="pageSize"
@@ -279,6 +293,7 @@ watch(
       <div v-for="row in rows as RelationRow[]" :key="row.id" class="relation-card fr-mb-2w" data-testid="relation-card">
         <DsfrCard
           :title="row['Application Cible'].label || '—'"
+          title-tag="h4"
           :description="row['Relation'] || ''"
           :title-link-attrs="{ 'data-testid': `relation-card-link-${row.id}` }"
           :link="`/applications/${row['Application Cible'].id}`"
@@ -330,7 +345,7 @@ watch(
         </DsfrCard>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- Modals -->
   <RelationModal

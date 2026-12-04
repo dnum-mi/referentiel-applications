@@ -133,6 +133,8 @@ Un onglet dédié **RGAA** (accessibilité) permet d'enregistrer plusieurs audit
 
 **Ce que ça fait.** Déclare des relations typées entre deux applications (enum `RelationType`) : « fait partie de » (`is_part_of`), « remplace » (`in_replacement_of`), « utilise le service de » (`is_service_user_of`), « utilise les données de » (`is_data_user_of`), « utilise le SSO de » (`use_sso_of`), « est corrélée à » (`is_correlated_with`). L’onglet **Relations** s’ouvre sur **Liste** pour consulter et gérer les relations directes de l’application. Sélectionner **Graphe** charge le réseau interactif et sa liste complète à la profondeur choisie.
 
+Dans la vue **Graphe**, la touche **Tabulation** parcourt les liens des applications et **Entrée** ouvre la fiche sélectionnée. Le lien **Consulter la liste complète du graphe** mène aux mêmes applications et relations, avec la profondeur et les filtres choisis.
+
 La corrélation (« est corrélée à ») signale un **doublon potentiel** ou un **périmètre proche** entre deux applications. Contrairement aux cinq autres types, elle est **symétrique** : elle se lit à l'identique dans les deux sens, et le libellé affiché est le même côté source et côté cible.
 
 **Où c'est dans le code.** Onglet `tab-relations` → `frontend/src/components/RelationshipsTab.vue` ; graphe `RelationShipGraph.vue` reposant sur le composable `use-d3-graph` (rendu **D3**) ; édition `EditRelationModal.vue` ; module back `backend/src/relationship/`.

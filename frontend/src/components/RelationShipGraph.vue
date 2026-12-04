@@ -10,7 +10,7 @@ import { useD3Graph } from "@/composables/use-d3-graph";
 import { filterRelationGraph } from "@/utils/relation-graph";
 import RelationGraphList from "./RelationGraphList.vue";
 
-const props = withDefaults(defineProps<{ applicationId: string; viewMode?: "list" | "graph"; refreshKey?: number }>(), {
+const props = withDefaults(defineProps<{ applicationId: string; viewMode?: "list" | "graph"; refreshKey?: number; isMobile?: boolean }>(), {
   viewMode: "graph",
   refreshKey: 0,
 });
@@ -146,7 +146,7 @@ watch(filteredGraph, renderGraph);
 
 <template>
   <section v-if="props.viewMode === 'graph'" class="relation-network" :aria-labelledby="`${id}-title`" :aria-busy="isLoading">
-    <h3 :id="`${id}-title`" class="fr-h4">Réseau de relations</h3>
+    <component :is="props.isMobile ? 'h4' : 'h3'" :id="`${id}-title`" class="fr-h4">Réseau de relations</component>
     <p :id="descriptionId" class="fr-sr-only">
       Réseau des applications liées selon la profondeur et les types de relation sélectionnés. Une liste complète et une aide à la
       navigation sont disponibles après le graphe.
@@ -191,7 +191,7 @@ watch(filteredGraph, renderGraph);
             au clavier et sans glisser-déposer. La liste complète présente les mêmes applications, leur statut et leurs relations, à la
             profondeur et avec les filtres choisis.
           </p>
-          <h4 class="fr-h6">Déplacer la vue</h4>
+          <component :is="props.isMobile ? 'h5' : 'h4'" class="fr-h6">Déplacer la vue</component>
           <div class="control-buttons">
             <DsfrButton secondary :disabled="!graphInstance || isLoading" @click="graphInstance?.pan(80, 0)"
               >Déplacer la vue à gauche</DsfrButton
@@ -274,6 +274,7 @@ watch(filteredGraph, renderGraph);
         v-if="filteredGraph"
         :graph="filteredGraph"
         :depth="loadedDepth"
+        :is-mobile="props.isMobile"
         :id="transcriptionId"
         class="network-transcription"
       />
