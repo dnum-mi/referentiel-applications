@@ -25,14 +25,14 @@ const deepGraph: RelationGraphDto = {
 };
 const shallowGraph: RelationGraphDto = { ...deepGraph, nodes: deepGraph.nodes.slice(0, 3), edges: deepGraph.edges.slice(0, 2) };
 
-async function renderGraph() {
+async function renderGraph(viewMode: "list" | "graph" = "graph") {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ name: "application", path: "/applications/:id", component: { template: "<p>Fiche</p>" } }],
   });
   await router.push("/applications/root");
   const rendered = render(RelationShipGraph, {
-    props: { applicationId: "root", viewMode: "graph" },
+    props: { applicationId: "root", viewMode },
     global: {
       plugins: [router],
       stubs: { DsfrButton: { props: ["disabled"], template: '<button :disabled="disabled"><slot /></button>' } },
@@ -72,14 +72,17 @@ describe("Relations — navigation et alternative du réseau", () => {
     expect(screen.getByTestId("relations-graph-transcription").closest("details")).toBeNull();
   });
 
-  it("conserve les cinq applications et quatre relations quand on passe du graphe profondeur 2 à la liste", async () => {
-    const { rerender, container } = await renderGraph();
+  it("charge le réseau seulement en vue graphe et retrouve la profondeur et les filtres au retour", async () => {
+    const { rerender, container } = await renderGraph("list");
+    expect(fetchGraph).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("relations-graph-transcription")).not.toBeInTheDocument();
+    await rerender({ viewMode: "graph" });
+    await flushPromises();
     await fireEvent.update(screen.getByRole("spinbutton", { name: "Saisir la profondeur du réseau" }), "2");
     await fireEvent.change(screen.getByRole("spinbutton"));
     await flushPromises();
     expect(fetchGraph).toHaveBeenLastCalledWith({ path: { applicationId: "root" }, query: { depth: 2 } });
     expect(container.querySelectorAll("svg a[data-node-id]")).toHaveLength(5);
-    await rerender({ applicationId: "root", viewMode: "list" });
     const transcription = screen.getByTestId("relations-graph-transcription");
     expect(within(transcription).getByRole("heading", { name: "Applications du réseau (5)" })).toBeInTheDocument();
     expect(within(transcription).getAllByRole("link", { name: "Schmeler" })).toHaveLength(2);
@@ -87,12 +90,16 @@ describe("Relations — navigation et alternative du réseau", () => {
     expect(within(transcription).getByRole("table")).toHaveAccessibleName("Relations du réseau — profondeur 2 (4 relations)");
     expect(fetchGraph).toHaveBeenCalledTimes(2);
     await fireEvent.click(screen.getAllByRole("checkbox")[0]);
-    await rerender({ applicationId: "root", viewMode: "graph" });
+    await rerender({ viewMode: "list" });
+    await rerender({ refreshKey: 1 });
+    expect(screen.queryByTestId("relations-graph-transcription")).not.toBeInTheDocument();
+    expect(fetchGraph).toHaveBeenCalledTimes(2);
+    await rerender({ viewMode: "graph" });
     await flushPromises();
     expect(screen.getByRole("spinbutton")).toHaveValue(2);
     expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
     expect(container.querySelectorAll("svg a[data-node-id]")).toHaveLength(3);
-    expect(fetchGraph).toHaveBeenCalledTimes(2);
+    expect(fetchGraph).toHaveBeenCalledTimes(3);
   });
 
   it("applique les mêmes filtres au graphe et à la transcription, en gardant la racine si aucun type n'est sélectionné", async () => {
@@ -137,9 +144,10 @@ describe("Relations — navigation et alternative du réseau", () => {
     const oldTransform = link.getAttribute("transform");
     await fireEvent.keyDown(link, { key: "ArrowRight", shiftKey: true });
     expect(link.getAttribute("transform")).not.toBe(oldTransform);
-    const image = screen.getByRole("img", { name: "Relations de Application racine, profondeur 1" });
-    expect(image.getAttribute("aria-details")).toBe(screen.getByTestId("relations-graph-transcription").id);
-    const viewport = image.querySelector("g")!;
+    const graph = screen.getByRole("group", { name: "Relations de Application racine, profondeur 1" });
+    expect(within(graph).getByRole("link", { name: "Alpha" })).toBe(link);
+    expect(graph.getAttribute("aria-details")).toBe(screen.getByTestId("relations-graph-transcription").id);
+    const viewport = graph.querySelector("g")!;
     await fireEvent.click(screen.getByRole("button", { name: "Zoomer" }));
     expect(viewport.getAttribute("transform")).toContain("scale(1.25)");
     const zoomTransform = viewport.getAttribute("transform");

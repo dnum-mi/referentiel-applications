@@ -62,7 +62,12 @@ async function openRelations(page: Page, { empty = false, readOnly = false } = {
     });
   });
   await page.goto(`/tests/browser/fixtures/relations.html${readOnly ? "?readOnly" : ""}`);
-  await expect(page.getByRole("img", { name: /Relations de Application de démonstration/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
+}
+
+async function showGraph(page: Page) {
+  await page.getByRole("button", { name: "Graphe", exact: true }).click();
+  await expect(page.getByRole("group", { name: /Relations de Application de démonstration/ })).toBeVisible();
 }
 
 test("déclare le successeur depuis la fiche remplacée et conserve la saisie en cas de refus", async ({ page }) => {
@@ -109,7 +114,6 @@ test("déclare le successeur depuis la fiche remplacée et conserve la saisie en
   await page.route("**/api/v2/applications/root/relations", (route) => route.fulfill({ json: [relation] }));
   await modal.getByRole("button", { name: "Enregistrer" }).click();
   await expect(modal).toBeHidden();
-  await page.getByRole("button", { name: "Gérer les relations directes", exact: true }).click();
   const row = page.getByTestId("relations-table").getByRole("row").filter({ hasText: "Remplacée par" });
   await expect(row.getByRole("link", { name: "Beta" })).toHaveAttribute("href", "/applications/b");
 });
@@ -117,24 +121,42 @@ test("déclare le successeur depuis la fiche remplacée et conserve la saisie en
 for (const viewport of [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
+  { width: 320, height: 800 },
 ]) {
   for (const empty of [false, true]) {
-    test(`graphe prioritaire à ${viewport.width}px, réseau ${empty ? "sans relation" : "avec relations"}`, async ({ page }, testInfo) => {
+    test(`tableau prioritaire à ${viewport.width}px, réseau ${empty ? "sans relation" : "avec relations"}`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
+      const graphRequests: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.endsWith("/relations/graph")) graphRequests.push(request.url());
+      });
       await openRelations(page, { empty });
-      await expect(page.getByRole("button", { name: "Graphe", exact: true })).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "false");
+      await expect(page.getByRole("button", { name: "Graphe", exact: true })).toHaveAttribute("aria-pressed", "false");
+      const directRelations = empty ? "relations-empty" : viewport.width <= 768 ? "relation-card" : "relations-table";
+      await expect(page.getByTestId(directRelations)).toBeVisible();
+      await expect(page.getByTestId("relations-graph-transcription")).toHaveCount(0);
+      expect(graphRequests).toHaveLength(0);
+      if (directRelations === "relations-table") {
+        await expect(page.getByRole("table", { name: "Relations directes de Application de démonstration" })).toBeVisible();
+      }
+      expect((await new AxeBuilder({ page }).include("main").analyze()).violations).toEqual([]);
+      await showGraph(page);
+      expect(graphRequests).toHaveLength(1);
+      await expect(page.getByTestId(directRelations)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Gérer les relations directes", exact: true })).toHaveCount(0);
       for (const label of ["Graphe", "Liste"]) {
-        await expect(page.getByRole("button", { name: label, exact: true }).locator("span")).toBeInViewport();
+        await expect(page.getByRole("button", { name: label, exact: true }).getByText(label, { exact: true })).toBeInViewport();
       }
       const graphButton = (await page.getByRole("button", { name: "Graphe", exact: true }).boundingBox())!;
       const listButton = (await page.getByRole("button", { name: "Liste", exact: true }).boundingBox())!;
       expect(listButton.y).toBe(graphButton.y);
+      expect(listButton.x).toBeLessThan(graphButton.x);
       const graph = page.getByRole("region", { name: "Graphe des relations, zone défilante" });
       const graphBox = (await graph.boundingBox())!;
       const filters = (await page.getByRole("spinbutton", { name: "Saisir la profondeur du réseau" }).boundingBox())!;
       const title = (await page.getByRole("heading", { name: "Réseau de relations", exact: true }).boundingBox())!;
-      expect(graphBox.y - title.y - title.height).toBeLessThan(130);
+      const toolbar = (await page.locator(".network-toolbar").boundingBox())!;
+      expect(graphBox.y - title.y - title.height - toolbar.height).toBeLessThan(64);
       expect(graphBox.y).toBeLessThan(viewport.height);
       if (viewport.width < 992) expect(filters.y).toBeGreaterThan(graphBox.y + graphBox.height);
       else expect(filters.x).toBeGreaterThan(graphBox.x + graphBox.width);
@@ -148,15 +170,46 @@ for (const viewport of [
       await page.getByRole("link", { name: "Consulter la liste complète du graphe" }).click();
       await expect(page.getByTestId("relations-graph-transcription")).toBeFocused();
       await expect(page.getByTestId("relations-graph-transcription")).toContainText(empty ? "Aucune relation à afficher" : "Alpha");
-      // Le SVG existant associe role="img" et liens interactifs ; contrôler ici le HTML réorganisé.
-      const axe = await new AxeBuilder({ page }).include("main").exclude(".graph-container > svg").analyze();
+      const axe = await new AxeBuilder({ page }).include("main").analyze();
       expect(axe.violations).toEqual([]);
     });
   }
 }
 
+test("permet de choisir la vue et de parcourir les liens du graphe au clavier", async ({ page }) => {
+  await openRelations(page);
+  const listButton = page.getByRole("button", { name: "Liste", exact: true });
+  const graphButton = page.getByRole("button", { name: "Graphe", exact: true });
+  await listButton.focus();
+  await page.keyboard.press("Tab");
+  await expect(graphButton).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(graphButton).toHaveAttribute("aria-pressed", "true");
+  await expect(graphButton).toBeFocused();
+
+  const graph = page.getByRole("group", { name: /Relations de Application de démonstration/ });
+  await page.getByRole("region", { name: "Graphe des relations, zone défilante" }).focus();
+  await page.keyboard.press("Tab");
+  const root = graph.getByRole("link", { name: /Application de démonstration.*racine/ });
+  await expect(root).toBeFocused();
+  await page.keyboard.press("Tab");
+  const alpha = graph.getByRole("link", { name: "Alpha", exact: true });
+  await expect(alpha).toBeFocused();
+  await root.hover();
+  await graphButton.hover();
+  await expect(alpha.locator("rect")).toHaveAttribute("stroke-width", "4");
+  await expect(alpha).toHaveAttribute("href", "/applications/a");
+
+  await listButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(listButton).toBeFocused();
+  await expect(listButton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("relations-table")).toBeVisible();
+});
+
 test("conserve profondeur et filtres lors de l’aller-retour Graphe / Liste", async ({ page }) => {
   await openRelations(page);
+  await showGraph(page);
   await page.getByRole("spinbutton").fill("2");
   await page.getByRole("spinbutton").press("Tab");
   await expect(page.getByTestId("relations-graph-status")).toContainText("4 applications et 3 relations");
@@ -164,23 +217,25 @@ test("conserve profondeur et filtres lors de l’aller-retour Graphe / Liste", a
   await filter.focus();
   await filter.press("Space");
   await expect(page.getByTestId("relations-graph-status")).toContainText("3 applications et 2 relations");
-  for (const mode of ["Liste", "Graphe"]) {
-    await page.getByRole("button", { name: mode, exact: true }).click();
-    await expect(page.getByRole("spinbutton")).toHaveValue("2");
-    await expect(filter).not.toBeChecked();
-    await expect(page.getByTestId("relations-graph-transcription").locator("tbody tr")).toHaveCount(2);
-  }
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await expect(page.getByTestId("relations-table")).toBeVisible();
+  await expect(page.getByTestId("relations-graph-transcription")).toHaveCount(0);
+  await showGraph(page);
+  await expect(page.getByRole("spinbutton")).toHaveValue("2");
+  await expect(filter).not.toBeChecked();
+  await expect(page.getByTestId("relations-graph-transcription").locator("tbody tr")).toHaveCount(2);
   await expect(page.locator("svg a[data-node-id]")).toHaveCount(3);
 });
 
 test("ouvre l’aide au clavier et permet de déplacer la vue et les nœuds", async ({ page }) => {
   await openRelations(page);
+  await showGraph(page);
   const summary = page.locator("summary", { hasText: "Aide à la navigation" });
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("details.navigation-help")).toHaveAttribute("open", "");
-  const image = page.getByRole("img", { name: /Relations de Application/ });
-  const viewport = image.locator(":scope > g");
+  const graph = page.getByRole("group", { name: /Relations de Application/ });
+  const viewport = graph.locator(":scope > g");
   await page.getByRole("button", { name: "Zoomer", exact: true }).click();
   await expect(viewport).toHaveAttribute("transform", /scale\(1.25\)/);
   const oldTransform = await viewport.getAttribute("transform");
@@ -198,6 +253,7 @@ test("ouvre l’aide au clavier et permet de déplacer la vue et les nœuds", as
 test("garde la racine visible dans un graphe de hauteur réduite en paysage", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openRelations(page, { empty: true });
+  await showGraph(page);
   const graph = (await page.getByRole("region", { name: "Graphe des relations, zone défilante" }).boundingBox())!;
   const root = (await page.locator('svg a[data-node-id="root"]').boundingBox())!;
   expect(root.y).toBeGreaterThanOrEqual(graph.y);
@@ -207,8 +263,6 @@ test("garde la racine visible dans un graphe de hauteur réduite en paysage", as
 test("donne un accès direct à la gestion et respecte les permissions", async ({ page }) => {
   await openRelations(page);
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeEnabled();
-  await page.getByRole("button", { name: "Gérer les relations directes", exact: true }).click();
-  await expect(page.locator('details[id^="relations-management-"]')).toBeFocused();
   await expect(page.getByTestId("relations-table")).toBeVisible();
   await expect(page.getByTestId("relation-edit-btn")).toBeEnabled();
   await page.getByTestId("relation-edit-btn").click();
@@ -216,7 +270,6 @@ test("donne un accès direct à la gestion et respecte les permissions", async (
 
   await openRelations(page, { readOnly: true });
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeDisabled();
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByTestId("relation-edit-btn")).toBeDisabled();
   await expect(page.getByTestId("relation-delete-selected-btn")).toBeDisabled();
 });

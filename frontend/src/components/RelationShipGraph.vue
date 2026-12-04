@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
-import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, useId } from "vue";
+import { computed, ref, shallowRef, watch, nextTick, useId } from "vue";
 import { useRouter } from "vue-router";
 import api from "@/api/index";
 import type { RelationGraphDto } from "@/client";
@@ -10,7 +10,7 @@ import { useD3Graph } from "@/composables/use-d3-graph";
 import { filterRelationGraph } from "@/utils/relation-graph";
 import RelationGraphList from "./RelationGraphList.vue";
 
-const props = withDefaults(defineProps<{ applicationId: string; viewMode?: "list" | "graph"; refreshKey?: number }>(), {
+const props = withDefaults(defineProps<{ applicationId: string; viewMode?: "list" | "graph"; refreshKey?: number; isMobile?: boolean }>(), {
   viewMode: "graph",
   refreshKey: 0,
 });
@@ -125,20 +125,28 @@ function toggleEdgeType(type: string) {
   enabledEdgeTypes.value = next;
 }
 
-watch([() => props.applicationId, () => props.refreshKey], fetchGraphData, { immediate: true });
+watch(
+  [() => props.viewMode, () => props.applicationId, () => props.refreshKey],
+  ([mode], _previous, onCleanup) => {
+    if (mode !== "graph") return;
+    void fetchGraphData();
+    onCleanup(() => {
+      requestId++;
+      graphInstance.value?.cleanup();
+      graphInstance.value = null;
+    });
+  },
+  { immediate: true },
+);
 watch(filteredGraph, (data) => {
   if (data && !data.nodes.some((node) => node.id === selectedNodeId.value)) selectedNodeId.value = data.rootId;
 });
-watch([filteredGraph, () => props.viewMode], renderGraph);
-onBeforeUnmount(() => {
-  requestId++;
-  graphInstance.value?.cleanup();
-});
+watch(filteredGraph, renderGraph);
 </script>
 
 <template>
-  <section class="relation-network" :aria-labelledby="`${id}-title`" :aria-busy="isLoading">
-    <h3 :id="`${id}-title`" class="fr-h4">Réseau de relations</h3>
+  <section v-if="props.viewMode === 'graph'" class="relation-network" :aria-labelledby="`${id}-title`" :aria-busy="isLoading">
+    <component :is="props.isMobile ? 'h4' : 'h3'" :id="`${id}-title`" class="fr-h4">Réseau de relations</component>
     <p :id="descriptionId" class="fr-sr-only">
       Réseau des applications liées selon la profondeur et les types de relation sélectionnés. Une liste complète et une aide à la
       navigation sont disponibles après le graphe.
@@ -153,13 +161,11 @@ onBeforeUnmount(() => {
               {{ loadedDepth }}.</template
             >
           </output>
-          <a v-if="filteredGraph && props.viewMode === 'graph'" class="fr-link" :href="`#${transcriptionId}`">
-            Consulter la liste complète du graphe
-          </a>
+          <a v-if="filteredGraph" class="fr-link" :href="`#${transcriptionId}`"> Consulter la liste complète du graphe </a>
         </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <DsfrButton v-if="error && !graphData" secondary @click="fetchGraphData">Réessayer le chargement du réseau</DsfrButton>
-        <template v-if="filteredGraph && props.viewMode === 'graph'">
+        <template v-if="filteredGraph">
           <section
             ref="graphContainer"
             :id="`${id}-svg-container`"
@@ -177,7 +183,7 @@ onBeforeUnmount(() => {
             <DsfrButton secondary :disabled="!graphInstance || isLoading" @click="graphInstance?.exportSVG()">Exporter en SVG</DsfrButton>
           </div>
         </template>
-        <details v-if="props.viewMode === 'graph'" class="navigation-help fr-mt-2w">
+        <details class="navigation-help fr-mt-2w">
           <summary class="fr-text--bold">Aide à la navigation</summary>
           <p class="fr-mt-2w">
             Dans le graphe, Entrée ouvre la fiche de l’application. Majuscule et les flèches déplacent un nœud. La molette et le
@@ -185,7 +191,7 @@ onBeforeUnmount(() => {
             au clavier et sans glisser-déposer. La liste complète présente les mêmes applications, leur statut et leurs relations, à la
             profondeur et avec les filtres choisis.
           </p>
-          <h4 class="fr-h6">Déplacer la vue</h4>
+          <component :is="props.isMobile ? 'h5' : 'h4'" class="fr-h6">Déplacer la vue</component>
           <div class="control-buttons">
             <DsfrButton secondary :disabled="!graphInstance || isLoading" @click="graphInstance?.pan(80, 0)"
               >Déplacer la vue à gauche</DsfrButton
@@ -268,6 +274,7 @@ onBeforeUnmount(() => {
         v-if="filteredGraph"
         :graph="filteredGraph"
         :depth="loadedDepth"
+        :is-mobile="props.isMobile"
         :id="transcriptionId"
         class="network-transcription"
       />
