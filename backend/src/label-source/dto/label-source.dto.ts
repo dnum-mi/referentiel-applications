@@ -5,7 +5,7 @@ import { PaginationDto } from "src/common/dto";
 
 export class CreateLabelSourceDto {
   @ApiProperty({
-    description: "Source name",
+    description: "Nom de la source",
     example: "CODE_PAI",
   })
   @IsNotEmpty()
@@ -26,7 +26,7 @@ export class LabelSourceFiltersDto extends PaginationDto {
 
 export class LabelSourceDto extends CreateLabelSourceDto {
   @ApiProperty({
-    description: "Unique identifier of the label source",
+    description: "Identifiant unique de la source du label",
     example: "5708d232-8338-4abf-8f38-8370acc89497",
   })
   @IsString()

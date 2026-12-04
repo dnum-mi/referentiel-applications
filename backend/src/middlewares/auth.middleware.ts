@@ -1,4 +1,11 @@
 import {
+  IMPERSONATION_ADMIN_REQUIRED,
+  IMPERSONATION_DIRECT_LOGIN_REQUIRED,
+  IMPERSONATION_TARGET_BLOCKED,
+  TOKEN_EXPIRED,
+} from "src/common/http/error-responses";
+import { resolveCorrelationId } from "src/common/http/correlation-id";
+import {
   ForbiddenException,
   Inject,
   Injectable,
@@ -9,7 +16,13 @@ import {
 import { ConfigType } from "@nestjs/config";
 import { Roles, ServiceTokenMode } from "@prisma/client";
 import { NextFunction, Request, Response } from "express";
-import { JWTPayload, createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
+import {
+  JWTPayload,
+  errors,
+  createRemoteJWKSet,
+  decodeJwt,
+  jwtVerify,
+} from "jose";
 import {
   AuthLevelEvaluation,
   evaluateAuthLevel,
@@ -88,7 +101,10 @@ export class AuthMiddleware implements NestMiddleware {
         req.headers.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
       const token = req.headers[API_KEY_HEADER];
       if (token !== undefined && (typeof token !== "string" || !token.trim())) {
-        throw new UnauthorizedException("Token API invalide.");
+        throw new UnauthorizedException({
+          code: "INVALID_API_TOKEN",
+          message: "Invalid API token.",
+        });
       }
 
       // #2372/#1988 : seule la connexion JWT directe permet l'impersonation.
@@ -116,9 +132,10 @@ export class AuthMiddleware implements NestMiddleware {
         ) {
           serviceUser = user;
           if (!authorization) {
-            throw new UnauthorizedException(
-              "Un token de service nécessite le JWT de l'utilisateur.",
-            );
+            throw new UnauthorizedException({
+              code: "USER_JWT_REQUIRED",
+              message: "A service token requires the user's JWT.",
+            });
           }
         }
       }
@@ -126,7 +143,10 @@ export class AuthMiddleware implements NestMiddleware {
         const payload = await this.verifyAccessToken(authorization);
         const email = payload.email;
         if (typeof email !== "string" || !email.trim()) {
-          throw new UnauthorizedException("Identité utilisateur absente.");
+          throw new UnauthorizedException({
+            code: "USER_IDENTITY_MISSING",
+            message: "User identity is missing.",
+          });
         }
         evaluation = await this.evaluateLevel(authorization, payload);
         // Un système tiers ne peut pas inscrire automatiquement ses utilisateurs.
@@ -139,7 +159,12 @@ export class AuthMiddleware implements NestMiddleware {
 
       if (!user) {
         res.status(401);
-        res.json({ message: "L'authentification a échoué" });
+        res.json({
+          statusCode: 401,
+          code: "AUTHENTICATION_FAILED",
+          message: "Authentication failed.",
+          correlationId: resolveCorrelationId(req, res),
+        });
         return;
       }
 
@@ -150,8 +175,10 @@ export class AuthMiddleware implements NestMiddleware {
         res.status(403);
         res.json({
           statusCode: 403,
+          code: "ACCOUNT_BLOCKED",
+          correlationId: resolveCorrelationId(req, res),
           blocked: true,
-          message: "Votre accès a été bloqué. Contactez un administrateur.",
+          message: "Your access has been blocked. Contact an administrator.",
         });
         return;
       }
@@ -164,9 +191,7 @@ export class AuthMiddleware implements NestMiddleware {
         | string
         | undefined;
       if (serviceUser && impersonateUserId) {
-        throw new ForbiddenException(
-          "L'impersonation nécessite une connexion humaine directe.",
-        );
+        throw new ForbiddenException(IMPERSONATION_DIRECT_LOGIN_REQUIRED);
       }
       if (downgraded) {
         if (impersonateUserId && authenticatedByJwt) {
@@ -193,9 +218,11 @@ export class AuthMiddleware implements NestMiddleware {
         res.status(403);
         res.json({
           statusCode: 403,
+          code: "STRONG_AUTH_REQUIRED",
+          correlationId: resolveCorrelationId(req, res),
           strongAuthRequired: true,
           message:
-            "L'accès au référentiel nécessite une authentification forte (carte agent ou double authentification).",
+            "Strong authentication (agent card or two-factor authentication) is required to access the application.",
           authLevel: {
             level: evaluation.level,
             downgraded: true,
@@ -245,6 +272,7 @@ export class AuthMiddleware implements NestMiddleware {
       this.logger.error(error);
 
       if (
+        error instanceof UnauthorizedException ||
         error instanceof ForbiddenException ||
         error instanceof NotFoundException ||
         error instanceof ScopePermissionsException
@@ -252,7 +280,13 @@ export class AuthMiddleware implements NestMiddleware {
         throw error;
       }
 
-      throw new UnauthorizedException("L'authentification a échoué");
+      if (error instanceof errors.JWTExpired) {
+        throw new UnauthorizedException(TOKEN_EXPIRED);
+      }
+      throw new UnauthorizedException({
+        code: "AUTHENTICATION_FAILED",
+        message: "Authentication failed.",
+      });
     }
   }
 
@@ -267,7 +301,10 @@ export class AuthMiddleware implements NestMiddleware {
     });
     // Le sujet est opaque : il ne doit pas être comparé à l'email ni à l'id RefApp.
     if (typeof payload.sub !== "string" || !payload.sub.trim()) {
-      throw new UnauthorizedException("Sujet utilisateur absent.");
+      throw new UnauthorizedException({
+        code: "USER_SUBJECT_MISSING",
+        message: "User subject is missing.",
+      });
     }
     return payload;
   }
@@ -356,19 +393,18 @@ export class AuthMiddleware implements NestMiddleware {
     targetUserId: string,
   ): Promise<Requestor> {
     if (admin.role !== Roles.ADMIN) {
-      throw new ForbiddenException(
-        "Seuls les administrateurs peuvent impersonner un utilisateur",
-      );
+      throw new ForbiddenException(IMPERSONATION_ADMIN_REQUIRED);
     }
 
     const target = await this.userService.findByIdWithRelations(targetUserId);
     if (!target || target.type === UserType.bot) {
-      throw new NotFoundException("Utilisateur à impersonner introuvable");
+      throw new NotFoundException({
+        code: "IMPERSONATION_TARGET_NOT_FOUND",
+        message: "The user to impersonate was not found.",
+      });
     }
     if (target.isBlocked) {
-      throw new ForbiddenException(
-        "Impossible d'impersonner un utilisateur bloqué",
-      );
+      throw new ForbiddenException(IMPERSONATION_TARGET_BLOCKED);
     }
 
     // Contrôle de périmètre ICI et pas seulement dans startImpersonation :

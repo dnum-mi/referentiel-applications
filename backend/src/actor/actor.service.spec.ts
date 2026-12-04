@@ -69,11 +69,11 @@ describe("Administration des acteurs", () => {
   it("refuse de lire ou supprimer l'acteur depuis une autre application", async () => {
     const { service, row, actor } = setup();
     await expect(service.findOne(row.id, "another-app")).rejects.toThrow(
-      "Acteur introuvable",
+      "Actor not found.",
     );
     await expect(
       service.delete(row.id, "another-app", admin.id),
-    ).rejects.toThrow("Acteur introuvable");
+    ).rejects.toThrow("Actor not found.");
     expect(actor.delete).not.toHaveBeenCalled();
   });
   it("liste les acteurs sans filtre et trie par ordre croissant par défaut", async () => {
@@ -121,6 +121,13 @@ describe("Administration des acteurs", () => {
       expect(create.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
         "groupe ORG",
       );
+      const contact = {
+        ...row,
+        actorType: { code: "OWNER", label: "Responsable" },
+      };
+      expect(create.mock.calls[0][1].metadata.getColumn(contact as never)).toBe(
+        "Responsable : a@example.org",
+      );
       await service.update(
         row.id,
         { organizationId },
@@ -131,10 +138,23 @@ describe("Administration des acteurs", () => {
       expect(update.mock.calls[0][2].metadata.getColumn(group as never)).toBe(
         "groupe d'acteur ORG",
       );
+      expect(
+        update.mock.calls[0][2].metadata.getColumn({
+          ...row,
+          actorType: null,
+        } as never),
+      ).toBe("");
       await service.delete(row.id, row.applicationId, admin.id);
       expect(remove.mock.calls[0][1].metadata.getColumn(group as never)).toBe(
         "groupe d'acteur ORG",
       );
+      expect(
+        remove.mock.calls[0][1].metadata.getColumn({
+          ...row,
+          email: null,
+          actorType: null,
+        } as never),
+      ).toBe("");
     },
   );
 

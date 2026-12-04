@@ -414,7 +414,7 @@ describe("Applications", () => {
       .expect(400);
 
     expect(response.body.message).toContain(
-      "Le label doit contenir au moins 2 caractères",
+      "label must be at least 2 characters long.",
     );
   });
 

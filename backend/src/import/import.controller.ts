@@ -63,16 +63,20 @@ d'exécution est retourné.`,
     @User() requestor: Requestor,
   ): Promise<ImportReportDto> {
     if (!file) {
-      throw new BadRequestException("Aucun fichier fourni.");
+      throw new BadRequestException({
+        code: "FILE_REQUIRED",
+        message: "No file was provided.",
+      });
     }
     const isXlsx =
       file.originalname?.toLowerCase().endsWith(".xlsx") ||
       file.mimetype ===
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     if (!isXlsx) {
-      throw new BadRequestException(
-        "Le fichier doit être un classeur Excel (.xlsx).",
-      );
+      throw new BadRequestException({
+        code: "XLSX_REQUIRED",
+        message: "The file must be an Excel workbook (.xlsx).",
+      });
     }
     Logger.log({
       message: "Début de l'import Excel",

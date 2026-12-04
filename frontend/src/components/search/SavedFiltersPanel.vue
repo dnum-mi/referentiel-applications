@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import { nextTick, onMounted, ref } from "vue";
 import { DEFAULT_FILTERS, useApplicationSearch, type Filters } from "@/composables/use-application-search";
 import { useSavedFilterStore } from "@/stores/savedFilterStore";
@@ -58,7 +59,8 @@ async function confirmRename() {
     if (session === renameSession) closeRenameModal();
   } catch (error) {
     if (session === renameSession) {
-      renameError.value = `${error instanceof Error ? error.message : "Erreur lors du renommage du filtre."} Votre saisie est conservée.`;
+      const message = backendErrorMessage(error, "Erreur lors du renommage du filtre.");
+      renameError.value = message ? `${message} Votre saisie est conservée.` : "";
     }
   } finally {
     if (session === renameSession) isRenamingFilter.value = false;

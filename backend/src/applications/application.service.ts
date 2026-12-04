@@ -1,3 +1,4 @@
+import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
   Injectable,
@@ -168,7 +169,7 @@ export class ApplicationService {
       await this.metadataService.createMetadata({
         applicationId: application.id,
         createdById: requestorId,
-        title: `de l'acteur : ${CREATOR_ACTOR_TYPE_CODE} : ${creatorActor.email}`,
+        title: `de l'acteur créateur : ${creatorActor.email}`,
         type: "add",
         entity: "actorId",
         entityId: creatorActor.id,
@@ -268,7 +269,7 @@ export class ApplicationService {
           description: "description",
           targetPopulations: "populations cibles",
           priorityRestart: "priorité de redémarrage",
-          tags: "tags",
+          tags: "mots-clés",
           purposes: "objectifs",
           type: "type d'application",
         },
@@ -287,9 +288,7 @@ export class ApplicationService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2025"
       ) {
-        throw new NotFoundException(
-          `Application non trouvée pour l'ID: ${applicationId}`,
-        );
+        throw new NotFoundException(APPLICATION_NOT_FOUND);
       }
       throw error;
     }
@@ -612,9 +611,7 @@ export class ApplicationService {
       await this.applicationRepository.findById(applicationId);
 
     if (!application) {
-      throw new NotFoundException(
-        `Application non trouvée pour l'ID: ${applicationId}`,
-      );
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
 
     if (user)
@@ -631,13 +628,13 @@ export class ApplicationService {
   public async deleteApplication(id: string): Promise<void> {
     const existing = await this.applicationRepository.findById(id);
     if (!existing) {
-      throw new NotFoundException(`Application non trouvée pour l'ID: ${id}`);
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
 
     try {
       await this.applicationRepository.delete(id);
     } catch (error) {
-      throw this.mapDeleteError(error, id);
+      throw this.mapDeleteError(error);
     }
     this.applicationSearchService.scheduleRefresh();
   }
@@ -647,17 +644,24 @@ export class ApplicationService {
   // remontait en 500 opaque. On nomme la dépendance bloquante (P2003) plutôt que de laisser
   // fuir l'erreur de contrainte ; une fiche disparue entre le contrôle d'existence et la
   // suppression (P2025) redevient un 404 ordinaire.
-  private mapDeleteError(error: unknown, id: string): unknown {
+  private mapDeleteError(error: unknown): unknown {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
       return error;
     }
     if (error.code === "P2025") {
-      return new NotFoundException(`Application non trouvée pour l'ID: ${id}`);
+      return new NotFoundException(APPLICATION_NOT_FOUND);
     }
     if (error.code === "P2003") {
-      return new ConflictException(
-        `Suppression impossible : des données liées (${describeBlockingDependency(error.meta)}) empêchent la suppression de l'application.`,
-      );
+      if (describeBlockingDependency(error.meta) === "ReportHistory.reportId") {
+        return new ConflictException({
+          code: "APPLICATION_DELETE_REPORT_HISTORY",
+          message: "Report history prevents deletion of this application.",
+        });
+      }
+      return new ConflictException({
+        code: "APPLICATION_DELETE_DEPENDENCIES",
+        message: "Related data prevents deletion of this application.",
+      });
     }
     return error;
   }

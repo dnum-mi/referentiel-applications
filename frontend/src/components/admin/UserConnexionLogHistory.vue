@@ -45,7 +45,12 @@ const rows = computed(() =>
     level: log.authLevel,
     Mode: log.authMethod ?? "Non disponible",
     Fournisseur: log.authIdp ?? "Non disponible",
-    Source: log.authSource === "token" ? "Jeton d'accès" : log.authSource === "userinfo" ? "Userinfo" : "Non renseignée",
+    Source:
+      log.authSource === "token"
+        ? "Jeton d'accès"
+        : log.authSource === "userinfo"
+          ? "Informations utilisateur (UserInfo)"
+          : "Non renseignée",
   })),
 );
 
@@ -76,7 +81,8 @@ onMounted(() => {
   <div class="connexion-history" data-testid="user-connexion-log-history">
     <p class="fr-text--sm fr-mb-2w">
       Une ligne par jour et par contexte d'authentification : niveau, mode, fournisseur et source. Plusieurs modes du même niveau restent
-      visibles. Les informations indisponibles peuvent correspondre à un claim absent, une évaluation désactivée ou un ancien journal.
+      visibles. Les informations indisponibles peuvent correspondre à un attribut d’identité absent, une évaluation désactivée ou un ancien
+      journal.
     </p>
 
     <div

@@ -8,15 +8,14 @@ import {
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { Prisma } from "@prisma/client";
-import { v4 as uuidv4 } from "uuid";
-
-const CORRELATION_HEADER = "X-Correlation-ID";
+import { resolveCorrelationId } from "../http/correlation-id";
 
 /** Message rendu au client quand l'erreur n'a pas été prévue : le détail reste dans les logs. */
 export const INTERNAL_ERROR_MESSAGE =
-  "Une erreur interne est survenue. Contactez le support en précisant l'identifiant de corrélation.";
+  "An internal error occurred. Contact support with the correlation ID.";
 
 interface PrismaMapping {
+  code: string;
   status: HttpStatus;
   message: string;
 }
@@ -31,31 +30,38 @@ interface PrismaMapping {
 const PRISMA_ERROR_MAPPING: Record<string, PrismaMapping> = {
   P2000: {
     status: HttpStatus.BAD_REQUEST,
-    message: "Une valeur fournie dépasse la longueur autorisée.",
+    code: "VALUE_TOO_LONG",
+    message: "A value exceeds the maximum length.",
   },
   P2001: {
     status: HttpStatus.NOT_FOUND,
-    message: "La ressource demandée est introuvable.",
+    code: "RESOURCE_NOT_FOUND",
+    message: "The requested resource was not found.",
   },
   P2002: {
     status: HttpStatus.CONFLICT,
-    message: "Un enregistrement avec les mêmes valeurs existe déjà.",
+    code: "DUPLICATE_RECORD",
+    message: "A record with the same values already exists.",
   },
   P2003: {
     status: HttpStatus.CONFLICT,
-    message: "Des données liées empêchent cette opération.",
+    code: "RELATED_DATA_CONFLICT",
+    message: "Related data prevents this operation.",
   },
   P2011: {
     status: HttpStatus.BAD_REQUEST,
-    message: "Un champ obligatoire est absent.",
+    code: "REQUIRED_FIELD_MISSING",
+    message: "A required field is missing.",
   },
   P2014: {
     status: HttpStatus.CONFLICT,
-    message: "Cette opération romprait une relation obligatoire.",
+    code: "REQUIRED_RELATION_CONFLICT",
+    message: "This operation would break a required relation.",
   },
   P2025: {
     status: HttpStatus.NOT_FOUND,
-    message: "La ressource demandée est introuvable.",
+    code: "RESOURCE_NOT_FOUND",
+    message: "The requested resource was not found.",
   },
 };
 
@@ -65,6 +71,7 @@ const PRISMA_ERROR_MAPPING: Record<string, PrismaMapping> = {
  * ne prouverait plus la présence de `statusCode` ni de `message`.
  */
 export interface ErrorBodyCore {
+  code: string;
   statusCode: number;
   message: string | string[];
   error?: string;
@@ -88,10 +95,8 @@ export interface NormalizedErrorBody extends ErrorBodyCore {
  *    repris dans le corps d'erreur, ce qui permet de retrouver la trace complète à partir d'une
  *    capture d'écran.
  *
- * Le filtre n'invente rien pour les `HttpException` déjà levées par le code : leur corps est
- * conservé tel quel et seulement enrichi. C'est ce qui préserve les contrats existants — le
- * tableau `message` de la validation, et les payloads typés lus par le front (`stepDown`,
- * `strongAuthRequired`, `authLevel`).
+ * Une exception métier codée conserve son message et ses champs d’authentification.
+ * Les autres erreurs serveur exposent uniquement un message générique.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -105,7 +110,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest();
     const response = ctx.getResponse();
 
-    const correlationId = this.resolveCorrelationId(request, response);
+    const correlationId = resolveCorrelationId(request, response);
     const path: string = httpAdapter.getRequestUrl(request) ?? "";
 
     const { status, body } = this.describe(exception);
@@ -120,31 +125,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
     };
 
     httpAdapter.reply(response, payload, status);
-  }
-
-  /**
-   * L'identifiant vient de l'intercepteur de log, qui l'a posé sur la réponse avant le handler.
-   * Une exception levée plus tôt (garde, middleware) n'en a pas : on en crée un, et on le pose
-   * pour que le client puisse le citer.
-   */
-  private resolveCorrelationId(
-    request: { headers?: Record<string, unknown> },
-    response: {
-      getHeader?: (name: string) => unknown;
-      setHeader?: (name: string, value: string) => void;
-    },
-  ): string {
-    const fromResponse = response.getHeader?.(CORRELATION_HEADER);
-    if (typeof fromResponse === "string" && fromResponse !== "") {
-      return fromResponse;
-    }
-    const fromRequest = request.headers?.["x-correlation-id"];
-    const correlationId =
-      typeof fromRequest === "string" && fromRequest !== ""
-        ? fromRequest
-        : uuidv4();
-    response.setHeader?.(CORRELATION_HEADER, correlationId);
-    return correlationId;
   }
 
   private describe(exception: unknown): {
@@ -165,6 +145,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           status: mapping.status,
           body: {
             statusCode: mapping.status,
+            code: mapping.code,
             message: mapping.message,
             error: STATUS_LABELS[mapping.status],
           },
@@ -180,7 +161,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         status: HttpStatus.SERVICE_UNAVAILABLE,
         body: {
           statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-          message: "Le service de données est momentanément indisponible.",
+          code: "DATA_SERVICE_UNAVAILABLE",
+          message: "The data service is temporarily unavailable.",
           error: "Service Unavailable",
         },
       };
@@ -190,6 +172,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       body: {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+        code: "INTERNAL_ERROR",
         message: INTERNAL_ERROR_MESSAGE,
         error: "Internal Server Error",
       },
@@ -203,10 +186,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private fromHttpException(exception: HttpException): ErrorBodyCore {
     const status = exception.getStatus();
     const payload = exception.getResponse();
+    const code = HttpStatus[status] ?? "HTTP_ERROR";
 
+    if (
+      status >= 500 &&
+      (typeof payload === "string" || !("code" in payload))
+    ) {
+      return {
+        statusCode: status,
+        code,
+        error: STATUS_LABELS[status],
+        message:
+          status === 500
+            ? INTERNAL_ERROR_MESSAGE
+            : (STATUS_LABELS[status] ?? "Service unavailable."),
+      };
+    }
     if (typeof payload === "string") {
       return {
         statusCode: status,
+        code,
         message: payload,
         error: STATUS_LABELS[status] ?? exception.name,
       };
@@ -215,6 +214,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const body = payload as Record<string, unknown>;
     return {
       ...body,
+      code: typeof body.code === "string" ? body.code : code,
+      error:
+        typeof body.error === "string"
+          ? body.error
+          : (STATUS_LABELS[status] ?? exception.name),
       statusCode:
         typeof body.statusCode === "number" ? body.statusCode : status,
       message: normalizeMessage(body.message, exception.message),

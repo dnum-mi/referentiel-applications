@@ -90,7 +90,7 @@ describe("SavedFiltersPanel — renommage indépendant des critères (#3095)", (
   it("conserve la saisie et le nom existant après conflit puis permet un nouvel essai", async () => {
     rename.mockResolvedValueOnce({
       response: { ok: false, status: 409 },
-      error: { message: "Un autre filtre personnel porte déjà ce nom." },
+      error: { code: "SAVED_FILTER_NAME_DUPLICATE", message: "Another personal filter already has this name." },
     });
     const wrapper = await renderPanel();
     await wrapper.get('[data-testid="saved-filter-rename-filter-1"]').trigger("click");

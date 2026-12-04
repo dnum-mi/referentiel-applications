@@ -24,6 +24,7 @@ describe("Format des erreurs de l'API (#2292)", () => {
     statusCode: number,
   ) => {
     expect(body.statusCode).toBe(statusCode);
+    expect(body.code).toEqual(expect.any(String));
     expect(typeof body.correlationId).toBe("string");
     expect(String(body.correlationId).length).toBeGreaterThan(0);
     expect(Date.parse(String(body.timestamp))).not.toBeNaN();
@@ -58,11 +59,22 @@ describe("Format des erreurs de l'API (#2292)", () => {
     const response = await request(app().getHttpServer())
       .post("/applications")
       .set("Authorization", `Bearer ${token}`)
-      .send({ label: "", description: "", status: { status: "in_production" } })
+      .send({ label: "", description: "", status: { status: "invalid" } })
       .expect(400);
 
     expectEnvelope(response.body, 400);
-    expect(Array.isArray(response.body.message)).toBe(true);
+    expect(response.body).toMatchObject({
+      code: "VALIDATION_FAILED",
+      message: expect.arrayContaining([
+        "label must be at least 2 characters long.",
+        "description must not be empty.",
+      ]),
+      details: expect.arrayContaining([
+        { path: "label", code: "minLength", params: { min: 2 } },
+        { path: "description", code: "isNotEmpty" },
+        expect.objectContaining({ path: "status.status", code: "isEnum" }),
+      ]),
+    });
   });
 
   it("401 sur jeton illisible : l'enveloppe est présente même avant l'intercepteur de log", async () => {
@@ -74,16 +86,16 @@ describe("Format des erreurs de l'API (#2292)", () => {
     expectEnvelope(response.body, 401);
   });
 
-  // Limite assumée : le refus d'authentification sans jeton est écrit directement sur la réponse
-  // par `AuthMiddleware` (`res.status(401).json(...)`), qui court-circuite le pipeline Nest. Aucun
-  // filtre ne peut l'enrichir. Ce test fige le comportement réel plutôt que de le laisser flotter.
-  it("401 sans jeton : réponse du middleware, hors enveloppe", async () => {
+  it("401 sans jeton : refus du middleware avec corrélation", async () => {
     const response = await request(app().getHttpServer())
       .get("/applications")
       .expect(401);
 
-    expect(response.body.message).toBe("L'authentification a échoué");
-    expect(response.body.correlationId).toBeUndefined();
+    expect(response.body.message).toBe("Authentication failed.");
+    expect(response.body.code).toBe("AUTHENTICATION_FAILED");
+    expect(response.body.correlationId).toBe(
+      response.headers["x-correlation-id"],
+    );
   });
 
   it("409 métier : une organisation avec des filles n'est plus un 500", async () => {
@@ -100,7 +112,9 @@ describe("Format des erreurs de l'API (#2292)", () => {
       .expect(409);
 
     expectEnvelope(response.body, 409);
-    expect(String(response.body.message)).toContain("organisations filles");
+    expect(String(response.body.message)).toContain(
+      "Delete the child organizations first or use force deletion.",
+    );
   });
 
   it("404 préservé : modifier une application inexistante reste un 404", async () => {

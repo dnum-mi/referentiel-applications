@@ -1,8 +1,8 @@
+import { withReportMessage, gristReportMessage } from "./grist-report-error";
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -35,6 +35,14 @@ import {
   GristDocumentReportDto,
   GristSyncReportDto,
 } from "./dto/grist-sync-report.dto";
+const GRIST_CONNECTION_REQUIRED = {
+  code: "GRIST_CONNECTION_REQUIRED",
+  message: "Set your Grist instance URL and API key in your profile.",
+};
+const GRIST_DOCUMENT_FORBIDDEN = {
+  code: "GRIST_DOCUMENT_FORBIDDEN",
+  message: "This Grist document is not in your profile.",
+};
 
 /// Table synchronisée : RefApp, ou RefApp2, RefApp3… si une table RefApp étrangère existe déjà.
 export const GRIST_TABLE_PREFIX = "RefApp";
@@ -58,6 +66,11 @@ const FIXED_DEFINITIONS = [
   },
 ];
 const FIXED_COLUMNS = FIXED_DEFINITIONS.map(({ id }) => id);
+const COLUMN_LABELS: Record<string, string> = Object.fromEntries([
+  ...GRIST_COLUMNS.map(({ colId, label }) => [colId, label]),
+  ...FIXED_DEFINITIONS.map(({ id, fields }) => [id, fields.label]),
+  ["motif_sortie", "Motif de sortie"],
+]);
 /// Formule vide = règle « Everyone » : le verrou s'applique à tous, propriétaires compris. La
 /// synchronisation (clé d'un propriétaire) le lève le temps d'écrire, puis le remet.
 const ACL_FORMULA = "";
@@ -66,9 +79,6 @@ const TABLE_RESOURCE = "*";
 const GREY_FORMULA = `not $${SELECTION_COLUMN}`;
 const GREY_STYLE = { textColor: "#929292", fillColor: "#EEEEEE" };
 const BATCH_SIZE = 500;
-const MISSING_CONNECTION =
-  "Renseignez l'URL de votre instance Grist et votre clé d'API dans votre profil.";
-
 const logger = new Logger("Grist");
 
 type GristRecords<T> = { records: { id: number; fields: T }[] };
@@ -110,23 +120,25 @@ export class GristService {
   ): Promise<GristSyncReportDto> {
     const { docIds, connection } = await this.profile(requestor);
     if (!connection) {
-      throw new BadRequestException(MISSING_CONNECTION);
+      throw new BadRequestException(GRIST_CONNECTION_REQUIRED);
     }
     if (!docIds.length) {
-      throw new BadRequestException("Aucun document Grist dans votre profil.");
+      throw new BadRequestException({
+        code: "GRIST_DOCUMENT_REQUIRED",
+        message: "Your profile has no Grist documents.",
+      });
     }
     const targets: GristSyncTargetDto[] =
       requestedTargets ?? docIds.map((docId) => ({ docId }));
     for (const target of targets) {
       if (!docIds.includes(target.docId)) {
-        throw new ForbiddenException(
-          `Le document Grist ${target.docId} n'est pas dans votre profil.`,
-        );
+        throw new ForbiddenException(GRIST_DOCUMENT_FORBIDDEN);
       }
       if (target.tableId && target.newTable) {
-        throw new BadRequestException(
-          "Choisissez une table existante ou une nouvelle table, pas les deux.",
-        );
+        throw new BadRequestException({
+          code: "GRIST_TABLE_CHOICE_INVALID",
+          message: "Choose either an existing table or a new table.",
+        });
       }
     }
 
@@ -173,10 +185,7 @@ export class GristService {
           docId,
           ...(tableId && { tableId }),
           status: "error",
-          error:
-            error instanceof HttpException
-              ? error.message
-              : "Erreur inattendue.",
+          error: gristReportMessage(error),
         });
       }
     }
@@ -188,7 +197,7 @@ export class GristService {
   async tables(requestor: Requestor): Promise<GristDocumentTablesDto[]> {
     const { docIds, connection } = await this.profile(requestor);
     if (!connection) {
-      throw new BadRequestException(MISSING_CONNECTION);
+      throw new BadRequestException(GRIST_CONNECTION_REQUIRED);
     }
     const documents: GristDocumentTablesDto[] = [];
     for (const docId of docIds) {
@@ -201,10 +210,7 @@ export class GristService {
         documents.push({
           docId,
           tables: [],
-          error:
-            error instanceof HttpException
-              ? error.message
-              : "Erreur inattendue.",
+          error: gristReportMessage(error),
         });
       }
     }
@@ -219,12 +225,10 @@ export class GristService {
   ): Promise<GristRecordDto[]> {
     const { docIds, connection } = await this.profile(requestor);
     if (!docIds.includes(docId)) {
-      throw new ForbiddenException(
-        "Ce document Grist n'est pas dans votre profil.",
-      );
+      throw new ForbiddenException(GRIST_DOCUMENT_FORBIDDEN);
     }
     if (!connection) {
-      throw new BadRequestException(MISSING_CONNECTION);
+      throw new BadRequestException(GRIST_CONNECTION_REQUIRED);
     }
     const table = await this.resolveTable(
       { ...connection, docId },
@@ -266,9 +270,10 @@ export class GristService {
           !!column && (canReadRestricted || !column.restricted),
       );
     if (!columns.length) {
-      throw new BadRequestException(
-        "Aucune des colonnes affichées ne peut être synchronisée.",
-      );
+      throw new BadRequestException({
+        code: "GRIST_NO_SYNC_COLUMNS",
+        message: "None of the displayed columns can be synchronized.",
+      });
     }
     return columns;
   }
@@ -288,9 +293,11 @@ export class GristService {
     }
     const apiKey = decryptGristApiKey(user.gristApiKey);
     if (!apiKey) {
-      throw new BadRequestException(
-        "Clé d'API Grist illisible : saisissez-la à nouveau dans votre profil.",
-      );
+      throw new BadRequestException({
+        code: "GRIST_KEY_UNREADABLE",
+        message:
+          "The Grist API key could not be read. Enter it again in your profile.",
+      });
     }
     return {
       docIds: user.gristDocIds,
@@ -321,7 +328,12 @@ export class GristService {
       const existing = await this.tableIds(table.request);
       if (table.created) {
         if (existing.has(table.tableId)) {
-          throw new ConflictException(
+          throw withReportMessage(
+            new ConflictException({
+              code: "GRIST_TABLE_CREATED_CONCURRENTLY",
+              message:
+                "Another synchronization just created this table. Retry.",
+            }),
             "La table vient d'être créée par une autre synchronisation. Réessayez.",
           );
         }
@@ -343,7 +355,11 @@ export class GristService {
         !existing.has(table.tableId) ||
         !(await this.columnIds(table.request, table.tableId)).has(KEY_COLUMN)
       ) {
-        throw new ConflictException(
+        throw withReportMessage(
+          new ConflictException({
+            code: "GRIST_TABLE_CHANGED",
+            message: "The selected Grist table has changed. Retry.",
+          }),
           "La table Grist a changé depuis sa sélection. Réessayez.",
         );
       }
@@ -436,7 +452,7 @@ export class GristService {
   private async syncColumns(
     table: GristTable,
     columns: GristColumnDefinition[],
-  ): Promise<{ columnsAdded: string[]; columnsRemoved: string[] }> {
+  ) {
     const { tableId, request } = table;
     const existing = await this.columnIds(request, tableId);
     const wanted = [...FIXED_COLUMNS, ...columns.map(({ colId }) => colId)];
@@ -461,7 +477,11 @@ export class GristService {
       });
       await this.placeRefAppColumnsFirst(table, wanted);
     }
+    const changedIds = [...added.map(({ id }) => id), ...removed];
     return {
+      columnLabels: Object.fromEntries(
+        changedIds.map((id) => [id, COLUMN_LABELS[id]]),
+      ),
       columnsAdded: added.map(({ id }) => id),
       columnsRemoved: removed,
     };
@@ -488,13 +508,23 @@ export class GristService {
     const tableIds = await this.tableIds(request);
     if (requested) {
       if (!tableIds.has(requested)) {
-        throw new NotFoundException(
+        throw withReportMessage(
+          new NotFoundException({
+            code: "GRIST_TABLE_NOT_FOUND",
+            message: `Table ${requested} does not exist in this document.`,
+            params: { requested },
+          }),
           `La table ${requested} n'existe pas dans ce document.`,
         );
       }
       const table = await useExisting(requested);
       if (!table) {
-        throw new ConflictException(
+        throw withReportMessage(
+          new ConflictException({
+            code: "GRIST_TABLE_NOT_MANAGED",
+            message: `Table ${requested} was not created by RefApp (missing column ${KEY_COLUMN}).`,
+            params: { requested, column: KEY_COLUMN },
+          }),
           `La table ${requested} n'a pas été créée par RefApp (pas de colonne ${KEY_COLUMN}).`,
         );
       }

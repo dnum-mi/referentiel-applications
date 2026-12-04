@@ -1,3 +1,4 @@
+import { withReportMessage } from "./grist-report-error";
 import {
   BadGatewayException,
   Inject,
@@ -58,7 +59,13 @@ export class GristClient {
       logger.warn(
         `${method} ${docId}${path} : Grist injoignable après ${Date.now() - startedAt} ms (${(error as Error).name})`,
       );
-      throw new ServiceUnavailableException("Grist est injoignable.");
+      throw withReportMessage(
+        new ServiceUnavailableException({
+          code: "GRIST_UNREACHABLE",
+          message: "Grist is unreachable.",
+        }),
+        "Grist est injoignable.",
+      );
     }
 
     const payload = await response.json().catch(() => null);
@@ -66,7 +73,12 @@ export class GristClient {
       logger.warn(
         `${method} ${docId}${path} → ${response.status} ${JSON.stringify(payload)}`,
       );
-      throw new BadGatewayException(
+      throw withReportMessage(
+        new BadGatewayException({
+          code: "GRIST_REQUEST_FAILED",
+          message: `Grist rejected the request (${response.status}).`,
+          params: { status: response.status },
+        }),
         `Grist a refusé la requête (${response.status}).`,
       );
     }

@@ -93,7 +93,7 @@ export class DataCatalogController {
   @ApiOperation({ summary: "Supprimer une data description" })
   @RequiredPermissions([Permission.DataWrite])
   @ApiNoContentResponse({
-    description: "Data description deleted successfully",
+    description: "Description de la donnée supprimée",
   })
   deleteDescription(@Param("id") id: string, @UserId() userId: string) {
     return this.dataCatalogService.deleteDescription(id, userId);
@@ -173,7 +173,7 @@ export class DataCatalogController {
   @HttpCode(204)
   @ApiOperation({ summary: "Détacher une donnée d'une application" })
   @ApiNoContentResponse({
-    description: "Data application deleted successfully",
+    description: "Donnée applicative supprimée",
   })
   @RequiredPermissions([Permission.DataWrite])
   deleteApplicationData(
@@ -236,7 +236,7 @@ export class DataCatalogController {
   )
   @HttpCode(204)
   @ApiOperation({ summary: "Supprimer une exposition" })
-  @ApiNoContentResponse({ description: "Exposure deleted successfully" })
+  @ApiNoContentResponse({ description: "Exposition supprimée" })
   @RequiredPermissions([Permission.DataWrite])
   deleteExposure(
     @Param("applicationId") applicationId: string,

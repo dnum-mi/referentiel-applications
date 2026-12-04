@@ -31,6 +31,6 @@ export class ExportApplicationViewDto {
   @IsOptional()
   @IsString()
   @MaxLength(8192)
-  @Matches(/^\/(?!\/)[^\\\r\n]*$/)
+  @Matches(/^\/(?!\/)[^\\\r\n]*$/, { context: { code: "relativePath" } })
   cataloguePath?: string;
 }

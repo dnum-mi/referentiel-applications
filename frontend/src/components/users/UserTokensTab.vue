@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import type { CreatePersonalTokenDto, ExposedTokenDto, TokenDto } from "@/client/types.gen";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -89,7 +90,7 @@ async function fetchTokens() {
 
   const response = await api.tokenControllerFindPersonal();
   if (response.error) {
-    error.value = "Erreur lors du chargement des tokens";
+    error.value = backendErrorMessage(response.error, "Erreur lors du chargement des tokens");
     isLoading.value = false;
     return;
   }
@@ -114,7 +115,7 @@ async function createToken() {
 
   const response = await api.tokenControllerCreatePersonal({ body: newToken.value });
   if (response.error) {
-    error.value = "Erreur lors de la création du token";
+    error.value = backendErrorMessage(response.error, "Erreur lors de la création du token");
     isLoading.value = false;
     await focusMessage(focusOrigin);
     return;
@@ -150,7 +151,7 @@ async function confirmRevokeToken() {
 
   const response = await api.tokenControllerDeletePersonal({ path: { id: tokenToRevoke.value } });
   if (response.error) {
-    error.value = "Erreur lors de la révocation du token";
+    error.value = backendErrorMessage(response.error, "Erreur lors de la révocation du token");
     isLoading.value = false;
     showDeleteConfirmation.value = false;
     tokenToRevoke.value = null;
@@ -258,7 +259,7 @@ onMounted(() => {
       v-if="weakAuth"
       type="warning"
       title="Authentification forte requise"
-      description="La création d'un jeton personnel nécessite une connexion avec votre carte agent ou la double authentification. Vos jetons existants restent consultables et révocables."
+      description="La création d'un token personnel nécessite une connexion avec votre carte agent ou la double authentification. Vos tokens existants restent consultables et révocables."
       class="fr-mb-2w"
       data-testid="token-weak-auth-alert"
     />

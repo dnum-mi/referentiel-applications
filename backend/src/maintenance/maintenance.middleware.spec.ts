@@ -54,6 +54,8 @@ describe("MaintenanceMiddleware", () => {
     expect(response.json).toHaveBeenCalledWith({
       statusCode: HttpStatus.SERVICE_UNAVAILABLE,
       maintenance: true,
+      code: "MAINTENANCE",
+      correlationId: expect.any(String),
       message: MAINTENANCE_MESSAGE,
       error: "Service Unavailable",
     });

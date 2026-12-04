@@ -5,7 +5,8 @@ import { IsInt, IsNumber, IsOptional, Max, Min } from "class-validator";
 export class CreateTechnicalDebtInfoDto {
   @ApiProperty({
     example: 3.2,
-    description: "Technical maturity score (1-5). Omit / null = not rated.",
+    description:
+      "Note de maturité technique (de 1 à 5). Une valeur absente ou nulle indique que la maturité n’a pas été évaluée.",
     required: false,
     minimum: 1,
     maximum: 5,
@@ -18,7 +19,8 @@ export class CreateTechnicalDebtInfoDto {
 
   @ApiProperty({
     example: 4.5,
-    description: "Business maturity score (1-5). Omit / null = not rated.",
+    description:
+      "Note de maturité métier (de 1 à 5). Une valeur absente ou nulle indique que la maturité n’a pas été évaluée.",
     required: false,
     minimum: 1,
     maximum: 5,
@@ -31,7 +33,8 @@ export class CreateTechnicalDebtInfoDto {
 
   @ApiProperty({
     example: 2.75,
-    description: "Cost containment score (1-5). Omit / null = not rated.",
+    description:
+      "Note de maîtrise des coûts (de 1 à 5). Une valeur absente ou nulle indique que la maîtrise des coûts n’a pas été évaluée.",
     required: false,
     minimum: 1,
     maximum: 5,
@@ -61,13 +64,13 @@ export class CreateTechnicalDebtInfoDto {
 export class TechnicalDebtInfoDto extends CreateTechnicalDebtInfoDto {
   @ApiProperty({
     example: "uuid-example",
-    description: "Unique identifier",
+    description: "Identifiant unique",
   })
   id: string;
 
   @ApiProperty({
     example: "uuid-example",
-    description: "Application ID",
+    description: "Identifiant de l’application",
   })
   applicationId: string;
 }

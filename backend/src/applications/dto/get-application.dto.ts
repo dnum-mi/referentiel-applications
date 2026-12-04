@@ -33,7 +33,7 @@ export class ApplicationDto {
 
   @ApiProperty({
     example: "https://example.com/logo.png",
-    description: "URL of the application logo",
+    description: "URL du logo de l’application",
     nullable: true,
   })
   @IsString()
@@ -51,7 +51,7 @@ export class ApplicationDto {
   @ApiProperty({
     name: "status",
     enum: Status,
-    description: "Current status of the application",
+    description: "Statut actuel de l’application",
     enumName: "ApplicationStatus",
   })
   @IsEnum(Status)
@@ -72,7 +72,7 @@ export class ApplicationDto {
 
   @ApiProperty({
     type: () => ApplicationStatusDto,
-    description: "Current status of the application with full details",
+    description: "Détails du statut actuel de l’application",
     required: false,
     nullable: true,
   })
@@ -82,7 +82,7 @@ export class ApplicationDto {
 
   @ApiProperty({
     type: () => TechnicalDebtInfoDto,
-    description: "Technical debt information for the application",
+    description: "Informations de dette technique de l’application",
     required: false,
     nullable: true,
   })
@@ -92,7 +92,8 @@ export class ApplicationDto {
 
   @ApiProperty({
     type: () => [BusinessDivisionDTO],
-    description: "Business divisions MOA for the application",
+    description:
+      "Directions métier assurant la maîtrise d’ouvrage de l’application",
     required: false,
   })
   @IsOptional()
@@ -103,13 +104,13 @@ export class ApplicationDto {
 
 export class CountByMonthDto {
   @ApiProperty({
-    description: "Month in YYYY-MM format",
+    description: "Mois au format AAAA-MM",
     example: "2023-10",
   })
   month: string;
 
   @ApiProperty({
-    description: "Total number of applications for the month",
+    description: "Nombre total d’applications pour le mois",
     example: 150,
   })
   total: number;

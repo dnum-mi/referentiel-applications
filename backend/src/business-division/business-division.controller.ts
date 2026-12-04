@@ -44,11 +44,11 @@ export class BusinessDivisionController {
   @Get()
   @RequiredPermissions([Permission.AppRead])
   @ApiOperation({
-    summary: "Rechercher des Business division.",
+    summary: "Rechercher des directions métier.",
     description: `
     Cette route permet de rechercher selon les paramètres fournis :
   
-    - Retourne une liste paginée ou non de business division.
+    - Retourne une liste paginée ou non de directions métier.
     - Filtrage possible par nom.
     - Tri possible par :
       - \`label\`
@@ -68,7 +68,7 @@ export class BusinessDivisionController {
   @ApiOperation({
     summary: "Créer une direction métier.",
     description: `
-Cet endpoint permet de créer une nouvelle direction métier (business division).
+Cet endpoint permet de créer une nouvelle direction métier.
 
 Information requise :
 - **label** : nom unique de la direction métier
@@ -138,14 +138,17 @@ Information requise :
   @Get(":id")
   @RequiredPermissions([Permission.AppRead])
   @ApiOperation({
-    summary: "Rechercher un Business division par id.",
+    summary: "Rechercher une direction métier par identifiant.",
   })
   @ApiOkResponse({
-    description: "Business division",
+    description: "Direction métier",
     type: BusinessDivisionDTO,
   })
-  @ApiNotFoundResponse({ description: "Business Division non trouvé" })
-  @ApiParam({ name: "id", description: "ID du Business Division à trouver" })
+  @ApiNotFoundResponse({ description: "Direction métier introuvable" })
+  @ApiParam({
+    name: "id",
+    description: "Identifiant de la direction métier recherchée",
+  })
   async findById(@Param("id") id: string) {
     return await this.businessDivisionService.findById(id);
   }

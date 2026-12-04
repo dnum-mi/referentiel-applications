@@ -131,9 +131,10 @@ export class HostingOptionService extends BaseService<
       select: { id: true },
     });
     if (duplicate) {
-      throw new ConflictException(
-        "Cette plateforme d'hébergement existe déjà dans le catalogue",
-      );
+      throw new ConflictException({
+        code: "HOSTING_OPTION_DUPLICATE",
+        message: "This hosting platform already exists in the catalog.",
+      });
     }
   }
 }

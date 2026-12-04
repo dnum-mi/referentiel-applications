@@ -333,7 +333,7 @@ describe("ApplicationsSheetProcessor", () => {
 
     expect(report.summary.errors).toBe(1);
     expect(report.entries[0].message).toMatch(
-      /Droits insuffisants.*CreateApplication/i,
+      /Droits insuffisants.*Créer une application/i,
     );
     expect(applicationService.createApplication).not.toHaveBeenCalled();
   });
@@ -352,7 +352,9 @@ describe("ApplicationsSheetProcessor", () => {
     );
 
     expect(report.summary.errors).toBe(1);
-    expect(report.entries[0].message).toMatch(/Droits insuffisants.*AppWrite/i);
+    expect(report.entries[0].message).toMatch(
+      /Droits insuffisants.*Modifier les informations de base/i,
+    );
     expect(applicationService.update).not.toHaveBeenCalled();
   });
 });

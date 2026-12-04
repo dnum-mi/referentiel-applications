@@ -58,7 +58,7 @@ export function isStepDownResponse(value: unknown): value is StepDownResponse {
 
 export const STEP_DOWN_MESSAGES: Record<StepDownReason, string> = {
   impersonation: "L'impersonation a été interrompue : elle nécessite une authentification forte (carte agent ou double authentification).",
-  "personal-token": "La création d'un jeton personnel nécessite une authentification forte (carte agent ou double authentification).",
+  "personal-token": "La création d'un token personnel nécessite une authentification forte (carte agent ou double authentification).",
   "admin-action": "Cette action nécessite une authentification forte (carte agent ou double authentification).",
 };
 

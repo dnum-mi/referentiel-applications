@@ -1001,6 +1001,78 @@ export class ApplicationPage extends BasePage {
     ).toBeVisible();
   }
 
+  async editTechnologyProduct(
+    product: string,
+    newProduct: string,
+  ): Promise<void> {
+    await this.technologyRow(product)
+      .getByTestId("technology-edit-btn")
+      .click();
+    await this.byTestId("technology-product-input").fill(newProduct);
+  }
+
+  async enterNewTechnology(
+    technology: string,
+    product: string,
+    version: string,
+  ): Promise<void> {
+    await this.byTestId("technology-add-btn").click();
+    await this.byTestId("technology-name-input").fill(technology);
+    await this.byTestId("technology-product-input").fill(product);
+    await this.byTestId("technology-version-input").fill(version);
+  }
+
+  async expectTechnologySaveError(message: string | RegExp): Promise<void> {
+    const error = this.byTestId("technology-form-error");
+    await expect(error).toBeVisible();
+    await expect(error).toContainText(message);
+    await expect(this.byTestId("app-toaster")).not.toContainText(
+      "Technologie sauvegardée avec succès",
+    );
+  }
+
+  async expectTechnologyDraft(
+    technology: string,
+    product: string,
+    version: string,
+  ): Promise<void> {
+    await expect(this.byTestId("technology-name-input")).toHaveValue(
+      technology,
+    );
+    await expect(this.byTestId("technology-product-input")).toHaveValue(
+      product,
+    );
+    await expect(this.byTestId("technology-version-input")).toHaveValue(
+      version,
+    );
+  }
+
+  async correctTechnology(technology: string, version: string): Promise<void> {
+    await this.byTestId("technology-name-input").fill(technology);
+    await this.byTestId("technology-version-input").fill(version);
+  }
+
+  async expectTechnologySaved(): Promise<void> {
+    await expect(this.byTestId("technology-form-container")).toBeHidden();
+    await this.expectToaster("Technologie sauvegardée avec succès");
+  }
+
+  async submitTechnology(method: "POST" | "PATCH") {
+    const [response] = await Promise.all([
+      this.page.waitForResponse(
+        (r) =>
+          /\/applications\/[^/]+\/technologies(?:\/[^/]+)?$/.test(
+            new URL(r.url()).pathname,
+          ) && r.request().method() === method,
+      ),
+      this.byTestId("technology-submit-btn").click(),
+    ]);
+    return {
+      status: response.status(),
+      body: (await response.json()) as unknown,
+    };
+  }
+
   /**
    * Ajoute une technologie dont le produit est inconnu d'endoflife.date, avec une fin de vie
    * saisie à la main. Le champ de saisie n'est proposé que lorsque l'automatique ne peut pas

@@ -28,6 +28,10 @@ import {
   organizationWithinScope,
 } from "src/common/utils/organization-scope.utils";
 import { Requestor } from "src/user/entities/user.entity";
+const ACTOR_NOT_FOUND = {
+  code: "ACTOR_NOT_FOUND",
+  message: "Actor not found.",
+};
 
 @Injectable()
 export class ActorService {
@@ -81,8 +85,10 @@ export class ActorService {
           getColumn: (entity) => {
             const actorInformation = entity.email || entity.organization?.path;
             return entity.isGroup
-              ? `groupe ${entity.organization?.path}`
-              : `${entity.actorType?.code} : ${actorInformation}`;
+              ? ["groupe", entity.organization?.path].filter(Boolean).join(" ")
+              : [entity.actorType?.label, actorInformation]
+                  .filter(Boolean)
+                  .join(" : ");
           },
           entity: "actorId",
         },
@@ -104,7 +110,7 @@ export class ActorService {
     // appartenir à cette application. Sinon un droit ActorRead sur A donnait accès à l'acteur
     // (email, nom) de n'importe quelle autre application par son id.
     if (applicationId && actor.applicationId !== applicationId) {
-      throw new NotFoundException("Acteur introuvable");
+      throw new NotFoundException(ACTOR_NOT_FOUND);
     }
     return actor;
   }
@@ -275,7 +281,7 @@ export class ActorService {
     const scopePath = requestor.scopeOrganization?.path;
     if (!scopePath) return;
     if (!isPathWithinScope(actor.organization?.path, scopePath)) {
-      throw new NotFoundException("Acteur introuvable");
+      throw new NotFoundException(ACTOR_NOT_FOUND);
     }
   }
 
@@ -288,7 +294,7 @@ export class ActorService {
     const oldActor = await this.baseService.findOne(id, this.actorInclude);
     // Scoping (#2367) : l'acteur doit appartenir à l'application de la route.
     if (oldActor.applicationId !== applicationId) {
-      throw new NotFoundException("Acteur introuvable");
+      throw new NotFoundException(ACTOR_NOT_FOUND);
     }
 
     // `applicationId` est retiré du body (#2368) : le laisser dans `...rest` permettait de
@@ -321,13 +327,15 @@ export class ActorService {
           gender: "de l'acteur",
           getColumn: (entity) =>
             entity.isGroup
-              ? `groupe d'acteur ${entity.organization?.path}`
-              : `${entity.actorType?.code}`,
+              ? ["groupe d'acteur", entity.organization?.path]
+                  .filter(Boolean)
+                  .join(" ")
+              : (entity.actorType?.label ?? ""),
           entity: "actorId",
           fields: {
             lastname: "nom",
             firstname: "prénom",
-            email: "email",
+            email: "adresse électronique",
             isGroup: "groupe",
             "organization.sigle": "organisation",
             "actorType.label": "rôle",
@@ -360,7 +368,7 @@ export class ActorService {
     const fieldLabels = {
       firstname: "Prénom",
       lastname: "Nom",
-      email: "Email",
+      email: "Adresse électronique",
     } as const;
 
     type Field = keyof typeof fieldLabels;
@@ -403,7 +411,7 @@ export class ActorService {
     // Scoping (#2367) : ne supprimer que si l'acteur appartient à l'application de la route.
     const actor = await this.baseService.findOne(id, this.actorInclude);
     if (actor.applicationId !== applicationId) {
-      throw new NotFoundException("Acteur introuvable");
+      throw new NotFoundException(ACTOR_NOT_FOUND);
     }
     return this.baseService.delete(id, {
       applicationId,
@@ -413,8 +421,12 @@ export class ActorService {
         gender: "de l'acteur",
         getColumn: (entity) =>
           entity.isGroup
-            ? `groupe d'acteur ${entity.organization?.path}`
-            : `${entity.actorType?.code} : ${entity.email}`,
+            ? ["groupe d'acteur", entity.organization?.path]
+                .filter(Boolean)
+                .join(" ")
+            : [entity.actorType?.label, entity.email]
+                .filter(Boolean)
+                .join(" : "),
         entity: "actorId",
       },
     });

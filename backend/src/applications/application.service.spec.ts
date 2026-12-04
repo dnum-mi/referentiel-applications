@@ -579,7 +579,9 @@ describe("ApplicationService.deleteApplication — erreurs de suppression (#2542
 
     const failure = service.deleteApplication("app-1");
     await expect(failure).rejects.toBeInstanceOf(ConflictException);
-    await expect(failure).rejects.toThrow("ReportHistory.reportId");
+    await expect(failure).rejects.toThrow(
+      "Report history prevents deletion of this application.",
+    );
     expect(applicationSearchService.scheduleRefresh).not.toHaveBeenCalled();
   });
 

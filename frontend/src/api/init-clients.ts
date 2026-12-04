@@ -1,3 +1,4 @@
+import { backendErrorMessage, markApiErrorHandled } from "@/utils/api-error";
 import type { AuthLevelDto } from "@/client";
 import { client } from "@/client/client.gen";
 import { fetchWithTimeout } from "@/api/fetch-with-timeout";
@@ -40,6 +41,7 @@ export interface ConfigureClientsOptions {
 }
 
 export function configureClients(toaster: { addErrorMessage: (message: string) => void }, options: ConfigureClientsOptions = {}) {
+  const handled = new WeakSet<Response>();
   const responseInterceptor: ResInterceptor = async (response, request) => {
     if (response.ok) {
       return response;
@@ -51,11 +53,20 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
     // valide, revient sans ressaisie. La route courante est mémorisée pour y revenir ensuite,
     // au lieu de repartir de l'accueil. (#2382)
     if (response.status === 401) {
+      handled.add(response);
       if (!isReauthenticating) {
         isReauthenticating = true;
         const currentPath = `${globalThis.location.pathname}${globalThis.location.search}`;
         if (!currentPath.startsWith("/oidc/")) {
           sessionStorage.setItem("redirectAfterLogin", currentPath);
+        }
+        const payload: unknown = await response
+          .clone()
+          .json()
+          .catch(() => undefined);
+        const expired = payload && typeof payload === "object" && "code" in payload && payload.code === "TOKEN_EXPIRED";
+        if (expired) {
+          toaster.addErrorMessage(backendErrorMessage(payload, "Veuillez vous reconnecter."));
         }
         try {
           // Renouvellement silencieux (iframe caché) : transparent si la session SSO est valide.
@@ -66,6 +77,7 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
             await USER_MANAGER.signinRedirect();
           } catch {
             isReauthenticating = false;
+            if (!expired) toaster.addErrorMessage(backendErrorMessage(payload, "Veuillez vous reconnecter."));
           }
         }
       }
@@ -77,6 +89,7 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
     // dédié — pas de ré-authentification (la session SSO reste valide, elle rebouclerait
     // aussitôt), mais un écran bloquant plutôt que le toast générique de permission refusée.
     if (response.status === 403) {
+      handled.add(response);
       const payload: unknown = await response
         .clone()
         .json()
@@ -109,7 +122,7 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
       toaster.addErrorMessage(
         options.isAuthDowngraded?.()
           ? WEAK_AUTH_PERMISSION_MESSAGE
-          : "Permission refusée : Vous n'avez pas la permission d'effectuer cette action.",
+          : backendErrorMessage(payload, "Permission refusée : Vous n'avez pas la permission d'effectuer cette action."),
       );
       return response;
     }
@@ -120,8 +133,8 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
         .json()
         .catch(() => undefined);
       if (isMaintenanceResponse(payload) && payload.maintenance) {
+        handled.add(response);
         setMaintenanceMode(true);
-        toaster.addErrorMessage("Maintenance en cours : les données restent disponibles en lecture seule.");
       }
       return response;
     }
@@ -153,4 +166,5 @@ export function configureClients(toaster: { addErrorMessage: (message: string) =
   });
 
   client.interceptors.response.use(responseInterceptor);
+  client.interceptors.error.use((error, response) => (response && handled.has(response) ? markApiErrorHandled(error) : error));
 }

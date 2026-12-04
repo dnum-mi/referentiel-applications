@@ -1,3 +1,4 @@
+import { withReportMessage } from "./grist-report-error";
 import {
   ConflictException,
   Inject,
@@ -47,7 +48,11 @@ export class GristSyncLockService {
     });
     const assertHeld = () => {
       if (disconnected) {
-        throw new ServiceUnavailableException(
+        throw withReportMessage(
+          new ServiceUnavailableException({
+            code: "GRIST_LOCK_LOST",
+            message: "The Grist synchronization lock was lost. Retry.",
+          }),
           "Le verrou de synchronisation Grist a été perdu. Réessayez.",
         );
       }
@@ -59,7 +64,11 @@ export class GristSyncLockService {
         [key],
       );
       if (!rows[0].locked) {
-        throw new ConflictException(
+        throw withReportMessage(
+          new ConflictException({
+            code: "GRIST_SYNC_IN_PROGRESS",
+            message: "This table is already synchronizing. Try again shortly.",
+          }),
           "Une synchronisation est déjà en cours pour cette table. Réessayez dans quelques instants.",
         );
       }

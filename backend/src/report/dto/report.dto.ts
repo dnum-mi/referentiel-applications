@@ -22,7 +22,7 @@ export class ReportDto {
 
   @ApiProperty({
     type: Notifier,
-    description: "The user who reported the issue",
+    description: "Utilisateur à l’origine du signalement",
   })
   notifier: Notifier;
 

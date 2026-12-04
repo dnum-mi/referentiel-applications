@@ -50,24 +50,26 @@ Concrètement :
 
 ### Format des erreurs
 
-Toute réponse d'erreur — quel que soit le module, la couche ou la cause — traverse le **filtre
-global** `AllExceptionsFilter` (`backend/src/common/filters/all-exceptions.filter.ts`, enregistré
-via `APP_FILTER` dans `app.module.ts`, #2292). Le corps est un objet JSON portant toujours ces
-champs :
+Les réponses HTTP 4xx et 5xx fournissent un code stable. RefApp traduit ce code en français.
+Les consommateurs de l’API peuvent utiliser le message anglais à des fins de diagnostic.
 
-| Champ           | Type                 | Description                                                                 |
-| --------------- | -------------------- | --------------------------------------------------------------------------- |
-| `statusCode`    | `number`             | Statut HTTP, identique à celui de la réponse.                               |
-| `message`       | `string \| string[]` | Message destiné à l'utilisateur. Tableau pour les erreurs de validation.    |
-| `error`         | `string`             | Libellé court du statut (`Not Found`, `Conflict`…).                         |
-| `correlationId` | `string`             | Identifiant de la requête, également renvoyé en en-tête `X-Correlation-ID`. |
-| `timestamp`     | `string`             | Date ISO 8601 de l'erreur.                                                  |
-| `path`          | `string`             | Chemin de la requête.                                                       |
+| Champ           | Type                 | Description                                                                                        |
+| --------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
+| `statusCode`    | `number`             | Statut HTTP, identique à celui de la réponse.                                                      |
+| `code`          | `string`             | Cause métier stable, par exemple `TOKEN_EXPIRED`.                                                  |
+| `params`        | `object?`            | Paramètres du message, par exemple `limit` et `count`.                                             |
+| `details`       | `object[]?`          | Pour `VALIDATION_FAILED`, une entrée par contrainte avec `path`, `code` et les éventuels `params`. |
+| `message`       | `string \| string[]` | Message en anglais. Tableau pour les erreurs de validation.                                        |
+| `error`         | `string`             | Libellé court du statut (`Not Found`, `Conflict`…).                                                |
+| `correlationId` | `string`             | Identifiant de la requête, également renvoyé en en-tête `X-Correlation-ID`.                        |
+| `timestamp`     | `string`             | Date ISO 8601 de l'erreur.                                                                         |
+| `path`          | `string`             | Chemin de la requête.                                                                              |
 
 ```json
 {
   "statusCode": 409,
-  "message": "Un enregistrement avec les mêmes valeurs existe déjà.",
+  "code": "DUPLICATE_RECORD",
+  "message": "A record with the same values already exists.",
   "error": "Conflict",
   "correlationId": "1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10",
   "timestamp": "2026-09-24T09:12:33.481Z",
@@ -108,10 +110,9 @@ intégralement, et seulement enrichi des champs d'enveloppe. Les contrats exista
 inchangés — notamment le refus lié au niveau d'authentification, qui porte `strongAuthRequired`,
 `authLevel` et `stepDown` (#1985), et le tableau `message` produit par la validation.
 
-**Limite connue.** Le refus d'authentification émis sans jeton par `AuthMiddleware` est écrit
-directement sur la réponse (`res.status(401).json(...)`) et court-circuite le pipeline NestJS :
-il ne porte donc ni `correlationId` ni horodatage. Les refus levés sous forme d'exception (jeton
-illisible, expiré, droits insuffisants) passent, eux, par le filtre.
+Les refus émis directement par les middlewares d’authentification et de maintenance fournissent
+également le code, le statut HTTP et l’identifiant de corrélation. Le filtre global ajoute
+l’horodatage et le chemin aux exceptions qu’il traite.
 
 **Ce qui n'est pas un flux HTTP.** Deux familles de `throw new Error` subsistent volontairement
 dans le backend : les vérifications de configuration au démarrage (`backend/src/config/configs/`),

@@ -15,7 +15,7 @@ describe("DELETE /actorTypes/:id — préserver les types utilisés (#2503)", ()
   const prisma = getPrismaClient();
   const prefix = `actor-type-delete-${randomUUID()}`;
   const usedMessage =
-    "Impossible de supprimer un type d'acteur encore utilisé. Réaffectez ou retirez les acteurs concernés avant de réessayer.";
+    "Reassign or remove the associated actors before deleting this actor type.";
   let adminToken: string;
 
   beforeAll(async () => {
@@ -199,7 +199,9 @@ describe("DELETE /actorTypes/:id — préserver les types utilisés (#2503)", ()
 
     const response = await remove(actorType.id).expect(400);
 
-    expect(response.body.message).toContain("type d'acteur par défaut");
+    expect(response.body.message).toContain(
+      "The default actor type is required for users without an actor assignment.",
+    );
     expect(
       await prisma.actorType.findUnique({ where: { id: actorType.id } }),
     ).toEqual(actorType);

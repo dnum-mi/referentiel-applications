@@ -18,7 +18,7 @@ export class CreateComplianceDto {
   // DIMA specific fields
   @ApiProperty({
     example: 4,
-    description: "DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)",
+    description: "DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)",
     required: false,
     enum: DIMA_DURATION_HOURS_VALUES,
   })
@@ -38,7 +38,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Perte de revenu, impact client",
-    description: "DIMA business impact of interruption",
+    description: "Impact métier d’une interruption (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -47,7 +47,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: true,
-    description: "DIMA recovery plan exists",
+    description: "Existence d’un plan de reprise (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -56,7 +56,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Bascule sur serveur de secours",
-    description: "DIMA recovery solutions",
+    description: "Solutions de reprise (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -65,7 +65,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "2023-01-01",
-    description: "DIMA last test date",
+    description: "Date du dernier test de reprise (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -74,7 +74,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     enum: TestResult,
-    description: "DIMA test result",
+    description: "Résultat du test de reprise (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -83,7 +83,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Jean Dupont",
-    description: "DIMA recovery manager",
+    description: "Responsable de la reprise (DIMA)",
     required: false,
   })
   @IsOptional()
@@ -93,7 +93,7 @@ export class CreateComplianceDto {
   // PDMA specific fields
   @ApiProperty({
     example: 24,
-    description: "PDMA duration in hours (one of 48, 24, 2, 0)",
+    description: "PDMA en heures (48, 24, 2 ou 0)",
     required: false,
     enum: PDMA_DURATION_HOURS_VALUES,
   })
@@ -104,7 +104,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Transactions, logs, fichiers utilisateur",
-    description: "PDMA data types concerned",
+    description: "Types de données concernés (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -113,7 +113,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Toutes les heures",
-    description: "PDMA backup frequency",
+    description: "Fréquence des sauvegardes (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -122,7 +122,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Snapshot, backup incrémental",
-    description: "PDMA backup method used",
+    description: "Méthode de sauvegarde (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -131,7 +131,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     enum: BackupStorage,
-    description: "PDMA backup storage",
+    description: "Stockage des sauvegardes (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -140,7 +140,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "2023-01-01",
-    description: "PDMA last test date",
+    description: "Date du dernier test de restauration (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -149,7 +149,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     enum: TestResult,
-    description: "PDMA test result",
+    description: "Résultat du test de restauration (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -158,7 +158,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Marie Martin",
-    description: "PDMA restoration manager",
+    description: "Responsable de la restauration (PDMA)",
     required: false,
   })
   @IsOptional()
@@ -167,7 +167,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     enum: HomologationStatus,
-    description: "Homologation status",
+    description: "Statut d’homologation",
     required: false,
   })
   @IsOptional()
@@ -176,7 +176,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "2023-01-01",
-    description: "Homologation date end",
+    description: "Date de fin d’homologation",
     required: false,
   })
   @IsOptional()
@@ -185,7 +185,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "uuid-of-rssi-actor",
-    description: "Homologation RSSI actor ID",
+    description: "Identifiant de l’acteur RSSI chargé de l’homologation",
     required: false,
   })
   @IsOptional()
@@ -195,7 +195,7 @@ export class CreateComplianceDto {
   // DSFR specific fields
   @ApiProperty({
     example: true,
-    description: "DSFR implemented",
+    description: "Mise en œuvre du DSFR",
     required: false,
   })
   @IsOptional()
@@ -204,7 +204,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "1.9.0",
-    description: "DSFR version used",
+    description: "Version du DSFR utilisée",
     required: false,
   })
   @IsOptional()
@@ -214,7 +214,7 @@ export class CreateComplianceDto {
   // RGPD specific fields
   @ApiProperty({
     example: true,
-    description: "RGPD has AIPD",
+    description: "Existence d’une AIPD (RGPD)",
     required: false,
   })
   @IsOptional()
@@ -223,7 +223,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "Pierre Durand",
-    description: "RGPD DPO name",
+    description: "Nom du délégué à la protection des données (RGPD)",
     required: false,
   })
   @IsOptional()
@@ -232,7 +232,7 @@ export class CreateComplianceDto {
 
   @ApiProperty({
     example: "https://service.example.com",
-    description: "EcoIndex target URL used for scan",
+    description: "URL analysée par EcoIndex",
     required: false,
   })
   @IsOptional()
@@ -243,7 +243,7 @@ export class CreateComplianceDto {
 export class ComplianceDto extends CreateComplianceDto {
   @ApiProperty({
     example: "12345678-1234-1234-1234-123456789012",
-    description: "Unique identifier of the compliance record",
+    description: "Identifiant unique de la conformité",
     required: true,
   })
   @IsString()
@@ -251,21 +251,21 @@ export class ComplianceDto extends CreateComplianceDto {
 
   @ApiProperty({
     example: 72.5,
-    description: "EcoIndex score (0-100)",
+    description: "Score EcoIndex (de 0 à 100)",
     required: false,
   })
   eco_index_score?: number;
 
   @ApiProperty({
     example: 1.77,
-    description: "EcoIndex greenhouse gas emissions (gCO2e)",
+    description: "Émissions de gaz à effet de serre selon EcoIndex (gCO2e)",
     required: false,
   })
   eco_index_ges?: number;
 
   @ApiProperty({
     example: 2.65,
-    description: "EcoIndex water consumption (cl)",
+    description: "Consommation d’eau selon EcoIndex (cl)",
     required: false,
   })
   eco_index_water?: number;
@@ -274,7 +274,7 @@ export class ComplianceDto extends CreateComplianceDto {
     type: String,
     format: "date-time",
     example: "2026-03-20T10:30:00.000Z",
-    description: "EcoIndex last calculation datetime",
+    description: "Date et heure du dernier calcul EcoIndex",
     required: false,
   })
   eco_index_last_calculated_at?: Date;

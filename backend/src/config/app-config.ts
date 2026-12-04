@@ -1,3 +1,4 @@
+import { validationException } from "../common/http/validation-error";
 import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 
@@ -8,6 +9,7 @@ import { ValidationPipe } from "@nestjs/common";
 export function setupGlobalValidation(app: INestApplication): void {
   app.useGlobalPipes(
     new ValidationPipe({
+      exceptionFactory: validationException,
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,

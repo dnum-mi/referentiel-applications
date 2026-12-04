@@ -62,8 +62,15 @@ describe("applicationStore.deleteApplication — retour d'erreur (#2542)", () =>
   });
 
   it("relaie le message du backend quand la suppression est refusée (409)", async () => {
-    const message = "Suppression impossible : des données liées (ReportHistory.reportId) empêchent la suppression de l'application.";
-    removeMock.mockResolvedValueOnce({ response: { ok: false, status: 409 }, error: { message, statusCode: 409 } });
+    const message = "L’historique des signalements empêche la suppression de l’application.";
+    removeMock.mockResolvedValueOnce({
+      response: { ok: false, status: 409 },
+      error: {
+        code: "APPLICATION_DELETE_REPORT_HISTORY",
+        message: "Report history prevents deletion of this application.",
+        statusCode: 409,
+      },
+    });
 
     await expect(useApplicationStore().deleteApplication("app-1")).rejects.toThrow(message);
 

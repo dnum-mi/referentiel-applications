@@ -98,7 +98,10 @@ describe("AdminTokensTab : modes des tokens applicatifs", () => {
     createMock.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          fail = () => resolve({ error: { message: "Indisponible" } });
+          fail = () =>
+            resolve({
+              error: { code: "ACTIVE_TOKEN_LIMIT_REACHED", params: { limit: 5, count: 5 }, message: "Active token limit reached." },
+            });
         }),
     );
     renderTab();
@@ -112,7 +115,11 @@ describe("AdminTokensTab : modes des tokens applicatifs", () => {
     await fireEvent.click(submit);
     expect(createMock).toHaveBeenCalledTimes(1);
     fail();
-    await waitFor(() => expect(screen.getAllByRole("alert").some((alert) => alert.textContent?.includes("Indisponible"))).toBe(true));
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("alert").some((alert) => alert.textContent?.includes("Limite de 5 tokens actifs atteinte. Vous en avez 5.")),
+      ).toBe(true),
+    );
     expect(submit).toHaveFocus();
     expect(screen.getByRole("textbox", { name: /^Nom/ })).toHaveValue(tokenFixture.name);
     await fireEvent.click(submit);
@@ -153,7 +160,12 @@ describe("AdminTokensTab : modes des tokens applicatifs", () => {
     deleteMock.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          finish = () => resolve(outcome === "success" ? { data: {} } : { error: { message: "Indisponible" } });
+          finish = () =>
+            resolve(
+              outcome === "success"
+                ? { data: {} }
+                : { error: { code: "ACTIVE_TOKEN_LIMIT_REACHED", params: { limit: 5, count: 5 }, message: "Active token limit reached." } },
+            );
         }),
     );
     renderTab();

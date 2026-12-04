@@ -14,6 +14,6 @@ describe("AppController (e2e)", () => {
       .get("/")
       .set("Authorization", `Bearer ${TOKEN}`)
       .expect(200)
-      .expect("Hello World!");
+      .expect("Bienvenue sur le Référentiel des applications.");
   });
 });

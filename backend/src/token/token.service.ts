@@ -1,5 +1,7 @@
+import { TOKEN_EXPIRED } from "src/common/http/error-responses";
 import {
   ConflictException,
+  UnauthorizedException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -39,6 +41,10 @@ import {
   isRequestorAllowedToUpdateToken,
   isTokenInvalid,
 } from "./use-cases/token-control.use-case";
+const TOKEN_REGENERATE_FORBIDDEN = {
+  code: "TOKEN_REGENERATE_FORBIDDEN",
+  message: "Token not found or insufficient permission to regenerate it.",
+};
 
 const ACTIVE_TOKEN_LIMIT = 5;
 
@@ -116,18 +122,20 @@ export class TokenService {
     data: NewTokenEntity,
   ): Promise<ExposedTokenDto> {
     if (!requestor) {
-      throw new ForbiddenException(
-        "Requestor must be defined to create a token",
-      );
+      throw new ForbiddenException({
+        code: "TOKEN_LOGIN_REQUIRED",
+        message: "Sign in to create a token.",
+      });
     }
     if (
       requestor[DELEGATED_AUTH] ||
       requestor[IMPERSONATION_AUTH] ||
       requestor.type === UserType.bot
     ) {
-      throw new ForbiddenException(
-        "La création d'un token nécessite une connexion humaine directe.",
-      );
+      throw new ForbiddenException({
+        code: "TOKEN_DIRECT_LOGIN_REQUIRED",
+        message: "Creating a token requires a direct human login.",
+      });
     }
     // #1985 : `createPersonal` fige `Token.role = requestor.role`. En session faible, le rôle
     // rétrogradé serait figé VISITOR à vie (jeton silencieusement inutile) — et un jeton est un
@@ -141,7 +149,10 @@ export class TokenService {
       requestor,
     );
     if (!personal && !hasPermission) {
-      throw new ForbiddenException("Only admins can create service tokens");
+      throw new ForbiddenException({
+        code: "SERVICE_TOKEN_ADMIN_REQUIRED",
+        message: "Only administrators can create service tokens.",
+      });
     }
     if (!personal) {
       await this.scopedPermissionService.assertCanAssignScopeToNewPrincipal(
@@ -152,9 +163,11 @@ export class TokenService {
     const existingTokens = await this.list({ requestor });
     const tokenCount = existingTokens.length;
     if (tokenCount >= ACTIVE_TOKEN_LIMIT) {
-      throw new ConflictException(
-        `Token limit of ${ACTIVE_TOKEN_LIMIT} reached. You currently have ${tokenCount} active tokens. Please revoke unused tokens before creating a new one.`,
-      );
+      throw new ConflictException({
+        code: "ACTIVE_TOKEN_LIMIT_REACHED",
+        message: `The limit of ${ACTIVE_TOKEN_LIMIT} active tokens has been reached. You have ${tokenCount}. Revoke an unused token before creating another.`,
+        params: { limit: ACTIVE_TOKEN_LIMIT, count: tokenCount },
+      });
     }
 
     const invalidReason = isNewTokenInvalid(data);
@@ -219,9 +232,10 @@ export class TokenService {
       requestor,
     );
     if (!isRequestorAllowedToUpdateToken(hasPermission, token, requestor)) {
-      throw new NotFoundException(
-        "Token not found or you don't have permission to delete it",
-      );
+      throw new NotFoundException({
+        code: "TOKEN_DELETE_FORBIDDEN",
+        message: "Token not found or insufficient permission to delete it.",
+      });
     }
     await this.prisma.token.update({
       where: { id },
@@ -263,6 +277,9 @@ export class TokenService {
           updatedAt: new Date(),
         },
       });
+    }
+    if (isInvalid === "undetectedExpired" || isInvalid === "expired") {
+      throw new UnauthorizedException(TOKEN_EXPIRED);
     }
     if (isInvalid) {
       return null;
@@ -312,9 +329,10 @@ export class TokenService {
       requestContext.getStore()?.impersonatorId ||
       requestor.type === UserType.bot
     ) {
-      throw new ForbiddenException(
-        "La régénération d'un token nécessite une connexion humaine directe.",
-      );
+      throw new ForbiddenException({
+        code: "TOKEN_REGENERATE_DIRECT_LOGIN_REQUIRED",
+        message: "Regenerating a token requires a direct human login.",
+      });
     }
     const token = await this.prisma.token.findUnique({
       where: { id },
@@ -327,9 +345,7 @@ export class TokenService {
       requestor,
     );
     if (!isRequestorAllowedToUpdateToken(hasPermission, token, requestor)) {
-      throw new NotFoundException(
-        "Token not found or you don't have permission to regenerate it",
-      );
+      throw new NotFoundException(TOKEN_REGENERATE_FORBIDDEN);
     }
     const invalidReason = isNewTokenInvalid({ expiresAt });
     if (invalidReason) {
@@ -355,9 +371,7 @@ export class TokenService {
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === "P2025"
         ) {
-          throw new NotFoundException(
-            "Token not found or you don't have permission to regenerate it",
-          );
+          throw new NotFoundException(TOKEN_REGENERATE_FORBIDDEN);
         }
         throw error;
       });

@@ -1,3 +1,4 @@
+import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
   HttpException,
@@ -40,7 +41,7 @@ export class CompliancesService extends BaseService<
     const applicationExists = await this.hasApplication(applicationId);
 
     if (!applicationExists) {
-      throw new NotFoundException("No application found for this ID");
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
 
     const existing = await this.findByApplicationId(applicationId);
@@ -107,9 +108,10 @@ export class CompliancesService extends BaseService<
     const targetUrl = complianceRecord?.eco_index_target_url;
 
     if (!targetUrl?.startsWith("http")) {
-      throw new NotFoundException(
-        "Aucune URL cible EcoIndex valide trouvée. Veuillez renseigner eco_index_target_url dans la conformité.",
-      );
+      throw new NotFoundException({
+        code: "ECOINDEX_TARGET_REQUIRED",
+        message: "Set a valid EcoIndex target URL before starting the scan.",
+      });
     }
 
     // #2292 : l'utilitaire relaie l'erreur brute du site cible (délai dépassé, statut HTTP,
@@ -140,9 +142,11 @@ export class CompliancesService extends BaseService<
         data,
       });
       if (count === 0) {
-        throw new ConflictException(
-          "La cible EcoIndex a été modifiée ou supprimée pendant le calcul. Résultat ignoré. Vérifiez l’URL actuelle puis relancez le calcul.",
-        );
+        throw new ConflictException({
+          code: "ECOINDEX_TARGET_CHANGED",
+          message:
+            "The target changed during the scan. Check the URL and retry.",
+        });
       }
       return tx.compliance.findUniqueOrThrow({
         where: { id: complianceRecord.id },

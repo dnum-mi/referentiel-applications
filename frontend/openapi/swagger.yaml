@@ -2,17 +2,23 @@ openapi: 3.0.0
 paths:
   /api/v2:
     get:
-      description: Returns a simple greeting message from the application.
+      description: Renvoie le message d’accueil de l’application.
       operationId: AppController_getHello
       parameters: []
       responses:
         "200":
-          description: Returns a greeting message.
+          description: Renvoie un message d’accueil.
           content:
             application/json:
               schema:
                 type: string
-      summary: Get application greeting
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Consulter le message d’accueil
       tags:
         - App
   /api/v2/config:
@@ -26,6 +32,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConfigDto"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer la configuration du client
       tags:
         - Config
@@ -86,8 +98,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedTokenDto"
+        default: &a1
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupère les tokens de manière paginée
-      tags: &a1
+      tags: &a2
         - tokens
     post:
       description: Cette méthode permet de créer un nouveau token de service.
@@ -106,8 +124,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExposedTokenDto"
+        "409":
+          description: Limite de tokens atteinte.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a1
       summary: Crée un nouveau token de service
-      tags: *a1
+      tags: *a2
   /api/v2/tokens/personal:
     get:
       description: Cette méthode permet de récupérer tous les tokens personnels.
@@ -122,8 +147,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TokenDto"
+        default: *a1
       summary: Récupère tous les tokens personnels
-      tags: *a1
+      tags: *a2
     post:
       description: Cette méthode permet de créer un nouveau token personnel.
       operationId: TokenController_createPersonal
@@ -141,8 +167,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExposedTokenDto"
+        "409":
+          description: Limite de tokens atteinte.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a1
       summary: Crée un nouveau token personnel
-      tags: *a1
+      tags: *a2
   /api/v2/tokens/{id}/regenerate:
     post:
       description: Cette méthode permet de régénérer un token de service.
@@ -166,8 +199,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TokenDto"
+        default: *a1
       summary: Régénère un token de service
-      tags: *a1
+      tags: *a2
   /api/v2/tokens/{id}:
     delete:
       description: Cette méthode permet de supprimer (révoquer) un token de service.
@@ -181,8 +215,9 @@ paths:
       responses:
         "204":
           description: Token supprimé avec succès
+        default: *a1
       summary: Supprime (révoque) un token de service
-      tags: *a1
+      tags: *a2
   /api/v2/tokens/personal/{id}:
     delete:
       description: Cette méthode permet de supprimer (révoquer) un token personnel.
@@ -196,8 +231,9 @@ paths:
       responses:
         "204":
           description: Token supprimé avec succès
+        default: *a1
       summary: Supprime (révoque) un token personnel
-      tags: *a1
+      tags: *a2
   /api/v2/users/me:
     get:
       operationId: UserController_findMe
@@ -211,8 +247,14 @@ paths:
                 $ref: "#/components/schemas/UserWithPermissions"
         "404":
           description: Utilisateur non trouvé
+        default: &a3
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer ses propres informations utilisateur
-      tags: &a2
+      tags: &a4
         - users
     patch:
       description: "Permet à un utilisateur de modifier ses propres préférences (ex:
@@ -234,8 +276,9 @@ paths:
                 $ref: "#/components/schemas/UserWithPermissions"
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Mettre à jour ses propres préférences utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/me/contact-admin:
     get:
       description: >-
@@ -253,8 +296,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactAdminDto"
+        default: *a3
       summary: Administrateur à contacter pour l'utilisateur courant
-      tags: *a2
+      tags: *a4
   /api/v2/users/me/subscribe/{appId}:
     post:
       operationId: UserController_subscribe
@@ -278,8 +322,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserWithPermissions"
+        default: *a3
       summary: S'abonner aux notifications d'une application
-      tags: *a2
+      tags: *a4
     delete:
       operationId: UserController_unsubscribe
       parameters:
@@ -296,8 +341,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserWithPermissions"
+        default: *a3
       summary: Se désabonner des notifications d'une application
-      tags: *a2
+      tags: *a4
   /api/v2/users/by-email/{email}/sync-organization-from-maia:
     get:
       description: Interroge MAIA à partir de l'email, même sans compte RefApp. Résout
@@ -320,8 +366,9 @@ paths:
                 $ref: "#/components/schemas/MaiaOrganizationSuggestionDto"
         "403":
           description: Accès refusé - Permission AppList requise
+        default: *a3
       summary: Récupérer les informations MAIA d'une personne par email
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/sync-organization-from-maia:
     post:
       description: Recherche l'utilisateur dans MAIA à partir de son email, crée
@@ -345,8 +392,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Synchroniser l'organisation d'un utilisateur depuis MAIA
-      tags: *a2
+      tags: *a4
   /api/v2/users/sync-organizations-from-maia:
     post:
       description: Lance une synchronisation des organisations utilisateurs depuis
@@ -368,8 +416,9 @@ paths:
                 $ref: "#/components/schemas/SyncOrganizationsResponseDto"
         "403":
           description: Accès refusé - Privilège admin requis
+        default: *a3
       summary: Synchroniser les organisations depuis MAIA (batch)
-      tags: *a2
+      tags: *a4
   /api/v2/users/impersonate/stop:
     post:
       description: Clôture la session d'impersonation active de l'administrateur. À
@@ -380,8 +429,9 @@ paths:
       responses:
         "204":
           description: Impersonation arrêtée
+        default: *a3
       summary: Arrêter l'impersonation en cours
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/impersonate:
     post:
       description: "Démarre une session d'impersonation : l'administrateur se fait
@@ -407,8 +457,9 @@ paths:
             périmètre de l'administrateur
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Impersonner un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/block:
     post:
       description: "Empêche un utilisateur de s'authentifier (ex : a quitté
@@ -433,8 +484,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Bloquer l'accès d'un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/unblock:
     post:
       description: Rétablit l'accès d'un utilisateur précédemment bloqué. Accès limité
@@ -458,8 +510,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Débloquer l'accès d'un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}:
     patch:
       description: Permet de modifier les permissions d'un utilisateur. Accès limité
@@ -486,14 +539,16 @@ paths:
               schema:
                 $ref: "#/components/schemas/UserWithPermissions"
         "403":
-          description: |-
-            Une conformité RGAA existe déjà pour cette application
-
-            Accès refusé - Privilège admin requis
+          description: Accès refusé - Privilège admin requis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScopePermissionsErrorDto"
         "404":
           description: Utilisateur non trouvé
+        default: *a3
       summary: Mettre à jour les permissions d'un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/permission-logs:
     get:
       description: Retourne l'historique des changements de rôle et de permissions
@@ -524,8 +579,9 @@ paths:
                 $ref: "#/components/schemas/ScopePermissionsErrorDto"
         "404":
           description: Utilisateur inconnu (contrôle de périmètre d'un administrateur scopé)
+        default: *a3
       summary: Récupérer l'historique des modifications de droits d'un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users/{id}/connexion-logs:
     get:
       description: Retourne les dernières connexions journalisées d'un utilisateur —
@@ -559,8 +615,9 @@ paths:
         "404":
           description: Utilisateur inconnu (contrôle de périmètre d'un administrateur
             scopé) ; un administrateur global reçoit une liste vide
+        default: *a3
       summary: Récupérer les dernières connexions d'un utilisateur
-      tags: *a2
+      tags: *a4
   /api/v2/users:
     get:
       description: Récupère la liste de tous les utilisateurs avec leurs permissions.
@@ -631,8 +688,9 @@ paths:
                 $ref: "#/components/schemas/PaginatedUserWithPermissions"
         "403":
           description: Accès refusé - Privilège admin requis
+        default: *a3
       summary: Lister tous les utilisateurs
-      tags: *a2
+      tags: *a4
   /api/v2/organization-maia-references:
     post:
       operationId: OrganizationMaiaReferencesController_create
@@ -654,8 +712,14 @@ paths:
           description: Organisation non trouvée
         "409":
           description: La référence MAIA existe déjà
+        default: &a5
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une référence MAIA vers une organisation
-      tags: &a3
+      tags: &a6
         - organization-maia-references
     get:
       operationId: OrganizationMaiaReferencesController_findAll
@@ -674,8 +738,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedOrganizationMaiaReferenceDto"
+        default: *a5
       summary: Lister les références MAIA
-      tags: *a3
+      tags: *a6
   /api/v2/organization-maia-references/{id}:
     delete:
       operationId: OrganizationMaiaReferencesController_remove
@@ -688,8 +753,9 @@ paths:
       responses:
         "204":
           description: Référence supprimée
+        default: *a5
       summary: Supprimer une référence MAIA
-      tags: *a3
+      tags: *a6
   /api/v2/email/logs:
     get:
       operationId: EmailController_findLogs
@@ -736,8 +802,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedEmailLogDto"
+        default: &a7
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Liste l'historique des e-mails envoyés (admin)
-      tags: &a4
+      tags: &a8
         - email
   /api/v2/email/digest:
     post:
@@ -755,8 +827,9 @@ paths:
       responses:
         "204":
           description: Digest déclenché
+        default: *a7
       summary: Exécute le digest email des abonnés (admin)
-      tags: *a4
+      tags: *a8
   /api/v2/notifications:
     get:
       description: Renvoie la liste paginée des notifications in-app de l'utilisateur
@@ -821,8 +894,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedNotificationDto"
+        default: &a9
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister ses notifications
-      tags: &a5
+      tags: &a10
         - Notifications
   /api/v2/notifications/unread-count:
     get:
@@ -835,8 +914,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UnreadCountDto"
+        default: *a9
       summary: Compter ses notifications non lues
-      tags: *a5
+      tags: *a10
   /api/v2/notifications/{id}/email:
     get:
       description: Renvoie l'e-mail effectivement envoyé pour le même événement que
@@ -858,8 +938,9 @@ paths:
                 $ref: "#/components/schemas/EmailLogDto"
         "404":
           description: Notification non trouvée ou sans e-mail associé
+        default: *a9
       summary: Voir l'e-mail associé à une notification
-      tags: *a5
+      tags: *a10
   /api/v2/notifications/{id}/read:
     patch:
       operationId: NotificationController_markAsRead
@@ -875,8 +956,9 @@ paths:
           description: Notification marquée comme lue
         "404":
           description: Notification non trouvée
+        default: *a9
       summary: Marquer une notification comme lue
-      tags: *a5
+      tags: *a10
   /api/v2/notifications/read-all:
     patch:
       operationId: NotificationController_markAllAsRead
@@ -884,16 +966,18 @@ paths:
       responses:
         "204":
           description: Notifications marquées comme lues
+        default: *a9
       summary: Marquer toutes ses notifications comme lues
-      tags: *a5
+      tags: *a10
     post:
       operationId: NotificationController_markAllAsReadPost
       parameters: []
       responses:
         "204":
           description: Notifications marquées comme lues
+        default: *a9
       summary: Marquer toutes ses notifications comme lues
-      tags: *a5
+      tags: *a10
   /api/v2/notifications/bulk:
     delete:
       operationId: NotificationController_deleteMany
@@ -907,8 +991,9 @@ paths:
       responses:
         "204":
           description: Notifications supprimées
+        default: *a9
       summary: Supprimer plusieurs notifications
-      tags: *a5
+      tags: *a10
   /api/v2/notifications/{id}:
     delete:
       operationId: NotificationController_delete
@@ -924,8 +1009,9 @@ paths:
           description: Notification supprimée
         "404":
           description: Notification non trouvée
+        default: *a9
       summary: Supprimer une notification
-      tags: *a5
+      tags: *a10
   /api/v2/applications/{applicationId}/metadatas:
     get:
       operationId: ApplicationMetadatasController_find
@@ -992,8 +1078,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMetadataDto"
+        default: &a11
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer toutes les métadonnées d'une application
-      tags: &a6
+      tags: &a12
         - Metadatas
   /api/v2/applications/{applicationId}/metadatas/first-last:
     get:
@@ -1012,8 +1104,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FirstLastMetadataDto"
+        default: *a11
       summary: Retourne la première et la dernière métadonnée d'une application
-      tags: *a6
+      tags: *a12
   /api/v2/metadatas:
     get:
       operationId: MetadatasController_find
@@ -1074,8 +1167,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMetadataDto"
+        default: &a13
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer toutes les métadonnées
-      tags: &a7
+      tags: &a14
         - Metadatas
   /api/v2/metadatas/{id}:
     get:
@@ -1094,8 +1193,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MetadataDto"
+        default: *a13
       summary: Récupérer une métadonnée par son ID
-      tags: *a7
+      tags: *a14
   /api/v2/applications:
     post:
       description: "
@@ -1146,8 +1246,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationDto"
+        default: &a15
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une nouvelle application
-      tags: &a8
+      tags: &a16
         - applications
     get:
       description: >-
@@ -1659,8 +1765,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationSearchResultDto"
+        default: *a15
       summary: Rechercher et filtrer les applications
-      tags: *a8
+      tags: *a16
   /api/v2/applications/count-by-month:
     get:
       operationId: ApplicationController_countByMonth
@@ -1674,8 +1781,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CountByMonthDto"
+        default: *a15
       summary: Liste le nombre d'applications sur les 6 derniers mois
-      tags: *a8
+      tags: *a16
   /api/v2/applications/count-by-iq:
     get:
       operationId: ApplicationController_countByIq
@@ -1689,8 +1797,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CountByIqDto"
+        default: *a15
       summary: Liste le nombre d'applications par indice de qualité (de 0% à 100%)
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/my-perms:
     get:
       operationId: ApplicationController_getMyPerms
@@ -1731,8 +1840,9 @@ paths:
                     - ReportManage
                     - ReportPost
                     - AppWritePriority
+        default: *a15
       summary: Lister les droits de l'utilisateur sur l'application
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/contact-admin:
     get:
       description: >-
@@ -1754,8 +1864,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactAdminDto"
+        default: *a15
       summary: Administrateur à contacter pour cette application (accès incomplet)
-      tags: *a8
+      tags: *a16
   /api/v2/applications/export/excel:
     get:
       description: >-
@@ -2271,8 +2382,9 @@ paths:
                 format: binary
         "403":
           description: Accès refusé - Privilège admin requis
+        default: *a15
       summary: Exporter les applications en Excel
-      tags: *a8
+      tags: *a16
   /api/v2/applications/export/excel-view:
     post:
       description: Extrait de présentation avec les colonnes sélectionnées dans leur
@@ -2791,8 +2903,9 @@ paths:
                 format: binary
         "403":
           description: Droit d’export ou accès aux colonnes demandées manquant
+        default: *a15
       summary: Exporter la vue du catalogue en Excel
-      tags: *a8
+      tags: *a16
   /api/v2/applications/export/html:
     get:
       description: "Version HTML autonome des mêmes données et colonnes que l'export
@@ -3307,8 +3420,9 @@ paths:
         "403":
           description: Droit d'export et capacité bêta requis tant que la fonctionnalité
             est en bêta
+        default: *a15
       summary: Exporter les applications en HTML
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/export/powerpoint:
     post:
       description: Produit un fichier PPTX modifiable à partir des informations
@@ -3335,8 +3449,9 @@ paths:
           description: Lecture de la fiche non autorisée
         "404":
           description: Application non trouvée
+        default: *a15
       summary: Exporter la fiche produit en PowerPoint
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/export/html:
     post:
       description: Version HTML autonome des informations générales de la fiche
@@ -3362,8 +3477,9 @@ paths:
           description: Lecture de la fiche non autorisée
         "404":
           description: Application non trouvée
+        default: *a15
       summary: Exporter la fiche produit en HTML
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}:
     get:
       description: "
@@ -3389,8 +3505,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationDto"
+        default: *a15
       summary: Récupérer une application spécifique par ID
-      tags: *a8
+      tags: *a16
     patch:
       description: " Cet endpoint permet de mettre à jour une application existante.
 
@@ -3419,8 +3536,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationDto"
+        default: *a15
       summary: Mettre à jour une application
-      tags: *a8
+      tags: *a16
     delete:
       description: Supprime une application par son ID.
       operationId: ApplicationController_remove
@@ -3438,8 +3556,9 @@ paths:
         "409":
           description: "Suppression refusée : des données liées empêchent la suppression
             de l'application."
+        default: *a15
       summary: Supprimer une application
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/quality-summary:
     get:
       description: Retourne les indicateurs OUI/NON pour l'indice de qualité.
@@ -3458,8 +3577,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QualitySummaryDto"
+        default: *a15
       summary: Récupérer le résumé qualité d'une application
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/quality-campaign-actions:
     get:
       operationId: ApplicationController_getQualityCampaignActions
@@ -3478,9 +3598,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/QualityCampaignActionDto"
+        default: *a15
       summary: Récupérer les actions de mise en qualité complétées sur cette
         application pendant une campagne
-      tags: *a8
+      tags: *a16
   /api/v2/applications/data-quality/update:
     get:
       description: " Cet endpoint permet de mettre à jour l'indice de qualité des
@@ -3500,8 +3621,9 @@ paths:
                 type: string
         "403":
           description: Accès refusé - Privilège admin requis
+        default: *a15
       summary: Mettre à jour l'indice de qualité de toutes les applications
-      tags: *a8
+      tags: *a16
   /api/v2/applications/{applicationId}/statuses:
     post:
       operationId: StatusesController_create
@@ -3525,8 +3647,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationStatusDto"
+        default: &a17
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouveau statut pour une application
-      tags: &a9
+      tags: &a18
         - statuses
     get:
       operationId: StatusesController_find
@@ -3545,8 +3673,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApplicationStatusDto"
+        default: *a17
       summary: Récupérer l'historique des statuts d'une application
-      tags: *a9
+      tags: *a18
   /api/v2/applications/{applicationId}/statuses/{statusId}:
     patch:
       operationId: StatusesController_update
@@ -3576,8 +3705,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApplicationStatusDto"
+        default: *a17
       summary: Modifier un statut existant
-      tags: *a9
+      tags: *a18
     delete:
       operationId: StatusesController_delete
       parameters:
@@ -3596,8 +3726,9 @@ paths:
       responses:
         "204":
           description: Statut supprimé avec succès
+        default: *a17
       summary: Supprimer un statut
-      tags: *a9
+      tags: *a18
   /api/v2/tags:
     post:
       description: "
@@ -3627,8 +3758,14 @@ paths:
                 $ref: "#/components/schemas/TagDto"
         "403":
           description: Accès refusé - Privilège admin requis
+        default: &a19
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouveau tag.
-      tags: &a10
+      tags: &a20
         - Tags
     get:
       description: "
@@ -3703,8 +3840,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedTagDto"
+        default: *a19
       summary: Rechercher des tags.
-      tags: *a10
+      tags: *a20
   /api/v2/tags/{id}:
     get:
       operationId: TagsController_findOne
@@ -3724,8 +3862,9 @@ paths:
                 $ref: "#/components/schemas/TagDto"
         "404":
           description: Tag non trouvé
+        default: *a19
       summary: Rechercher un tag par id.
-      tags: *a10
+      tags: *a20
     patch:
       operationId: TagsController_update
       parameters:
@@ -3752,8 +3891,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Tag non trouvé
+        default: *a19
       summary: Modifier un tag.
-      tags: *a10
+      tags: *a20
     delete:
       operationId: TagsController_delete
       parameters:
@@ -3770,8 +3910,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Tag non trouvé
+        default: *a19
       summary: Supprimer un tag.
-      tags: *a10
+      tags: *a20
   /api/v2/business-division:
     get:
       description: "
@@ -3780,7 +3921,7 @@ paths:
 
         \ \ 
 
-        \    - Retourne une liste paginée ou non de business division.
+        \    - Retourne une liste paginée ou non de directions métier.
 
         \    - Filtrage possible par nom.
 
@@ -3842,14 +3983,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedBusinessDivisionDTO"
-      summary: Rechercher des Business division.
-      tags: &a11
+        default: &a21
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Rechercher des directions métier.
+      tags: &a22
         - Business Division
     post:
       description: "
 
-        Cet endpoint permet de créer une nouvelle direction métier (business
-        division).
+        Cet endpoint permet de créer une nouvelle direction métier.
 
 
         Information requise :
@@ -3876,8 +4022,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "409":
           description: Une direction métier existe déjà avec ce nom
+        default: *a21
       summary: Créer une direction métier.
-      tags: *a11
+      tags: *a22
   /api/v2/business-division/{id}:
     patch:
       operationId: BusinessDivisionController_update
@@ -3907,8 +4054,9 @@ paths:
           description: Direction métier non trouvée
         "409":
           description: Une direction métier existe déjà avec ce nom
+        default: *a21
       summary: Modifier une direction métier
-      tags: *a11
+      tags: *a22
     delete:
       operationId: BusinessDivisionController_remove
       parameters:
@@ -3925,28 +4073,30 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Direction métier non trouvée
+        default: *a21
       summary: Supprimer une direction métier
-      tags: *a11
+      tags: *a22
     get:
       operationId: BusinessDivisionController_findById
       parameters:
         - name: id
           required: true
           in: path
-          description: ID du Business Division à trouver
+          description: Identifiant de la direction métier recherchée
           schema:
             type: string
       responses:
         "200":
-          description: Business division
+          description: Direction métier
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BusinessDivisionDTO"
         "404":
-          description: Business Division non trouvé
-      summary: Rechercher un Business division par id.
-      tags: *a11
+          description: Direction métier introuvable
+        default: *a21
+      summary: Rechercher une direction métier par identifiant.
+      tags: *a22
   /api/v2/data-catalog/descriptions:
     post:
       operationId: DataCatalogController_createDescription
@@ -3964,10 +4114,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataDescriptionDto"
-      security: &a12
+        default: &a23
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      security: &a24
         - bearer: []
       summary: Créer une data description
-      tags: &a13
+      tags: &a25
         - Data Catalog
     get:
       operationId: DataCatalogController_findAllDescriptions
@@ -4022,9 +4178,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DataDescriptionDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Lister les data descriptions
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/descriptions/{id}:
     patch:
       operationId: DataCatalogController_updateDescription
@@ -4047,9 +4204,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataDescriptionDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Mettre à jour une data description
-      tags: *a13
+      tags: *a25
     delete:
       operationId: DataCatalogController_deleteDescription
       parameters:
@@ -4060,10 +4218,11 @@ paths:
             type: string
       responses:
         "204":
-          description: Data description deleted successfully
-      security: *a12
+          description: Description de la donnée supprimée
+        default: *a23
+      security: *a24
       summary: Supprimer une data description
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/applications/{applicationId}/{dataApplicationId}:
     get:
       operationId: DataCatalogController_findOneApplicationData
@@ -4085,9 +4244,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataApplicationDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Détail d'une donnée dans une application
-      tags: *a13
+      tags: *a25
     patch:
       operationId: DataCatalogController_updateApplicationData
       parameters:
@@ -4114,9 +4274,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataApplicationDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Mettre à jour une donnée applicative
-      tags: *a13
+      tags: *a25
     delete:
       operationId: DataCatalogController_deleteApplicationData
       parameters:
@@ -4132,10 +4293,11 @@ paths:
             type: string
       responses:
         "204":
-          description: Data application deleted successfully
-      security: *a12
+          description: Donnée applicative supprimée
+        default: *a23
+      security: *a24
       summary: Détacher une donnée d'une application
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/applications/{applicationId}:
     get:
       operationId: DataCatalogController_findByApplication
@@ -4187,9 +4349,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedDataApplicationDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Lister les données d'une application
-      tags: *a13
+      tags: *a25
     post:
       operationId: DataCatalogController_createApplicationData
       parameters:
@@ -4211,9 +4374,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataApplicationDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Rattacher une donnée à une application
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/applications/{applicationId}/{dataApplicationId}/exposures:
     post:
       operationId: DataCatalogController_createExposure
@@ -4241,9 +4405,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataExposureDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Ajouter une exposition à une donnée applicative
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/applications/{applicationId}/{dataApplicationId}/exposures/{exposureId}:
     patch:
       operationId: DataCatalogController_updateExposure
@@ -4276,9 +4441,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataExposureDto"
-      security: *a12
+        default: *a23
+      security: *a24
       summary: Mettre à jour une exposition
-      tags: *a13
+      tags: *a25
     delete:
       operationId: DataCatalogController_deleteExposure
       parameters:
@@ -4299,10 +4465,11 @@ paths:
             type: string
       responses:
         "204":
-          description: Exposure deleted successfully
-      security: *a12
+          description: Exposition supprimée
+        default: *a23
+      security: *a24
       summary: Supprimer une exposition
-      tags: *a13
+      tags: *a25
   /api/v2/data-catalog/families:
     post:
       operationId: DataFamilyController_create
@@ -4320,10 +4487,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataFamilyDto"
-      security: &a14
+        default: &a26
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      security: &a27
         - bearer: []
       summary: Créer une famille de données
-      tags: &a15
+      tags: &a28
         - Data Catalog
     get:
       operationId: DataFamilyController_findAll
@@ -4376,9 +4549,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedDataFamilyDto"
-      security: *a14
+        default: *a26
+      security: *a27
       summary: Lister les familles de données
-      tags: *a15
+      tags: *a28
   /api/v2/data-catalog/families/{id}:
     patch:
       operationId: DataFamilyController_update
@@ -4403,9 +4577,10 @@ paths:
                 $ref: "#/components/schemas/DataFamilyDto"
         "404":
           description: Famille non trouvée
-      security: *a14
+        default: *a26
+      security: *a27
       summary: Mettre à jour une famille de données
-      tags: *a15
+      tags: *a28
     delete:
       operationId: DataFamilyController_remove
       parameters:
@@ -4419,9 +4594,10 @@ paths:
           description: Famille supprimée avec succès
         "404":
           description: Famille non trouvée
-      security: *a14
+        default: *a26
+      security: *a27
       summary: Supprimer une famille de données
-      tags: *a15
+      tags: *a28
   /api/v2/data-catalog/sensibilities:
     post:
       operationId: DataSensibilityController_create
@@ -4439,10 +4615,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DataSensibilityDto"
-      security: &a16
+        default: &a29
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      security: &a30
         - bearer: []
       summary: Créer un niveau de sensibilité
-      tags: &a17
+      tags: &a31
         - Data Catalog
     get:
       operationId: DataSensibilityController_findAll
@@ -4495,9 +4677,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedDataSensibilityDto"
-      security: *a16
+        default: *a29
+      security: *a30
       summary: Lister les niveaux de sensibilité
-      tags: *a17
+      tags: *a31
   /api/v2/data-catalog/sensibilities/{id}:
     patch:
       operationId: DataSensibilityController_update
@@ -4522,9 +4705,10 @@ paths:
                 $ref: "#/components/schemas/DataSensibilityDto"
         "404":
           description: Niveau de sensibilité non trouvé
-      security: *a16
+        default: *a29
+      security: *a30
       summary: Mettre à jour un niveau de sensibilité
-      tags: *a17
+      tags: *a31
     delete:
       operationId: DataSensibilityController_remove
       parameters:
@@ -4538,9 +4722,10 @@ paths:
           description: Niveau de sensibilité supprimé avec succès
         "404":
           description: Niveau de sensibilité non trouvé
-      security: *a16
+        default: *a29
+      security: *a30
       summary: Supprimer un niveau de sensibilité
-      tags: *a17
+      tags: *a31
   /api/v2/applications/{applicationId}/relations:
     post:
       description: Permet de créer une relation entre deux applications.
@@ -4565,8 +4750,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelationDto"
+        default: &a32
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une nouvelle relation
-      tags: &a18
+      tags: &a33
         - relation
     get:
       description: Renvoie la liste de toutes les relations d'une application donnée.
@@ -4587,8 +4778,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RelationDto"
+        default: *a32
       summary: Récupérer toutes les relations d'une application
-      tags: *a18
+      tags: *a33
   /api/v2/applications/{applicationId}/relations/successor:
     post:
       operationId: RelationController_declareSuccessor
@@ -4614,8 +4806,9 @@ paths:
                 $ref: "#/components/schemas/RelationDto"
         "403":
           description: Droit RelationWrite requis sur l’application remplacée
+        default: *a32
       summary: Déclarer le successeur de cette application
-      tags: *a18
+      tags: *a33
   /api/v2/applications/{applicationId}/relations/graph:
     get:
       description: Renvoie un graphe des relations de l'application avec possibilité
@@ -4642,8 +4835,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelationGraphDto"
+        default: *a32
       summary: Récupérer le graphe des relations d'une application
-      tags: *a18
+      tags: *a33
   /api/v2/applications/{applicationId}/relations/{id}:
     get:
       operationId: RelationController_findOne
@@ -4667,8 +4861,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelationDto"
+        default: *a32
       summary: Récupérer une relation par son identifiant unique
-      tags: *a18
+      tags: *a33
     patch:
       operationId: RelationController_update
       parameters:
@@ -4697,8 +4892,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelationDto"
+        default: *a32
       summary: Mettre à jour une relation
-      tags: *a18
+      tags: *a33
     delete:
       operationId: RelationController_delete
       parameters:
@@ -4717,8 +4913,9 @@ paths:
       responses:
         "204":
           description: Relation supprimée avec succès
+        default: *a32
       summary: Supprimer une relation
-      tags: *a18
+      tags: *a33
   /api/v2/correlation-suggestions:
     get:
       description: Liste paginée des suggestions de corrélation entre applications,
@@ -4774,8 +4971,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedCorrelationSuggestionDto"
+        default: &a34
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister les suggestions de corrélation
-      tags: &a19
+      tags: &a35
         - correlation-suggestions
   /api/v2/correlation-suggestions/run:
     post:
@@ -4793,8 +4996,9 @@ paths:
                 $ref: "#/components/schemas/RunCorrelationDetectionResultDto"
         "409":
           description: Une détection est déjà en cours
+        default: *a34
       summary: Lancer la détection des corrélations
-      tags: *a19
+      tags: *a35
   /api/v2/correlation-suggestions/{id}/accept:
     post:
       description: Crée la relation is_correlated_with entre les deux applications
@@ -4819,8 +5023,9 @@ paths:
           description: Suggestion non trouvée
         "409":
           description: Suggestion déjà revue
+        default: *a34
       summary: Accepter une suggestion de corrélation
-      tags: *a19
+      tags: *a35
   /api/v2/correlation-suggestions/{id}/reject:
     post:
       description: Passe la suggestion en REJECTED sans créer de relation ; la paire
@@ -4844,8 +5049,9 @@ paths:
           description: Suggestion non trouvée
         "409":
           description: Suggestion déjà revue
+        default: *a34
       summary: Rejeter une suggestion de corrélation
-      tags: *a19
+      tags: *a35
   /api/v2/organizations:
     post:
       description: "
@@ -4881,8 +5087,14 @@ paths:
                 $ref: "#/components/schemas/OrganizationDto"
         "403":
           description: Réservé aux administrateurs globaux.
+        default: &a36
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une nouvelle organisation
-      tags: &a20
+      tags: &a37
         - organizations
     get:
       description: Cet endpoint permet de récupérer la liste de toutes les organisations.
@@ -4957,8 +5169,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedOrganizationDto"
+        default: *a36
       summary: Récupérer toutes les organisations
-      tags: *a20
+      tags: *a37
   /api/v2/organizations/{id}/scoped-admins:
     get:
       operationId: OrganizationsController_findScopedAdmins
@@ -4979,8 +5192,9 @@ paths:
                   $ref: "#/components/schemas/OrganizationScopedAdminDto"
         "404":
           description: Organisation non trouvée
+        default: *a36
       summary: Lister les administrateurs ayant cette organisation pour périmètre
-      tags: *a20
+      tags: *a37
   /api/v2/organizations/{id}:
     get:
       description: Cet endpoint permet de récupérer les détails complets d'une
@@ -5001,8 +5215,9 @@ paths:
                 $ref: "#/components/schemas/OrganizationDto"
         "404":
           description: Organisation non trouvée
+        default: *a36
       summary: Récupérer une organisation spécifique par ID
-      tags: *a20
+      tags: *a37
     patch:
       operationId: OrganizationsController_update
       parameters:
@@ -5026,8 +5241,9 @@ paths:
                 $ref: "#/components/schemas/OrganizationDto"
         "403":
           description: Réservé aux administrateurs globaux.
+        default: *a36
       summary: Mettre à jour une organisation
-      tags: *a20
+      tags: *a37
     delete:
       operationId: OrganizationsController_delete
       parameters:
@@ -5044,8 +5260,9 @@ paths:
         "409":
           description: "L'organisation possède des organisations filles ou définit un
             périmètre utilisateur : suppression refusée."
+        default: *a36
       summary: Supprimer une organisation
-      tags: *a20
+      tags: *a37
   /api/v2/applications/{applicationId}/actors:
     post:
       description: "
@@ -5089,8 +5306,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorDto"
+        default: &a38
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouvel acteur
-      tags: &a21
+      tags: &a39
         - Actors
     get:
       operationId: ApplicationActorsController_findAll
@@ -5143,8 +5366,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedActorDto"
+        default: *a38
       summary: Récupérer tous les acteurs
-      tags: *a21
+      tags: *a39
   /api/v2/applications/{applicationId}/actors/{id}:
     get:
       operationId: ApplicationActorsController_findOne
@@ -5168,8 +5392,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorDto"
+        default: *a38
       summary: Récupérer un acteur par ID
-      tags: *a21
+      tags: *a39
     patch:
       operationId: ApplicationActorsController_updated
       parameters:
@@ -5198,8 +5423,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorDto"
+        default: *a38
       summary: Mettre à jour un acteur
-      tags: *a21
+      tags: *a39
     delete:
       operationId: ApplicationActorsController_delete
       parameters:
@@ -5218,8 +5444,9 @@ paths:
       responses:
         "204":
           description: Acteur supprimé avec succès
+        default: *a38
       summary: Supprimer un acteur
-      tags: *a21
+      tags: *a39
   /api/v2/actors:
     get:
       description: Liste paginée de tous les acteurs avec recherche par email, prénom,
@@ -5274,8 +5501,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedActorDto"
+        default: &a40
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer tous les acteurs (admin)
-      tags: &a22
+      tags: &a41
         - Actors
   /api/v2/actors/applications-by-email:
     get:
@@ -5297,8 +5530,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ApplicationRefDto"
+        default: *a40
       summary: Récupérer les applications d'un acteur par email
-      tags: *a22
+      tags: *a41
   /api/v2/actors/by-email:
     delete:
       description: Supprime les acteurs partageant le même email dans les applications
@@ -5318,8 +5552,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BulkResultDto"
+        default: *a40
       summary: Supprimer des acteurs par email (admin)
-      tags: *a22
+      tags: *a41
     patch:
       description: Met à jour les acteurs partageant le même email dans les
         applications sélectionnées (ou toutes si non spécifié).
@@ -5338,8 +5573,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BulkResultDto"
+        default: *a40
       summary: Modifier des acteurs par email (admin)
-      tags: *a22
+      tags: *a41
   /api/v2/actors/count:
     get:
       operationId: ActorController_countAllActors
@@ -5351,8 +5587,9 @@ paths:
             application/json:
               schema:
                 type: number
+        default: *a40
       summary: Récupérer le nombre total d'acteurs (toutes applications)
-      tags: *a22
+      tags: *a41
   /api/v2/actors/{id}:
     patch:
       operationId: ActorController_updateActor
@@ -5376,8 +5613,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorDto"
+        default: *a40
       summary: Mettre à jour un acteur (admin)
-      tags: *a22
+      tags: *a41
     delete:
       operationId: ActorController_deleteActor
       parameters:
@@ -5390,8 +5628,9 @@ paths:
       responses:
         "204":
           description: Acteur supprimé avec succès
+        default: *a40
       summary: Supprimer un acteur (admin)
-      tags: *a22
+      tags: *a41
   /api/v2/actors/sync-maia:
     post:
       description: Pour chaque acteur avec un email, récupère l'organisation, le
@@ -5406,8 +5645,9 @@ paths:
             application/json:
               schema:
                 type: string
+        default: *a40
       summary: Synchroniser les acteurs depuis MAIA (batch)
-      tags: *a22
+      tags: *a41
   /api/v2/actorTypes:
     post:
       description: "
@@ -5439,8 +5679,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorTypeDto"
+        default: &a42
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouveau type d’acteur
-      tags: &a23
+      tags: &a43
         - actorTypes
     get:
       description: Cet endpoint permet de récupérer la liste de tous les types
@@ -5500,8 +5746,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedActorTypeDto"
+        default: *a42
       summary: Récupérer tous les types d’acteurs
-      tags: *a23
+      tags: *a43
   /api/v2/actorTypes/perms-matrix:
     get:
       description: Cet endpoint permet de récupérer la matrice des permissions pour
@@ -5517,8 +5764,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AppPermsDto"
+        default: *a42
       summary: Récupérer la matrice des permissions
-      tags: *a23
+      tags: *a43
     patch:
       description: Cet endpoint permet de mettre à jour la matrice des permissions
         pour les types d’acteurs.
@@ -5542,8 +5790,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AppPermsDto"
+        default: *a42
       summary: Mettre à jour la matrice des permissions
-      tags: *a23
+      tags: *a43
   /api/v2/actorTypes/perms-matrix/history:
     get:
       description: Retourne l'historique des modifications apportées à la matrice des
@@ -5560,8 +5809,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/AppPermsMatrixHistoryDto"
+        default: *a42
       summary: Récupérer l'historique des modifications de la matrice des permissions
-      tags: *a23
+      tags: *a43
   /api/v2/actorTypes/{id}:
     get:
       description: Cet endpoint permet de récupérer les détails complets d'un type
@@ -5580,8 +5830,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorTypeDto"
+        default: *a42
       summary: Récupérer un type d’acteur spécifique par ID
-      tags: *a23
+      tags: *a43
     patch:
       description: "
 
@@ -5613,8 +5864,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PatchActorTypeDto"
+        default: *a42
       summary: Mettre à jour un type d’acteur
-      tags: *a23
+      tags: *a43
     delete:
       operationId: ActorTypeController_delete
       parameters:
@@ -5629,8 +5881,9 @@ paths:
         "409":
           description: "Type d'acteur encore utilisé : réaffecter ou retirer les acteurs
             concernés avant de réessayer"
+        default: *a42
       summary: Supprimer un type d’acteur
-      tags: *a23
+      tags: *a43
   /api/v2/applications/{applicationId}/compliances:
     post:
       operationId: ApplicationCompliancesController_create
@@ -5638,7 +5891,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -5649,13 +5902,19 @@ paths:
               $ref: "#/components/schemas/CreateComplianceDto"
       responses:
         "200":
-          description: Compliance created or updated successfully
+          description: Conformité créée ou mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Create a new compliance for an application
-      tags: &a24
+        default: &a44
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Créer une conformité pour une application
+      tags: &a45
         - Compliances
     get:
       operationId: ApplicationCompliancesController_findOne
@@ -5663,25 +5922,26 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       responses:
         "200":
-          description: Compliance found successfully
+          description: Conformité trouvée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Retrieve the compliance for an application
-      tags: *a24
+        default: *a44
+      summary: Consulter la conformité d’une application
+      tags: *a45
     patch:
       operationId: ApplicationCompliancesController_update
       parameters:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -5692,13 +5952,14 @@ paths:
               $ref: "#/components/schemas/UpdateComplianceDto"
       responses:
         "200":
-          description: Compliance updated successfully
+          description: Conformité mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-      summary: Update the compliance for an application
-      tags: *a24
+        default: *a44
+      summary: Modifier la conformité d’une application
+      tags: *a45
   /api/v2/applications/{applicationId}/compliances/ecoindex/scan:
     post:
       operationId: ApplicationCompliancesController_scanEcoIndex
@@ -5706,7 +5967,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       responses:
@@ -5730,8 +5991,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
       summary: Calculer et enregistrer le score EcoIndex pour cette application
-      tags: *a24
+      tags: *a45
   /api/v2/compliances/count:
     get:
       operationId: ComplianceController_countAllCompliances
@@ -5743,6 +6005,12 @@ paths:
             application/json:
               schema:
                 type: number
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer le nombre total de conformités (toutes applications)
       tags:
         - Compliances
@@ -5785,6 +6053,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ImportReportDto"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Importer des données depuis un fichier Excel
       tags:
         - Import
@@ -5811,8 +6085,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
+        default: &a46
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un hébergement pour une application
-      tags: &a25
+      tags: &a47
         - Hostings
     get:
       operationId: ApplicationHostingsController_findAll
@@ -5832,8 +6112,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/HostingDto"
+        default: *a46
       summary: Récupérer tous les hébergements d'une application
-      tags: *a25
+      tags: *a47
   /api/v2/applications/{applicationId}/hostings/{id}:
     get:
       operationId: ApplicationHostingsController_findOne
@@ -5856,8 +6137,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
+        default: *a46
       summary: Récupérer un hébergement par ID pour une application
-      tags: *a25
+      tags: *a47
     patch:
       operationId: ApplicationHostingsController_update
       parameters:
@@ -5885,8 +6167,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
+        default: *a46
       summary: Mettre à jour un hébergement pour une application
-      tags: *a25
+      tags: *a47
     delete:
       operationId: ApplicationHostingsController_remove
       parameters:
@@ -5904,8 +6187,9 @@ paths:
       responses:
         "204":
           description: Hébergement supprimé
+        default: *a46
       summary: Supprimer un hébergement pour une application
-      tags: *a25
+      tags: *a47
   /api/v2/sites:
     get:
       operationId: SitesController_findDistinctSites
@@ -5919,6 +6203,12 @@ paths:
                 type: array
                 items:
                   type: string
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Liste des sites distincts existants
       tags:
         - Sites
@@ -5933,6 +6223,12 @@ paths:
             application/json:
               schema:
                 type: number
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer le nombre total d'hébergements (toutes applications)
       tags:
         - Hostings
@@ -6491,8 +6787,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GristSyncReportDto"
+        default: &a48
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Synchroniser avec Grist les applications correspondant aux filtres
-      tags: &a26
+      tags: &a49
         - Grist
   /api/v2/grist/tables:
     get:
@@ -6510,8 +6812,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GristDocumentTablesDto"
+        default: *a48
       summary: Lister les tables RefApp des documents Grist du profil
-      tags: *a26
+      tags: *a49
   /api/v2/grist/records:
     get:
       description: Retourne les lignes d'une table RefApp du document (par défaut la
@@ -6542,8 +6845,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GristRecordDto"
+        default: *a48
       summary: Lire la table RefApp d'un document Grist
-      tags: *a26
+      tags: *a49
   /api/v2/hosting-options:
     post:
       operationId: HostingOptionController_create
@@ -6556,15 +6860,21 @@ paths:
               $ref: "#/components/schemas/CreateHostingOptionDto"
       responses:
         "201":
-          description: Hosting option created successfully
+          description: Option d’hébergement créée
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingOptionDto"
         "409":
-          description: Hosting option already exists
-      summary: Create a new hosting option
-      tags: &a27
+          description: Cette option d’hébergement existe déjà
+        default: &a50
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Créer une option d’hébergement
+      tags: &a51
         - HostingOptions
     get:
       operationId: HostingOptionController_findAll
@@ -6638,13 +6948,14 @@ paths:
             type: string
       responses:
         "200":
-          description: Paginated list of hosting options
+          description: Liste paginée des options d’hébergement
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedHostingOptionWithUsageDto"
-      summary: Get all hosting options with optional filtering
-      tags: *a27
+        default: *a50
+      summary: Lister les options d’hébergement avec des filtres facultatifs
+      tags: *a51
   /api/v2/hosting-options/{id}:
     patch:
       operationId: HostingOptionController_update
@@ -6662,17 +6973,18 @@ paths:
               $ref: "#/components/schemas/UpdateHostingOptionDto"
       responses:
         "200":
-          description: Hosting option updated successfully
+          description: Option d’hébergement mise à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingOptionDto"
         "404":
-          description: Hosting option not found
+          description: Option d’hébergement introuvable
         "409":
-          description: Hosting option already exists
-      summary: Update hosting option by ID
-      tags: *a27
+          description: Cette option d’hébergement existe déjà
+        default: *a50
+      summary: Modifier une option d’hébergement par son identifiant
+      tags: *a51
     delete:
       operationId: HostingOptionController_remove
       parameters:
@@ -6683,11 +6995,12 @@ paths:
             type: string
       responses:
         "204":
-          description: Hosting option deleted successfully
+          description: Option d’hébergement supprimée
         "404":
-          description: Hosting option not found
-      summary: Delete hosting option by ID
-      tags: *a27
+          description: Option d’hébergement introuvable
+        default: *a50
+      summary: Supprimer une option d’hébergement par son identifiant
+      tags: *a51
   /api/v2/applications/{applicationId}/labels:
     post:
       description: "
@@ -6722,8 +7035,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LabelDto"
+        default: &a52
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouveau nom
-      tags: &a28
+      tags: &a53
         - Labels
     get:
       description: "
@@ -6751,8 +7070,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LabelDto"
+        default: *a52
       summary: Récupérer les noms alternatifs par ID d'application
-      tags: *a28
+      tags: *a53
   /api/v2/applications/{applicationId}/labels/{id}:
     patch:
       operationId: LabelsController_update
@@ -6782,8 +7102,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LabelDto"
+        default: *a52
       summary: Mettre à jour un nom existant
-      tags: *a28
+      tags: *a53
     delete:
       description: " Cet endpoint permet de supprimer un nom alternatif existant.
 
@@ -6805,8 +7126,9 @@ paths:
       responses:
         "204":
           description: Nom alternatif supprimé avec succès
+        default: *a52
       summary: Supprimer un nom alternatif
-      tags: *a28
+      tags: *a53
   /api/v2/label-sources:
     post:
       description: "
@@ -6837,8 +7159,14 @@ paths:
                 $ref: "#/components/schemas/LabelSourceDto"
         "403":
           description: Accès refusé - Privilège admin requis
+        default: &a54
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une nouvelle source de libellés.
-      tags: &a29
+      tags: &a55
         - LabelSources
     get:
       operationId: LabelSourceController_findAll
@@ -6890,8 +7218,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedLabelSourceDto"
+        default: *a54
       summary: Rechercher des sources de libellés alternatifs avec filtre en option.
-      tags: *a29
+      tags: *a55
   /api/v2/label-sources/{id}:
     patch:
       operationId: LabelSourceController_update
@@ -6918,8 +7247,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Source non trouvée
+        default: *a54
       summary: Modifier une source de libellés alternatifs
-      tags: *a29
+      tags: *a55
     delete:
       operationId: LabelSourceController_remove
       parameters:
@@ -6935,8 +7265,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Source non trouvée
+        default: *a54
       summary: Supprimer une source de libellés alternatifs
-      tags: *a29
+      tags: *a55
   /api/v2/mdit-campaigns:
     post:
       operationId: MditCampaignController_create
@@ -6958,8 +7289,14 @@ paths:
           description: Accès refusé - permission MditCampaignManage requise
         "409":
           description: Une campagne existe déjà pour ce millésime
+        default: &a56
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une campagne dette IT (millésime)
-      tags: &a30
+      tags: &a57
         - MDIT Campaigns
     get:
       operationId: MditCampaignController_findAll
@@ -7013,9 +7350,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMditCampaignDto"
+        default: *a56
       summary: Lister les campagnes dette IT, triées du millésime le plus récent au
         plus ancien
-      tags: *a30
+      tags: *a57
   /api/v2/mdit-campaigns/{id}:
     patch:
       operationId: MditCampaignController_update
@@ -7044,8 +7382,9 @@ paths:
           description: Campagne non trouvée
         "409":
           description: Une campagne existe déjà pour ce millésime
+        default: *a56
       summary: Modifier une campagne dette IT
-      tags: *a30
+      tags: *a57
     delete:
       operationId: MditCampaignController_remove
       parameters:
@@ -7061,8 +7400,9 @@ paths:
           description: Accès refusé - permission MditCampaignManage requise
         "404":
           description: Campagne non trouvée
+        default: *a56
       summary: Supprimer une campagne dette IT
-      tags: *a30
+      tags: *a57
   /api/v2/applications/{applicationId}/links:
     post:
       operationId: ApplicationLinksController_create
@@ -7070,7 +7410,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -7081,22 +7421,28 @@ paths:
               $ref: "#/components/schemas/CreateLinkDto"
       responses:
         "201":
-          description: Link created successfully
+          description: Lien créé
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-      summary: Create a new link for an application
-      tags: &a31
+        default: &a58
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Créer un lien pour une application
+      tags: &a59
         - Links
     get:
-      description: Get list of links for an application
+      description: Lister les liens d’une application
       operationId: ApplicationLinksController_findAll
       parameters:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: page
@@ -7136,13 +7482,14 @@ paths:
               - desc
       responses:
         "200":
-          description: List of links for the application
+          description: Liste des liens de l’application
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedLinkDto"
-      summary: Retrieve links for an application
-      tags: *a31
+        default: *a58
+      summary: Consulter les liens d’une application
+      tags: *a59
   /api/v2/applications/{applicationId}/links/{id}:
     patch:
       operationId: ApplicationLinksController_update
@@ -7150,13 +7497,13 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: id
           required: true
           in: path
-          description: ID of the link to update
+          description: Identifiant du lien à modifier
           schema:
             type: string
       requestBody:
@@ -7167,33 +7514,35 @@ paths:
               $ref: "#/components/schemas/UpdateLinkDto"
       responses:
         "200":
-          description: Link updated successfully
+          description: Lien mis à jour
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-      summary: Update a link for an application
-      tags: *a31
+        default: *a58
+      summary: Modifier un lien d’une application
+      tags: *a59
     delete:
       operationId: ApplicationLinksController_delete
       parameters:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: id
           required: true
           in: path
-          description: ID of the link to delete
+          description: Identifiant du lien à supprimer
           schema:
             type: string
       responses:
         "204":
-          description: Link deleted successfully
-      summary: Delete a link for an application
-      tags: *a31
+          description: Lien supprimé
+        default: *a58
+      summary: Supprimer un lien d’une application
+      tags: *a59
   /api/v2/applications/{applicationId}/technical-debt-info:
     post:
       operationId: ApplicationTechnicalDebtInfoController_create
@@ -7201,7 +7550,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
       requestBody:
@@ -7212,15 +7561,22 @@ paths:
               $ref: "#/components/schemas/CreateTechnicalDebtInfoDto"
       responses:
         "201":
-          description: Technical debt info created successfully
+          description: Informations de dette technique créées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnicalDebtInfoDto"
         "409":
-          description: Technical debt info already exists for this application
-      summary: Create technical debt info for an application
-      tags: &a32
+          description: Des informations de dette technique existent déjà pour cette
+            application
+        default: &a60
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Créer les informations de dette technique d’une application
+      tags: &a61
         - Technical Debt Info
     get:
       operationId: ApplicationTechnicalDebtInfoController_find
@@ -7228,7 +7584,7 @@ paths:
         - name: applicationId
           required: true
           in: path
-          description: ID of the application
+          description: Identifiant de l’application
           schema:
             type: string
         - name: page
@@ -7268,13 +7624,14 @@ paths:
               - desc
       responses:
         "200":
-          description: Technical debt info found successfully
+          description: Informations de dette technique trouvées
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedTechnicalDebtInfoDto"
-      summary: Retrieve the technical debt info for an application
-      tags: *a32
+        default: *a60
+      summary: Consulter les informations de dette technique d’une application
+      tags: *a61
   /api/v2/technical-debts:
     get:
       description: Retourne toutes les données de dette technique sans pagination, en
@@ -7785,8 +8142,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TechnicalDebtPointDto"
+        default: &a62
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister les points de dette technique
-      tags: &a33
+      tags: &a63
         - technical-debts
   /api/v2/technical-debts/millesimes:
     get:
@@ -7803,8 +8166,9 @@ paths:
                 type: array
                 items:
                   type: number
+        default: *a62
       summary: Lister les millésimes de campagne dette IT disponibles
-      tags: *a33
+      tags: *a63
   /api/v2/applications/{applicationId}/rgaa-compliances:
     get:
       operationId: RgaaController_findAll
@@ -7824,8 +8188,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RgaaComplianceDto"
+        default: &a64
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister les conformités RGAA d'une application
-      tags: &a34
+      tags: &a65
         - RGAA Compliances
     post:
       operationId: RgaaController_create
@@ -7855,8 +8225,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RgaaComplianceErrorResponseDto"
+        default: *a64
       summary: Créer une conformité RGAA pour une application
-      tags: *a34
+      tags: *a65
   /api/v2/applications/{applicationId}/rgaa-compliances/{id}:
     patch:
       operationId: RgaaController_update
@@ -7886,8 +8257,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RgaaComplianceDto"
+        default: *a64
       summary: Mettre à jour une conformité RGAA
-      tags: *a34
+      tags: *a65
     delete:
       operationId: RgaaController_delete
       parameters:
@@ -7906,8 +8278,9 @@ paths:
       responses:
         "204":
           description: Conformité RGAA supprimée
+        default: *a64
       summary: Supprimer une conformité RGAA
-      tags: *a34
+      tags: *a65
   /api/v2/applications/{applicationId}/technologies:
     get:
       operationId: TechnologyController_findAll
@@ -7927,8 +8300,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TechnologyDto"
+        default: &a66
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister la stack technique d'une application
-      tags: &a35
+      tags: &a67
         - Technologies
     post:
       operationId: TechnologyController_create
@@ -7952,10 +8331,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnologyDto"
+        default: *a66
       summary: Ajouter une technologie à la stack d'une application (met à jour la
         ligne existante si le couple technologie/produit est déjà renseigné,
         sans tenir compte de la casse)
-      tags: *a35
+      tags: *a67
   /api/v2/applications/{applicationId}/technologies/eol-products:
     get:
       operationId: TechnologyController_listEolProducts
@@ -7975,9 +8355,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/EolProductDto"
+        default: *a66
       summary: Lister les produits suivis par endoflife.date (autocomplétion de la
         saisie produit)
-      tags: *a35
+      tags: *a67
   /api/v2/applications/{applicationId}/technologies/{id}:
     patch:
       operationId: TechnologyController_update
@@ -8013,8 +8394,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnologyErrorResponseDto"
+        default: *a66
       summary: Mettre à jour une technologie
-      tags: *a35
+      tags: *a67
     delete:
       operationId: TechnologyController_delete
       parameters:
@@ -8033,8 +8415,9 @@ paths:
       responses:
         "204":
           description: Technologie supprimée
+        default: *a66
       summary: Supprimer une technologie
-      tags: *a35
+      tags: *a67
   /api/v2/technologies/end-of-life/export:
     get:
       description: "Exige les deux capacités TechnologyList et DataExport. Applique
@@ -8121,8 +8504,14 @@ paths:
         "403":
           description: Capacité TechnologyList ou DataExport absente, rôle ou périmètre
             non autorisé
+        default: &a68
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Exporter la vue Technologies en Excel
-      tags: &a36
+      tags: &a69
         - Technologies
   /api/v2/technologies/end-of-life:
     get:
@@ -8214,8 +8603,9 @@ paths:
                 $ref: "#/components/schemas/PaginatedEndOfLifeApplicationDto"
         "403":
           description: Capacité Technologie absente, rôle ou périmètre non autorisé
+        default: *a68
       summary: Technologies utilisées par les applications, fins de vie ou non
-      tags: *a36
+      tags: *a69
   /api/v2/stats/iq-avg/period:
     get:
       description: "
@@ -8294,6 +8684,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer la moyenne des IQ par période
       tags:
         - Stats
@@ -8353,8 +8749,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedReportDto"
+        default: &a70
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer tous les signalements
-      tags: &a37
+      tags: &a71
         - Reports
     post:
       operationId: ReportsController_create
@@ -8372,8 +8774,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
+        default: *a70
       summary: Créer un signalement
-      tags: *a37
+      tags: *a71
   /api/v2/reports/{id}:
     patch:
       operationId: ReportsController_update
@@ -8386,7 +8789,7 @@ paths:
         - name: notify
           required: true
           in: query
-          description: Send Notification Email
+          description: Envoyer un e-mail de notification
           schema:
             example: "true"
             type: boolean
@@ -8403,8 +8806,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
+        default: *a70
       summary: Mettre à jour un signalement
-      tags: *a37
+      tags: *a71
   /api/v2/applications/{applicationId}/reports:
     post:
       operationId: ApplicationReportsController_create
@@ -8428,8 +8832,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
+        default: &a72
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Demande de modification pour une fiche application
-      tags: &a38
+      tags: &a73
         - ApplicationReports
     get:
       description: Renvoie la liste paginée des signalements pour une application donnée.
@@ -8492,8 +8902,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedReportDto"
+        default: *a72
       summary: Récupérer tous les signalements pour une application
-      tags: *a38
+      tags: *a73
   /api/v2/applications/{applicationId}/reports/{id}:
     get:
       operationId: ApplicationReportsController_findOne
@@ -8516,8 +8927,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
+        default: *a72
       summary: Récupérer un signalement spécifique par ID
-      tags: *a38
+      tags: *a73
     patch:
       operationId: ApplicationReportsController_update
       parameters:
@@ -8535,7 +8947,7 @@ paths:
         - name: notify
           required: true
           in: query
-          description: Send Notification Email
+          description: Envoyer un e-mail de notification
           schema:
             example: "true"
             type: boolean
@@ -8552,8 +8964,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
+        default: *a72
       summary: Mettre à jour un signalement
-      tags: *a38
+      tags: *a73
     delete:
       operationId: ApplicationReportsController_remove
       parameters:
@@ -8571,8 +8984,9 @@ paths:
       responses:
         "204":
           description: Signalement supprimé avec succès
+        default: *a72
       summary: Supprimer un signalement
-      tags: *a38
+      tags: *a73
   /api/v2/saved-filters:
     get:
       description: Renvoie les filtres de recherche d'applications sauvegardés par
@@ -8588,8 +9002,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SavedFilterDto"
+        default: &a74
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister ses filtres sauvegardés
-      tags: &a39
+      tags: &a75
         - SavedFilters
     post:
       description: Sauvegarde les filtres courants sous un nom. Si un filtre du même
@@ -8609,8 +9029,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedFilterDto"
+        default: *a74
       summary: Sauvegarder un filtre
-      tags: *a39
+      tags: *a75
   /api/v2/saved-filters/{id}:
     patch:
       operationId: SavedFilterController_rename
@@ -8652,8 +9073,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
+        default: *a74
       summary: Renommer un filtre personnel sans modifier ses critères
-      tags: *a39
+      tags: *a75
     delete:
       operationId: SavedFilterController_remove
       parameters:
@@ -8668,8 +9090,9 @@ paths:
           description: Filtre supprimé
         "404":
           description: Filtre sauvegardé non trouvé
+        default: *a74
       summary: Supprimer un filtre sauvegardé
-      tags: *a39
+      tags: *a75
   /api/v2/quality-campaigns:
     post:
       operationId: QualityCampaignController_create
@@ -8687,8 +9110,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QualityCampaignDto"
+        default: &a76
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une campagne de mise en qualité
-      tags: &a40
+      tags: &a77
         - Quality Campaigns
     get:
       operationId: QualityCampaignController_findAll
@@ -8735,8 +9164,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedQualityCampaignDto"
+        default: *a76
       summary: Lister les campagnes de mise en qualité
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}:
     get:
       operationId: QualityCampaignController_findOne
@@ -8755,8 +9185,9 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Détail d'une campagne de mise en qualité, avec son impact
-      tags: *a40
+      tags: *a77
     patch:
       operationId: QualityCampaignController_update
       parameters:
@@ -8780,8 +9211,9 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Modifier une campagne de mise en qualité
-      tags: *a40
+      tags: *a77
     delete:
       operationId: QualityCampaignController_remove
       parameters:
@@ -8795,8 +9227,9 @@ paths:
           description: Campagne supprimée
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Supprimer une campagne de mise en qualité
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}/targets:
     get:
       operationId: QualityCampaignController_findTargets
@@ -8867,8 +9300,9 @@ paths:
           description: Gestion des campagnes non autorisée
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Consulter les cibles figées et leur progression
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}/preview:
     get:
       operationId: QualityCampaignController_preview
@@ -8887,9 +9321,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignPreviewDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Aperçu à la volée des applications actuellement matchées par le filtre
         de la campagne
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}/status:
     patch:
       operationId: QualityCampaignController_updateStatus
@@ -8914,9 +9349,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Changer librement le statut de la campagne (planifiée / en cours /
         terminée), dans n'importe quel sens
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}/send:
     post:
       operationId: QualityCampaignController_send
@@ -8935,9 +9371,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Déclencher immédiatement l'envoi de la campagne aux acteurs des
         applications ciblées
-      tags: *a40
+      tags: *a77
   /api/v2/quality-campaigns/{id}/send-sponsor-report:
     post:
       operationId: QualityCampaignController_sendSponsorReport
@@ -8956,9 +9393,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
+        default: *a76
       summary: Envoyer au sponsor de la campagne un email récapitulatif de l'impact
         courant
-      tags: *a40
+      tags: *a77
   /api/v2/health-check:
     get:
       description: Exécute une requête basique vers la base de données pour vérifier
@@ -8979,6 +9417,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthCheckErrorDto"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Vérification de la santé de l'application
       tags:
         - Health Check
@@ -9049,6 +9493,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedActionLogDto"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
       summary: Liste le journal des actions mutantes (admin)
       tags:
         - ActionLogs
@@ -9069,15 +9519,140 @@ components:
           tokenUrl: http://localhost:8082/realms/referentiel-applications/protocol/openid-connect/token
           refreshUrl: http://localhost:8082/realms/referentiel-applications/protocol/openid-connect/token
           scopes:
-            openid: OpenID scope
-            profile: Profile scope
-      description: OAuth2 authentication using OIDC
+            openid: Scope OpenID
+            profile: Scope du profil
+      description: Authentification OAuth2 avec OIDC
     api_key:
       type: apiKey
       in: header
       name: x-refapp-token
-      description: Token authentication
+      description: Authentification par token
   schemas:
+    ValidationDetailDto:
+      type: object
+      properties:
+        path:
+          type: string
+          example: targets.0.docId
+          description: Chemin du champ dans la requête.
+        code:
+          type: string
+          example: maxLength
+          description: Règle de validation enfreinte.
+        params:
+          type: object
+          additionalProperties: true
+          example:
+            max: 100
+      required:
+        - path
+        - code
+    AuthLevel:
+      type: string
+      enum:
+        - strong
+        - weak
+        - unknown
+      description: strong = carte agent ou double authentification ; weak = mode
+        reconnu comme faible ; unknown = claim absent ou fournisseur non listé
+    AuthLevelReason:
+      type: string
+      enum:
+        - disabled
+        - trusted-idp
+        - strong-method
+        - weak-method
+        - untrusted-idp
+        - claim-missing
+      description: Motif du niveau attribué
+    AuthLevelDto:
+      type: object
+      properties:
+        level:
+          description: strong = carte agent ou double authentification ; weak = mode
+            reconnu comme faible ; unknown = claim absent ou fournisseur non
+            listé
+          allOf:
+            - $ref: "#/components/schemas/AuthLevel"
+        downgraded:
+          type: boolean
+          description: Vrai si les droits de la session ont été ramenés à ceux d'un
+            utilisateur standard (mode enforce uniquement)
+        reason:
+          description: Motif du niveau attribué
+          allOf:
+            - $ref: "#/components/schemas/AuthLevelReason"
+      required:
+        - level
+        - downgraded
+        - reason
+    ApiErrorDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: DUPLICATE_RECORD
+          description: Code stable de la cause de l’erreur.
+        params:
+          type: object
+          additionalProperties: true
+          description: Paramètres associés au code métier.
+        details:
+          description: Une entrée par contrainte de validation enfreinte.
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationDetailDto"
+        stepDown:
+          type: boolean
+        strongAuthRequired:
+          type: boolean
+        authLevel:
+          $ref: "#/components/schemas/AuthLevelDto"
+        reason:
+          enum: &a79
+            - impersonation
+            - personal-token
+            - admin-action
+          type: string
+        blocked:
+          type: boolean
+        maintenance:
+          type: boolean
+        statusCode:
+          type: number
+          example: 409
+          description: Statut HTTP de la réponse.
+        message:
+          example: A record with the same values already exists.
+          description: Message en anglais. Tableau de messages pour les erreurs de
+            validation.
+          oneOf: &a80
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+          example: Conflict
+          description: Libellé court du statut.
+        correlationId:
+          type: string
+          example: 1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10
+          description: Identifiant de corrélation, également renvoyé dans l'en-tête
+            X-Correlation-ID.
+        timestamp:
+          type: string
+          example: 2026-09-24T09:12:33.481Z
+          description: Date ISO 8601 de l'erreur.
+        path:
+          type: string
+          example: /api/v2/organizations/1
+          description: Chemin de la requête à l'origine de l'erreur.
+      required:
+        - code
+        - statusCode
+        - message
+        - correlationId
     FeatureId:
       type: string
       enum:
@@ -9094,15 +9669,15 @@ components:
       properties:
         label:
           type: string
-          description: Link label
+          description: Label du lien
           example: Documentation
         title:
           type: string
-          description: Link title (tooltip)
+          description: Titre du lien (infobulle)
           example: Aller à la documentation
         href:
           type: string
-          description: Link URL
+          description: URL du lien
           example: https://documentation.example.com
       required:
         - label
@@ -9164,26 +9739,26 @@ components:
             BetaFeatures
         oidcConfigUrl:
           type: string
-          description: OIDC configuration URL
+          description: URL de configuration OIDC
           example: https://auth.sso.interieur.rie.gouv.fr/.well-known/openid-configuration
         oidcClientId:
           type: string
-          description: OIDC client ID
+          description: Identifiant du client OIDC
           example: my-client-id
         oidcScope:
           type: string
-          description: OIDC scopes requested by the frontend
+          description: Scopes OIDC demandés par l’interface
           example: openid profile email
         version:
           type: string
-          description: Backend version
+          description: Version du backend
           example: 1.0.0
         environmentLabel:
           type: string
-          description: Environment label displayed in the header badge
+          description: Label de l’environnement affiché dans le badge de l’en-tête
           example: developpement
         footerLinks:
-          description: Footer links to display in the application footer
+          description: Liens à afficher en pied de page
           type: array
           items:
             $ref: "#/components/schemas/FooterLinkDto"
@@ -9353,7 +9928,7 @@ components:
           description: Date d'expiration du token, au format ISO 8601, maximum 1 an dans
             le futur
         status:
-          enum: &a41
+          enum: &a78
             - active
             - expired
             - revoked
@@ -9400,13 +9975,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TokenDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -9521,7 +10096,7 @@ components:
           description: Date d'expiration du token, au format ISO 8601, maximum 1 an dans
             le futur
         status:
-          enum: *a41
+          enum: *a78
           type: string
           example: active
           description: Statut du token
@@ -9613,45 +10188,6 @@ components:
       required:
         - id
         - label
-    AuthLevel:
-      type: string
-      enum:
-        - strong
-        - weak
-        - unknown
-      description: strong = carte agent ou double authentification ; weak = mode
-        reconnu comme faible ; unknown = claim absent ou fournisseur non listé
-    AuthLevelReason:
-      type: string
-      enum:
-        - disabled
-        - trusted-idp
-        - strong-method
-        - weak-method
-        - untrusted-idp
-        - claim-missing
-      description: Motif du niveau attribué
-    AuthLevelDto:
-      type: object
-      properties:
-        level:
-          description: strong = carte agent ou double authentification ; weak = mode
-            reconnu comme faible ; unknown = claim absent ou fournisseur non
-            listé
-          allOf:
-            - $ref: "#/components/schemas/AuthLevel"
-        downgraded:
-          type: boolean
-          description: Vrai si les droits de la session ont été ramenés à ceux d'un
-            utilisateur standard (mode enforce uniquement)
-        reason:
-          description: Motif du niveau attribué
-          allOf:
-            - $ref: "#/components/schemas/AuthLevelReason"
-      required:
-        - level
-        - downgraded
-        - reason
     UserWithPermissions:
       type: object
       properties:
@@ -9851,16 +10387,6 @@ components:
       required:
         - status
         - message
-    ScopePermissionsErrorDto:
-      type: object
-      properties:
-        message:
-          type: string
-          example: Scope permissions denied
-          description: Impossible de modifier un utilisateur en dehors de son scope
-            d'organisation.
-      required:
-        - message
     UpdateUserDto:
       type: object
       properties:
@@ -9888,6 +10414,65 @@ components:
       required:
         - additionalPermissions
         - scopeOrganizationId
+    ScopePermissionsErrorDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: DUPLICATE_RECORD
+          description: Code stable de la cause de l’erreur.
+        params:
+          type: object
+          additionalProperties: true
+          description: Paramètres associés au code métier.
+        details:
+          description: Une entrée par contrainte de validation enfreinte.
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationDetailDto"
+        stepDown:
+          type: boolean
+        strongAuthRequired:
+          type: boolean
+        authLevel:
+          $ref: "#/components/schemas/AuthLevelDto"
+        reason:
+          enum: *a79
+          type: string
+        blocked:
+          type: boolean
+        maintenance:
+          type: boolean
+        statusCode:
+          type: number
+          example: 409
+          description: Statut HTTP de la réponse.
+        message:
+          example: A record with the same values already exists.
+          description: Message d’erreur en anglais.
+          oneOf: *a80
+        error:
+          type: string
+          example: Conflict
+          description: Libellé court du statut.
+        correlationId:
+          type: string
+          example: 1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10
+          description: Identifiant de corrélation, également renvoyé dans l'en-tête
+            X-Correlation-ID.
+        timestamp:
+          type: string
+          example: 2026-09-24T09:12:33.481Z
+          description: Date ISO 8601 de l'erreur.
+        path:
+          type: string
+          example: /api/v2/organizations/1
+          description: Chemin de la requête à l'origine de l'erreur.
+      required:
+        - code
+        - statusCode
+        - message
+        - correlationId
     UserPermissionLogDto:
       type: object
       properties:
@@ -9964,13 +10549,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/UserWithPermissions"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -9993,13 +10578,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/OrganizationMaiaReferenceDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10042,13 +10627,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/EmailLogDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10107,13 +10692,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/NotificationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10343,13 +10928,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/MetadataDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -10388,7 +10973,7 @@ components:
         - intranet_citizen
         - intranet_staff
         - data_hub
-      description: Type of the application
+      description: Type d’application
     ApplicationStatus:
       type: string
       enum:
@@ -10425,25 +11010,25 @@ components:
         label:
           type: string
           minLength: 2
-          example: My Application
-          description: Label of the application
+          example: Mon application
+          description: Label de l’application
         shortName:
           type: string
-          example: short-app-name
-          description: Short name of the application
+          example: nom-court
+          description: Nom court de l’application
         logo:
           type: string
           example: http://example.com/logo.png
-          description: Logo URL of the application
+          description: URL du logo de l’application
         description:
           type: string
-          example: An amazing application
-          description: Description of the application
+          example: Application de gestion des demandes
+          description: Description de l’application
         targetPopulations:
-          example: &a42
+          example: &a81
             - population 1
             - population 2
-          description: population associated with the application
+          description: Population associée à l’application
           type: array
           items:
             type: string
@@ -10452,20 +11037,20 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
-          example: &a43
-            - finance
-            - HR
-          description: Purposes of the application
+          example: &a82
+            - finances
+            - RH
+          description: Finalités de l’application
           type: array
           items:
             type: string
         type:
-          description: Type of the application
+          description: Type d’application
           example: business
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
         tags:
-          example: &a44
+          example: &a83
             - tag1
             - tag2
           type: array
@@ -10522,19 +11107,22 @@ components:
           minimum: 1
           maximum: 5
           example: 3.2
-          description: Technical maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité technique (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         businessMaturity:
           type: number
           minimum: 1
           maximum: 5
           example: 4.5
-          description: Business maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité métier (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         costContainment:
           type: number
           minimum: 1
           maximum: 5
           example: 2.75
-          description: Cost containment score (1-5). Omit / null = not rated.
+          description: Note de maîtrise des coûts (de 1 à 5). Une valeur absente ou nulle
+            indique que la maîtrise des coûts n’a pas été évaluée.
         millesime:
           type: number
           minimum: 2000
@@ -10545,11 +11133,11 @@ components:
         id:
           type: string
           example: uuid-example
-          description: Unique identifier
+          description: Identifiant unique
         applicationId:
           type: string
           example: uuid-example
-          description: Application ID
+          description: Identifiant de l’application
       required:
         - id
         - applicationId
@@ -10564,9 +11152,9 @@ components:
           type: string
           nullable: true
           example: https://example.com/logo.png
-          description: URL of the application logo
+          description: URL du logo de l’application
         status:
-          description: Current status of the application
+          description: Statut actuel de l’application
           allOf:
             - $ref: "#/components/schemas/ApplicationStatus"
         priorityRestart:
@@ -10575,18 +11163,18 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         currentStatus:
           nullable: true
-          description: Current status of the application with full details
+          description: Détails du statut actuel de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/ApplicationStatusDto"
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/TechnicalDebtInfoDto"
         businessDivisions:
-          description: Business divisions MOA for the application
+          description: Directions métier assurant la maîtrise d’ouvrage de l’application
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
@@ -10620,11 +11208,11 @@ components:
       properties:
         month:
           type: string
-          description: Month in YYYY-MM format
+          description: Mois au format AAAA-MM
           example: 2023-10
         total:
           type: number
-          description: Total number of applications for the month
+          description: Nombre total d’applications pour le mois
           example: 150
       required:
         - month
@@ -10649,33 +11237,33 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
         id:
           type: string
-          description: Unique identifier of the hosting option
+          description: Identifiant unique de l’option d’hébergement
           example: 12345678-1234-1234-1234-123456789012
       required:
         - site
@@ -10802,7 +11390,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: &a45
+          enum: &a84
             - 96
             - 72
             - 48
@@ -10811,7 +11399,7 @@ components:
             - 1
             - 0
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -10819,129 +11407,129 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: &a46
+          enum: &a85
             - OK
             - KO
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: &a47
+          enum: &a86
             - 48
             - 24
             - 2
             - 0
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: &a48
+          enum: &a87
             - S3
             - LOCAL
             - EXTERNE
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: &a49
+          enum: &a88
             - OK
             - KO
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: &a50
+          enum: &a89
             - homologuee
             - en_cours
             - dispensee
             - non_realisee
             - a_mettre_en_place
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
+          description: URL analysée par EcoIndex
         id:
           type: string
           example: 12345678-1234-1234-1234-123456789012
-          description: Unique identifier of the compliance record
+          description: Identifiant unique de la conformité
         eco_index_score:
           type: number
           example: 72.5
-          description: EcoIndex score (0-100)
+          description: Score EcoIndex (de 0 à 100)
         eco_index_ges:
           type: number
           example: 1.77
-          description: EcoIndex greenhouse gas emissions (gCO2e)
+          description: Émissions de gaz à effet de serre selon EcoIndex (gCO2e)
         eco_index_water:
           type: number
           example: 2.65
-          description: EcoIndex water consumption (cl)
+          description: Consommation d’eau selon EcoIndex (cl)
         eco_index_last_calculated_at:
           type: string
           format: date-time
           example: 2026-03-20T10:30:00.000Z
-          description: EcoIndex last calculation datetime
+          description: Date et heure du dernier calcul EcoIndex
       required:
         - id
     ApplicationSearchItemDto:
@@ -10955,9 +11543,9 @@ components:
           type: string
           nullable: true
           example: https://example.com/logo.png
-          description: URL of the application logo
+          description: URL du logo de l’application
         status:
-          description: Current status of the application
+          description: Statut actuel de l’application
           allOf:
             - $ref: "#/components/schemas/ApplicationStatus"
         priorityRestart:
@@ -10966,18 +11554,18 @@ components:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         currentStatus:
           nullable: true
-          description: Current status of the application with full details
+          description: Détails du statut actuel de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/ApplicationStatusDto"
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/TechnicalDebtInfoDto"
         businessDivisions:
-          description: Business divisions MOA for the application
+          description: Directions métier assurant la maîtrise d’ouvrage de l’application
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
@@ -11048,7 +11636,7 @@ components:
             $ref: "#/components/schemas/ApplicationSearchItemDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
         averageIq:
           type: number
@@ -11212,23 +11800,23 @@ components:
         label:
           type: string
           minLength: 2
-          example: My Application
-          description: Label of the application
+          example: Mon application
+          description: Label de l’application
         shortName:
           type: string
-          example: short-app-name
-          description: Short name of the application
+          example: nom-court
+          description: Nom court de l’application
         logo:
           type: string
           example: http://example.com/logo.png
-          description: Logo URL of the application
+          description: URL du logo de l’application
         description:
           type: string
-          example: An amazing application
-          description: Description of the application
+          example: Application de gestion des demandes
+          description: Description de l’application
         targetPopulations:
-          example: *a42
-          description: population associated with the application
+          example: *a81
+          description: Population associée à l’application
           type: array
           items:
             type: string
@@ -11237,18 +11825,18 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
-          example: *a43
-          description: Purposes of the application
+          example: *a82
+          description: Finalités de l’application
           type: array
           items:
             type: string
         type:
-          description: Type of the application
+          description: Type d’application
           example: business
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
         tags:
-          example: *a44
+          example: *a83
           type: array
           items:
             type: string
@@ -11288,13 +11876,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TagDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11312,13 +11900,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/BusinessDivisionDTO"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11582,13 +12170,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataApplicationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11709,13 +12297,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataFamilyDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11748,13 +12336,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/DataSensibilityDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -11985,13 +12573,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/CorrelationSuggestionDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12057,13 +12645,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/OrganizationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12172,13 +12760,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActorDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12397,13 +12985,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActorTypeDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -12429,9 +13017,9 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a45
+          enum: *a84
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -12439,100 +13027,100 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a46
+          enum: *a85
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a47
+          enum: *a86
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a48
+          enum: *a87
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a49
+          enum: *a88
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a50
+          enum: *a89
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
+          description: URL analysée par EcoIndex
     UpdateComplianceDto:
       type: object
       properties:
         dima_duration_hours:
           type: number
-          enum: *a45
+          enum: *a84
           example: 4
-          description: DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
+          description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
           type: boolean
           example: true
@@ -12540,132 +13128,92 @@ components:
         dima_business_impact:
           type: string
           example: Perte de revenu, impact client
-          description: DIMA business impact of interruption
+          description: Impact métier d’une interruption (DIMA)
         dima_recovery_plan:
           type: boolean
           example: true
-          description: DIMA recovery plan exists
+          description: Existence d’un plan de reprise (DIMA)
         dima_recovery_solutions:
           type: string
           example: Bascule sur serveur de secours
-          description: DIMA recovery solutions
+          description: Solutions de reprise (DIMA)
         dima_last_test_date:
           type: string
           example: 2023-01-01
-          description: DIMA last test date
+          description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a46
+          enum: *a85
           type: string
-          description: DIMA test result
+          description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
           type: string
           example: Jean Dupont
-          description: DIMA recovery manager
+          description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a47
+          enum: *a86
           example: 24
-          description: PDMA duration in hours (one of 48, 24, 2, 0)
+          description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
           type: string
           example: Transactions, logs, fichiers utilisateur
-          description: PDMA data types concerned
+          description: Types de données concernés (PDMA)
         pdma_backup_frequency:
           type: string
           example: Toutes les heures
-          description: PDMA backup frequency
+          description: Fréquence des sauvegardes (PDMA)
         pdma_backup_method:
           type: string
           example: Snapshot, backup incrémental
-          description: PDMA backup method used
+          description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a48
+          enum: *a87
           type: string
-          description: PDMA backup storage
+          description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
           type: string
           example: 2023-01-01
-          description: PDMA last test date
+          description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a49
+          enum: *a88
           type: string
-          description: PDMA test result
+          description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
           type: string
           example: Marie Martin
-          description: PDMA restoration manager
+          description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a50
+          enum: *a89
           type: string
-          description: Homologation status
+          description: Statut d’homologation
         homologation_date_end:
           type: string
           example: 2023-01-01
-          description: Homologation date end
+          description: Date de fin d’homologation
         homologation_rssi_id:
           type: string
           example: uuid-of-rssi-actor
-          description: Homologation RSSI actor ID
+          description: Identifiant de l’acteur RSSI chargé de l’homologation
         dsfr_implemented:
           type: boolean
           example: true
-          description: DSFR implemented
+          description: Mise en œuvre du DSFR
         dsfr_version:
           type: string
           example: 1.9.0
-          description: DSFR version used
+          description: Version du DSFR utilisée
         rgpd_has_aipd:
           type: boolean
           example: true
-          description: RGPD has AIPD
+          description: Existence d’une AIPD (RGPD)
         rgpd_dpo_name:
           type: string
           example: Pierre Durand
-          description: RGPD DPO name
+          description: Nom du délégué à la protection des données (RGPD)
         eco_index_target_url:
           type: string
           example: https://service.example.com
-          description: EcoIndex target URL used for scan
-    ApiErrorDto:
-      type: object
-      properties:
-        statusCode:
-          type: number
-          example: 409
-          description: Statut HTTP de la réponse.
-        message:
-          example: Un enregistrement avec les mêmes valeurs existe déjà.
-          description: Message destiné à l'utilisateur. Tableau de messages pour les
-            erreurs de validation.
-          oneOf:
-            - type: string
-            - type: array
-              items:
-                type: string
-        error:
-          type: string
-          example: Conflict
-          description: Libellé court du statut.
-        correlationId:
-          type: string
-          example: 1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10
-          description: Identifiant de corrélation, également renvoyé dans l'en-tête
-            X-Correlation-ID.
-        timestamp:
-          type: string
-          example: 2026-09-24T09:12:33.481Z
-          description: Date ISO 8601 de l'erreur.
-        path:
-          type: string
-          example: /api/v2/organizations/1
-          description: Chemin de la requête à l'origine de l'erreur.
-      required:
-        - statusCode
-        - message
-        - error
-        - correlationId
-        - timestamp
-        - path
+          description: URL analysée par EcoIndex
     ImportReportSummaryDto:
       type: object
       properties:
@@ -12750,15 +13298,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
       required:
         - applicationId
         - isActive
@@ -12769,15 +13316,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
         id:
           type: string
         hostingOption:
@@ -12794,15 +13340,14 @@ components:
           type: string
         hostingOptionId:
           type: string
-          description: ID of the hosting option
+          description: Identifiant de l’option d’hébergement
         applicationId:
           type: string
           format: uuid
         isActive:
           type: boolean
           nullable: true
-          description: Indicates whether the hosting is active, passif or not specified
-            (null).
+          description: Indique si l’hébergement est actif, passif ou non renseigné (null).
     GristSyncTargetDto:
       type: object
       properties:
@@ -12894,6 +13439,11 @@ components:
           type: array
           items:
             type: string
+        columnLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Libellés des colonnes ajoutées ou retirées, par identifiant Grist
       required:
         - docId
         - status
@@ -12955,29 +13505,29 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
       required:
         - site
@@ -12989,33 +13539,33 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
         id:
           type: string
-          description: Unique identifier of the hosting option
+          description: Identifiant unique de l’option d’hébergement
           example: 12345678-1234-1234-1234-123456789012
         hostingsCount:
           type: number
@@ -13032,13 +13582,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/HostingOptionWithUsageDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13049,29 +13599,29 @@ components:
         site:
           type: string
           maxLength: 100
-          description: Site name (géographique)
+          description: Nom du site géographique
           example: CER(RENNES)
         platform:
           type: string
           maxLength: 100
-          description: Platform name
+          description: Nom de la plateforme
           example: PHYSIQUE
         provider:
           type: string
           maxLength: 100
-          description: Provider name
+          description: Nom du fournisseur
           example: DTNUM
         building:
           type: string
           nullable: true
           maxLength: 100
-          description: Building (optional)
+          description: Bâtiment (facultatif)
           example: B15
         room:
           type: string
           nullable: true
           maxLength: 50
-          description: Room (optional)
+          description: Salle (facultatif)
           example: IT2
       required:
         - site
@@ -13086,8 +13636,8 @@ components:
           description: ID de la source du label
         value:
           type: string
-          example: short-app-name
-          description: Value of the label
+          example: nom-court
+          description: Valeur du label
       required:
         - value
     LabelDto:
@@ -13099,16 +13649,16 @@ components:
           description: ID de la source du label
         value:
           type: string
-          example: short-app-name
-          description: Value of the label
+          example: nom-court
+          description: Valeur du label
         id:
           type: string
           example: 5708d232-8338-4abf-8f38-8370acc89497
-          description: ID of the label
+          description: Identifiant du label
         applicationId:
           type: string
           example: 5708d232-8338-4abf-8f38-8370acc89497
-          description: ID of the application to which the label belongs
+          description: Identifiant de l’application à laquelle appartient le label
       required:
         - value
         - id
@@ -13118,7 +13668,7 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
       required:
         - source
@@ -13127,11 +13677,11 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
         id:
           type: string
-          description: Unique identifier of the label source
+          description: Identifiant unique de la source du label
           example: 5708d232-8338-4abf-8f38-8370acc89497
       required:
         - source
@@ -13140,13 +13690,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/LabelSourceDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13156,7 +13706,7 @@ components:
       properties:
         source:
           type: string
-          description: Source name
+          description: Nom de la source
           example: CODE_PAI
       required:
         - source
@@ -13209,13 +13759,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/MditCampaignDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13246,21 +13796,21 @@ components:
         - service
         - audience_metrics
         - main_service
-      description: Type of the external resource
+      description: Type de ressource externe
     CreateLinkDto:
       type: object
       properties:
         link:
           type: string
           format: uri
-          description: The URL of the link
+          description: URL du lien
         type:
-          description: Type of the external resource
+          description: Type de ressource externe
           allOf:
             - $ref: "#/components/schemas/ExternalRessourceType"
         description:
           type: string
-          description: Optional description of the link
+          description: Description facultative du lien
       required:
         - link
         - type
@@ -13269,10 +13819,10 @@ components:
       properties:
         id:
           type: string
-          description: Unique identifier of the link
+          description: Identifiant unique du lien
         link:
           type: string
-          description: The URL of the link
+          description: URL du lien
         type:
           enum:
             - documentation
@@ -13281,10 +13831,10 @@ components:
             - audience_metrics
             - main_service
           type: string
-          description: Type of the external resource
+          description: Type de ressource externe
         description:
           type: string
-          description: Description of the link
+          description: Description du lien
       required:
         - id
         - link
@@ -13293,13 +13843,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/LinkDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13310,14 +13860,14 @@ components:
         link:
           type: string
           format: uri
-          description: The URL of the link
+          description: URL du lien
         type:
-          description: Type of the external resource
+          description: Type de ressource externe
           allOf:
             - $ref: "#/components/schemas/ExternalRessourceType"
         description:
           type: string
-          description: Optional description of the link
+          description: Description facultative du lien
     CreateTechnicalDebtInfoDto:
       type: object
       properties:
@@ -13326,19 +13876,22 @@ components:
           minimum: 1
           maximum: 5
           example: 3.2
-          description: Technical maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité technique (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         businessMaturity:
           type: number
           minimum: 1
           maximum: 5
           example: 4.5
-          description: Business maturity score (1-5). Omit / null = not rated.
+          description: Note de maturité métier (de 1 à 5). Une valeur absente ou nulle
+            indique que la maturité n’a pas été évaluée.
         costContainment:
           type: number
           minimum: 1
           maximum: 5
           example: 2.75
-          description: Cost containment score (1-5). Omit / null = not rated.
+          description: Note de maîtrise des coûts (de 1 à 5). Une valeur absente ou nulle
+            indique que la maîtrise des coûts n’a pas été évaluée.
         millesime:
           type: number
           minimum: 2000
@@ -13350,13 +13903,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/TechnicalDebtInfoDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13373,7 +13926,7 @@ components:
           nullable: true
         technicalDebtInfo:
           nullable: true
-          description: Technical debt information for the application
+          description: Informations de dette technique de l’application
           type: object
           allOf:
             - $ref: "#/components/schemas/CreateTechnicalDebtInfoDto"
@@ -13384,13 +13937,62 @@ components:
     RgaaComplianceErrorResponseDto:
       type: object
       properties:
-        message:
+        code:
           type: string
-          example: Une conformité RGAA existe déjà pour cette application
-          description: Message d'erreur en cas de conflit lors de la création d'une
-            conformité RGAA
+          example: DUPLICATE_RECORD
+          description: Code stable de la cause de l’erreur.
+        params:
+          type: object
+          additionalProperties: true
+          description: Paramètres associés au code métier.
+        details:
+          description: Une entrée par contrainte de validation enfreinte.
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationDetailDto"
+        stepDown:
+          type: boolean
+        strongAuthRequired:
+          type: boolean
+        authLevel:
+          $ref: "#/components/schemas/AuthLevelDto"
+        reason:
+          enum: *a79
+          type: string
+        blocked:
+          type: boolean
+        maintenance:
+          type: boolean
+        statusCode:
+          type: number
+          example: 409
+          description: Statut HTTP de la réponse.
+        message:
+          example: A record with the same values already exists.
+          description: Message d’erreur en anglais.
+          oneOf: *a80
+        error:
+          type: string
+          example: Conflict
+          description: Libellé court du statut.
+        correlationId:
+          type: string
+          example: 1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10
+          description: Identifiant de corrélation, également renvoyé dans l'en-tête
+            X-Correlation-ID.
+        timestamp:
+          type: string
+          example: 2026-09-24T09:12:33.481Z
+          description: Date ISO 8601 de l'erreur.
+        path:
+          type: string
+          example: /api/v2/organizations/1
+          description: Chemin de la requête à l'origine de l'erreur.
       required:
+        - code
+        - statusCode
         - message
+        - correlationId
     RgaaComplianceDto:
       type: object
       properties:
@@ -13455,12 +14057,62 @@ components:
     TechnologyErrorResponseDto:
       type: object
       properties:
-        message:
+        code:
           type: string
-          example: Cette technologie est déjà renseignée pour cette application
-          description: Message d'erreur en cas de conflit
+          example: DUPLICATE_RECORD
+          description: Code stable de la cause de l’erreur.
+        params:
+          type: object
+          additionalProperties: true
+          description: Paramètres associés au code métier.
+        details:
+          description: Une entrée par contrainte de validation enfreinte.
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationDetailDto"
+        stepDown:
+          type: boolean
+        strongAuthRequired:
+          type: boolean
+        authLevel:
+          $ref: "#/components/schemas/AuthLevelDto"
+        reason:
+          enum: *a79
+          type: string
+        blocked:
+          type: boolean
+        maintenance:
+          type: boolean
+        statusCode:
+          type: number
+          example: 409
+          description: Statut HTTP de la réponse.
+        message:
+          example: A record with the same values already exists.
+          description: Message d’erreur en anglais.
+          oneOf: *a80
+        error:
+          type: string
+          example: Conflict
+          description: Libellé court du statut.
+        correlationId:
+          type: string
+          example: 1d4f2c8e-0b6a-4f51-9d0e-2a7c5b3e9f10
+          description: Identifiant de corrélation, également renvoyé dans l'en-tête
+            X-Correlation-ID.
+        timestamp:
+          type: string
+          example: 2026-09-24T09:12:33.481Z
+          description: Date ISO 8601 de l'erreur.
+        path:
+          type: string
+          example: /api/v2/organizations/1
+          description: Chemin de la requête à l'origine de l'erreur.
       required:
+        - code
+        - statusCode
         - message
+        - correlationId
     TechnologyEolSource:
       type: string
       enum:
@@ -13551,7 +14203,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         eolStatus:
           nullable: true
-          enum: &a51
+          enum: &a90
             - eol
             - eol-soon
             - eoas-passed
@@ -13707,7 +14359,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         status:
           nullable: true
-          enum: *a51
+          enum: *a90
           type: string
           description: Statut calculé côté serveur, pour que la fiche et la vue transverse
             classent une technologie de la même façon. null si la technologie ne
@@ -13751,7 +14403,7 @@ components:
             $ref: "#/components/schemas/EndOfLifeTechnologyDto"
         worstStatus:
           nullable: true
-          enum: *a51
+          enum: *a90
           type: string
           description: Statut le plus grave parmi les technologies retenues — sert au tri
             et à la pastille de synthèse. null si aucune des technologies
@@ -13767,13 +14419,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/EndOfLifeApplicationDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -13823,7 +14475,7 @@ components:
       type: object
       properties:
         notifier:
-          description: The user who reported the issue
+          description: Utilisateur à l’origine du signalement
           allOf:
             - $ref: "#/components/schemas/Notifier"
         impersonatorId:
@@ -13881,13 +14533,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ReportDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14081,13 +14733,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/QualityCampaignDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14118,13 +14770,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/QualityCampaignTargetDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14203,7 +14855,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: &a52
+          enum: &a91
             - OK
             - KO
           type: string
@@ -14225,18 +14877,22 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: *a52
+          enum: *a91
           type: string
           description: État de la connexion à la base de données
           example: OK
+        code:
+          type: string
+          example: DATA_SERVICE_UNAVAILABLE
         message:
           type: string
           description: Détail de l'indisponibilité
-          example: La base de données est indisponible
+          example: The data service is temporarily unavailable.
       required:
         - maintenance
         - version
         - etat
+        - code
         - message
     ActionLogUserDto:
       type: object
@@ -14293,13 +14949,13 @@ components:
       type: object
       properties:
         results:
-          description: Array of results
+          description: Liste des résultats
           type: array
           items:
             $ref: "#/components/schemas/ActionLogDto"
         total:
           type: number
-          description: Total number of items
+          description: Nombre total d’éléments
           example: 100
       required:
         - results
@@ -14309,123 +14965,3 @@ security:
   - api_key: []
 x-refapp-documentation-language:
   default: fr
-  englishTexts:
-    - Application ID
-    - Array of results
-    - Backend version
-    - Building (optional)
-    - Business division
-    - Business divisions MOA for the application
-    - Business maturity score (1-5). Omit / null = not rated.
-    - Compliance created or updated successfully
-    - Compliance found successfully
-    - Compliance updated successfully
-    - Cost containment score (1-5). Omit / null = not rated.
-    - Create a new compliance for an application
-    - Create a new hosting option
-    - Create a new link for an application
-    - Create technical debt info for an application
-    - Current status of the application
-    - Current status of the application with full details
-    - DIMA business impact of interruption
-    - DIMA duration in hours (one of 96, 72, 48, 24, 4, 1, 0)
-    - DIMA last test date
-    - DIMA recovery manager
-    - DIMA recovery plan exists
-    - DIMA recovery solutions
-    - DIMA test result
-    - DSFR implemented
-    - DSFR version used
-    - Data application deleted successfully
-    - Data description deleted successfully
-    - Delete a link for an application
-    - Delete hosting option by ID
-    - Description of the application
-    - Description of the link
-    - EcoIndex greenhouse gas emissions (gCO2e)
-    - EcoIndex last calculation datetime
-    - EcoIndex score (0-100)
-    - EcoIndex target URL used for scan
-    - EcoIndex water consumption (cl)
-    - Environment label displayed in the header badge
-    - Exposure deleted successfully
-    - Footer links to display in the application footer
-    - Get all hosting options with optional filtering
-    - Get application greeting
-    - Get list of links for an application
-    - Homologation RSSI actor ID
-    - Homologation date end
-    - Homologation status
-    - Hosting option already exists
-    - Hosting option created successfully
-    - Hosting option deleted successfully
-    - Hosting option not found
-    - Hosting option updated successfully
-    - ID of the application
-    - ID of the application to which the label belongs
-    - ID of the hosting option
-    - ID of the label
-    - ID of the link to delete
-    - ID of the link to update
-    - Indicates whether the hosting is active, passif or not specified (null).
-    - Label of the application
-    - Link URL
-    - Link created successfully
-    - Link deleted successfully
-    - Link label
-    - Link title (tooltip)
-    - Link updated successfully
-    - List of links for the application
-    - Logo URL of the application
-    - Month in YYYY-MM format
-    - OAuth2 authentication using OIDC
-    - OIDC client ID
-    - OIDC configuration URL
-    - OIDC scopes requested by the frontend
-    - Optional description of the link
-    - PDMA backup frequency
-    - PDMA backup method used
-    - PDMA backup storage
-    - PDMA data types concerned
-    - PDMA duration in hours (one of 48, 24, 2, 0)
-    - PDMA last test date
-    - PDMA restoration manager
-    - PDMA test result
-    - Paginated list of hosting options
-    - Platform name
-    - Provider name
-    - Purposes of the application
-    - RGPD DPO name
-    - RGPD has AIPD
-    - Retrieve links for an application
-    - Retrieve the compliance for an application
-    - Retrieve the technical debt info for an application
-    - Returns a greeting message.
-    - Returns a simple greeting message from the application.
-    - Room (optional)
-    - Send Notification Email
-    - Short name of the application
-    - Source name
-    - Technical debt info already exists for this application
-    - Technical debt info created successfully
-    - Technical debt info found successfully
-    - Technical debt information for the application
-    - Technical maturity score (1-5). Omit / null = not rated.
-    - The URL of the link
-    - The user who reported the issue
-    - Token authentication
-    - Total number of applications for the month
-    - Total number of items
-    - Type of the application
-    - Type of the external resource
-    - URL of the application logo
-    - Unique identifier
-    - Unique identifier of the compliance record
-    - Unique identifier of the hosting option
-    - Unique identifier of the label source
-    - Unique identifier of the link
-    - Update a link for an application
-    - Update hosting option by ID
-    - Update the compliance for an application
-    - Value of the label
-    - population associated with the application

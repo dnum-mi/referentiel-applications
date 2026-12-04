@@ -1,3 +1,4 @@
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import { fetchWithTimeout } from "@/api/fetch-with-timeout";
 import type {
@@ -112,9 +113,9 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   const deleteApplication = async (applicationId: string): Promise<void> => {
     const response = await api.applicationControllerRemove({ path: { applicationId } });
     if (!isApiSuccess(response)) {
-      const message = deletionErrorMessage(response.response?.status, response.error);
+      const message = backendErrorMessage(response.error, GENERIC_DELETION_ERROR);
       toaster.addErrorMessage(message);
-      throw new Error(message);
+      throw new Error(message, { cause: response.error });
     }
     useStatisticsStore().invalidateApplicationCount();
     router.push({ name: routeNames.SEARCHAPP });
@@ -228,11 +229,3 @@ function cleanFilters(filters: Filters = {}) {
 }
 
 const GENERIC_DELETION_ERROR = "Erreur lors de la suppression définitive de l'application.";
-
-// Le backend refuse en 409 une suppression bloquée par des données liées et nomme la dépendance
-// en cause (#2542) : ce message vaut mieux que le libellé générique.
-function deletionErrorMessage(status: number | undefined, error: unknown): string {
-  if (status !== 409) return GENERIC_DELETION_ERROR;
-  const message = (error as { message?: unknown } | undefined)?.message;
-  return typeof message === "string" && message !== "" ? message : GENERIC_DELETION_ERROR;
-}

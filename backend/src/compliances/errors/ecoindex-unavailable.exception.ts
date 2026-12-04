@@ -9,7 +9,11 @@ import { BadGatewayException } from "@nestjs/common";
 export class EcoIndexUnavailableException extends BadGatewayException {
   constructor(cause?: unknown) {
     super(
-      "Le site cible n'a pas pu être analysé : il est injoignable ou a renvoyé une erreur. Vérifiez l'URL renseignée puis relancez le calcul.",
+      {
+        code: "ECOINDEX_UNAVAILABLE",
+        message:
+          "The target site could not be analyzed. Check its URL and retry.",
+      },
       { cause },
     );
   }

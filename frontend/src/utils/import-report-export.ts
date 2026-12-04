@@ -1,5 +1,11 @@
 import type { ImportReportDto } from "@/client";
 
+export const importStatusLabels = {
+  created: "Créé",
+  updated: "Mis à jour",
+  error: "Erreur",
+} satisfies Record<ImportReportDto["entries"][number]["status"], string>;
+
 export interface ImportReportSection {
   id: "detail" | "summary" | "logs";
   title: string;
@@ -14,7 +20,13 @@ export function importReportSections(report: ImportReportDto): ImportReportSecti
       id: "detail",
       title: "Détail par ligne",
       headers: ["Onglet", "Ligne", "Statut", "Identifiant", "Détail"],
-      rows: report.entries.map((entry) => [entry.sheet, String(entry.row), entry.status, entry.identifier ?? "", entry.message ?? ""]),
+      rows: report.entries.map((entry) => [
+        entry.sheet,
+        String(entry.row),
+        importStatusLabels[entry.status],
+        entry.identifier ?? "",
+        entry.message ?? "",
+      ]),
     },
     {
       id: "summary",

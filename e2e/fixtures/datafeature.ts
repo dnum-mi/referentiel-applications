@@ -571,6 +571,10 @@ export class DataFeature {
     return this.api.deleteApplication(id);
   }
 
+  createTechnology(appId: string, technology: string, product: string) {
+    return this.api.createTechnology(appId, technology, product);
+  }
+
   /**
    * Une application ayant au moins un acteur.
    * On interroge d'abord `/actors` (liste globale paginée) pour remonter directement une

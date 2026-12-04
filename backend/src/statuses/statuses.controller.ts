@@ -105,7 +105,10 @@ export class StatusesController {
     // Scoping (#2367) : le statut doit appartenir à l'application de la route, sinon un
     // AppWrite sur A permettrait de réécrire le statut de n'importe quelle autre application.
     if (oldData.applicationId !== applicationId) {
-      throw new NotFoundException("Statut introuvable");
+      throw new NotFoundException({
+        code: "STATUS_NOT_FOUND",
+        message: "Status not found.",
+      });
     }
 
     const updatedStatus = await this.statusesService.update(

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
 import {
@@ -72,7 +73,7 @@ async function toggleBlock() {
       closeBlockModal();
       emit("userUpdated", response.data);
     } else {
-      const errorMessage = (response.error as { message: string })?.message ?? "Une erreur est survenue";
+      const errorMessage = backendErrorMessage(response.error, "Une erreur est survenue");
       if (isBlockModalOpen.value) blockError.value = errorMessage;
       else toaster.addErrorMessage(errorMessage);
       console.error(response.error);
@@ -227,8 +228,7 @@ async function saveUser() {
       }
       focusOpener();
     } else {
-      const errorMessage =
-        (response.error as { message: string })?.message ?? "Une erreur est survenue lors de la mise à jour de l'utilisateur";
+      const errorMessage = backendErrorMessage(response.error, "Une erreur est survenue lors de la mise à jour de l'utilisateur");
       editError.value = errorMessage;
       console.error(response.error);
     }

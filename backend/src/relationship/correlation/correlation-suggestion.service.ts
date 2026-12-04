@@ -105,9 +105,10 @@ export class CorrelationSuggestionService {
   async runDetection(): Promise<RunCorrelationDetectionResultDto> {
     const result = await this.correlationDetectionService.runDetectionSafely();
     if (result === null) {
-      throw new ConflictException(
-        "Une détection des corrélations est déjà en cours",
-      );
+      throw new ConflictException({
+        code: "CORRELATION_DETECTION_RUNNING",
+        message: "Correlation detection is already in progress.",
+      });
     }
     return result;
   }
@@ -117,12 +118,17 @@ export class CorrelationSuggestionService {
   ): Promise<CorrelationSuggestionWithApplications> {
     const suggestion = await this.correlationSuggestionRepository.findOne(id);
     if (!suggestion) {
-      throw new NotFoundException("Suggestion de corrélation non trouvée");
+      throw new NotFoundException({
+        code: "CORRELATION_SUGGESTION_NOT_FOUND",
+        message: "Correlation suggestion not found.",
+      });
     }
     if (suggestion.status !== "PENDING") {
-      throw new ConflictException(
-        `Suggestion de corrélation déjà revue (${suggestion.status})`,
-      );
+      throw new ConflictException({
+        code: "CORRELATION_ALREADY_REVIEWED",
+        message: `This correlation suggestion has already been reviewed (${suggestion.status}).`,
+        params: { status: suggestion.status },
+      });
     }
     return suggestion;
   }

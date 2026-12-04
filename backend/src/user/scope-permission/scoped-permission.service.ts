@@ -1,3 +1,8 @@
+import {
+  ADMIN_REQUIRED,
+  ORGANIZATION_NOT_FOUND,
+  USER_NOT_FOUND,
+} from "src/common/http/error-responses";
 import { Injectable, HttpException, HttpStatus } from "@nestjs/common";
 import { Roles } from "@prisma/client";
 import { StepDownException } from "src/auth-level/step-down.exception";
@@ -7,6 +12,14 @@ import { impersonateWithinCeiling } from "src/permissions/impersonation-auth";
 import { UpdateUserDto } from "../dto/update-user.dto";
 import { Requestor } from "../entities/user.entity";
 import { ScopePermissionsException } from "../errors/scope-permissions.exception";
+const USER_EDIT_OUT_OF_SCOPE = {
+  code: "USER_EDIT_OUT_OF_SCOPE",
+  message: "You do not have permission to edit this user.",
+};
+const ASSIGNED_SCOPE_FORBIDDEN = {
+  code: "ASSIGNED_SCOPE_FORBIDDEN",
+  message: "The assigned scope must be within your own.",
+};
 
 export type FieldAction =
   | { type: "SET"; to: string }
@@ -39,14 +52,14 @@ export class ScopedPermissionService {
     });
 
     if (!currentUser) {
-      throw new HttpException("Utilisateur introuvable", HttpStatus.NOT_FOUND);
+      throw new HttpException(USER_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
     // Vérifie que le requestor a le droit de modifier l'utilisateur (il doit être dans le scope de l'organisation de l'utilisateur)
     this.assertWithinScope(
       currentUser.organization?.path,
       requestorScopePath,
-      "Vous n'avez pas les permissions pour modifier cet utilisateur",
+      USER_EDIT_OUT_OF_SCOPE,
     );
 
     const actions: UserFieldActions = {
@@ -83,18 +96,22 @@ export class ScopedPermissionService {
     dto: UpdateUserDto,
   ): void {
     if (dto.role === Roles.ADMIN && currentUser.role !== Roles.ADMIN) {
-      throw new ScopePermissionsException(
-        "Seul un administrateur global peut attribuer le rôle Administrateur",
-      );
+      throw new ScopePermissionsException({
+        code: "GLOBAL_ADMIN_ROLE_REQUIRED",
+        message:
+          "Only a global administrator can assign the Administrator role.",
+      });
     }
 
     if (dto.additionalPermissions !== undefined) {
       const current = [...currentUser.additionalPermissions].sort();
       const requested = [...new Set(dto.additionalPermissions)].sort();
       if (JSON.stringify(current) !== JSON.stringify(requested)) {
-        throw new ScopePermissionsException(
-          "Seul un administrateur global peut modifier les permissions additionnelles",
-        );
+        throw new ScopePermissionsException({
+          code: "GLOBAL_ADMIN_PERMISSIONS_REQUIRED",
+          message:
+            "Only a global administrator can change additional permissions.",
+        });
       }
     }
   }
@@ -107,20 +124,18 @@ export class ScopedPermissionService {
 
     if (action.type === "SET") {
       const org = await this.fetchOrganization(action.to);
-      this.assertWithinScope(
-        org.path,
-        requestorScopePath,
-        "Vous ne pouvez pas assigner cet utilisateur à une organisation hors de votre périmètre",
-      );
+      this.assertWithinScope(org.path, requestorScopePath, {
+        code: "USER_ORGANIZATION_OUT_OF_SCOPE",
+        message: "The assigned organization must be within your scope.",
+      });
     }
 
     if (action.type === "UPDATE" || action.type === "REMOVE") {
       const fromOrg = await this.fetchOrganization(action.from);
-      this.assertWithinScope(
-        fromOrg.path,
-        requestorScopePath,
-        "Vous ne pouvez pas modifier l'organisation actuelle de cet utilisateur",
-      );
+      this.assertWithinScope(fromOrg.path, requestorScopePath, {
+        code: "CURRENT_ORGANIZATION_FORBIDDEN",
+        message: "You cannot change this user's current organization.",
+      });
     }
   }
 
@@ -131,16 +146,17 @@ export class ScopedPermissionService {
     if (action.type === "UNCHANGED") return;
 
     if (action.type === "REMOVE") {
-      throw new ScopePermissionsException(
-        "Seul un administrateur global peut supprimer le périmètre d'un utilisateur",
-      );
+      throw new ScopePermissionsException({
+        code: "GLOBAL_ADMIN_SCOPE_REQUIRED",
+        message: "Only a global administrator can remove a user's scope.",
+      });
     }
 
     const scopeOrg = await this.fetchOrganization(action.to);
     this.assertWithinScope(
       scopeOrg.path,
       requestorScopePath,
-      "Vous ne pouvez pas assigner un périmètre hors de votre périmètre",
+      ASSIGNED_SCOPE_FORBIDDEN,
     );
   }
 
@@ -163,7 +179,7 @@ export class ScopedPermissionService {
     });
 
     if (!target) {
-      throw new HttpException("Utilisateur introuvable", HttpStatus.NOT_FOUND);
+      throw new HttpException(USER_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
     impersonateWithinCeiling(requestor, target);
@@ -184,16 +200,17 @@ export class ScopedPermissionService {
     if (!requestorScopePath) return;
 
     if (!scopeOrganizationId) {
-      throw new ScopePermissionsException(
-        "Vous devez assigner un périmètre à l'intérieur du vôtre",
-      );
+      throw new ScopePermissionsException({
+        code: "USER_SCOPE_REQUIRED",
+        message: "You must assign a scope within your own.",
+      });
     }
 
     const scopeOrg = await this.fetchOrganization(scopeOrganizationId);
     this.assertWithinScope(
       scopeOrg.path,
       requestorScopePath,
-      "Vous ne pouvez pas assigner un périmètre hors de votre périmètre",
+      ASSIGNED_SCOPE_FORBIDDEN,
     );
   }
 
@@ -209,7 +226,7 @@ export class ScopedPermissionService {
     await this.assertTargetWithinScope(
       targetUserId,
       requestor,
-      "Vous n'avez pas les permissions pour modifier cet utilisateur",
+      USER_EDIT_OUT_OF_SCOPE,
     );
   }
 
@@ -221,17 +238,16 @@ export class ScopedPermissionService {
     targetUserId: string,
     requestor: Requestor,
   ): Promise<void> {
-    await this.assertTargetWithinScope(
-      targetUserId,
-      requestor,
-      "Vous n'avez pas les permissions pour consulter cet utilisateur",
-    );
+    await this.assertTargetWithinScope(targetUserId, requestor, {
+      code: "USER_READ_OUT_OF_SCOPE",
+      message: "You do not have permission to view this user.",
+    });
   }
 
   private async assertTargetWithinScope(
     targetUserId: string,
     requestor: Requestor,
-    message: string,
+    message: { code: string; message: string },
   ): Promise<void> {
     this.assertIsAdministrator(requestor);
     const requestorScopePath = requestor?.scopeOrganization?.path;
@@ -243,7 +259,7 @@ export class ScopedPermissionService {
     });
 
     if (!currentUser) {
-      throw new HttpException("Utilisateur introuvable", HttpStatus.NOT_FOUND);
+      throw new HttpException(USER_NOT_FOUND, HttpStatus.NOT_FOUND);
     }
 
     this.assertWithinScope(
@@ -268,26 +284,21 @@ export class ScopedPermissionService {
       throw new StepDownException("admin-action");
     }
     if (requestor?.role !== Roles.ADMIN) {
-      throw new ScopePermissionsException(
-        "Cette action est réservée aux administrateurs",
-      );
+      throw new ScopePermissionsException(ADMIN_REQUIRED);
     }
   }
 
   private async fetchOrganization(id: string) {
     const org = await this.prisma.organization.findUnique({ where: { id } });
     if (!org)
-      throw new HttpException(
-        "Organisation introuvable",
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException(ORGANIZATION_NOT_FOUND, HttpStatus.BAD_REQUEST);
     return org;
   }
 
   private assertWithinScope(
     targetPath: string | null | undefined,
     requestorScopePath: string,
-    message: string,
+    message: { code: string; message: string },
   ): void {
     // #2371 : un chemin absent ou vide n'est dans le périmètre d'AUCUN administrateur scopé — un
     // utilisateur sans organisation ne doit pas devenir modifiable/bloquable/impersonnable par un

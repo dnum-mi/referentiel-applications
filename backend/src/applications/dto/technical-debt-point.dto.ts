@@ -9,7 +9,7 @@ export class TechnicalDebtPointDto extends PickType(ApplicationDto, [
 ] as const) {
   @ApiPropertyOptional({
     type: () => CreateTechnicalDebtInfoDto,
-    description: "Technical debt information for the application",
+    description: "Informations de dette technique de l’application",
     nullable: true,
   })
   technicalDebtInfo?: CreateTechnicalDebtInfoDto | null;

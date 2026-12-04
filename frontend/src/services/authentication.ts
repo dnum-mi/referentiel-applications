@@ -26,6 +26,7 @@ const clientId = config.oidcClientId;
 export const USER_MANAGER = new UserManager({
   authority,
   client_id: clientId,
+  ui_locales: "fr",
   redirect_uri: `${FRONTEND_URL}/oidc/callback`,
   // #2382 : page dédiée qui appelle signinSilentCallback() (la racine ne le faisait jamais,
   // le renew silencieux était donc cassé).

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import type { CreateServiceTokenDto, ExposedTokenDto, ServiceTokenMode, TokenDto } from "@/client/types.gen";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -216,7 +217,7 @@ async function createServiceToken() {
     },
   });
   if (response.error || !response.data) {
-    error.value = (response.error as { message?: string })?.message ?? "Erreur lors de la création du token";
+    error.value = backendErrorMessage(response.error, "Erreur lors de la création du token");
     isLoading.value = false;
     return;
   }

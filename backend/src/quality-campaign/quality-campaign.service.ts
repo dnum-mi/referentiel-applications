@@ -34,6 +34,10 @@ import {
   UpdateQualityCampaignDto,
 } from "./dto/create-quality-campaign.dto";
 import { QualityCampaignDto } from "./dto/quality-campaign.dto";
+const CAMPAIGN_ALREADY_SENT = {
+  code: "CAMPAIGN_ALREADY_SENT",
+  message: "This campaign has already been sent.",
+};
 
 /**
  * Codes ActorType habilités à recevoir la relance de campagne, alignés sur le rôle « responsable
@@ -169,9 +173,10 @@ export class QualityCampaignService {
   ) {
     const campaign = await this.getRaw(id);
     if (!campaign.sentAt) {
-      throw new BadRequestException(
-        "Les cibles ne sont figées qu'à l'envoi de la campagne.",
-      );
+      throw new BadRequestException({
+        code: "CAMPAIGN_TARGETS_NOT_FINAL",
+        message: "Targets are finalized only when the campaign is sent.",
+      });
     }
     const canReadAll = await this.checkPermissions.can(
       [Permission.AppRead],
@@ -241,9 +246,10 @@ export class QualityCampaignService {
       campaign.status !== QualityCampaignStatus.scheduled &&
       dto.filters !== undefined
     ) {
-      throw new BadRequestException(
-        "Impossible de modifier le filtre d'une campagne qui n'est plus planifiée.",
-      );
+      throw new BadRequestException({
+        code: "CAMPAIGN_FILTER_LOCKED",
+        message: "Only planned campaigns can have their filter changed.",
+      });
     }
     const updated = await this.prisma.qualityCampaign.update({
       where: { id },
@@ -296,7 +302,7 @@ export class QualityCampaignService {
       data: { sentAt: new Date() },
     });
     if (claimed.count === 0) {
-      throw new BadRequestException("Cette campagne a déjà été envoyée.");
+      throw new BadRequestException(CAMPAIGN_ALREADY_SENT);
     }
 
     const { results: applications } = await this.searchTargets(
@@ -331,7 +337,7 @@ export class QualityCampaignService {
   ): Promise<QualityCampaignDto> {
     const campaign = await this.getRaw(id);
     if (campaign.sentAt) {
-      throw new BadRequestException("Cette campagne a déjà été envoyée.");
+      throw new BadRequestException(CAMPAIGN_ALREADY_SENT);
     }
 
     await this.resolveAndNotifyTargets(id, campaign, requestor);
@@ -384,9 +390,10 @@ export class QualityCampaignService {
   async sendSponsorReport(id: string) {
     const campaign = await this.getRaw(id);
     if (campaign.sponsorEmails.length === 0) {
-      throw new BadRequestException(
-        "Aucun email sponsor n'est renseigné pour cette campagne.",
-      );
+      throw new BadRequestException({
+        code: "CAMPAIGN_SPONSOR_EMAIL_REQUIRED",
+        message: "No sponsor email address was provided for this campaign.",
+      });
     }
 
     const impact = this.computeImpact(campaign);
@@ -598,9 +605,11 @@ export class QualityCampaignService {
       include: TARGETS_INCLUDE,
     });
     if (!campaign) {
-      throw new NotFoundException(
-        `Campagne qualité avec l'id ${id} non trouvée`,
-      );
+      throw new NotFoundException({
+        code: "QUALITY_CAMPAIGN_NOT_FOUND",
+        message: `Quality campaign ${id} not found.`,
+        params: { id },
+      });
     }
     return campaign;
   }

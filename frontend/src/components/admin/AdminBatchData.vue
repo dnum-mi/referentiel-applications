@@ -7,7 +7,7 @@ import BetaBadge from "@/components/BetaBadge.vue";
 import { useApplicationStore } from "@/stores/applicationStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import { useUserStore } from "@/stores/userStore";
-import { createImportReportCsv, createImportReportHtml } from "@/utils/import-report-export";
+import { createImportReportCsv, createImportReportHtml, importStatusLabels } from "@/utils/import-report-export";
 
 const toaster = useToasterStore();
 const { canAccess, isBeta, authorize } = useBetaFeatures();
@@ -238,9 +238,16 @@ async function runMaiaActorSync() {
             <td>{{ entry.sheet }}</td>
             <td>{{ entry.row }}</td>
             <td>
-              <span v-if="entry.status === 'created'" class="fr-badge fr-badge--success fr-badge--sm">Créé</span>
-              <span v-else-if="entry.status === 'updated'" class="fr-badge fr-badge--info fr-badge--sm">Mis à jour</span>
-              <span v-else class="fr-badge fr-badge--error fr-badge--sm">Erreur</span>
+              <span
+                class="fr-badge fr-badge--sm"
+                :class="{
+                  'fr-badge--success': entry.status === 'created',
+                  'fr-badge--info': entry.status === 'updated',
+                  'fr-badge--error': entry.status === 'error',
+                }"
+              >
+                {{ importStatusLabels[entry.status] }}
+              </span>
             </td>
             <td>{{ entry.identifier }}</td>
             <td>{{ entry.message }}</td>

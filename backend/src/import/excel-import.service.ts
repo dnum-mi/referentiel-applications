@@ -30,9 +30,10 @@ export class ExcelImportService {
     } catch {
       // #2292 : erreur de saisie utilisateur → 400 typé, plus un message relayé par un catch
       // fourre-tout du contrôleur.
-      throw new BadRequestException(
-        "Le fichier fourni n'est pas un classeur Excel valide.",
-      );
+      throw new BadRequestException({
+        code: "INVALID_WORKBOOK",
+        message: "The file is not a valid Excel workbook.",
+      });
     }
 
     const report = createEmptyReport();

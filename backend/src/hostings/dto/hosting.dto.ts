@@ -8,7 +8,10 @@ export class CreateHostingDto {
   @IsString()
   label: string;
 
-  @ApiProperty({ required: false, description: "ID of the hosting option" })
+  @ApiProperty({
+    required: false,
+    description: "Identifiant de l’option d’hébergement",
+  })
   @IsOptional()
   @IsString()
   hostingOptionId: string;
@@ -19,7 +22,7 @@ export class CreateHostingDto {
 
   @ApiProperty({
     description:
-      "Indicates whether the hosting is active, passif or not specified (null).",
+      "Indique si l’hébergement est actif, passif ou non renseigné (null).",
   })
   @IsOptional()
   @IsBoolean()

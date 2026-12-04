@@ -1,3 +1,4 @@
+import { withReportMessage } from "./grist-report-error";
 import {
   BadGatewayException,
   BadRequestException,
@@ -76,11 +77,17 @@ function fakeGrist({
       const { docId } = document;
       calls.push({ ...document, path, ...init });
       if (failingDocs.includes(docId)) {
-        throw new BadGatewayException("Grist a refusé la requête (404).");
+        throw withReportMessage(
+          new BadGatewayException("Grist rejected the request."),
+          "Grist a refusé la requête (404).",
+        );
       }
       const { method = "GET", body } = init;
       if (failingPaths.includes(`${method} ${path}`)) {
-        throw new BadGatewayException("Grist a refusé la requête (500).");
+        throw withReportMessage(
+          new BadGatewayException("Grist rejected the request."),
+          "Grist a refusé la requête (500).",
+        );
       }
       if (path === "/tables" && method === "GET")
         return { tables: tables.map((id) => ({ id })) };
@@ -562,6 +569,7 @@ describe("GristService.setup", () => {
     expect(report).toMatchObject({
       columnsAdded: ["tags"],
       columnsRemoved: ["nom"],
+      columnLabels: { tags: "Tags", nom: "Nom" },
     });
     expect(applied(calls)).toContainEqual(["RemoveColumn", "RefApp", "nom"]);
     expect(
@@ -1194,7 +1202,9 @@ describe("GristService.setup, plusieurs documents", () => {
         filters,
         requestor,
       ),
-    ).rejects.toThrow("Clé d'API Grist illisible");
+    ).rejects.toThrow(
+      "The Grist API key could not be read. Enter it again in your profile.",
+    );
     expect(calls).toHaveLength(0);
   });
 

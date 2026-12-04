@@ -170,7 +170,7 @@ describe("AllExceptionsFilter (#2292)", () => {
 
       expect(String(body.message)).not.toContain("constraint failed");
       expect(body.message).toBe(
-        "Un enregistrement avec les mêmes valeurs existe déjà.",
+        "A record with the same values already exists.",
       );
     });
 
@@ -180,6 +180,7 @@ describe("AllExceptionsFilter (#2292)", () => {
       const { status, body } = run(prismaError("P2021"));
 
       expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(body.code).toBe("INTERNAL_ERROR");
       expect(body.message).toBe(INTERNAL_ERROR_MESSAGE);
     });
 
@@ -203,8 +204,17 @@ describe("AllExceptionsFilter (#2292)", () => {
       );
 
       expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(body.code).toBe("INTERNAL_ERROR");
       expect(body.message).toBe(INTERNAL_ERROR_MESSAGE);
       expect(JSON.stringify(body)).not.toContain("ECONNREFUSED");
+    });
+
+    it("masque aussi les détails des exceptions serveur sans code métier", () => {
+      const { body } = setup().run(
+        new HttpException("Internal file /app/secret", 500),
+      );
+      expect(body.message).toBe(INTERNAL_ERROR_MESSAGE);
+      expect(JSON.stringify(body)).not.toContain("/app/secret");
     });
 
     it("journalise la cause et la pile avec l'identifiant de corrélation", () => {
@@ -229,6 +239,7 @@ describe("AllExceptionsFilter (#2292)", () => {
       const { status, body } = run("boom");
 
       expect(status).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(body.code).toBe("INTERNAL_ERROR");
       expect(body.message).toBe(INTERNAL_ERROR_MESSAGE);
     });
   });

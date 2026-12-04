@@ -5,7 +5,7 @@ import { stringToBoolean } from "src/utils/functions";
 
 export class UpdateReportNotifyQuery {
   @ApiProperty({
-    description: "Send Notification Email",
+    description: "Envoyer un e-mail de notification",
     example: "true",
   })
   @Transform(({ value }) => stringToBoolean(value))

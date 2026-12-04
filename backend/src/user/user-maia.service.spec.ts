@@ -96,14 +96,14 @@ describe("UserService — MAIA", () => {
     const { service } = await setup();
     const admin = { id: "admin" } as Requestor;
     await expect(service.block("absent", admin)).rejects.toThrow(
-      "Utilisateur introuvable",
+      "User not found.",
     );
     await expect(service.unblock("absent", admin)).rejects.toThrow(
-      "Utilisateur introuvable",
+      "User not found.",
     );
     await expect(
       service.syncOrganizationFromMaia("absent", admin),
-    ).rejects.toThrow("Utilisateur non trouvé");
+    ).rejects.toThrow("User not found.");
   });
   it("signale l'absence d'organisation MAIA sans modifier le profil", async () => {
     const { service, prisma, user } = await setup();
@@ -111,7 +111,7 @@ describe("UserService — MAIA", () => {
     lookup.mockResolvedValue(null);
     await expect(
       service.syncOrganizationFromMaia(user.id, { id: "admin" } as Requestor),
-    ).rejects.toThrow("Aucune organisation trouvée");
+    ).rejects.toThrow("No organization was found in MAIA for this user.");
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
   it("réserve la synchronisation globale aux administrateurs sans périmètre et journalise l'échec asynchrone", async () => {
@@ -124,7 +124,9 @@ describe("UserService — MAIA", () => {
       service.startSyncOrganizationsFromMaiaInBackground({}, {
         scopeOrganization: { id: "org" },
       } as Requestor),
-    ).toThrow("sans périmètre");
+    ).toThrow(
+      "Global synchronization from MAIA is restricted to administrators without a scope.",
+    );
     expect(run).not.toHaveBeenCalled();
     expect(
       service.startSyncOrganizationsFromMaiaInBackground({}, {
@@ -141,16 +143,16 @@ describe("UserService — MAIA", () => {
     const { service, prisma } = await setup();
     const admin = { id: "admin", role: Roles.ADMIN } as Requestor;
     await expect(service.startImpersonation(admin, admin.id)).rejects.toThrow(
-      "vous impersonner",
+      "You cannot impersonate yourself.",
     );
     prisma.user.findUnique
       .mockResolvedValueOnce({ type: "bot" })
       .mockResolvedValueOnce({ isBlocked: true });
     await expect(service.startImpersonation(admin, "bot")).rejects.toThrow(
-      "compte de service",
+      "A service account cannot be impersonated.",
     );
     await expect(service.startImpersonation(admin, "blocked")).rejects.toThrow(
-      "bloqué",
+      "A blocked user cannot be impersonated.",
     );
   });
 

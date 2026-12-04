@@ -11,6 +11,7 @@ export class CreateOrganizationDto {
   })
   @IsString()
   @Matches(/\S/, {
+    context: { code: "nonBlank" },
     message: "Le chemin de l'organisation ne peut pas être vide",
   })
   path: string;

@@ -209,7 +209,7 @@ describe("HostingsSheetProcessor", () => {
 
     expect(report.summary.errors).toBe(1);
     expect(report.entries[0].message).toMatch(
-      /Droits insuffisants.*HostingWrite/i,
+      /Droits insuffisants.*Modifier les hébergements/i,
     );
     expect(hostingsService.createHosting).not.toHaveBeenCalled();
   });

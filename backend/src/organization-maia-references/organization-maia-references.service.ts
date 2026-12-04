@@ -1,3 +1,4 @@
+import { ORGANIZATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
   Injectable,
@@ -39,9 +40,11 @@ export class OrganizationMaiaReferencesService extends BaseService<
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
-        throw new ConflictException(
-          `La référence MAIA « ${data.maiaRef} » est déjà associée à une organisation`,
-        );
+        throw new ConflictException({
+          code: "MAIA_REFERENCE_DUPLICATE",
+          message: `MAIA reference ${data.maiaRef} is already associated with an organization.`,
+          params: { maiaRef: data.maiaRef },
+        });
       }
       throw error;
     }
@@ -77,7 +80,7 @@ export class OrganizationMaiaReferencesService extends BaseService<
     });
 
     if (!organization) {
-      throw new NotFoundException(`Organisation ${organizationId} non trouvée`);
+      throw new NotFoundException(ORGANIZATION_NOT_FOUND);
     }
   }
 

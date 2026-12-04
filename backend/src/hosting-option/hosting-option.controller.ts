@@ -48,13 +48,15 @@ export class HostingOptionController {
 
   @Post()
   @RequiredPermissions([Permission.GlobalAdminManage])
-  @ApiOperation({ summary: "Create a new hosting option" })
+  @ApiOperation({ summary: "Créer une option d’hébergement" })
   @HttpCode(201)
   @ApiCreatedResponse({
-    description: "Hosting option created successfully",
+    description: "Option d’hébergement créée",
     type: HostingOptionDto,
   })
-  @ApiConflictResponse({ description: "Hosting option already exists" })
+  @ApiConflictResponse({
+    description: "Cette option d’hébergement existe déjà",
+  })
   create(@Body() createHostingOptionDto: CreateHostingOptionDto) {
     return this.hostingOptionService.createHostingOption(
       createHostingOptionDto,
@@ -62,9 +64,11 @@ export class HostingOptionController {
   }
 
   @Get()
-  @ApiOperation({ summary: "Get all hosting options with optional filtering" })
+  @ApiOperation({
+    summary: "Lister les options d’hébergement avec des filtres facultatifs",
+  })
   @ApiOkResponse({
-    description: "Paginated list of hosting options",
+    description: "Liste paginée des options d’hébergement",
     type: PaginatedResponseDto.of(HostingOptionWithUsageDto),
   })
   findAll(@Query() filters: HostingOptionFiltersDto) {
@@ -73,13 +77,17 @@ export class HostingOptionController {
 
   @Patch(":id")
   @RequiredPermissions([Permission.GlobalAdminManage])
-  @ApiOperation({ summary: "Update hosting option by ID" })
+  @ApiOperation({
+    summary: "Modifier une option d’hébergement par son identifiant",
+  })
   @ApiOkResponse({
-    description: "Hosting option updated successfully",
+    description: "Option d’hébergement mise à jour",
     type: HostingOptionDto,
   })
-  @ApiNotFoundResponse({ description: "Hosting option not found" })
-  @ApiConflictResponse({ description: "Hosting option already exists" })
+  @ApiNotFoundResponse({ description: "Option d’hébergement introuvable" })
+  @ApiConflictResponse({
+    description: "Cette option d’hébergement existe déjà",
+  })
   update(
     @Param("id") id: string,
     @Body() updateHostingOptionDto: UpdateHostingOptionDto,
@@ -92,13 +100,15 @@ export class HostingOptionController {
 
   @Delete(":id")
   @RequiredPermissions([Permission.GlobalAdminManage])
-  @ApiOperation({ summary: "Delete hosting option by ID" })
+  @ApiOperation({
+    summary: "Supprimer une option d’hébergement par son identifiant",
+  })
   @HttpCode(204)
   @ApiNoContentResponse({
-    description: "Hosting option deleted successfully",
+    description: "Option d’hébergement supprimée",
   })
   @ApiNotFoundResponse({
-    description: "Hosting option not found",
+    description: "Option d’hébergement introuvable",
   })
   remove(@Param("id") id: string) {
     return this.hostingOptionService.delete(id);

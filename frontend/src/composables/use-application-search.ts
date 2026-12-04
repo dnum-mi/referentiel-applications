@@ -1,3 +1,4 @@
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import type { LocationQueryValue } from "vue-router";
 import type {
@@ -396,7 +397,7 @@ export function useApplicationSearch() {
       return response.data;
     } catch (err: unknown) {
       if (isCurrent()) {
-        error.value = err instanceof Error ? err.message : "Erreur inconnue";
+        error.value = backendErrorMessage(err, "Erreur inconnue");
       }
       throw err;
     } finally {

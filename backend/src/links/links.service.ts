@@ -78,7 +78,10 @@ export class LinksService extends BaseService<
   private async assertBelongsToApplication(id: string, applicationId: string) {
     const link = await this.findOne(id);
     if (link.applicationId !== applicationId) {
-      throw new NotFoundException("Lien introuvable");
+      throw new NotFoundException({
+        code: "LINK_NOT_FOUND",
+        message: "Link not found.",
+      });
     }
   }
 

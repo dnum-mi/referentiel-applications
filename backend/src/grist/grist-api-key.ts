@@ -14,9 +14,10 @@ const VERSION = "v1";
 function key(): Buffer {
   const secret = process.env.GRIST_ENCRYPTION_KEY?.trim();
   if (!secret) {
-    throw new ServiceUnavailableException(
-      "Synchronisation Grist indisponible : GRIST_ENCRYPTION_KEY n'est pas configurée.",
-    );
+    throw new ServiceUnavailableException({
+      code: "GRIST_NOT_CONFIGURED",
+      message: "Grist synchronization is not configured.",
+    });
   }
   return createHash("sha256").update(secret).digest();
 }

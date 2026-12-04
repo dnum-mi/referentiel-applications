@@ -279,7 +279,7 @@ describe("CompliancesSheetProcessor", () => {
     );
     expect(report.summary.errors).toBe(1);
     expect(report.entries[0].message).toMatch(
-      /Droits insuffisants.*ComplianceWrite/i,
+      /Droits insuffisants.*Modifier les conformités/i,
     );
     expect(
       compliancesService.createOrUpdateByApplicationId,

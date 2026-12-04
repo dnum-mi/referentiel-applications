@@ -61,7 +61,10 @@ export class BaseService<T extends { id: string }, TDelegate extends object> {
   ): Promise<T> {
     const object = await this.model.findUnique({ where: { id }, include });
     if (!object) {
-      throw new NotFoundException(`${this.model.name} with ID ${id} not found`);
+      throw new NotFoundException({
+        code: "RESOURCE_NOT_FOUND",
+        message: "The requested resource was not found.",
+      });
     }
     return object;
   }

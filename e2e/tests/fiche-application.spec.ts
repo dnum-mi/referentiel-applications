@@ -374,4 +374,85 @@ test.describe("Fiche application", () => {
       }
     }
   });
+
+  test("FIC-26 - Refus d’un doublon de technologie", async ({
+    page,
+    data,
+  }, testInfo) => {
+    const app = await data.createTestApplication(
+      `E2E-FIC26-${testInfo.workerIndex}-${Date.now()}`,
+    );
+    try {
+      for (const product of ["Produit initial", "Produit existant"]) {
+        expect(
+          await data.createTechnology(app.id, "Logiciel", product),
+        ).toBeTruthy();
+      }
+      const fiche = new ApplicationPage(page);
+      await fiche.open(app.id, "tab-technologies");
+      await fiche.editTechnologyProduct("Produit initial", "Produit existant");
+      const response = await fiche.submitTechnology("PATCH");
+      expect(response).toMatchObject({
+        status: 409,
+        body: {
+          code: "TECHNOLOGY_PRODUCT_DUPLICATE",
+          message:
+            "This product already exists for this technology and application.",
+        },
+      });
+      await fiche.expectTechnologySaveError(
+        "Ce produit est déjà renseigné pour cette technologie et cette application",
+      );
+    } finally {
+      expect(await data.removeApplication(app.id)).toBe(true);
+    }
+  });
+
+  test("FIC-27 - Deux champs de technologie trop longs", async ({
+    page,
+    data,
+  }, testInfo) => {
+    const app = await data.createTestApplication(
+      `E2E-FIC27-${testInfo.workerIndex}-${Date.now()}`,
+    );
+    try {
+      const fiche = new ApplicationPage(page);
+      await fiche.open(app.id, "tab-technologies");
+      await fiche.enterNewTechnology("Logiciel", "Premier produit", "1");
+      expect((await fiche.submitTechnology("POST")).status).toBe(201);
+      await fiche.expectTechnologySaved();
+      await fiche.enterNewTechnology(
+        "A".repeat(101),
+        "Produit valide",
+        "1".repeat(51),
+      );
+      const response = await fiche.submitTechnology("POST");
+      expect(response).toMatchObject({
+        status: 400,
+        body: {
+          code: "VALIDATION_FAILED",
+          message: expect.arrayContaining([
+            expect.stringMatching(/techno.*100 characters/i),
+            expect.stringMatching(/version.*50 characters/i),
+          ]),
+          details: expect.arrayContaining([
+            { path: "technology", code: "maxLength", params: { max: 100 } },
+            { path: "version", code: "maxLength", params: { max: 50 } },
+          ]),
+        },
+      });
+      await fiche.expectTechnologySaveError(/technologie[^.]*100 caractères/i);
+      await fiche.expectTechnologySaveError(/version[^.]*50 caractères/i);
+      await fiche.expectTechnologyDraft(
+        "A".repeat(101),
+        "Produit valide",
+        "1".repeat(51),
+      );
+      await fiche.correctTechnology("Logiciel", "2");
+      expect((await fiche.submitTechnology("POST")).status).toBe(201);
+      await fiche.expectTechnologySaved();
+    } finally {
+      expect(await data.removeApplication(app.id)).toBe(true);
+    }
+  });
 });

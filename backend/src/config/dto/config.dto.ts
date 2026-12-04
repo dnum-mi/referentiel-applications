@@ -9,19 +9,19 @@ import {
 
 export class FooterLinkDto implements FooterLink {
   @ApiProperty({
-    description: "Link label",
+    description: "Label du lien",
     example: "Documentation",
   })
   label: string;
 
   @ApiProperty({
-    description: "Link title (tooltip)",
+    description: "Titre du lien (infobulle)",
     example: "Aller à la documentation",
   })
   title: string;
 
   @ApiProperty({
-    description: "Link URL",
+    description: "URL du lien",
     example: "https://documentation.example.com",
   })
   href: string;
@@ -81,38 +81,38 @@ export class ConfigDto implements FrontendConfig {
   betaFeatures: FeatureId[];
 
   @ApiProperty({
-    description: "OIDC configuration URL",
+    description: "URL de configuration OIDC",
     example:
       "https://auth.sso.interieur.rie.gouv.fr/.well-known/openid-configuration",
   })
   oidcConfigUrl: string;
 
   @ApiProperty({
-    description: "OIDC client ID",
+    description: "Identifiant du client OIDC",
     example: "my-client-id",
   })
   oidcClientId: string;
 
   @ApiProperty({
-    description: "OIDC scopes requested by the frontend",
+    description: "Scopes OIDC demandés par l’interface",
     example: "openid profile email",
   })
   oidcScope: string;
 
   @ApiProperty({
-    description: "Backend version",
+    description: "Version du backend",
     example: "1.0.0",
   })
   version: string;
 
   @ApiPropertyOptional({
-    description: "Environment label displayed in the header badge",
+    description: "Label de l’environnement affiché dans le badge de l’en-tête",
     example: "developpement",
   })
   environmentLabel?: string;
 
   @ApiProperty({
-    description: "Footer links to display in the application footer",
+    description: "Liens à afficher en pied de page",
     type: [FooterLinkDto],
   })
   footerLinks: FooterLinkDto[];
