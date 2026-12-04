@@ -234,8 +234,9 @@ watch(
       arrivait sur une fiche entièrement repliée.
     -->
     <DsfrAccordionsGroup v-model="activeTab" class="fr-accordions-group">
-      <DsfrAccordion v-for="tab in tabs" :key="tab.tabId" :title="tab.title" :id="`accordion-${tab.panelId}`">
+      <DsfrAccordion v-for="(tab, index) in tabs" :key="tab.tabId" :title="tab.title" :id="`accordion-${tab.panelId}`">
         <component
+          v-if="tab.component !== Relationships || activeTab === index"
           :is="tab.component"
           :application="application"
           :data-testid="`application-tab-component-${tab.tabId}`"

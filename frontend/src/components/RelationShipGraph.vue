@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
-import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, useId } from "vue";
+import { computed, ref, shallowRef, watch, nextTick, useId } from "vue";
 import { useRouter } from "vue-router";
 import api from "@/api/index";
 import type { RelationGraphDto } from "@/client";
@@ -125,19 +125,27 @@ function toggleEdgeType(type: string) {
   enabledEdgeTypes.value = next;
 }
 
-watch([() => props.applicationId, () => props.refreshKey], fetchGraphData, { immediate: true });
+watch(
+  [() => props.viewMode, () => props.applicationId, () => props.refreshKey],
+  ([mode], _previous, onCleanup) => {
+    if (mode !== "graph") return;
+    void fetchGraphData();
+    onCleanup(() => {
+      requestId++;
+      graphInstance.value?.cleanup();
+      graphInstance.value = null;
+    });
+  },
+  { immediate: true },
+);
 watch(filteredGraph, (data) => {
   if (data && !data.nodes.some((node) => node.id === selectedNodeId.value)) selectedNodeId.value = data.rootId;
 });
-watch([filteredGraph, () => props.viewMode], renderGraph);
-onBeforeUnmount(() => {
-  requestId++;
-  graphInstance.value?.cleanup();
-});
+watch(filteredGraph, renderGraph);
 </script>
 
 <template>
-  <section class="relation-network" :aria-labelledby="`${id}-title`" :aria-busy="isLoading">
+  <section v-if="props.viewMode === 'graph'" class="relation-network" :aria-labelledby="`${id}-title`" :aria-busy="isLoading">
     <h3 :id="`${id}-title`" class="fr-h4">Réseau de relations</h3>
     <p :id="descriptionId" class="fr-sr-only">
       Réseau des applications liées selon la profondeur et les types de relation sélectionnés. Une liste complète et une aide à la
@@ -153,13 +161,11 @@ onBeforeUnmount(() => {
               {{ loadedDepth }}.</template
             >
           </output>
-          <a v-if="filteredGraph && props.viewMode === 'graph'" class="fr-link" :href="`#${transcriptionId}`">
-            Consulter la liste complète du graphe
-          </a>
+          <a v-if="filteredGraph" class="fr-link" :href="`#${transcriptionId}`"> Consulter la liste complète du graphe </a>
         </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <DsfrButton v-if="error && !graphData" secondary @click="fetchGraphData">Réessayer le chargement du réseau</DsfrButton>
-        <template v-if="filteredGraph && props.viewMode === 'graph'">
+        <template v-if="filteredGraph">
           <section
             ref="graphContainer"
             :id="`${id}-svg-container`"
@@ -177,7 +183,7 @@ onBeforeUnmount(() => {
             <DsfrButton secondary :disabled="!graphInstance || isLoading" @click="graphInstance?.exportSVG()">Exporter en SVG</DsfrButton>
           </div>
         </template>
-        <details v-if="props.viewMode === 'graph'" class="navigation-help fr-mt-2w">
+        <details class="navigation-help fr-mt-2w">
           <summary class="fr-text--bold">Aide à la navigation</summary>
           <p class="fr-mt-2w">
             Dans le graphe, Entrée ouvre la fiche de l’application. Majuscule et les flèches déplacent un nœud. La molette et le
