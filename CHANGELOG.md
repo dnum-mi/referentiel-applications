@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.109.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.108.0...v1.109.0) (2026-12-07)
+
+
+### Features
+
+* afficher le tableau de gestion à l’ouverture de l’onglet Relations ([#3444](https://github.com/dnum-mi/referentiel-applications/issues/3444)) ([260e071](https://github.com/dnum-mi/referentiel-applications/commit/260e071b4e0b62e5f6792879e6f0860d7cdfac5d))
+* enhance admin user management capabilities and permissions handling ([#3436](https://github.com/dnum-mi/referentiel-applications/issues/3436)) ([489bb0c](https://github.com/dnum-mi/referentiel-applications/commit/489bb0c82f350dcc90a2eb0a89b7b037e0eb281e))
+
+
+### Bug Fixes
+
+* corriger les trois regressions du monkey test ([#3439](https://github.com/dnum-mi/referentiel-applications/issues/3439)) ([1eaf047](https://github.com/dnum-mi/referentiel-applications/commit/1eaf0473bbdf6d601927b3bc7fa32c90dda128f8))
+* **deps:** corriger les audits de la release 1.109.0 ([#3473](https://github.com/dnum-mi/referentiel-applications/issues/3473)) ([f4e4526](https://github.com/dnum-mi/referentiel-applications/commit/f4e4526c9e6bdb6d112e3cc1931cde9aba6499da))
+* notification avec mots en anglais ([#3441](https://github.com/dnum-mi/referentiel-applications/issues/3441)) ([1ec406c](https://github.com/dnum-mi/referentiel-applications/commit/1ec406c8851aa718ae50719d638e578cd03bcaf5))
+
 ## [1.108.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.107.1...v1.108.0) (2026-12-02)
 
 
