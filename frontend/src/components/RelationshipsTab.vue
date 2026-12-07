@@ -5,7 +5,7 @@ import { useRelationStore } from "@/stores/relationStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { TableColumn } from "@/types/table";
 import type { DataTablePageEvent } from "primevue/datatable";
-import { computed, nextTick, ref, useId, watch } from "vue";
+import { computed, onDeactivated, ref, watch } from "vue";
 import RefAppTable from "./RefAppTable.vue";
 import RelationshipGraph from "./RelationShipGraph.vue";
 import { Permission } from "@/client";
@@ -78,37 +78,30 @@ const isDeleteDisabled = computed(() => selectedRelationIds.value.length === 0);
 const pageSize = ref(10);
 const firstIndex = computed(() => currentPage.value * pageSize.value);
 
-const viewMode = ref<"list" | "graph">("graph");
-const managementId = `relations-management-${useId()}`;
-const managementSection = ref<HTMLDetailsElement | null>(null);
-function setViewMode(mode: "list" | "graph") {
-  viewMode.value = mode;
-}
-
-async function openRelationManagement() {
-  setViewMode("list");
-  await nextTick();
-  managementSection.value?.focus();
-  managementSection.value?.scrollIntoView({ block: "start" });
-}
+const viewMode = ref<"list" | "graph">("list");
+onDeactivated(() => {
+  viewMode.value = "list";
+});
 
 // --- Boutons principaux ---
 const mainButtons = computed(() => [
   {
-    label: "Graphe",
-    iconOnly: false,
-    title: "Vue graphe des relations",
-    onClick: () => setViewMode("graph"),
-    tertiary: viewMode.value !== "graph",
-    "aria-pressed": viewMode.value === "graph",
-  },
-  {
     label: "Liste",
+    icon: "fr-icon-list-unordered",
     iconOnly: false,
     title: "Vue liste des relations",
-    onClick: () => setViewMode("list"),
+    onClick: () => (viewMode.value = "list"),
     tertiary: viewMode.value !== "list",
     "aria-pressed": viewMode.value === "list",
+  },
+  {
+    label: "Graphe",
+    icon: "fr-icon-eye-line",
+    iconOnly: false,
+    title: "Vue graphe des relations",
+    onClick: () => (viewMode.value = "graph"),
+    tertiary: viewMode.value !== "graph",
+    "aria-pressed": viewMode.value === "graph",
   },
 ]);
 
@@ -153,6 +146,7 @@ watch(
 watch(
   () => props.application.id,
   async (applicationId, _previous, onCleanup) => {
+    viewMode.value = "list";
     let current = true;
     const contextVersion = relationsStore.beginContext(applicationId);
     onCleanup(() => {
@@ -179,25 +173,31 @@ watch(
   <!-- Header avec boutons -->
   <div v-else class="fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="relations-header">
     <div class="fr-col">
-      <h3 class="fr-mb-0">Gestion des relations</h3>
+      <!-- Sur mobile, le titre de l’accordéon Relations introduit déjà le contenu. -->
+      <component :is="props.isMobile ? 'p' : 'h2'" class="fr-h3 fr-mb-0">Gestion des relations</component>
     </div>
-    <div class="fr-col main-buttons-row" aria-hidden="false">
+    <div class="fr-col main-buttons-row">
       <div>
-        <DsfrButtonGroup :buttons="mainButtons" class="fr-btns-group--inline" inline-layout-when="always" aria-label="Vue des relations" />
-        <DsfrButton v-if="viewMode === 'graph'" secondary @click="openRelationManagement">Gérer les relations directes</DsfrButton>
+        <DsfrButtonGroup
+          :buttons="mainButtons"
+          class="fr-btns-group--inline fr-btns-group--icon-left"
+          inline-layout-when="always"
+          aria-label="Vue des relations"
+        />
         <DsfrButton v-bind="addRelationButton" />
       </div>
     </div>
   </div>
-  <RelationshipGraph v-if="!isLoading" :application-id="props.application.id" :view-mode="viewMode" :refresh-key="graphRefreshKey" />
+  <RelationshipGraph
+    v-if="!isLoading"
+    :application-id="props.application.id"
+    :view-mode="viewMode"
+    :refresh-key="graphRefreshKey"
+    :is-mobile="props.isMobile"
+  />
 
   <!-- List View -->
-  <details v-if="!isLoading && viewMode === 'list'" :id="managementId" ref="managementSection" class="fr-mt-4w" tabindex="-1" open>
-    <summary class="fr-h4">Gérer les relations directes de l’application</summary>
-    <p>
-      Cette section permet de modifier les relations directes. La liste complète du réseau, à la profondeur choisie, est présentée
-      au-dessus.
-    </p>
+  <div v-if="!isLoading && viewMode === 'list'">
     <!-- Delete selected button -->
     <div v-if="!props.isMobile" class="global-delete" data-testid="relations-delete-container">
       <DsfrButton
@@ -223,6 +223,7 @@ watch(
     <div v-else-if="!props.isMobile">
       <RefAppTable
         :items="normalizedRows"
+        :caption="`Relations directes de ${props.application.label}`"
         :columns="tableColumns"
         :paginator="true"
         :rows="pageSize"
@@ -292,6 +293,7 @@ watch(
       <div v-for="row in rows as RelationRow[]" :key="row.id" class="relation-card fr-mb-2w" data-testid="relation-card">
         <DsfrCard
           :title="row['Application Cible'].label || '—'"
+          title-tag="h4"
           :description="row['Relation'] || ''"
           :title-link-attrs="{ 'data-testid': `relation-card-link-${row.id}` }"
           :link="`/applications/${row['Application Cible'].id}`"
@@ -343,7 +345,7 @@ watch(
         </DsfrCard>
       </div>
     </div>
-  </details>
+  </div>
 
   <!-- Modals -->
   <RelationModal
