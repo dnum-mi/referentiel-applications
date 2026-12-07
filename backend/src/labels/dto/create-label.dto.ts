@@ -11,8 +11,8 @@ export class CreateLabelDto {
   labelSourceId?: string;
 
   @ApiProperty({
-    example: "short-app-name",
-    description: "Value of the label",
+    example: "nom-court",
+    description: "Valeur du label",
   })
   @IsNotEmpty()
   @IsString()

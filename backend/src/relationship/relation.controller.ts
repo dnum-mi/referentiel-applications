@@ -76,9 +76,10 @@ export class RelationController {
     @UserId() userId: string,
   ): Promise<RelationDto> {
     if (dto.successorId === applicationId) {
-      throw new BadRequestException(
-        "Une application ne peut pas être son propre successeur.",
-      );
+      throw new BadRequestException({
+        code: "SELF_SUCCESSOR",
+        message: "An application cannot be its own successor.",
+      });
     }
     return this.relationService.create(
       dto.successorId,

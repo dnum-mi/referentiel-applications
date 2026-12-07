@@ -1,5 +1,7 @@
 {
-  "name": "VueDsfr App",
+  "name": "Référentiel des applications",
+  "short_name": "RefApp",
+  "lang": "fr",
   "icons": [
     {
       "src": "/icons/android-icon-36x36.png",

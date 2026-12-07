@@ -96,6 +96,8 @@ describe("Niveau d'authentification — refus de toute consultation en session f
           .expect(403);
         expect(res.body).toEqual({
           statusCode: 403,
+          code: "STRONG_AUTH_REQUIRED",
+          correlationId: expect.any(String),
           strongAuthRequired: true,
           message: expect.any(String),
           authLevel: { level, downgraded: true, reason },
@@ -329,6 +331,8 @@ describe("Niveau d'authentification — refus de toute consultation en session f
         expect(res.body).toMatchObject({ strongAuthRequired: true });
         expect(Object.keys(res.body).sort()).toEqual([
           "authLevel",
+          "code",
+          "correlationId",
           "message",
           "statusCode",
           "strongAuthRequired",

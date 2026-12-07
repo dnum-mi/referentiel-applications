@@ -51,3 +51,9 @@ export const PERMISSIONS_LABELS: Record<Permission, string> = {
   ReportPost: "Créer des signalements",
   ReportManage: "Gérer les signalements",
 };
+
+export function formatPermissionList(permissions: Permission[]): string {
+  return permissions
+    .map((permission) => PERMISSIONS_LABELS[permission])
+    .join(", ");
+}

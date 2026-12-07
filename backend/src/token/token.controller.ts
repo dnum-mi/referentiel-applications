@@ -1,3 +1,4 @@
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import {
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -78,6 +80,10 @@ export class TokenController {
     return this.tokenService.list({ requestor });
   }
 
+  @ApiConflictResponse({
+    description: "Limite de tokens atteinte.",
+    type: ApiErrorDto,
+  })
   @Post()
   @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({
@@ -98,6 +104,10 @@ export class TokenController {
     });
   }
 
+  @ApiConflictResponse({
+    description: "Limite de tokens atteinte.",
+    type: ApiErrorDto,
+  })
   @Post("personal")
   @ApiOperation({
     summary: "Crée un nouveau token personnel",

@@ -1,3 +1,4 @@
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import type { Ref } from "vue";
 
@@ -36,12 +37,12 @@ export function callApi<T>(fn: () => Promise<ApiResult<T>>, options: CallApiOpti
       const result = await fn();
       if (!isApiSuccess(result)) {
         if (result.error instanceof Error) throw result.error;
-        const statusText = result.response?.statusText;
-        throw new Error(statusText ? `${options.errorMessage} (${statusText})` : options.errorMessage, { cause: result.error });
+        throw new Error(backendErrorMessage(result.error, options.errorMessage), { cause: result.error });
       }
       return result.data;
     } catch (error) {
-      options.toaster?.addErrorMessage(options.errorMessage);
+      const message = backendErrorMessage(error, options.errorMessage);
+      if (message) options.toaster?.addErrorMessage(message);
       console.error(options.errorMessage, error);
       throw error;
     }

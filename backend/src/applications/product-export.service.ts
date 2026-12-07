@@ -1,3 +1,4 @@
+import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -43,7 +44,7 @@ export class ApplicationProductExportService {
       select: productCardSelect,
     });
     if (!application) {
-      throw new NotFoundException("Application non trouvée.");
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
     return application;
   }

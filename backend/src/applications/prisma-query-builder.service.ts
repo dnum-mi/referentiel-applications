@@ -1,3 +1,7 @@
+import {
+  INVALID_AUTH_SCOPE,
+  TECHNOLOGY_ROLE_REQUIRED,
+} from "src/common/http/error-responses";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { Permission, Prisma, Roles } from "@prisma/client";
 import type { RelationType } from "@prisma/client";
@@ -553,25 +557,26 @@ export class PrismaQueryBuilder {
     requestor: Requestor,
   ): Prisma.ApplicationWhereInput | undefined {
     if (!globalPermissions(requestor).includes(Permission.TechnologyList)) {
-      throw new ForbiddenException(
-        "La capacité TechnologyList est requise pour filtrer les technologies.",
-      );
+      throw new ForbiddenException({
+        code: "TECHNOLOGY_FILTER_FORBIDDEN",
+        params: { permission: "TechnologyList" },
+        message:
+          "The TechnologyList permission is required to filter technologies.",
+      });
     }
     if (
       requestor.role !== Roles.READER &&
       requestor.role !== Roles.CONTRIBUTOR &&
       requestor.role !== Roles.ADMIN
     ) {
-      throw new ForbiddenException(
-        "L'accès aux technologies nécessite un rôle lecteur, contributeur ou administrateur.",
-      );
+      throw new ForbiddenException(TECHNOLOGY_ROLE_REQUIRED);
     }
 
     // Même périmètre que la vue transverse ; AuthMiddleware fournit déjà le
     // principal effectif (intersection utilisateur/service en délégation).
     const scope = requestor.scopeOrganization?.path;
     if (requestor.scopeOrganizationId && !scope) {
-      throw new ForbiddenException("Périmètre d'authentification invalide.");
+      throw new ForbiddenException(INVALID_AUTH_SCOPE);
     }
     if (!scope) return undefined;
 

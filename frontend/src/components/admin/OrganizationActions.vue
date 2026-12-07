@@ -16,12 +16,6 @@ import { backendErrorMessage } from "@/utils/api-error";
 import { computed, ref } from "vue";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
-interface BadRequestResponse {
-  error: string;
-  message: string[];
-  statusCode: number;
-}
-
 const props = defineProps<{
   organization?: OrganizationDto;
 }>();
@@ -208,11 +202,8 @@ async function saveOrganization() {
       toaster.addSuccessMessage(isCreateMode.value ? "Organisation créée avec succès" : "Organisation mise à jour avec succès");
       closeEditModal();
       emit("fetchOrganizations");
-    } else if (response.response?.status === 400) {
-      const error = response.error as BadRequestResponse;
-      errorMessage.value = error.message.join(", ");
     } else {
-      errorMessage.value = "Erreur lors de la sauvegarde de l'organisation";
+      errorMessage.value = backendErrorMessage(response.error, "Erreur lors de la sauvegarde de l'organisation");
     }
   } finally {
     isSaving.value = false;
@@ -235,7 +226,7 @@ async function deleteOrganization() {
       closeDeleteModal();
       emit("fetchOrganizations");
     } else if (response.response?.status === 403) {
-      toaster.addErrorMessage("Seul un administrateur global peut supprimer une organisation");
+      toaster.addErrorMessage(backendErrorMessage(response.error, "Seul un administrateur global peut supprimer une organisation"));
     } else if (response.response?.status === 409) {
       toaster.addErrorMessage(
         backendErrorMessage(response.error) ??

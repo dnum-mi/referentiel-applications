@@ -48,6 +48,7 @@ export class TagDto {
     message: "Le nom du tag doit contenir au maximum 100 caractères.",
   })
   @Matches(/^[a-z._-]+$/, {
+    context: { code: "tagFormat" },
     message:
       "Le nom du tag ne peut contenir que des minuscules, ou les caractères '.', '_' et '-'",
   })

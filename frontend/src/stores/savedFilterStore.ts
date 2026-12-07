@@ -57,7 +57,7 @@ export const useSavedFilterStore = defineStore("savedFilterStore", () => {
   async function renameFilter(id: string, name: string) {
     const response = await api.savedFilterControllerRename({ path: { id }, body: { name } });
     if (!isApiSuccess(response) || !response.data) {
-      throw new Error(backendErrorMessage(response.error) ?? "Erreur lors du renommage du filtre.");
+      throw new Error(backendErrorMessage(response.error, "Erreur lors du renommage du filtre."), { cause: response.error });
     }
     const renamed = response.data;
     savedFilters.value = savedFilters.value.map((filter) => (filter.id === id ? { ...filter, name: renamed.name } : filter));

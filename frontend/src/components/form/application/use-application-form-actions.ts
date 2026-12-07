@@ -93,7 +93,7 @@ export function useApplicationFormActions(
         toaster.addSuccessMessage("Application créée avec succès !");
         return createdApplication.value;
       } catch (error) {
-        reportSaveError(backendErrorMessage(error) ?? "Une erreur est survenue");
+        reportSaveError(backendErrorMessage(error, "Une erreur est survenue"));
       }
     });
   }

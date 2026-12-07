@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { backendErrorMessage } from "@/utils/api-error";
 import { onBeforeUnmount, onMounted, ref, computed, watch } from "vue";
 import { useHostingStore } from "@/stores/hostingStore";
 import { useStatisticsStore } from "@/stores/statisticsStore";
@@ -45,7 +46,7 @@ async function loadStats() {
     compliancesNb.value = await statisticStore.countCompliances();
     hostingsNb.value = await hostingStore.countHostings();
   } catch (error) {
-    errorMessage.value = `Erreur lors du chargement des données : ${error}`;
+    errorMessage.value = backendErrorMessage(error, "Erreur lors du chargement des données.");
   } finally {
     isLoading.value = false;
   }

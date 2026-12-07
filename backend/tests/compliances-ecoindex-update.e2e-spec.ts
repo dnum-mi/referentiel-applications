@@ -14,7 +14,7 @@ jest.mock("src/compliances/utils/ecoindex.utils", () => ({
 }));
 
 const conflictMessage =
-  "La cible EcoIndex a été modifiée ou supprimée pendant le calcul. Résultat ignoré. Vérifiez l’URL actuelle puis relancez le calcul.";
+  "The target changed during the scan. Check the URL and retry.";
 
 describe("Compliance EcoIndex updates (#2933)", () => {
   const app = setupTestSuite();

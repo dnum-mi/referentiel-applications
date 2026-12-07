@@ -146,7 +146,7 @@ describe("GristSyncModal", () => {
   it("annonce les tables synchronisées et celles en échec, puis se ferme", async () => {
     syncWithGrist.mockResolvedValue({
       documents: [
-        ok("doc1", "RefApp", 3, 5, ["statut"], ["iq", "tags"]),
+        { ...ok("doc1", "RefApp", 3, 5, ["statut"], ["iq", "tags"]), columnLabels: { statut: "Statut", iq: "IQ", tags: "Tags" } },
         { docId: "doc2", tableId: "RefApp2", status: "error", error: "Grist a refusé la requête (404)." },
       ],
     });
@@ -155,7 +155,7 @@ describe("GristSyncModal", () => {
     await flushPromises();
 
     expect(addSuccessMessage).toHaveBeenCalledWith(
-      "Grist synchronisé (doc1 › RefApp) : 42 applications, 3 conservées hors sélection, 5 retirées. Colonnes ajoutées : statut. Colonnes retirées : iq, tags.",
+      "Grist synchronisé (doc1 › RefApp) : 42 applications, 3 conservées hors sélection, 5 retirées. Colonnes ajoutées : Statut. Colonnes retirées : IQ, Tags.",
     );
     expect(addErrorMessage).toHaveBeenCalledWith("Synchronisation Grist en échec pour doc2 › RefApp2 (Grist a refusé la requête (404).).");
     expect(wrapper.emitted("close")).toHaveLength(1);

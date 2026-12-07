@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type api from "@/api";
-import type { ActorDto, ApplicationDto, MaiaOrganizationSuggestionDto, OrganizationDto } from "@/client/types.gen";
+import type { ActorDto, ApiErrorDto, ApplicationDto, MaiaOrganizationSuggestionDto, OrganizationDto } from "@/client/types.gen";
 import type { APP_PERMISSIONS, ApplicationWithPerms } from "@/models/Application";
 import type { useApplicationStore } from "@/stores/applicationStore";
 import type { useOrganizationStore } from "@/stores/organizationStore";
@@ -51,7 +51,8 @@ function success<T>(data: T, status = 200) {
   return { data, error: undefined, request: new Request("http://localhost/api/v2/test"), response: new Response(null, { status }) };
 }
 
-function httpError(error: unknown, status = 400) {
+function httpError(body: Partial<ApiErrorDto>, status = body.statusCode ?? 400) {
+  const error: ApiErrorDto = { code: "HTTP_ERROR", statusCode: status, correlationId: "test-request", message: "Request failed.", ...body };
   return { data: undefined, error, request: new Request("http://localhost/api/v2/test"), response: new Response(null, { status }) };
 }
 
@@ -155,7 +156,7 @@ describe("enregistrement d'une application", () => {
     const { data, save, saveError, isSubmitting } = setup("edit", "app-existing", () => true);
     mocks.patchApplication.mockRejectedValueOnce(new Error("Modification refusée"));
     expect(await save()).toBeUndefined();
-    expect(saveError.value).toBe("Modification refusée");
+    expect(saveError.value).toBe("Une erreur est survenue");
     expect(data.value.application.label).toBe("Application saisie");
     expect(mocks.addErrorMessage).not.toHaveBeenCalled();
     expect(mocks.addSuccessMessage).not.toHaveBeenCalled();
@@ -175,8 +176,8 @@ describe("enregistrement d'une application", () => {
     visible.value = false;
     pending.reject(new Error("Refus tardif"));
     await saving;
-    expect(saveError.value).toBe("Refus tardif");
-    expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Refus tardif");
+    expect(saveError.value).toBe("Une erreur est survenue");
+    expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Une erreur est survenue");
     expect(mocks.addSuccessMessage).not.toHaveBeenCalled();
   });
 
@@ -218,8 +219,21 @@ describe("enregistrement d'une application", () => {
   });
 
   it.each([
-    { error: { message: "Nom déjà utilisé" }, expected: "Nom déjà utilisé" },
-    { error: { message: ["Nom incorrect", "Description requise"] }, expected: "Nom incorrect Description requise" },
+    {
+      error: { code: "DUPLICATE_RECORD", message: "A record with the same values already exists." },
+      expected: "Un enregistrement avec les mêmes valeurs existe déjà.",
+    },
+    {
+      error: {
+        code: "VALIDATION_FAILED",
+        message: ["label must not be empty.", "description must not be empty."],
+        details: [
+          { path: "label", code: "isNotEmpty" },
+          { path: "description", code: "isNotEmpty" },
+        ],
+      },
+      expected: "Le label doit contenir une valeur. La description doit contenir une valeur.",
+    },
     { error: { statusCode: 403 }, expected: "Une erreur est survenue" },
   ])("affiche le refus HTTP de création : $expected", async ({ error, expected }) => {
     const { save, isSubmitting } = setup();
@@ -239,7 +253,7 @@ describe("enregistrement d'une application", () => {
     expect(await save()).toBeUndefined();
     expect(mocks.createActor).not.toHaveBeenCalled();
     expect(mocks.addSuccessMessage).not.toHaveBeenCalled();
-    expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Connexion indisponible");
+    expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Une erreur est survenue");
     expect(isSubmitting.value).toBe(false);
   });
 
@@ -335,8 +349,8 @@ describe("enregistrement d'une application", () => {
   });
 
   it.each([
-    { error: { message: "Modification interdite" }, message: "Modification interdite" },
-    { error: new TypeError("Réseau indisponible"), message: "Réseau indisponible" },
+    { error: { message: "Modification interdite" }, message: "Une erreur est survenue" },
+    { error: new TypeError("Réseau indisponible"), message: "Une erreur est survenue" },
   ])("termine une édition échouée sans modifier le cache : $message", async ({ error, message }) => {
     const state = setup("edit");
     mocks.patchApplication.mockRejectedValueOnce(error);

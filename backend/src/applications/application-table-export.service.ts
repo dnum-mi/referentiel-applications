@@ -5,7 +5,12 @@ import { ExcelBuilderService } from "src/common/service/excel-builder.service";
 import { GRIST_COLUMNS } from "src/grist/grist-columns";
 import type { Requestor } from "src/user/entities/user.entity";
 import { ApplicationService } from "./application.service";
-import { ALL_ENUM_LABELS, RelationTypeLabels } from "./constants/enum-label";
+import { translateEnum } from "src/common/utils/enum.utils";
+import {
+  ALL_ENUM_LABELS,
+  EolStatusLabels,
+  RelationTypeLabels,
+} from "./constants/enum-label";
 import type { ExportApplicationViewDto } from "./dto/export-application-view.dto";
 import type { ApplicationSearchDto } from "./dto/search-application.dto";
 
@@ -62,6 +67,8 @@ function formatFilter(key: string, value: unknown): string {
   }
   if (typeof value === "boolean") return value ? "Oui" : "Non";
   const text = String(value);
+  if (key === "technologyEolStatus")
+    return translateEnum(EolStatusLabels, text);
   if (Object.hasOwn(RelationTypeLabels, key)) {
     return text === "INCLUDE" ? "Inclure" : "Exclure";
   }
@@ -114,9 +121,10 @@ export class ApplicationTableExportService {
       columns.some((column) => column.restricted) &&
       !(await this.checkPermissions.can([Permission.ColumnRead], requestor))
     ) {
-      throw new ForbiddenException(
-        "Vous n’avez plus accès à certaines colonnes demandées.",
-      );
+      throw new ForbiddenException({
+        code: "EXPORT_COLUMNS_FORBIDDEN",
+        message: "You no longer have access to some of the requested columns.",
+      });
     }
 
     const { results } = await this.applicationService.search(

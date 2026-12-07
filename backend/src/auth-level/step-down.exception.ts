@@ -9,6 +9,7 @@ export type StepDownReason = (typeof STEP_DOWN_REASONS)[number];
 
 export interface StepDownBody {
   statusCode: HttpStatus.FORBIDDEN;
+  code: "STEP_DOWN_REQUIRED";
   stepDown: true;
   reason: StepDownReason;
   message: string;
@@ -16,16 +17,17 @@ export interface StepDownBody {
 
 export const STEP_DOWN_MESSAGES: Record<StepDownReason, string> = {
   impersonation:
-    "L'impersonation nécessite une authentification forte (carte agent ou double authentification).",
+    "Impersonation requires strong authentication (agent card or two-factor authentication).",
   "personal-token":
-    "La création d'un jeton personnel nécessite une authentification forte (carte agent ou double authentification).",
+    "Creating a personal token requires strong authentication (agent card or two-factor authentication).",
   "admin-action":
-    "Cette action nécessite une authentification forte (carte agent ou double authentification).",
+    "This action requires strong authentication (agent card or two-factor authentication).",
 };
 
 export function stepDownBody(reason: StepDownReason): StepDownBody {
   return {
     statusCode: HttpStatus.FORBIDDEN,
+    code: "STEP_DOWN_REQUIRED",
     stepDown: true,
     reason,
     message: STEP_DOWN_MESSAGES[reason],

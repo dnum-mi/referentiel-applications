@@ -579,8 +579,22 @@ describe("ApplicationService.deleteApplication — erreurs de suppression (#2542
 
     const failure = service.deleteApplication("app-1");
     await expect(failure).rejects.toBeInstanceOf(ConflictException);
-    await expect(failure).rejects.toThrow("ReportHistory.reportId");
+    await expect(failure).rejects.toThrow(
+      "Report history prevents deletion of this application.",
+    );
     expect(applicationSearchService.scheduleRefresh).not.toHaveBeenCalled();
+  });
+
+  it("renvoie le conflit générique pour une autre dépendance bloquante", async () => {
+    const { service } = setup(Promise.reject(prismaError("P2003")));
+
+    await expect(service.deleteApplication("app-1")).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: "APPLICATION_DELETE_DEPENDENCIES",
+        message: "Related data prevents deletion of this application.",
+      },
+    });
   });
 
   it("fiche disparue entre le contrôle et la suppression (P2025) : 404", async () => {

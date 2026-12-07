@@ -91,7 +91,7 @@ it("préserve la confirmation et une erreur locale après un refus, bloque l'env
   reject(new Error("Suppression refusée"));
   await flushPromises();
   expect(wrapper.get('[data-testid="application-delete-error"]').element).toHaveAttribute("role", "alert");
-  expect(wrapper.get('[data-testid="application-delete-error"]').text()).toBe("Suppression refusée");
+  expect(wrapper.get('[data-testid="application-delete-error"]').text()).toBe("Erreur lors de la suppression définitive de l'application.");
   expect(name.element).toHaveValue("Application de test");
   expect(confirm.element).toHaveFocus();
   expect(wrapper.find('[role="dialog"]').exists()).toBe(true);

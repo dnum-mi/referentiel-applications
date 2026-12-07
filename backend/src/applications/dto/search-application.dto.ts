@@ -58,7 +58,7 @@ export class ApplicationSearchDto extends PaginationDto {
     description: "Première journée incluse (Europe/Paris)",
   })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { context: { code: "isoCalendarDate" } })
   @IsDateString({ strict: true })
   homologationDateFrom?: string;
 
@@ -68,7 +68,7 @@ export class ApplicationSearchDto extends PaginationDto {
     description: "Dernière journée incluse (Europe/Paris)",
   })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { context: { code: "isoCalendarDate" } })
   @IsDateString({ strict: true })
   homologationDateTo?: string;
 

@@ -1,4 +1,7 @@
-import { ApplicationStatusLabels } from "src/applications/constants/enum-label";
+import {
+  ApplicationStatusLabels,
+  HomologationStatusLabels,
+} from "src/applications/constants/enum-label";
 import type { ApplicationSearchItemDto } from "src/applications/dto/get-application.dto";
 import type { ApplicationRepository } from "src/applications/infrastructure/repository/application.repository";
 import { translateEnum } from "src/common/utils/enum.utils";
@@ -31,15 +34,6 @@ const PRIORITY_SHORT_LABELS: Record<string, string> = {
   R1_STAR: "R1*",
   R2: "R2",
   R3: "R3",
-};
-
-/// Comme homologationStatusDict (frontend/src/constants/dictionary.ts).
-const HOMOLOGATION_LABELS: Record<string, string> = {
-  homologuee: "Homologuée",
-  en_cours: "En cours d'homologation",
-  dispensee: "Dispensée d'homologation",
-  non_realisee: "Non réalisée",
-  a_mettre_en_place: "À mettre en place",
 };
 
 const DATE_FR = new Intl.DateTimeFormat("fr-FR", {
@@ -242,7 +236,7 @@ export const GRIST_COLUMNS: GristColumnDefinition[] = [
     restricted: true,
     value: (app) => {
       const status = app.compliance?.homologation_status;
-      return translateEnum(HOMOLOGATION_LABELS, status);
+      return translateEnum(HomologationStatusLabels, status);
     },
   },
   {

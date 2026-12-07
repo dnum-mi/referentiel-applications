@@ -37,8 +37,9 @@ export class BetaFeatureGuard implements CanActivate {
     throw new ForbiddenException({
       statusCode: 403,
       error: "Forbidden",
-      message:
-        "Cette fonctionnalité en bêta nécessite la permission BetaFeatures.",
+      code: "BETA_FEATURE_FORBIDDEN",
+      params: { permission: "BetaFeatures" },
+      message: "This beta feature requires the BetaFeatures permission.",
       betaFeatureRequired: true,
       featureId,
     });

@@ -1,8 +1,13 @@
+import { ADMIN_REQUIRED } from "src/common/http/error-responses";
 import { Roles } from "@prisma/client";
 import { isPathWithinScope } from "src/common/utils/organization-scope.utils";
 import type { Requestor, UserEntity } from "src/user/entities/user.entity";
 import { ScopePermissionsException } from "src/user/errors/scope-permissions.exception";
 import { principalToPermissions } from "./role-to-permissions";
+const INVALID_IMPERSONATION_SCOPE = {
+  code: "INVALID_IMPERSONATION_SCOPE",
+  message: "Invalid impersonation scope.",
+};
 
 /** Contexte serveur non sérialisable : plafond applicatif de l'impersonation. */
 export const IMPERSONATION_AUTH = Symbol("impersonation-auth");
@@ -22,9 +27,7 @@ export function impersonateWithinCeiling(
   targetUser: UserEntity,
 ): Requestor {
   if (admin.role !== Roles.ADMIN) {
-    throw new ScopePermissionsException(
-      "Cette action est réservée aux administrateurs",
-    );
+    throw new ScopePermissionsException(ADMIN_REQUIRED);
   }
   const target: Requestor = {
     ...targetUser,
@@ -33,26 +36,28 @@ export function impersonateWithinCeiling(
   const scope = admin.scopeOrganization;
   if (!scope?.path) {
     if (admin.scopeOrganizationId) {
-      throw new ScopePermissionsException("Périmètre d'impersonation invalide");
+      throw new ScopePermissionsException(INVALID_IMPERSONATION_SCOPE);
     }
     return target;
   }
 
   if (!isPathWithinScope(target.organization?.path, scope.path)) {
-    throw new ScopePermissionsException(
-      "Vous n'avez pas les permissions pour impersonner cet utilisateur",
-    );
+    throw new ScopePermissionsException({
+      code: "IMPERSONATION_FORBIDDEN",
+      message: "You do not have permission to impersonate this user.",
+    });
   }
   if (target.scopeOrganizationId && !target.scopeOrganization?.path) {
-    throw new ScopePermissionsException("Périmètre d'impersonation invalide");
+    throw new ScopePermissionsException(INVALID_IMPERSONATION_SCOPE);
   }
   if (
     target.scopeOrganization?.path &&
     !isPathWithinScope(target.scopeOrganization.path, scope.path)
   ) {
-    throw new ScopePermissionsException(
-      "Le périmètre de l'utilisateur cible dépasse le vôtre",
-    );
+    throw new ScopePermissionsException({
+      code: "IMPERSONATION_SCOPE_EXCEEDED",
+      message: "The target user's scope exceeds yours.",
+    });
   }
 
   const adminPermissions = new Set([
@@ -66,9 +71,10 @@ export function impersonateWithinCeiling(
   if (
     targetPermissions.some((permission) => !adminPermissions.has(permission))
   ) {
-    throw new ScopePermissionsException(
-      "Les permissions de l'utilisateur cible dépassent les vôtres",
-    );
+    throw new ScopePermissionsException({
+      code: "IMPERSONATION_PERMISSIONS_EXCEEDED",
+      message: "The target user's permissions exceed yours.",
+    });
   }
 
   const effectiveScope = target.scopeOrganization ?? scope;

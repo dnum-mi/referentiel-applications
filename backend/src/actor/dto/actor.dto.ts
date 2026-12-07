@@ -17,7 +17,7 @@ export class CreateActorDto {
   })
   @IsOptional()
   @ValidateIf((o) => o.email !== "")
-  @IsEmail()
+  @IsEmail({}, { message: "L’adresse électronique de l’acteur est invalide." })
   email?: string;
 
   @ApiProperty({
@@ -126,7 +126,7 @@ export class BulkActorByEmailDto {
     description: "Email des acteurs à cibler",
     required: true,
   })
-  @IsEmail()
+  @IsEmail({}, { message: "L’adresse électronique de l’acteur est invalide." })
   email: string;
 
   @ApiProperty({
@@ -146,7 +146,7 @@ export class BulkUpdateActorByEmailDto extends UpdateActorDto {
     description: "Email actuel des acteurs à cibler",
     required: true,
   })
-  @IsEmail()
+  @IsEmail({}, { message: "L’adresse électronique de l’acteur est invalide." })
   targetEmail: string;
 
   @ApiProperty({

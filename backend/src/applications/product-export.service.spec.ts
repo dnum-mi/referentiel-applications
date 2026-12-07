@@ -44,10 +44,10 @@ describe("Périmètre de la fiche produit dans les deux formats", () => {
       application: { findUnique: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService);
     await expect(service.exportProductCard(card.id)).rejects.toThrow(
-      "Application non trouvée.",
+      "Application not found.",
     );
     await expect(service.exportProductCardToHtml(card.id)).rejects.toThrow(
-      "Application non trouvée.",
+      "Application not found.",
     );
   });
 });

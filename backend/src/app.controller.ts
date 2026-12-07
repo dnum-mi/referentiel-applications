@@ -8,11 +8,11 @@ export class AppController {
 
   @Get("/")
   @ApiOperation({
-    summary: "Get application greeting",
-    description: "Returns a simple greeting message from the application.",
+    summary: "Consulter le message d’accueil",
+    description: "Renvoie le message d’accueil de l’application.",
   })
   @ApiOkResponse({
-    description: "Returns a greeting message.",
+    description: "Renvoie un message d’accueil.",
     type: String,
   })
   getHello(): string {

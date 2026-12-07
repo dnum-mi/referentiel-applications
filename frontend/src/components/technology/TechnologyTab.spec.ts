@@ -31,7 +31,7 @@ vi.mock("@/api/index", () => ({
 }));
 
 vi.mock("@/stores/toasterStore", () => ({
-  useToasterStore: () => ({ addErrorMessage, addSuccessMessage }),
+  useToasterStore: () => ({ addErrorMessage, addSuccessMessage, removeMessage: vi.fn() }),
 }));
 
 vi.mock("@/stores/userStore", () => ({
@@ -313,11 +313,11 @@ describe("technologyTab — titre", () => {
 });
 
 // #2512 : le client généré ne lève pas sur un 4xx/5xx. Un 409 (doublon) ou un 403 doit se
-// solder par un toast d'erreur portant le message du backend, jamais par un succès.
+// afficher le motif du refus et permettre une nouvelle tentative.
 describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)", () => {
-  const httpError = (status: number, message: string) => ({
+  const httpError = (status: number, code: string) => ({
     response: { ok: false, status },
-    error: { statusCode: status, message },
+    error: { statusCode: status, code, message: "Request failed" },
     data: undefined,
   });
 
@@ -344,7 +344,7 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
   it("annonce l'erreur du backend quand la création répond 409, sans toast de succès ni rechargement", async () => {
     hasPermissions.mockReturnValue(true);
-    createMock.mockResolvedValue(httpError(409, "Ce produit est déjà renseigné pour cette technologie et cette application"));
+    createMock.mockResolvedValue(httpError(409, "TECHNOLOGY_PRODUCT_DUPLICATE"));
     renderEditable([]);
     await screen.findByTestId("technology-empty-state");
     findAllMock.mockClear();
@@ -352,9 +352,8 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
     await openCreateFormAndSubmit();
 
     await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(addErrorMessage).toHaveBeenCalledWith("Ce produit est déjà renseigné pour cette technologie et cette application"),
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Ce produit est déjà renseigné pour cette technologie et cette application");
+    expect(screen.getByTestId("technology-product-input")).toHaveValue("PostgreSQL");
     expect(addSuccessMessage).not.toHaveBeenCalled();
     expect(findAllMock).not.toHaveBeenCalled();
   });
@@ -367,7 +366,7 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
     await openCreateFormAndSubmit();
 
-    await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Erreur lors de la sauvegarde de la technologie."));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors de la sauvegarde de la technologie."));
     expect(addSuccessMessage).not.toHaveBeenCalled();
   });
 
@@ -380,7 +379,9 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
     await openCreateFormAndSubmit();
 
-    await waitFor(() => expect(addSuccessMessage).toHaveBeenCalledWith("Technologie sauvegardée avec succès !"));
+    await waitFor(() =>
+      expect(addSuccessMessage).toHaveBeenCalledWith(expect.objectContaining({ description: "Technologie sauvegardée avec succès !" })),
+    );
     expect(addErrorMessage).not.toHaveBeenCalled();
     expect(findAllMock).toHaveBeenCalledTimes(1);
   });
@@ -438,7 +439,7 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
   it("annonce l'erreur du backend quand la suppression répond 403", async () => {
     hasPermissions.mockReturnValue(true);
-    deleteMock.mockResolvedValue(httpError(403, "Accès refusé"));
+    deleteMock.mockResolvedValue(httpError(403, "ADMIN_REQUIRED"));
     renderEditable([makeTechnology({ id: "t-1" })]);
     await screen.findByTestId("technology-eol-unchecked-t-1");
 
@@ -446,7 +447,7 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
     await fireEvent.click(await screen.findByTestId("delete-confirm-btn"));
 
     await waitFor(() => expect(deleteMock).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Accès refusé"));
+    await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Cette action est réservée aux administrateurs"));
     expect(addSuccessMessage).not.toHaveBeenCalled();
   });
 });

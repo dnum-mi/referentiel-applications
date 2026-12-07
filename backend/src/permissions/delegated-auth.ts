@@ -1,3 +1,4 @@
+import { INVALID_AUTH_SCOPE } from "src/common/http/error-responses";
 import { ForbiddenException } from "@nestjs/common";
 import { Permission, Roles } from "@prisma/client";
 import { isPathWithinScope } from "src/common/utils/organization-scope.utils";
@@ -34,7 +35,7 @@ export function delegateToService(
 ): Requestor {
   for (const user of [humanUser, serviceUser]) {
     if (user.scopeOrganizationId && !user.scopeOrganization?.path) {
-      throw new ForbiddenException("Périmètre d'authentification invalide.");
+      throw new ForbiddenException(INVALID_AUTH_SCOPE);
     }
   }
   const human: Requestor = {
@@ -62,9 +63,10 @@ export function delegateToService(
     ) {
       scope = service.scopeOrganization;
     } else {
-      throw new ForbiddenException(
-        "Les périmètres de l'utilisateur et du service sont disjoints.",
-      );
+      throw new ForbiddenException({
+        code: "AUTH_SCOPES_DISJOINT",
+        message: "The user and service scopes do not overlap.",
+      });
     }
   }
 

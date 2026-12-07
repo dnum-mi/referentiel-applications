@@ -267,7 +267,7 @@ describe("UserActions", () => {
 
   it("garde le focus et l’erreur de blocage dans la fenêtre et refuse le double envoi", async () => {
     hasPermissionsMock.mockReturnValue(true);
-    const pending = deferred<{ error: { message: string } }>();
+    const pending = deferred<{ error: { code: string; message: string } }>();
     blockMock.mockReturnValueOnce(pending.promise);
     render(UserActions, { props: { user: targetUser }, global });
     await fireEvent.click(screen.getByTestId("admin-user-block-btn"));
@@ -278,9 +278,9 @@ describe("UserActions", () => {
     expect(button).not.toBeDisabled();
     await fireEvent.click(button);
     expect(blockMock).toHaveBeenCalledOnce();
-    pending.resolve({ error: { message: "Blocage refusé" } });
+    pending.resolve({ error: { code: "USER_EDIT_OUT_OF_SCOPE", message: "You do not have permission to edit this user." } });
     await flushPromises();
-    expect(screen.getByTestId("user-block-error")).toHaveTextContent("Blocage refusé");
+    expect(screen.getByTestId("user-block-error")).toHaveTextContent("Vous n'avez pas les permissions pour modifier cet utilisateur");
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute("aria-disabled", "false");
     expect(errorMessageMock).not.toHaveBeenCalled();
@@ -292,7 +292,7 @@ describe("UserActions", () => {
 
   it("annonce le refus de blocage même si la fenêtre a été fermée pendant l’attente", async () => {
     hasPermissionsMock.mockReturnValue(true);
-    const pending = deferred<{ error: { message: string } }>();
+    const pending = deferred<{ error: { code: string; message: string } }>();
     blockMock.mockReturnValueOnce(pending.promise);
     render(UserActions, { props: { user: targetUser }, global });
     await fireEvent.click(screen.getByTestId("admin-user-block-btn"));
@@ -300,9 +300,9 @@ describe("UserActions", () => {
     await fireEvent.click(screen.getByTestId("admin-block-user-cancel-btn"));
     const opener = screen.getByTestId("admin-user-block-btn");
     opener.focus();
-    pending.resolve({ error: { message: "Blocage refusé tardivement" } });
+    pending.resolve({ error: { code: "USER_EDIT_OUT_OF_SCOPE", message: "You do not have permission to edit this user." } });
     await flushPromises();
-    expect(errorMessageMock).toHaveBeenCalledWith("Blocage refusé tardivement");
+    expect(errorMessageMock).toHaveBeenCalledWith("Vous n'avez pas les permissions pour modifier cet utilisateur");
     expect(opener).toHaveFocus();
   });
 
@@ -330,7 +330,10 @@ describe("UserActions", () => {
   it("demande confirmation après la saisie et garde l'édition si l'enregistrement confirmé est refusé", async () => {
     hasPermissionsMock.mockReturnValue(true);
     vi.mocked(window.confirm).mockReturnValueOnce(false).mockReturnValueOnce(true);
-    updateUserMock.mockResolvedValue({ response: { ok: false }, error: { message: "Modification refusée" } });
+    updateUserMock.mockResolvedValue({
+      response: { ok: false },
+      error: { code: "USER_EDIT_OUT_OF_SCOPE", message: "You do not have permission to edit this user." },
+    });
     render(UserActions, {
       props: { user: targetUser },
       global: { ...global, stubs: { ...global.stubs, DsfrRadioButtonSet: false } },
@@ -343,7 +346,9 @@ describe("UserActions", () => {
     expect(screen.getByRole("radio", { name: /Écriture totale/ })).toBeChecked();
 
     await fireEvent.click(screen.getByTestId("admin-save-perms-btn"));
-    await waitFor(() => expect(screen.getByTestId("user-edit-error")).toHaveTextContent("Modification refusée"));
+    await waitFor(() =>
+      expect(screen.getByTestId("user-edit-error")).toHaveTextContent("Vous n'avez pas les permissions pour modifier cet utilisateur"),
+    );
     expect(updateUserMock).toHaveBeenCalledOnce();
     expect(updateUserMock).toHaveBeenCalledWith({
       path: { id: targetUser.id },

@@ -11,6 +11,11 @@ import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 import { AppPermsMatrixHistoryDto } from "./dto/app-perms-matrix-history.dto";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 import { CreateActorTypeDto } from "./dto/actorType.dto";
+const ACTOR_TYPE_IN_USE = {
+  code: "ACTOR_TYPE_IN_USE",
+  message:
+    "Reassign or remove the associated actors before deleting this actor type.",
+};
 
 // Aucun droit par défaut : un nouveau type d'acteur démarre sans accès, à ouvrir explicitement
 // depuis la matrice des permissions. Seuls les champs sans `@default` en base sont listés ici ;
@@ -35,9 +40,6 @@ const DEFAULT_APP_PERMISSIONS = {
 // celles qui journalisent une modification de la matrice des droits.
 const MATRIX_HISTORY_DESCRIPTION_PREFIX =
   "Modification de la matrice des droits";
-
-const ACTOR_TYPE_IN_USE_MESSAGE =
-  "Impossible de supprimer un type d'acteur encore utilisé. Réaffectez ou retirez les acteurs concernés avant de réessayer.";
 
 // Le libellé du type d'acteur est une donnée admin (éditable librement) : on l'échappe avant de
 // l'insérer dans une description affichée en `<b>` (rendue en v-html côté front) pour éviter
@@ -112,12 +114,14 @@ export class ActorTypeService extends BaseService<
   public async delete(id: string): Promise<ActorType> {
     const actorType = await this.findOne(id);
     if (actorType.isDefault) {
-      throw new BadRequestException(
-        "Impossible de supprimer le type d'acteur par défaut (utilisé comme fallback pour les utilisateurs non-acteurs).",
-      );
+      throw new BadRequestException({
+        code: "DEFAULT_ACTOR_TYPE_REQUIRED",
+        message:
+          "The default actor type is required for users without an actor assignment.",
+      });
     }
     if (await this.prisma.actor.count({ where: { actorTypeId: id } })) {
-      throw new ConflictException(ACTOR_TYPE_IN_USE_MESSAGE);
+      throw new ConflictException(ACTOR_TYPE_IN_USE);
     }
 
     try {
@@ -135,7 +139,7 @@ export class ActorTypeService extends BaseService<
           error.code === "P2003") ||
         isActorRestriction
       ) {
-        throw new ConflictException(ACTOR_TYPE_IN_USE_MESSAGE);
+        throw new ConflictException(ACTOR_TYPE_IN_USE);
       }
       throw error;
     }

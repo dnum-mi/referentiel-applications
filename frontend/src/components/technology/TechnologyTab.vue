@@ -29,6 +29,8 @@ const loading = ref(false);
 const showDeleteConfirmation = ref(false);
 const technologyToDelete = ref<TechnologyDto | null>(null);
 const statusMessage = ref("");
+const saveError = ref("");
+const saveNoticeId = computed(() => `technology-saved-${props.application.id}`);
 const lastTrigger = ref<HTMLElement | null>(null);
 const technologyActions = ref<HTMLDivElement | null>(null);
 const technologyTable = ref<HTMLDivElement | null>(null);
@@ -91,8 +93,7 @@ const tableRows = computed(() =>
       latestVersion: techno.version && techno.latestVersion && techno.latestVersion !== techno.version ? techno.latestVersion : null,
       Actions: {
         edit: () => {
-          void ensureEolProducts(props.application.id);
-          technologyModal.openModal(techno);
+          openTechnologyForm(techno);
         },
         remove: () => askDelete(techno),
       },
@@ -145,6 +146,15 @@ async function ensureEolProducts(applicationId: string) {
   }
 }
 
+function openTechnologyForm(technology?: TechnologyDto) {
+  saveError.value = "";
+  statusMessage.value = "";
+  toaster.removeMessage(saveNoticeId.value);
+  void ensureEolProducts(props.application.id);
+  if (technology) technologyModal.openModal(technology);
+  else technologyModal.openCreateModal();
+}
+
 function rememberTrigger(event: Event) {
   lastTrigger.value = (event.currentTarget as HTMLElement) ?? null;
 }
@@ -181,8 +191,9 @@ async function handleSave(technology: {
   docUrl?: string | null;
   manualEolDate?: string | null;
 }) {
+  if (loading.value) return;
   loading.value = true;
-  technologyModal.closeModal();
+  saveError.value = "";
   const body = {
     technology: technology.technology,
     product: technology.product,
@@ -203,23 +214,20 @@ async function handleSave(technology: {
           body,
         });
     if (!isApiSuccess(response)) {
-      const message = backendErrorMessage(response.error) ?? "Erreur lors de la sauvegarde de la technologie.";
-      statusMessage.value = message;
-      toaster.addErrorMessage(message);
+      saveError.value = backendErrorMessage(response.error, "Erreur lors de la sauvegarde de la technologie.");
       return;
     }
+    technologyModal.closeModal();
     await fetchTechnologies(props.application.id);
     statusMessage.value = "Technologie sauvegardée avec succès !";
-    toaster.addSuccessMessage("Technologie sauvegardée avec succès !");
+    toaster.addSuccessMessage({ id: saveNoticeId.value, description: statusMessage.value, type: "success", timeout: 0 });
   } catch {
-    statusMessage.value = "Erreur lors de la sauvegarde de la technologie.";
-    toaster.addErrorMessage("Erreur lors de la sauvegarde de la technologie.");
+    saveError.value = "Erreur lors de la sauvegarde de la technologie.";
+    return;
   } finally {
     loading.value = false;
-    // #2521 : le focus revient sur le bouton d'origine sur TOUS les chemins, pas seulement
-    // après un succès — un échec laissait le focus perdu à la fermeture de la modale.
-    await restoreTechnologyFocus(technology.id);
   }
+  await restoreTechnologyFocus(technology.id);
 }
 
 function askDelete(technology: TechnologyDto) {
@@ -271,13 +279,12 @@ function cancelDelete() {
         title="Ajouter une technologie à l’application"
         aria-label="Ajouter une technologie"
         class="fr-btn--icon-left fr-icon-add-line"
-        :disabled="!canEdit"
+        :disabled="!canEdit || loading"
         data-testid="technology-add-btn"
         @click="
           (e) => {
             rememberTrigger(e);
-            void ensureEolProducts(props.application.id);
-            technologyModal.openCreateModal();
+            openTechnologyForm();
           }
         "
       >
@@ -464,11 +471,12 @@ function cancelDelete() {
     :opened="technologyModal.isModalOpen.value || technologyModal.isCreateModalOpen.value"
     :title="technologyModal.isCreateModalOpen.value ? 'Ajouter une technologie' : 'Modifier la technologie'"
     data-testid="technology-modal"
-    @close="technologyModal.closeModal"
+    @close="!loading && technologyModal.closeModal()"
   >
     <TechnologyForm
       :initial-data="technologyModal.selectedItem.value ?? undefined"
       :is-submitting="loading"
+      :error-message="saveError"
       :eol-products="eolProducts"
       data-testid="technology-form-container"
       @submit="handleSave"

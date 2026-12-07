@@ -22,9 +22,11 @@ export class MditCampaignService extends BaseService<
       where: { year: dto.year },
     });
     if (existing) {
-      throw new ConflictException(
-        `Une campagne existe déjà pour le millésime ${dto.year}`,
-      );
+      throw new ConflictException({
+        code: "CAMPAIGN_YEAR_DUPLICATE",
+        message: `A campaign already exists for ${dto.year}.`,
+        params: { year: dto.year },
+      });
     }
     return this.create(dto);
   }
@@ -38,9 +40,11 @@ export class MditCampaignService extends BaseService<
         where: { year: dto.year },
       });
       if (existing && existing.id !== id) {
-        throw new ConflictException(
-          `Une campagne existe déjà pour le millésime ${dto.year}`,
-        );
+        throw new ConflictException({
+          code: "CAMPAIGN_YEAR_DUPLICATE",
+          message: `A campaign already exists for ${dto.year}.`,
+          params: { year: dto.year },
+        });
       }
     }
     return this.update(id, dto);

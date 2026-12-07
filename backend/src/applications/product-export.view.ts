@@ -1,14 +1,8 @@
-import type { ApplicationType } from "@prisma/client";
-import { ApplicationStatusLabels } from "./constants/enum-label";
+import {
+  ApplicationTypeLabels,
+  ApplicationStatusLabels,
+} from "./constants/enum-label";
 import type { ProductCard } from "./product-export.service";
-
-const typeLabels = {
-  business: "Application métier",
-  core_service: "Service socle",
-  intranet_citizen: "Intranet citoyen",
-  intranet_staff: "Intranet agent",
-  data_hub: "Hub de données",
-} satisfies Record<ApplicationType, string>;
 
 export const missingProductValue = "Non renseigné";
 
@@ -36,7 +30,7 @@ export function productExportView(application: ProductCard) {
       {
         title: "Type",
         value: application.type
-          ? typeLabels[application.type]
+          ? ApplicationTypeLabels[application.type]
           : missingProductValue,
         lines: 2,
       },

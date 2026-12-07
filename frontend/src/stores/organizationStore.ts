@@ -1,3 +1,4 @@
+import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
 import type { OrganizationDto } from "@/client/types.gen";
 import { defineStore } from "pinia";
@@ -55,7 +56,7 @@ export const useOrganizationStore = defineStore("organizationStore", () => {
       error.value = null;
     } catch (err) {
       console.error("❌ Erreur lors de la récupération des organisations", err);
-      error.value = err instanceof Error ? err.message : "Erreur inconnue";
+      error.value = backendErrorMessage(err, "Erreur inconnue");
     } finally {
       // Chaque identifiant demandé doit se terminer, même absent ou en erreur.
       // Ne traiter que ce batch : un autre peut déjà être en vol.

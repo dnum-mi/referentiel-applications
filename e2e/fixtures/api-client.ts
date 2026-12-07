@@ -107,6 +107,14 @@ export class ApiClient {
     return this.get(`/applications/${id}`);
   }
 
+  createTechnology(appId: string, technology: string, product: string) {
+    return this.post<{ id: string }>(`/applications/${appId}/technologies`, {
+      technology,
+      product,
+      manualEolDate: "2040-01-01",
+    });
+  }
+
   myPerms(id: string): Promise<string[] | null> {
     return this.get<string[]>(`/applications/${id}/my-perms`);
   }

@@ -40,7 +40,8 @@ export class TagsService extends BaseService<Tag, PrismaService["tag"]> {
       );
 
       throw new BadRequestException({
-        message: "Certains tags n’existent pas.",
+        code: "TAGS_NOT_FOUND",
+        message: "Some tags do not exist.",
         tags_inexistant: missingNames,
       });
     }

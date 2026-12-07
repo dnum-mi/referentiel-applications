@@ -78,6 +78,7 @@ export const useToasterStore = defineStore("toaster", () => {
     addMessage(formatMessage(message));
   };
   const addErrorMessage = (message: Message | string) => {
+    if (!message) return;
     addMessage({
       ...formatMessage(message),
       type: "error",

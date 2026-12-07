@@ -10,6 +10,7 @@ it("traduit les critères multivalués et les relations dans la feuille de conte
   );
   await exportService.exportExcel(
     {
+      technologyEolStatus: "eol-soon",
       priorityRestart: ["R0", "R1"],
       is_part_of: "INCLUDE",
       in_replacement_of: "EXCLUDE",
@@ -20,6 +21,7 @@ it("traduit les critères multivalués et les relations dans la feuille de conte
   const [sheets] = buildWorkbook.mock.calls[0];
   expect(sheets[1].rows.map((r: { value: unknown }) => r.value)).toEqual(
     expect.arrayContaining([
+      "Fin de vie proche",
       "Inclure",
       "Exclure",
       "R0 - Immédiat (H24), R1 - Dès que le socle technique est rétabli (H24)",

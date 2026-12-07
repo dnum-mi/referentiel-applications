@@ -32,8 +32,9 @@ export default defineConfig({
         ],
       },
       manifest: {
-        name: "Dummy app",
-        short_name: "Dummy",
+        name: "Référentiel des applications",
+        lang: "fr",
+        short_name: "RefApp",
         theme_color: "#ffffff",
         background_color: "#ffffff",
         icons: [

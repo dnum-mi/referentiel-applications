@@ -53,7 +53,13 @@ describe("rapport d’import CSV et alternative HTML", () => {
     const original = JSON.stringify(report);
     const sections = importReportSections(report);
     expect(sections[0].rows).toEqual(
-      report.entries.map((entry) => [entry.sheet, String(entry.row), entry.status, entry.identifier ?? "", entry.message ?? ""]),
+      report.entries.map((entry, index) => [
+        entry.sheet,
+        String(entry.row),
+        ["Créé", "Mis à jour", "Erreur"][index],
+        entry.identifier ?? "",
+        entry.message ?? "",
+      ]),
     );
     expect(sections[1].rows).toEqual([
       ["Créés", String(report.summary.created)],

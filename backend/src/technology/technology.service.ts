@@ -1,3 +1,4 @@
+import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   BadRequestException,
   ConflictException,
@@ -29,6 +30,14 @@ import {
   type EolStatus,
 } from "./utils/eol-status";
 import { eolRefreshWhere } from "./utils/eol-refresh-where";
+const TECHNOLOGY_PRODUCT_DUPLICATE = {
+  code: "TECHNOLOGY_PRODUCT_DUPLICATE",
+  message: "This product already exists for this technology and application.",
+};
+const TECHNOLOGY_NOT_FOUND = {
+  code: "TECHNOLOGY_NOT_FOUND",
+  message: "Technology not found.",
+};
 
 // Au-delà de ce délai, on rafraîchit paresseusement la fin de vie au GET.
 
@@ -75,9 +84,7 @@ async function conflictAsHttp<T>(promise: Promise<T>): Promise<T> {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      throw new ConflictException(
-        "Ce produit est déjà renseigné pour cette technologie et cette application",
-      );
+      throw new ConflictException(TECHNOLOGY_PRODUCT_DUPLICATE);
     }
     throw error;
   }
@@ -157,9 +164,10 @@ export class TechnologyService extends BaseService<
     // Ceinture après la validation du DTO : un `Date` invalide serait refusé par
     // Prisma en 500, alors qu'il s'agit d'une saisie erronée.
     if (Number.isNaN(eolDate.getTime())) {
-      throw new BadRequestException(
-        "manualEolDate doit être une date valide au format AAAA-MM-JJ",
-      );
+      throw new BadRequestException({
+        code: "INVALID_EOL_DATE",
+        message: "manualEolDate must be a valid date in YYYY-MM-DD format.",
+      });
     }
     return {
       eolSource: TechnologyEolSource.manual,
@@ -314,9 +322,7 @@ export class TechnologyService extends BaseService<
       select: { id: true },
     });
     if (!applicationExists) {
-      throw new NotFoundException(
-        "Application introuvable pour cet identifiant",
-      );
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
 
     // `manualEolDate` n'est pas une colonne : il pilote les champs de fin de vie écrits
@@ -384,7 +390,7 @@ export class TechnologyService extends BaseService<
       where: { id },
     });
     if (existing?.applicationId !== applicationId) {
-      throw new NotFoundException("Technologie introuvable");
+      throw new NotFoundException(TECHNOLOGY_NOT_FOUND);
     }
 
     const { manualEolDate, ...data } = dto;
@@ -403,9 +409,7 @@ export class TechnologyService extends BaseService<
         newProduct,
       );
       if (conflict && conflict.id !== id) {
-        throw new ConflictException(
-          "Ce produit est déjà renseigné pour cette technologie et cette application",
-        );
+        throw new ConflictException(TECHNOLOGY_PRODUCT_DUPLICATE);
       }
     }
 
@@ -444,7 +448,7 @@ export class TechnologyService extends BaseService<
       where: { id },
     });
     if (existing?.applicationId !== applicationId) {
-      throw new NotFoundException("Technologie introuvable");
+      throw new NotFoundException(TECHNOLOGY_NOT_FOUND);
     }
     await super.delete(id, options);
     this.applicationSearchService.scheduleRefresh();

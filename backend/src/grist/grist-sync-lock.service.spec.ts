@@ -30,7 +30,7 @@ describe("GristSyncLockService", () => {
     connection.query.mockResolvedValue({ rows: [{ locked: false }] });
     const action = jest.fn();
     await expect(service.run(document, "RefApp", action)).rejects.toThrow(
-      "déjà en cours",
+      "This table is already synchronizing. Try again shortly.",
     );
     expect(action).not.toHaveBeenCalled();
     expect(connection.end).toHaveBeenCalledTimes(1);
@@ -45,7 +45,7 @@ describe("GristSyncLockService", () => {
           connection.emit(event, new Error("connexion perdue"));
           assertHeld();
         }),
-      ).rejects.toThrow("verrou de synchronisation Grist a été perdu");
+      ).rejects.toThrow("The Grist synchronization lock was lost. Retry.");
       expect(connection.end).toHaveBeenCalledTimes(1);
     },
   );
@@ -56,7 +56,7 @@ describe("GristSyncLockService", () => {
         connection.emit("end");
         return "ok";
       }),
-    ).rejects.toThrow("verrou de synchronisation Grist a été perdu");
+    ).rejects.toThrow("The Grist synchronization lock was lost. Retry.");
   });
 
   it("partage la clé entre utilisateurs et URL équivalentes, mais distingue les tables", async () => {

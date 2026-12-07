@@ -40,18 +40,21 @@ export class SavedFilterService {
       where: { id, userId },
     });
     if (count === 0) {
-      throw new NotFoundException(
-        `Filtre sauvegardé avec l'id ${id} non trouvé`,
-      );
+      throw new NotFoundException({
+        code: "SAVED_FILTER_NOT_FOUND",
+        message: `Saved filter ${id} not found.`,
+        params: { id },
+      });
     }
   }
 
   async rename(userId: string, id: string, name: string) {
     const trimmedName = name.trim();
     if (!trimmedName || trimmedName.length > 100) {
-      throw new BadRequestException(
-        "Le nom du filtre doit contenir entre 1 et 100 caractères.",
-      );
+      throw new BadRequestException({
+        code: "SAVED_FILTER_NAME_LENGTH",
+        message: "The filter name must contain between 1 and 100 characters.",
+      });
     }
     try {
       // Une seule écriture, bornée au propriétaire. L'index userId/name protège
@@ -63,14 +66,17 @@ export class SavedFilterService {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === "P2002") {
-          throw new ConflictException(
-            "Un autre filtre personnel porte déjà ce nom.",
-          );
+          throw new ConflictException({
+            code: "SAVED_FILTER_NAME_DUPLICATE",
+            message: "Another personal filter already has this name.",
+          });
         }
         if (error.code === "P2025") {
-          throw new NotFoundException(
-            `Filtre sauvegardé avec l'id ${id} non trouvé`,
-          );
+          throw new NotFoundException({
+            code: "SAVED_FILTER_NOT_FOUND",
+            message: `Saved filter ${id} not found.`,
+            params: { id },
+          });
         }
       }
       throw error;

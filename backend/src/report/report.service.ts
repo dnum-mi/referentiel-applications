@@ -10,6 +10,10 @@ import { PrismaService } from "../prisma/prisma.service";
 import { CreateReportDto } from "./dto/create-report.dto";
 import { ReportFiltersDto, SortByEnum } from "./dto/report-filters.dto";
 import { UpdateReportDto } from "./dto/update-report.dto";
+const REPORT_NOT_FOUND = {
+  code: "REPORT_NOT_FOUND",
+  message: "Report not found.",
+};
 
 @Injectable()
 export class ReportsService {
@@ -35,9 +39,11 @@ export class ReportsService {
     );
     if (applicationId) {
       if (!hasPostPerm) {
-        throw new ForbiddenException(
-          "Vous n'avez pas la permission de créer un signalement pour cette application.",
-        );
+        throw new ForbiddenException({
+          code: "APPLICATION_REPORT_FORBIDDEN",
+          message:
+            "You do not have permission to create a report for this application.",
+        });
       }
     } else if (
       !(await this.checkPermissions.can(
@@ -45,9 +51,10 @@ export class ReportsService {
         requestor,
       ))
     ) {
-      throw new ForbiddenException(
-        "Vous n'avez pas la permission de créer un signalement.",
-      );
+      throw new ForbiddenException({
+        code: "REPORT_FORBIDDEN",
+        message: "You do not have permission to create a report.",
+      });
     }
 
     return this.prisma.report.create({
@@ -198,7 +205,7 @@ export class ReportsService {
       },
     });
     if (!report) {
-      throw new NotFoundException(`Signalement avec l'id ${id} non trouvé`);
+      throw new NotFoundException(REPORT_NOT_FOUND);
     }
 
     return report;
@@ -224,7 +231,7 @@ export class ReportsService {
       select: { applicationId: true },
     });
     if (!report || report.applicationId !== applicationId) {
-      throw new NotFoundException("Signalement introuvable");
+      throw new NotFoundException(REPORT_NOT_FOUND);
     }
   }
 

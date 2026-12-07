@@ -1,3 +1,4 @@
+import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
   Injectable,
@@ -10,6 +11,15 @@ import { CreateRgaaComplianceDto } from "./dto/rgaa-compliance.dto";
 import { RgaaCompliance } from "./entities/rgaa-compliance.entity";
 import { ServiceOptions } from "src/common/utils/types";
 import { ApplicationService } from "src/applications/application.service";
+const RGAA_URL_DUPLICATE = {
+  code: "RGAA_URL_DUPLICATE",
+  message:
+    "An RGAA assessment already exists for this service URL on this application.",
+};
+const RGAA_NOT_FOUND = {
+  code: "RGAA_NOT_FOUND",
+  message: "RGAA assessment not found.",
+};
 
 @Injectable()
 export class RgaaService extends BaseService<
@@ -43,9 +53,7 @@ export class RgaaService extends BaseService<
       select: { id: true },
     });
     if (!applicationExists) {
-      throw new NotFoundException(
-        "Application introuvable pour cet identifiant",
-      );
+      throw new NotFoundException(APPLICATION_NOT_FOUND);
     }
 
     if (dto.service_url) {
@@ -58,9 +66,7 @@ export class RgaaService extends BaseService<
         },
       });
       if (existing) {
-        throw new ConflictException(
-          "Une conformité RGAA existe déjà pour cette URL de service sur cette application",
-        );
+        throw new ConflictException(RGAA_URL_DUPLICATE);
       }
     }
 
@@ -77,7 +83,7 @@ export class RgaaService extends BaseService<
       where: { id },
     });
     if (existing?.applicationId !== applicationId) {
-      throw new NotFoundException("Conformité RGAA introuvable");
+      throw new NotFoundException(RGAA_NOT_FOUND);
     }
 
     if (dto.service_url && dto.service_url !== existing.service_url) {
@@ -90,9 +96,7 @@ export class RgaaService extends BaseService<
         },
       });
       if (conflict) {
-        throw new ConflictException(
-          "Une conformité RGAA existe déjà pour cette URL de service sur cette application",
-        );
+        throw new ConflictException(RGAA_URL_DUPLICATE);
       }
     }
 
@@ -108,7 +112,7 @@ export class RgaaService extends BaseService<
       where: { id },
     });
     if (existing?.applicationId !== applicationId) {
-      throw new NotFoundException("Conformité RGAA introuvable");
+      throw new NotFoundException(RGAA_NOT_FOUND);
     }
     await super.delete(id, options);
   }

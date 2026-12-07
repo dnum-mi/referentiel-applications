@@ -91,7 +91,7 @@ describe("TechnologyService — upsert de la stack technique", () => {
         technology: "Base",
         product: "sqlite",
       }),
-    ).rejects.toThrow("Application introuvable");
+    ).rejects.toThrow("Application not found.");
     expect(prisma.technologyStack.create).not.toHaveBeenCalled();
   });
   it("renvoie le catalogue et calcule une échéance à la création", async () => {

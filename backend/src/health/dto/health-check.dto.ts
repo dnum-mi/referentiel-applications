@@ -22,9 +22,12 @@ export class HealthCheckDto {
 }
 
 export class HealthCheckErrorDto extends HealthCheckDto {
+  @ApiProperty({ example: "DATA_SERVICE_UNAVAILABLE" })
+  code: string;
+
   @ApiProperty({
     description: "Détail de l'indisponibilité",
-    example: "La base de données est indisponible",
+    example: "The data service is temporarily unavailable.",
   })
   message: string;
 }

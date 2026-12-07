@@ -11,6 +11,7 @@ import {
   swaggerAccessibilityPlugin,
   swaggerDownloadUrlPlugin,
 } from "./swagger-ui-accessibility";
+import { ApiErrorDto } from "./common/dto/api-error.dto";
 import { API_KEY_HEADER } from "./utils/constants.util";
 import { swaggerDocumentationLanguage } from "./swagger-documentation-language";
 
@@ -55,15 +56,15 @@ export function setupSwagger(
     .addOAuth2(
       {
         type: "oauth2",
-        description: "OAuth2 authentication using OIDC",
+        description: "Authentification OAuth2 avec OIDC",
         flows: {
           authorizationCode: {
             authorizationUrl: `${realmUrl}/protocol/openid-connect/auth`,
             tokenUrl: `${realmUrl}/protocol/openid-connect/token`,
             refreshUrl: `${realmUrl}/protocol/openid-connect/token`,
             scopes: {
-              openid: "OpenID scope",
-              profile: "Profile scope",
+              openid: "Scope OpenID",
+              profile: "Scope du profil",
             },
           },
         },
@@ -75,12 +76,17 @@ export function setupSwagger(
         type: "apiKey",
         name: API_KEY_HEADER,
         in: "header",
-        description: "Token authentication",
+        description: "Authentification par token",
       },
       "api_key",
     )
     .addSecurityRequirements("oauth2")
     .addSecurityRequirements("api_key")
+    .addGlobalResponse({
+      status: "default",
+      description: "Erreur HTTP avec un code stable et un message en anglais.",
+      type: ApiErrorDto,
+    })
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

@@ -180,7 +180,7 @@ describe("ScopedPermissionService", () => {
             scopedAdmin,
           ),
         ).rejects.toThrow(
-          new HttpException("Utilisateur introuvable", HttpStatus.NOT_FOUND),
+          new HttpException("User not found.", HttpStatus.NOT_FOUND),
         );
       });
 
@@ -682,7 +682,7 @@ describe("ScopedPermissionService — rôle administrateur requis (#2498)", () =
           self,
         ),
       ).rejects.toThrow(
-        "Seul un administrateur global peut supprimer le périmètre d'un utilisateur",
+        "Only a global administrator can remove a user's scope.",
       );
     });
 
@@ -710,7 +710,7 @@ describe("ScopedPermissionService — rôle administrateur requis (#2498)", () =
           self,
         ),
       ).rejects.toThrow(
-        "Seul un administrateur global peut modifier les permissions additionnelles",
+        "Only a global administrator can change additional permissions.",
       );
     });
 
