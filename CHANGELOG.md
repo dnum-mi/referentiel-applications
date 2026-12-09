@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.109.1](https://github.com/dnum-mi/referentiel-applications/compare/v1.109.0...v1.109.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **maia:** fiabiliser la synchronisation par courriel et le diagnostic 503 ([#3488](https://github.com/dnum-mi/referentiel-applications/issues/3488)) ([#3492](https://github.com/dnum-mi/referentiel-applications/issues/3492)) ([1972b25](https://github.com/dnum-mi/referentiel-applications/commit/1972b2580c12d3178e2ec4b6d7c4ca2979a01b0e))
+
 ## [1.109.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.108.0...v1.109.0) (2026-12-07)
 
 
