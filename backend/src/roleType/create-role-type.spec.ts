@@ -30,6 +30,17 @@ describe("Création d'un type de rôle", () => {
     expect(dto).toMatchObject({ code: "SSI", label: "Sécurité" });
   });
 
+  it("rejette un code de plus de 50 caractères ou un libellé de plus de 255 caractères", async () => {
+    const dto = plainToInstance(CreateRoleTypeDto, {
+      code: "A".repeat(51),
+      label: "B".repeat(256),
+    });
+    expect((await validate(dto)).map((error) => error.property)).toEqual([
+      "code",
+      "label",
+    ]);
+  });
+
   it("désactive chaque permission applicative", () => {
     expect(Object.keys(initialRolePermissions).sort()).toEqual(
       [...AppPermissionsValues].sort(),

@@ -1,0 +1,380 @@
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { defineComponent, h, KeepAlive, ref } from "vue";
+import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
+
+const { findAllMock, findOneMock, createMock, addSuccessMessageMock } = vi.hoisted(() => ({
+  findAllMock: vi.fn(),
+  findOneMock: vi.fn(),
+  createMock: vi.fn(),
+  addSuccessMessageMock: vi.fn(),
+}));
+
+vi.mock("@/api/index", () => ({
+  default: {
+    roleTypeControllerFindAll: findAllMock,
+    roleTypeControllerFindOne: findOneMock,
+    roleTypeControllerCreate: createMock,
+  },
+}));
+
+vi.mock("@/stores/toasterStore", () => ({
+  useToasterStore: () => ({
+    addSuccessMessage: addSuccessMessageMock,
+  }),
+}));
+
+enableAutoUnmount(afterEach);
+
+const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+
+beforeAll(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.open = true;
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+});
+
+afterAll(() => {
+  if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", originalShowModal);
+  else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  if (originalClose) Object.defineProperty(HTMLDialogElement.prototype, "close", originalClose);
+  else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
+
+const allFalsePermissions: RolePermissionsDto = {
+  AppRead: false,
+  AppWrite: false,
+  ActorRead: false,
+  ActorWrite: false,
+  ComplianceRead: false,
+  ComplianceWrite: false,
+  HostingRead: false,
+  HostingWrite: false,
+  MetadataRead: false,
+  DataRead: false,
+  DataWrite: false,
+  TechnologyRead: false,
+  TechnologyWrite: false,
+  RelationRead: false,
+  RelationWrite: false,
+  LinkRead: false,
+  LinkWrite: false,
+  ReportRead: false,
+  ReportPost: false,
+  ReportManage: false,
+};
+
+const freeRoleSummary: RoleTypeSummaryDto = {
+  id: "role-free",
+  code: "ARCHI",
+  label: "Architecture",
+  description: null,
+  isSystem: false,
+  actorTypesCount: 0,
+};
+
+const sharedRoleSummary: RoleTypeSummaryDto = {
+  id: "role-ssi",
+  code: "SSI",
+  label: "Sécurité des SI",
+  description: "Habilitations partagées entre RSI et ALS",
+  isSystem: true,
+  actorTypesCount: 2,
+};
+
+const sharedRoleDetail: RoleTypeDetailDto = {
+  ...sharedRoleSummary,
+  permissions: {
+    ...allFalsePermissions,
+    AppRead: true,
+    HostingWrite: true,
+    ComplianceRead: true,
+    ComplianceWrite: true,
+    ReportRead: true,
+    ReportPost: true,
+    MetadataRead: true,
+  },
+  actorTypes: [
+    { id: "at-als", code: "ALS", label: "Animateur Local Sécurité", isDefault: false },
+    { id: "at-rsi", code: "RSI", label: "Responsable Sécurité SI", isDefault: false },
+  ],
+};
+
+const freeRoleDetail: RoleTypeDetailDto = {
+  ...freeRoleSummary,
+  permissions: {
+    ...allFalsePermissions,
+    LinkWrite: false,
+    RelationRead: true,
+    RelationWrite: false,
+    DataRead: true,
+    DataWrite: true,
+    TechnologyRead: false,
+    TechnologyWrite: true,
+    ReportRead: true,
+    ReportPost: true,
+    ReportManage: true,
+  },
+  actorTypes: [],
+};
+
+const tableStub = {
+  name: "RefAppTable",
+  props: ["items", "columns", "loading"],
+  template: `
+    <table data-testid="admin-role-types-table">
+      <tbody>
+        <tr v-for="row in items" :key="row.id" :data-testid="'row-' + row.code">
+          <td><slot name="body-code" :data="row">{{ row.code }}</slot></td>
+          <td><slot name="body-label" :data="row">{{ row.label }}</slot></td>
+          <td><slot name="body-description" :data="row">{{ row.description }}</slot></td>
+          <td><slot name="body-actorTypesCount" :data="row">{{ row.actorTypesCount }}</slot></td>
+          <td><slot name="body-actions" :data="row" /></td>
+        </tr>
+      </tbody>
+    </table>
+  `,
+};
+
+function renderTab() {
+  const showTab = ref(true);
+  const wrapper = mount(
+    defineComponent({
+      setup: () => () => h(KeepAlive, null, [showTab.value ? h(AdminRoleTypesTab) : null]),
+    }),
+    {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          RefAppTable: tableStub,
+        },
+      },
+    },
+  );
+  return { wrapper, showTab };
+}
+
+describe("AdminRoleTypesTab — consultation et création des types de rôles (#3474, #3475)", () => {
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      const rects = this.closest("dialog")?.open ? [new DOMRect(0, 0, 1, 1)] : [];
+      return Object.assign(rects, { item: (index: number) => rects[index] ?? null });
+    });
+    findAllMock.mockReset();
+    findOneMock.mockReset();
+    createMock.mockReset();
+    addSuccessMessageMock.mockReset();
+
+    findAllMock.mockResolvedValue({
+      response: { ok: true, status: 200 },
+      data: [freeRoleSummary, sharedRoleSummary],
+    });
+    findOneMock.mockImplementation(async ({ path }: { path: { id: string } }) => ({
+      response: { ok: true, status: 200 },
+      data: path.id === sharedRoleSummary.id ? sharedRoleDetail : freeRoleDetail,
+    }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("affiche le code, le libellé, la description et le nombre de types d'acteurs associés (0 et 2), puis ouvre le détail et ses permissions exactes", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+
+    expect(findAllMock).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-testid="role-type-code-ARCHI"]').text()).toBe("ARCHI");
+    expect(wrapper.get('[data-testid="role-type-label-ARCHI"]').text()).toBe("Architecture");
+    expect(wrapper.get('[data-testid="role-type-description-ARCHI"]').text()).toBe("—");
+    expect(wrapper.get('[data-testid="role-type-actor-count-ARCHI"]').text()).toBe("0");
+
+    expect(wrapper.get('[data-testid="role-type-code-SSI"]').text()).toBe("SSI");
+    expect(wrapper.get('[data-testid="role-type-label-SSI"]').text()).toBe("Sécurité des SI");
+    expect(wrapper.get('[data-testid="role-type-description-SSI"]').text()).toBe("Habilitations partagées entre RSI et ALS");
+    expect(wrapper.get('[data-testid="role-type-actor-count-SSI"]').text()).toBe("2");
+
+    // Consultation du rôle partagé par 2 types d'acteurs
+    const detailBtn = wrapper.get('[data-testid="admin-role-type-detail-btn-SSI"]');
+    (detailBtn.element as HTMLElement).focus();
+    await detailBtn.trigger("click");
+    await flushPromises();
+
+    expect(findOneMock).toHaveBeenCalledWith({ path: { id: "role-ssi" } });
+    const modal = document.body.querySelector('[data-testid="admin-role-type-detail-modal"]') as HTMLElement;
+    expect(modal).not.toBeNull();
+    expect(modal.querySelector('[data-testid="role-type-detail-code"]')?.textContent).toContain("SSI");
+    expect(modal.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe("Sécurité des SI");
+    expect(modal.querySelector('[data-testid="role-type-detail-description"]')?.textContent).toContain(
+      "Habilitations partagées entre RSI et ALS",
+    );
+    expect(modal.querySelector('[data-testid="role-type-detail-actor-types"]')?.textContent).toContain("Animateur Local Sécurité");
+    expect(modal.querySelector('[data-testid="role-type-detail-actor-types"]')?.textContent).toContain("Responsable Sécurité SI");
+
+    expect(modal.querySelector('[data-testid="role-perm-value-App"]')?.textContent).toContain("Lecture seule");
+    expect(modal.querySelector('[data-testid="role-perm-value-Hosting"]')?.textContent).toContain("Écriture seule");
+    expect(modal.querySelector('[data-testid="role-perm-value-Compliance"]')?.textContent).toContain("Lecture et écriture");
+    expect(modal.querySelector('[data-testid="role-perm-value-Link"]')?.textContent).toContain("Aucun droit");
+    expect(modal.querySelector('[data-testid="role-perm-value-Report"]')?.textContent).toContain("Lecture, Publication");
+    expect(modal.querySelector('[data-testid="role-perm-value-Metadata"]')?.textContent).toContain("Lecture seule");
+
+    // Consultation d'un rôle libre (0 type d'acteur) avec gestion complète des signalements (Read + Post + Manage)
+    const freeDetailBtn = wrapper.get('[data-testid="admin-role-type-detail-btn-ARCHI"]');
+    await freeDetailBtn.trigger("click");
+    await flushPromises();
+
+    expect(modal.querySelector('[data-testid="role-type-detail-actor-types"]')?.textContent).toContain(
+      "Aucun type d'acteur associé (rôle libre).",
+    );
+    expect(modal.querySelector('[data-testid="role-perm-value-Technology"]')?.textContent).toContain("Écriture seule");
+    expect(modal.querySelector('[data-testid="role-perm-value-Report"]')?.textContent).toContain("Gestion complète");
+
+    // Vérifie aussi un cas où seul ReportManage est actif sans Read/Post ("Gestion", et non "Gestion complète")
+    findOneMock.mockResolvedValueOnce({
+      response: { ok: true, status: 200 },
+      data: {
+        ...freeRoleDetail,
+        permissions: { ...allFalsePermissions, ReportManage: true },
+      },
+    });
+    await freeDetailBtn.trigger("click");
+    await flushPromises();
+    expect(modal.querySelector('[data-testid="role-perm-value-Report"]')?.textContent).toBe("Gestion");
+  });
+
+  it("crée un type de rôle depuis la modale, gère le doublon 409 sans perdre la saisie et ferme les modales à la désactivation KeepAlive", async () => {
+    const { wrapper, showTab } = renderTab();
+    await flushPromises();
+
+    await wrapper.get('[data-testid="admin-role-type-create-btn"]').trigger("click");
+    await flushPromises();
+
+    const createModal = document.body.querySelector('[data-testid="admin-role-type-create-modal"]') as HTMLElement;
+    expect(createModal).not.toBeNull();
+
+    const inputs = createModal.querySelectorAll("input");
+    const codeInput = inputs[0] as HTMLInputElement;
+    const labelInput = inputs[1] as HTMLInputElement;
+
+    codeInput.value = "SSI";
+    codeInput.dispatchEvent(new Event("input"));
+    labelInput.value = "Sécurité doublon";
+    labelInput.dispatchEvent(new Event("input"));
+    await flushPromises();
+
+    createMock.mockResolvedValueOnce({
+      response: { ok: false, status: 409 },
+      error: { code: "DUPLICATE_ROLE_TYPE_CODE" },
+    });
+
+    createModal.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    expect(createModal.textContent).toContain("Un type de rôle portant ce code existe déjà.");
+    expect(labelInput.value).toBe("Sécurité doublon");
+
+    codeInput.value = "MOA";
+    codeInput.dispatchEvent(new Event("input"));
+    await flushPromises();
+
+    createMock.mockResolvedValueOnce({
+      response: { ok: true, status: 201 },
+      data: {
+        id: "role-moa",
+        code: "MOA",
+        label: "Sécurité doublon",
+        description: null,
+        isSystem: false,
+        actorTypesCount: 0,
+        permissions: allFalsePermissions,
+        actorTypes: [],
+      },
+    });
+
+    createModal.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+
+    expect(addSuccessMessageMock).toHaveBeenCalledWith("Type de rôle créé avec succès");
+    expect(findAllMock).toHaveBeenCalledTimes(2);
+
+    // Rouvre une modale puis désactive l'onglet KeepAlive : le dialog téléporté disparaît du body et reste fermé au retour
+    await wrapper.get('[data-testid="admin-role-type-create-btn"]').trigger("click");
+    await flushPromises();
+    expect(document.body.querySelector('[data-testid="admin-role-type-create-modal"]')).not.toBeNull();
+
+    showTab.value = false;
+    await flushPromises();
+    expect(document.body.querySelector('[data-testid="admin-role-type-create-modal"]')).toBeNull();
+    expect(document.body.classList.contains("modal-open")).toBe(false);
+
+    showTab.value = true;
+    await flushPromises();
+    expect(document.body.querySelector('[data-testid="admin-role-type-create-modal"]')).toBeNull();
+  });
+
+  it("annonce l'état vide et conserve un focus accessible lors d'un réessai sur la liste ou dans la modale détail", async () => {
+    findAllMock.mockResolvedValueOnce({ response: { ok: false, status: 500 }, error: { message: "KO" } });
+    const { wrapper } = renderTab();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="admin-role-types-error"]').text()).toContain("Erreur lors du chargement des types de rôles.");
+
+    findAllMock.mockResolvedValueOnce({ response: { ok: true, status: 200 }, data: [sharedRoleSummary] });
+    const listRetryBtn = wrapper.get('[data-testid="admin-role-types-retry-btn"]');
+    (listRetryBtn.element as HTMLElement).focus();
+    await listRetryBtn.trigger("click");
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="admin-role-types-title"]').element);
+    await flushPromises();
+
+    // Erreur puis réessai dans la modale de détail : région live permanente + maintien du focus dans le dialog
+    findOneMock.mockResolvedValueOnce({ response: { ok: false, status: 500 }, error: { message: "KO" } });
+    await wrapper.get('[data-testid="admin-role-type-detail-btn-SSI"]').trigger("click");
+    await flushPromises();
+
+    const detailModal = document.body.querySelector('[data-testid="admin-role-type-detail-modal"]') as HTMLDialogElement;
+    const detailAlert = detailModal.querySelector('[data-testid="role-type-detail-error"]') as HTMLElement;
+    expect(detailAlert.textContent).toContain("Erreur lors du chargement du détail du type de rôle.");
+
+    const detailRetryBtn = detailModal.querySelector('[data-testid="role-type-detail-retry-btn"]') as HTMLButtonElement;
+    detailRetryBtn.focus();
+
+    let resolveDetail!: (value: unknown) => void;
+    findOneMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDetail = resolve;
+        }),
+    );
+    detailRetryBtn.click();
+    await flushPromises();
+
+    // Pendant le rechargement, le focus reste à l'intérieur du dialog (et non sur document.body)
+    expect(detailModal.contains(document.activeElement)).toBe(true);
+
+    resolveDetail({ response: { ok: true, status: 200 }, data: sharedRoleDetail });
+    await flushPromises();
+    expect(detailModal.querySelector('[data-testid="role-type-detail-code"]')?.textContent).toContain("SSI");
+
+    // État vide de la liste
+    findAllMock.mockResolvedValueOnce({ response: { ok: true, status: 200 }, data: [] });
+    await wrapper.get('[data-testid="admin-role-types-title"]').trigger("focus");
+    findAllMock.mockClear();
+    findAllMock.mockResolvedValueOnce({ response: { ok: true, status: 200 }, data: [] });
+    // Simule une réactivation d'onglet vers une liste vide
+    wrapper.unmount();
+    const emptyRender = renderTab();
+    await flushPromises();
+    expect(emptyRender.wrapper.get('[data-testid="admin-role-types-empty"]').text()).toContain("Aucun type de rôle enregistré.");
+    expect(emptyRender.wrapper.get('[data-testid="admin-role-types-status"]').text()).toBe("Aucun type de rôle enregistré.");
+  });
+});

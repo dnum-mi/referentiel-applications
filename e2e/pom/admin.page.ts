@@ -1161,4 +1161,77 @@ export class AdminPage extends BasePage {
   async expectImportReportContains(text: string | RegExp): Promise<void> {
     await expect(this.byTestId("admin-import-report")).toContainText(text);
   }
+
+  // --- Types de rôles fonctionnels (#3474, #3475) ---
+
+  async openRoleTypesTab(): Promise<void> {
+    const response = this.page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.endsWith("/role-types") &&
+        res.request().method() === "GET",
+      { timeout: 60_000 },
+    );
+    await this.switchToTheme("users-rights");
+    await this.adminTabs()
+      .getByRole("tab", { name: "Types de rôles", exact: true })
+      .click();
+    expect([200, 304]).toContain((await response).status());
+    await expect(this.byTestId("admin-role-types-title")).toBeVisible();
+  }
+
+  async createRoleTypeFromModal(input: {
+    code: string;
+    label: string;
+    description?: string;
+  }): Promise<void> {
+    await this.byTestId("admin-role-type-create-btn").click();
+    const modal = this.byTestId("admin-role-type-create-modal");
+    await expect(modal).toBeVisible();
+    await modal.getByLabel(/Code \(obligatoire\)/i).fill(input.code);
+    await modal.getByLabel(/Libellé \(obligatoire\)/i).fill(input.label);
+    if (input.description) {
+      await modal.getByLabel(/^Description/i).fill(input.description);
+    }
+    const created = this.page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.endsWith("/role-types") &&
+        res.request().method() === "POST",
+    );
+    await modal.getByRole("button", { name: "Créer le rôle" }).click();
+    expect((await created).status()).toBe(201);
+    await expect(modal).toBeHidden();
+  }
+
+  async expectRoleTypeSummaryRow(expected: {
+    code: string;
+    label: string;
+    description: string;
+    actorTypesCount: number;
+  }): Promise<void> {
+    await expect(this.byTestId(`role-type-code-${expected.code}`)).toHaveText(
+      expected.code,
+    );
+    await expect(this.byTestId(`role-type-label-${expected.code}`)).toHaveText(
+      expected.label,
+    );
+    await expect(
+      this.byTestId(`role-type-description-${expected.code}`),
+    ).toHaveText(expected.description);
+    await expect(
+      this.byTestId(`role-type-actor-count-${expected.code}`),
+    ).toHaveText(String(expected.actorTypesCount));
+  }
+
+  async openRoleTypeDetail(code: string): Promise<Locator> {
+    const detailLoaded = this.page.waitForResponse(
+      (res) =>
+        /\/role-types\/[^/]+$/.test(new URL(res.url()).pathname) &&
+        res.request().method() === "GET",
+    );
+    await this.byTestId(`admin-role-type-detail-btn-${code}`).click();
+    expect((await detailLoaded).status()).toBe(200);
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    return modal;
+  }
 }

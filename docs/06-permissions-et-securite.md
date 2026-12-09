@@ -351,7 +351,11 @@ Ces permissions ne s'appliquent **qu'à l'application** dont l'utilisateur est a
 - **Canal email** — l'utilisateur est directement nommé acteur de l'application (`Actor.email` égal à l'e-mail de l'utilisateur, insensible à la casse depuis #2501, `isGroup = false`).
 - **Canal organisation de groupe** — l'utilisateur appartient (par chemin organisationnel) à une organisation déclarée **acteur de groupe** de l'application (`isGroup = true`).
 
-> Pour la définition des entités `Actor`, `ActorType` et `Organization` (chemins matérialisés, codes d'acteur), se reporter au [Modèle de données](./04-modele-de-donnees.md).
+> Pour la définition des entités `Actor`, `ActorType`, `RoleType` et `Organization` (chemins matérialisés, codes d'acteur, mutualisation des matrices de permissions par type de rôle fonctionnel), se reporter au [Modèle de données](./04-modele-de-donnees.md).
+
+### 5.1. Types de rôles fonctionnels (#3437, #3474, #3475)
+
+Le modèle `RoleType` (et sa table 1:1 `RolePermissions`, `backend/prisma/schema/role-type.prisma`) pose le socle permettant à plusieurs `ActorType` (`ActorType.roleTypeId`, `onDelete: Restrict`) de partager une même définition d'habilitations applicatives, tout en autorisant l'existence de rôles libres (`actorTypesCount = 0`). La consultation de la liste et du détail des rôles (`GET /role-types`, `GET /role-types/:id`) ainsi que la création d'un rôle initialisé sans aucun droit activé (`POST /role-types`) sont réservées aux administrateurs globaux (`GlobalAdminManage`). Tant que la bascule de résolution et la reprise iso-droits (#3482, #3484) ne sont pas activées, le calcul effectif de couche 3 continue de lire `AppPermissions` sans changement de comportement.
 
 ## 6. Scope administratif (périmètre organisationnel)
 
