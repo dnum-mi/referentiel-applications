@@ -172,11 +172,11 @@ export class MetadatasService extends BaseService<
    * hors exports qui ne changent pas les données —
    * c'est le même signal que celui agrégé par le digest email quotidien (#2280).
    */
-  private async notifyFollowedApplicationSubscribers(
+  async notifyFollowedApplicationSubscribers(
     applicationId: string,
     authorId: string,
     changeSummary: string,
-    changedFieldLabels: string[],
+    changedFieldLabels: string[] = [],
   ) {
     try {
       const application = await this.prisma.application.findUnique({

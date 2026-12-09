@@ -1,5 +1,8 @@
+import { MetadataTypes } from "src/utils/constants.util";
+import { relationAddMetadata } from "../../../relation-add-metadata";
+import { normalizeCorrelationPair } from "../../correlation-pair.util";
 import { Injectable } from "@nestjs/common";
-import { CorrelationSuggestionStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import {
   CorrelationSuggestionWithApplications,
@@ -60,24 +63,50 @@ export class CorrelationSuggestionRepository
     return { results, total };
   }
 
-  public async findOne(
+  async review(
     id: string,
-  ): Promise<CorrelationSuggestionWithApplications | null> {
-    return await this.prisma.correlationSuggestion.findUnique({
-      where: { id },
-      include: APPLICATION_INCLUDE,
-    });
-  }
-
-  public async updateStatus(
-    id: string,
-    status: CorrelationSuggestionStatus,
+    status: "ACCEPTED" | "REJECTED",
     reviewedById: string,
-  ): Promise<CorrelationSuggestionWithApplications> {
-    return await this.prisma.correlationSuggestion.update({
-      where: { id },
-      data: { status, reviewedById, reviewedAt: new Date() },
-      include: APPLICATION_INCLUDE,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.correlationSuggestion.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status, reviewedById, reviewedAt: new Date() },
+      });
+      const suggestion = await tx.correlationSuggestion.findUnique({
+        where: { id },
+        include: APPLICATION_INCLUDE,
+      });
+      const notifications: { applicationId: string; description: string }[] =
+        [];
+      if (updated.count && suggestion && status === "ACCEPTED") {
+        const pair = normalizeCorrelationPair(
+          suggestion.applicationSourceId,
+          suggestion.applicationTargetId,
+        );
+        const relation = await tx.relation.createMany({
+          data: { ...pair, type: "is_correlated_with" },
+          skipDuplicates: true,
+        });
+        if (relation.count) {
+          for (const entry of relationAddMetadata(suggestion, reviewedById)) {
+            const description = `${MetadataTypes.add.label} ${entry.title}`;
+            await tx.metadata.create({
+              data: {
+                applicationId: entry.applicationId,
+                createdById: reviewedById,
+                action: MetadataTypes.add.dbAction,
+                description,
+              },
+            });
+            notifications.push({
+              applicationId: entry.applicationId,
+              description,
+            });
+          }
+        }
+      }
+      return { suggestion, applied: updated.count === 1, notifications };
     });
   }
 }

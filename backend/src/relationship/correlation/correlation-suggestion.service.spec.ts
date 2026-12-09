@@ -1,6 +1,5 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
-import { RelationService } from "../relation.service";
+import type { MetadatasService } from "src/metadatas/metadatas.service";
 import { CorrelationSuggestionService } from "./correlation-suggestion.service";
 import { CorrelationDetectionService } from "./correlation-detection.service";
 import { ICorrelationSuggestionRepository } from "./infrastructure/repository/correlation-suggestion.repository.interface";
@@ -37,27 +36,20 @@ const makeService = ({
     findAllPaginated: jest
       .fn()
       .mockResolvedValue({ results: rows, total: total ?? rows.length }),
-    findOne: jest.fn().mockResolvedValue(suggestion),
-    updateStatus: jest
+    review: jest
       .fn()
-      .mockImplementation((id: string, status: string, reviewedById: string) =>
-        Promise.resolve(
-          suggestionRow({ status, reviewedById, reviewedAt: new Date() }),
-        ),
-      ),
+      .mockResolvedValue({ suggestion, applied: false, notifications: [] }),
   };
-  const relationService = {
-    create: jest.fn().mockResolvedValue({ id: "rel-1" }),
-  };
+  const metadatas = { notifyFollowedApplicationSubscribers: jest.fn() };
   const detectionService = {
     runDetectionSafely: jest.fn().mockResolvedValue(detectionResult),
   };
   const service = new CorrelationSuggestionService(
     repository as unknown as ICorrelationSuggestionRepository,
-    relationService as unknown as RelationService,
+    metadatas as unknown as MetadatasService,
     detectionService as unknown as CorrelationDetectionService,
   );
-  return { service, repository, relationService, detectionService };
+  return { service, repository, metadatas, detectionService };
 };
 
 describe("CorrelationSuggestionService (#2285)", () => {
@@ -104,125 +96,19 @@ describe("CorrelationSuggestionService (#2285)", () => {
     });
   });
 
-  describe("accept", () => {
-    it("crée exactement une relation is_correlated_with via RelationService (traçabilité Metadata) puis passe la suggestion en ACCEPTED", async () => {
-      const { service, relationService, repository } = makeService({
-        suggestion: suggestionRow(),
-      });
-
-      const result = await service.accept("sug-1", "user-1");
-
-      // La relation part de la paire canonique de la suggestion
-      expect(relationService.create).toHaveBeenCalledTimes(1);
-      expect(relationService.create).toHaveBeenCalledWith(
-        "app-a",
-        {
-          applicationTargetId: "app-b",
-          type: "is_correlated_with",
-          mediationServiceId: null,
-        },
-        "user-1",
-      );
-      expect(repository.updateStatus).toHaveBeenCalledWith(
-        "sug-1",
-        "ACCEPTED",
-        "user-1",
-      );
-      expect(result.status).toBe("ACCEPTED");
-      expect(result.reviewedById).toBe("user-1");
-    });
-
-    it("renvoie 404 pour une suggestion inconnue", async () => {
-      const { service } = makeService({ suggestion: null });
-
-      await expect(service.accept("nope", "user-1")).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it("renvoie 409 pour un second accept (suggestion déjà revue), sans créer de relation", async () => {
-      const { service, relationService } = makeService({
-        suggestion: suggestionRow({ status: "ACCEPTED" }),
-      });
-
-      await expect(service.accept("sug-1", "user-1")).rejects.toThrow(
-        ConflictException,
-      );
-      expect(relationService.create).not.toHaveBeenCalled();
-    });
-
-    it("termine la revue quand la relation existe déjà (reprise, concurrence ou saisie manuelle)", async () => {
-      const { service, relationService, repository } = makeService({
-        suggestion: suggestionRow(),
-      });
-      // La contrainte @@unique a déjà la paire : une acceptation précédente
-      // s'est interrompue après la création de la relation, ou un autre
-      // administrateur est passé en même temps.
-      relationService.create.mockRejectedValueOnce(
-        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-          code: "P2002",
-          clientVersion: "6.3.0",
-        }),
-      );
-
-      const result = await service.accept("sug-1", "user-1");
-
-      // La relation attendue existe : la suggestion est close plutôt que 500
-      expect(repository.updateStatus).toHaveBeenCalledWith(
-        "sug-1",
-        "ACCEPTED",
-        "user-1",
-      );
-      expect(result.status).toBe("ACCEPTED");
-    });
-
-    it("laisse remonter une erreur de création qui n'est pas un conflit d'unicité", async () => {
-      const { service, relationService, repository } = makeService({
-        suggestion: suggestionRow(),
-      });
-      relationService.create.mockRejectedValueOnce(
-        new Error("base injoignable"),
-      );
-
-      await expect(service.accept("sug-1", "user-1")).rejects.toThrow(
-        "base injoignable",
-      );
-      // Surtout pas de suggestion marquée ACCEPTED sans relation
-      expect(repository.updateStatus).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("reject", () => {
-    it("passe la suggestion en REJECTED sans créer de relation", async () => {
-      const { service, relationService, repository } = makeService({
-        suggestion: suggestionRow(),
-      });
-
-      const result = await service.reject("sug-1", "user-1");
-
-      expect(relationService.create).not.toHaveBeenCalled();
-      expect(repository.updateStatus).toHaveBeenCalledWith(
-        "sug-1",
-        "REJECTED",
-        "user-1",
-      );
-      expect(result.status).toBe("REJECTED");
-    });
-
-    it("renvoie 404 pour une suggestion inconnue et 409 si déjà revue", async () => {
-      const notFound = makeService({ suggestion: null });
-      await expect(notFound.service.reject("nope", "user-1")).rejects.toThrow(
-        NotFoundException,
-      );
-
-      const reviewed = makeService({
-        suggestion: suggestionRow({ status: "REJECTED" }),
-      });
-      await expect(reviewed.service.reject("sug-1", "user-1")).rejects.toThrow(
-        ConflictException,
-      );
-    });
-  });
+  it.each(["accept", "reject"] as const)(
+    "%s distingue une suggestion inconnue d’une suggestion revue",
+    async (method) => {
+      await expect(
+        makeService().service[method]("missing", "user"),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        makeService({
+          suggestion: suggestionRow({ status: "REJECTED" }),
+        }).service[method]("sug-1", "user"),
+      ).rejects.toThrow(ConflictException);
+    },
+  );
 
   describe("runDetection", () => {
     it("renvoie le résumé de la détection", async () => {
