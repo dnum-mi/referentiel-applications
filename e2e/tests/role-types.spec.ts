@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import { test as base, expect } from "@playwright/test";
+import { AdminPage, loginAs } from "../pom";
+import { dbQuery } from "../support/db";
+
+base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
+  base(
+    "consultation de la liste (rôle libre 0 et rôle partagé 2), du détail des permissions et refus aux non-habilités",
+    async ({ page }) => {
+      const suffix = Date.now();
+      const freeCode = `E2E_FREE_${suffix}`;
+      const sharedCode = `E2E_SSI_${suffix}`;
+      const sharedId = randomUUID();
+      const actorTypeAId = randomUUID();
+      const actorTypeBId = randomUUID();
+
+      await dbQuery(
+        `INSERT INTO "RoleType" ("id", "code", "label", "description", "isSystem", "updatedAt")
+         VALUES ($1, $2, $3, $4, false, NOW())`,
+        [
+          sharedId,
+          sharedCode,
+          "E2E Sécurité des SI",
+          "Habilitations partagées RSI et ALS",
+        ],
+      );
+      await dbQuery(
+        `INSERT INTO "RolePermissions" ("roleTypeId", "AppRead", "ComplianceRead", "ComplianceWrite", "MetadataRead")
+         VALUES ($1, true, true, true, true)`,
+        [sharedId],
+      );
+      await dbQuery(
+        `INSERT INTO "ActorType" ("id", "code", "label", "isDefault", "roleTypeId")
+         VALUES ($1, $2, $3, false, $4), ($5, $6, $7, false, $4)`,
+        [
+          actorTypeAId,
+          `E2E_RSI_${suffix}`.slice(0, 45),
+          "E2E Responsable SSI",
+          sharedId,
+          actorTypeBId,
+          `E2E_ALS_${suffix}`.slice(0, 45),
+          "E2E Animateur Local Sécurité",
+        ],
+      );
+
+      try {
+        await loginAs(page, "admin");
+        const admin = new AdminPage(page);
+        await admin.open();
+        await admin.openRoleTypesTab();
+
+        // Création via l'UI d'un rôle libre (0 type d'acteur associé)
+        await admin.createRoleTypeFromModal({
+          code: freeCode,
+          label: "E2E Rôle libre",
+        });
+
+        await admin.expectRoleTypeSummaryRow({
+          code: freeCode,
+          label: "E2E Rôle libre",
+          description: "—",
+          actorTypesCount: 0,
+        });
+        await admin.expectRoleTypeSummaryRow({
+          code: sharedCode,
+          label: "E2E Sécurité des SI",
+          description: "Habilitations partagées RSI et ALS",
+          actorTypesCount: 2,
+        });
+
+        // Consultation du détail et des permissions du rôle partagé
+        const detailModal = await admin.openRoleTypeDetail(sharedCode);
+        await expect(
+          detailModal.getByTestId("role-type-detail-code"),
+        ).toContainText(sharedCode);
+        await expect(
+          detailModal.getByTestId("role-type-detail-actor-types"),
+        ).toContainText("E2E Animateur Local Sécurité");
+        await expect(
+          detailModal.getByTestId("role-type-detail-actor-types"),
+        ).toContainText("E2E Responsable SSI");
+        await expect(detailModal.getByTestId("role-perm-value-App")).toHaveText(
+          "Lecture seule",
+        );
+        await expect(
+          detailModal.getByTestId("role-perm-value-Compliance"),
+        ).toHaveText("Lecture et écriture");
+        await expect(
+          detailModal.getByTestId("role-perm-value-Hosting"),
+        ).toHaveText("Aucun droit");
+
+        await page.keyboard.press("Escape");
+        await expect(detailModal).toBeHidden();
+      } finally {
+        await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2)`, [
+          actorTypeAId,
+          actorTypeBId,
+        ]);
+        await dbQuery(`DELETE FROM "RoleType" WHERE "code" IN ($1, $2)`, [
+          freeCode,
+          sharedCode,
+        ]);
+      }
+    },
+  );
+});

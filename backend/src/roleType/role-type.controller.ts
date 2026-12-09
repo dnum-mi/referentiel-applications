@@ -1,0 +1,87 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
+import { Permission } from "@prisma/client";
+import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
+import { PermissionGuard } from "src/common/guards/permission.guard";
+import { CreateRoleTypeDto } from "./dto/create-role-type.dto";
+import { RoleTypeDetailDto, RoleTypeSummaryDto } from "./dto/role-type.dto";
+import { RoleTypeService } from "./role-type.service";
+
+@ApiTags("roleTypes")
+@UseGuards(PermissionGuard)
+@Controller("role-types")
+export class RoleTypeController {
+  constructor(private readonly roleTypeService: RoleTypeService) {}
+
+  @Get()
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary: "Lister tous les types de rôles",
+    description:
+      "Retourne la liste des types de rôles fonctionnels avec leur code, libellé, description et nombre de types d'acteurs associés.",
+  })
+  @ApiOkResponse({
+    type: RoleTypeSummaryDto,
+    isArray: true,
+    description: "Liste des types de rôles fonctionnels",
+  })
+  public async findAll(): Promise<RoleTypeSummaryDto[]> {
+    return this.roleTypeService.findAll();
+  }
+
+  @Get(":id")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary: "Consulter le détail d'un type de rôle",
+    description:
+      "Retourne le détail d'un type de rôle fonctionnel, sa matrice de permissions applicatives et les types d'acteurs associés.",
+  })
+  @ApiOkResponse({
+    type: RoleTypeDetailDto,
+    description: "Détail du type de rôle fonctionnel",
+  })
+  @ApiNotFoundResponse({
+    description: "Type de rôle introuvable",
+  })
+  public async findOne(@Param("id") id: string): Promise<RoleTypeDetailDto> {
+    return this.roleTypeService.findOne(id);
+  }
+
+  @Post()
+  @HttpCode(201)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiBody({ type: CreateRoleTypeDto })
+  @ApiOperation({
+    summary: "Créer un nouveau type de rôle",
+    description:
+      "Crée un type de rôle fonctionnel avec un code unique et une matrice de permissions initialisée sans aucun droit activé.",
+  })
+  @ApiCreatedResponse({
+    type: RoleTypeDetailDto,
+    description: "Type de rôle créé avec succès",
+  })
+  @ApiConflictResponse({
+    description: "Un type de rôle portant ce code existe déjà",
+  })
+  public async create(
+    @Body() dto: CreateRoleTypeDto,
+  ): Promise<RoleTypeDetailDto> {
+    return this.roleTypeService.create(dto);
+  }
+}

@@ -193,12 +193,18 @@ model ActorType {
   /// pas l'exprimer ici, ne pas le supprimer lors d'un `migrate diff`.
   isDefault Boolean @default(false)
 
+  /// Type de rôle fonctionnel associé dont ce type d'acteur hérite les permissions (#3437, #3474).
+  /// Nullable pendant la transition précédant la reprise des types existants (#3484).
+  roleTypeId String?
+  roleType   RoleType? @relation(fields: [roleTypeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
   /// Acteurs avec ce type
   actors         Actor[]
   /// Permissions associées à ce type d'acteur
   appPermissions AppPermissions[]
 
   @@unique([code])
+  @@index([roleTypeId])
 }
 
 /// Type de compte utilisateur

@@ -39,7 +39,7 @@ Les domaines sont les suivants :
 - **Conformités** : axes DIMA, PDMA, homologation SSI, DSFR, RGPD et EcoIndex (`compliance.prisma`), ainsi que la conformité RGAA traitée à part (`rgaa-compliance.prisma`).
 - **Hébergement** : options d'hébergement mutualisées et instances rattachées aux applications (`hosting.prisma`).
 - **Catalogue de données** : familles, descriptions génériques, usages applicatifs, expositions et niveaux de sensibilité (`data.prisma`).
-- **Utilisateurs et acteurs** : comptes utilisateurs, acteurs métier/techniques et leurs types (`users.prisma`).
+- **Utilisateurs, acteurs et types de rôles** : comptes utilisateurs, acteurs métier/techniques, leurs types (`users.prisma`) et les types de rôles fonctionnels mutualisant la matrice d'habilitations (`role-type.prisma`).
 - **Organisations** : arborescence des structures et table d'override MAIA (`organization.prisma`), directions métier MOA (`business-division.prisma`).
 - **Audit** : journal transverse des modifications (`metadata.prisma`) et journal centralisé des actions HTTP mutantes (`action-log.prisma`, écrit par l'`ActionLogMiddleware` avec l'identité effective, l'éventuel impersonator réel et la session `ImpersonationLog` associée).
 - **Labels et tags** : étiquetage et catégorisation (`labels.prisma`, `tag.prisma`).
@@ -68,6 +68,7 @@ Les domaines sont les suivants :
 | `notification-log.prisma`    | `NotificationLog`                                                                     | —                                                              |
 | `notification.prisma`        | `Notification`                                                                        | `NotificationType`                                             |
 | `permissions.prisma`         | `AppPermissions`                                                                      | `Permission`                                                   |
+| `role-type.prisma`           | `RoleType`, `RolePermissions`                                                         | —                                                              |
 | `schema.prisma`              | configuration (generators, datasource)                                                | —                                                              |
 
 > Les fichiers `token.prisma`, `user-log.prisma` et `stats.prisma` complètent le modèle (jetons d'API, journaux de connexion / de permission, statistiques) ; ils restent périphériques par rapport à l'entité `Application` et ne sont pas détaillés ici.
@@ -209,7 +210,23 @@ Aucune fusion automatique de fiches n'a lieu : les deux applications restent dis
 
 Les acteurs (`Actor`, `backend/prisma/schema/users.prisma`) sont les personnes ou entités impliquées avec une application. Champs principaux : `firstname`, `lastname`, `email`, `isGroup` (distingue groupe et personne physique). Un acteur est rattaché à une `Application` (`onDelete: Cascade`), à une `Organization` (optionnelle) et à un `ActorType` (optionnel).
 
-`ActorType` définit le rôle (code, label, description) et porte les permissions par type via `AppPermissions`. Les codes documentés incluent notamment **MOA**, **MOE**, **RSSI**, **Architecte applicatif/technique**, **TMA**, **Exploitation**, **RSIMM**, **CPD**, **Correspondant Stratégique Métier (CSM)**, **Product Owner/Manager**, **Hébergement** et **Autre**.
+`ActorType` définit le rôle métier sur une application (code, label, description) et porte historiquement les permissions par type via `AppPermissions`. Les codes documentés incluent notamment **MOA**, **MOE**, **RSSI**, **Architecte applicatif/technique**, **TMA**, **Exploitation**, **RSIMM**, **CPD**, **Correspondant Stratégique Métier (CSM)**, **Product Owner/Manager**, **Hébergement** et **Autre**.
+
+### Types de rôles fonctionnels (`RoleType` et `RolePermissions`, #3437 / #3474)
+
+Pour mutualiser une même matrice d'habilitations entre plusieurs types d'acteurs (par exemple **RSI** et **ALS** partageant un même rôle **SSI**), le schéma `backend/prisma/schema/role-type.prisma` introduit deux modèles complémentaires :
+
+- `RoleType` : identifiant `id` (`uuid`), `code` fonctionnel unique (`VarChar(50)`), `label` (`VarChar(255)`), `description` optionnelle et indicateur `isSystem` (`false` par défaut).
+- `RolePermissions` : relation **1:1** avec `RoleType` (`roleTypeId` clé primaire et clé étrangère, `onDelete: Cascade`), portant les booléens d'habilitations applicatives initialisés à `false` à la création d'un rôle (#3475).
+- Relation avec `ActorType` : un `RoleType` peut être associé à **0 à N** `ActorType` via `ActorType.roleTypeId` (`onDelete: Restrict`, indexé). Un rôle sans type d'acteur rattaché est dit « libre » (`actorTypesCount = 0`). Le champ `ActorType.roleTypeId` reste nullable pendant la phase de transition précédant la reprise iso-droits des types d'acteurs existants (#3484), tandis qu'`AppPermissions` demeure en place pour assurer la compatibilité sans rupture.
+
+```mermaid
+erDiagram
+    RoleType ||--|| RolePermissions : "1:1 matrice du rôle (Cascade)"
+    RoleType ||--o{ ActorType : "0:N types d'acteurs associés (Restrict)"
+    ActorType ||--o{ Actor : "acteurs sur les applications"
+    ActorType ||--o| AppPermissions : "matrice historique par type d'acteur"
+```
 
 À noter : la conformité (`Compliance`) référence directement un `Actor` comme **RSSI d'homologation** (`homologation_rssi`).
 
