@@ -1,7 +1,17 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from "@nestjs/swagger";
-import { IsDateString, IsOptional, IsString } from "class-validator";
+import { Transform } from "class-transformer";
+import {
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+} from "class-validator";
 import { PaginationDto } from "src/common/dto";
 import { UserEntity } from "src/user/entities/user.entity";
+
+export const ACTION_LOG_METHODS = ["POST", "PATCH", "PUT", "DELETE"] as const;
+export type ActionLogMethod = (typeof ACTION_LOG_METHODS)[number];
 
 class ActionLogUserDto extends PickType(UserEntity, ["id", "email"]) {}
 
@@ -23,6 +33,46 @@ export class ActionLogFiltersDto extends PaginationDto {
   @IsOptional()
   @IsDateString()
   createdAtLte?: string;
+
+  @ApiPropertyOptional({
+    description: "Méthode HTTP mutante journalisée",
+    enum: ACTION_LOG_METHODS,
+    example: "PATCH",
+  })
+  @IsOptional()
+  @IsIn(ACTION_LOG_METHODS)
+  method?: ActionLogMethod;
+
+  @ApiPropertyOptional({
+    description:
+      "Email exact (insensible à la casse) de l'identité effective de la requête",
+    example: "agent@interieur.gouv.fr",
+  })
+  @IsOptional()
+  @IsString()
+  userEmail?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Email exact (insensible à la casse) de l'administrateur réel ayant agi sous impersonation",
+    example: "admin@interieur.gouv.fr",
+  })
+  @IsOptional()
+  @IsString()
+  impersonatorEmail?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "Restreindre aux seules actions exécutées sous impersonation (impersonatorId renseigné)",
+    example: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === "true" ? true : value === "false" ? false : value,
+  )
+  @IsBoolean()
+  impersonatedOnly?: boolean;
 
   @ApiPropertyOptional({
     description:

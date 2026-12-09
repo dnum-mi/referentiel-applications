@@ -23,17 +23,40 @@ export class ActionLogService {
       }
     }
 
-    if (filters.search) {
+    if (filters.method) {
+      where.method = filters.method;
+    }
+
+    const userEmail = filters.userEmail?.trim();
+    if (userEmail) {
+      where.user = {
+        email: { equals: userEmail, mode: "insensitive" },
+      };
+    }
+
+    const impersonatorEmail = filters.impersonatorEmail?.trim();
+    if (impersonatorEmail) {
+      where.impersonator = {
+        email: { equals: impersonatorEmail, mode: "insensitive" },
+      };
+    }
+
+    if (filters.impersonatedOnly) {
+      where.impersonatorId = { not: null };
+    }
+
+    const search = filters.search?.trim();
+    if (search) {
       where.OR = [
-        { path: { contains: filters.search, mode: "insensitive" } },
+        { path: { contains: search, mode: "insensitive" } },
         {
           user: {
-            email: { contains: filters.search, mode: "insensitive" },
+            email: { contains: search, mode: "insensitive" },
           },
         },
         {
           impersonator: {
-            email: { contains: filters.search, mode: "insensitive" },
+            email: { contains: search, mode: "insensitive" },
           },
         },
       ];
@@ -43,7 +66,7 @@ export class ActionLogService {
       where,
       page: filters.page,
       pageSize: filters.pageSize,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: { user: true, impersonator: true },
     });
   }
