@@ -398,14 +398,6 @@ Le compteur non lu est calculé directement en base par `userId` et `isRead`, co
 > sans dette technique ni contacts ; les textes longs sont conservés dans des diapositives
 > de détail. Les champs absents sont indiqués comme non renseignés.
 
-### Journal des actions (#2224, #2228)
-
-| Verbe & chemin     | Rôle                                                                            |
-| ------------------ | ------------------------------------------------------------------------------- |
-| `GET /action-logs` | Liste paginée du journal centralisé des requêtes mutantes (`GlobalAdminManage`) |
-
-La route est réservée aux administrateurs globaux (`GlobalAdminManage`) : visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`. Les critères optionnels `createdAtGte`, `createdAtLte` (bornes ISO 8601 inclusives), `method` (`POST`, `PATCH`, `PUT`, `DELETE`), `userEmail` (email exact insensible à la casse de l'identité effective), `impersonatorEmail` (email exact insensible à la casse de l'administrateur réel), `impersonatedOnly` (`true` pour ne retenir que les actions sous impersonation) et `search` (recherche libre sur le chemin ou l'email de l'une ou l'autre identité) se combinent en intersection (`AND`). Le `total` de pagination est évalué sur les mêmes critères, et les résultats sont ordonnés par `createdAt` décroissant puis `id` décroissant. Les valeurs invalides (méthode hors liste, booléen non reconnu, date mal formée) sont refusées (`400`).
-
 ## Variables d'environnement
 
 Variables lues par le **backend** (`backend/src/config/configs/*.ts`, `main.ts`, middleware d'authentification, outils MAIA). Conformément aux règles de sécurité, seuls le **nom** et le **rôle** sont indiqués, jamais de valeur sensible. Le détail du déploiement figure dans [Exploitation & déploiement](./12-exploitation-deploiement.md).
