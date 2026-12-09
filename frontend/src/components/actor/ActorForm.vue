@@ -6,6 +6,7 @@ import type { ActorTypeDto, CreateActorDto, OrganizationDto } from "@/client/typ
 import type { Application } from "@/models/Application";
 import { useOrganizationStore } from "@/stores/organizationStore";
 import { useToasterStore } from "@/stores/toasterStore";
+import { backendErrorMessage } from "@/utils/api-error";
 import type { PropType } from "vue";
 import { computed, ref, watch } from "vue";
 import OrganizationSearchSelect from "../common/OrganizationSearchSelect.vue";
@@ -35,7 +36,8 @@ const initialOrganization = ref<OrganizationDto | null>(null);
 
 async function syncFromMaiaByEmail() {
   if (!props.opened || isSyncingFromMaia.value) return;
-  if (!form.value.email) {
+  const email = form.value.email?.trim();
+  if (!email) {
     toaster.addErrorMessage("L'email est requis pour synchroniser depuis MAIA");
     return;
   }
@@ -43,21 +45,28 @@ async function syncFromMaiaByEmail() {
   if (!request) return;
   const contact = form.value;
   try {
-    const response = await api.userControllerSyncOrganizationFromMaiaByEmail({ path: { email: form.value.email } });
+    const response = await api.userControllerSyncOrganizationFromMaiaByEmail({ path: { email } });
     if (!request.isCurrent()) return;
     if (isApiSuccess(response) && response.data) {
       const { organizationId: newOrgId, firstName, lastName } = response.data;
       const org = newOrgId ? await organizationStore.getById(newOrgId) : null;
       if (!request.isCurrent()) return;
-      contact.firstname = firstName;
-      contact.lastname = lastName;
+      if (firstName) contact.firstname = firstName;
+      if (lastName) contact.lastname = lastName;
       if (newOrgId) {
         initialOrganization.value = org ?? null;
         contact.organizationId = newOrgId;
         toaster.addSuccessMessage("Organisation synchronisée depuis MAIA");
+      } else if (!firstName && !lastName) {
+        toaster.addErrorMessage("Aucune personne trouvée dans MAIA pour cet email.");
       }
     } else {
-      toaster.addErrorMessage("Erreur lors de la synchronisation MAIA (email non trouvé)");
+      const status = (response as { response?: { status?: number } }).response?.status;
+      const fallback =
+        typeof status === "number" && status >= 500
+          ? "Le service MAIA est momentanément indisponible."
+          : "Erreur lors de la synchronisation MAIA (email non trouvé)";
+      toaster.addErrorMessage(backendErrorMessage(response.error, fallback));
     }
   } catch (error) {
     if (!request.isCurrent()) return;
@@ -191,7 +200,7 @@ function handleSubmit() {
         :aria-busy="isSyncingFromMaia"
         size="sm"
         tertiary
-        :disabled="isSyncingFromMaia || !form.email"
+        :disabled="isSyncingFromMaia || !form.email?.trim()"
         data-testid="admin-user-sync-maia-btn"
         title="Synchroniser depuis MAIA (par email)"
         aria-label="Synchroniser depuis MAIA (par email)"

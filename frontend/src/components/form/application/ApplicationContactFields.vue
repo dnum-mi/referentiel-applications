@@ -59,7 +59,7 @@ defineExpose({ focusField });
       :aria-busy="isSyncing"
       size="sm"
       tertiary
-      :disabled="isSyncing || !actor.email"
+      :disabled="isSyncing || !actor.email?.trim()"
       :data-testid="`application-${role}-sync-maia-btn`"
       :title="`Synchroniser depuis MAIA (par email) — contact ${contactLabel}`"
       :aria-label="`Synchroniser depuis MAIA (par email) — contact ${contactLabel}`"

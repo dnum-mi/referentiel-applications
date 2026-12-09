@@ -153,6 +153,7 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     { data: [{ values: { structure: "invalide" } }] },
     { data: [{ values: { structure: { values: "invalide" } } }] },
     { data: [{ values: { structure: { values: { fullCode: 42 } } } }] },
+    { data: [{ values: { structure: ["invalide"] } }] },
   ])("refuse une réponse JSON de structure invalide : %p", async (payload) => {
     jest.spyOn(global, "fetch").mockResolvedValue(Response.json(payload));
     await expect(
@@ -166,6 +167,16 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
     { data: [{ values: { structure: {} } }] },
     { data: [{ values: { structure: { values: null } } }] },
     { data: [{ values: { structure: { values: { fullCode: "  " } } } }] },
+    { data: [{ values: { structure: [] } }] },
+    {
+      data: [
+        {
+          values: {
+            structure: [{ values: null }, { values: { fullCode: "   " } }],
+          },
+        },
+      ],
+    },
   ])(
     "traite une réponse sans organisation comme une absence : %p",
     async (payload) => {
@@ -251,13 +262,14 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain("secret.person");
     });
 
-    it("journalise un échec avec sa raison et le statut MAIA", async () => {
+    it("journalise un échec avec sa raison et le statut MAIA, sans l'email recherché", async () => {
       const log = jest.spyOn(Logger.prototype, "log").mockImplementation();
+      const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation();
       jest
         .spyOn(global, "fetch")
         .mockResolvedValue(new Response("KO", { status: 502 }));
       await expect(
-        getOrganizationPathFromMaia("person@example.com"),
+        getOrganizationPathFromMaia("secret.person@example.com"),
       ).rejects.toBeInstanceOf(MaiaUnavailableException);
       expect(maiaCalls(log)).toEqual([
         expect.objectContaining({
@@ -266,6 +278,8 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
           upstreamStatus: 502,
         }),
       ]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("secret.person");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("secret.person");
     });
 
     it("ne journalise rien quand aucun appel n'est envoyé", async () => {
@@ -308,4 +322,94 @@ describe("MAIA — requêtes bornées et erreurs explicites", () => {
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it("ignore un email vide ou composé d'espaces sans interroger MAIA", async () => {
+    const fetch = jest.spyOn(global, "fetch");
+    await expect(getOrganizationPathFromMaia("   ")).resolves.toBeNull();
+    await expect(getFullNameFromMaia("  ")).resolves.toEqual({
+      lastName: "",
+      firstName: "",
+      fullName: "",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("extrait le premier code d'un tableau de structures et cible l'entrée correspondant exactement au courriel", async () => {
+    jest.spyOn(global, "fetch").mockImplementation(async () =>
+      Response.json({
+        data: [
+          {
+            values: {
+              mail: "alice.dupont@example.com",
+              firstName: "Alice",
+              lastName: "DUPONT",
+              fullName: "Alice DUPONT",
+              structure: { values: { fullCode: "AUTRE/DIRECTION" } },
+            },
+          },
+          {
+            values: {
+              mail: [42, " DUPONT@example.com "],
+              firstName: "Jean",
+              lastName: "DUPONT",
+              fullName: "Jean DUPONT",
+              structure: [
+                { values: null },
+                { values: { fullCode: "   " } },
+                { values: { fullCode: "  MININT/DNUM/SDIT  " } },
+              ],
+            },
+          },
+          {
+            values: {
+              mail: "homonyme.invalide@example.com",
+              structure: "entrée voisine bruyante non sélectionnée",
+            },
+          },
+        ],
+      }),
+    );
+
+    const [organizationPath, identity] = await Promise.all([
+      getOrganizationPathFromMaia("  dupont@example.com "),
+      getFullNameFromMaia("dupont@example.com"),
+    ]);
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(organizationPath).toBe("MININT/DNUM/SDIT");
+    expect(identity).toEqual({
+      firstName: "Jean",
+      lastName: "DUPONT",
+      fullName: "Jean DUPONT",
+    });
+  });
+
+  it("sélectionne aussi une correspondance exacte lorsque mail est une chaîne simple", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      Response.json({
+        data: [
+          {
+            values: {
+              mail: "zoe.martin@example.com",
+              firstName: "Zoé",
+              lastName: "MARTIN",
+              structure: { values: { fullCode: "DIR/A" } },
+            },
+          },
+          {
+            values: {
+              mail: "martin@example.com",
+              firstName: "Paul",
+              lastName: "MARTIN",
+              structure: { values: { fullCode: "DIR/B" } },
+            },
+          },
+        ],
+      }),
+    );
+
+    await expect(
+      getOrganizationPathFromMaia("MARTIN@example.com"),
+    ).resolves.toBe("DIR/B");
+  });
 });
