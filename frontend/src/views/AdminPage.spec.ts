@@ -228,3 +228,24 @@ it("ignore un onglet demandé sans la permission correspondante", () => {
   expect(screen.queryByTestId("panel-quality-campaigns")).not.toBeInTheDocument();
   expect(screen.getByTestId("panel-users")).toBeInTheDocument();
 });
+
+it("réserve l’onglet « Journal des actions » à GlobalAdminManage et le refuse aux profils non-admin et admin local (#2228)", () => {
+  hasPermissionsMock.mockReturnValue(false);
+  render(AdminPage, { props: { initialTab: "tab-action-logs" } });
+  expect(screen.queryByRole("tab", { name: "Journal des actions" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("panel-action-logs")).not.toBeInTheDocument();
+  cleanup();
+
+  hasPermissionsMock.mockImplementation((permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE));
+  render(AdminPage, { props: { initialTab: "tab-action-logs" } });
+  expect(screen.queryByRole("tab", { name: "Journal des actions" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("panel-action-logs")).not.toBeInTheDocument();
+  cleanup();
+
+  hasPermissionsMock.mockImplementation(
+    (permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE) || permissions.includes(Permission.GLOBAL_ADMIN_MANAGE),
+  );
+  render(AdminPage, { props: { initialTab: "tab-action-logs" } });
+  expect(screen.getByRole("tab", { name: "Journal des actions" })).toBeInTheDocument();
+  expect(screen.getByTestId("panel-action-logs")).toBeInTheDocument();
+});
