@@ -304,40 +304,6 @@ test.describe("Impersonation", () => {
       const table = page.getByTestId("admin-action-logs-table");
       await expect(table).toContainText("qa-target@example.com");
       await expect(table).toContainText("(via admin@example.com)");
-
-      // Filtres structurés combinés (#2228) + modale de détail en lecture seule fermable au clavier.
-      await admin.searchActionLogs("");
-      await admin.filterActionLogs({
-        method: "POST",
-        userEmail: "qa-target@example.com",
-        impersonatorEmail: "admin@example.com",
-        impersonatedOnly: true,
-      });
-      await expect(table).toContainText("qa-target@example.com");
-      await expect(table).toContainText("(via admin@example.com)");
-
-      const firstDetailBtn = table
-        .getByTestId("admin-action-log-detail-btn")
-        .first();
-      await firstDetailBtn.click();
-      const modal = page.getByTestId("admin-action-log-detail-modal");
-      await expect(modal).toBeVisible();
-      await expect(modal.getByTestId("action-log-detail-method")).toHaveText(
-        "POST",
-      );
-      await expect(modal.getByTestId("action-log-detail-user")).toHaveText(
-        "qa-target@example.com",
-      );
-      await expect(
-        modal.getByTestId("action-log-detail-impersonator"),
-      ).toHaveText("admin@example.com");
-
-      await page.keyboard.press("Escape");
-      await expect(modal).toBeHidden();
-      await expect(firstDetailBtn).toBeFocused();
-      await expect(
-        page.getByTestId("admin-action-logs-user-email"),
-      ).toHaveValue("qa-target@example.com");
     } finally {
       await data.removeApplication(appRef.id).catch(() => {});
     }

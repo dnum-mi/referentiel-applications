@@ -94,7 +94,7 @@
   (supprimée en fin de test).
 - **Action** : en `admin`, impersonner `qa-target` → proposer un signalement (n'importe quelle
   action mutante) → arrêter l'impersonation → administration → onglet « Journal des actions »
-  (`GlobalAdminManage` requis) → rechercher `qa-target@example.com`.
+  (`AdminPanelManage` requis) → rechercher `qa-target@example.com`.
 - **Résultat attendu** : la ligne du journal affiche « `qa-target@example.com`
   (via `admin@example.com`) ». Ce journal couvre TOUTES les routes mutantes (y compris acteurs et
   utilisateurs), contrairement à `Metadata`/`Report` limités à leurs propres entités — il reste

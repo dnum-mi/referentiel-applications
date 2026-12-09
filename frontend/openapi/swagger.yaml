@@ -9479,42 +9479,6 @@ paths:
           schema:
             example: 2023-12-31T23:59:59.999Z
             type: string
-        - name: method
-          required: false
-          in: query
-          description: Méthode HTTP mutante journalisée
-          schema:
-            example: PATCH
-            type: string
-            enum:
-              - POST
-              - PATCH
-              - PUT
-              - DELETE
-        - name: userEmail
-          required: false
-          in: query
-          description: Email exact (insensible à la casse) de l'identité effective de la
-            requête
-          schema:
-            example: agent@interieur.gouv.fr
-            type: string
-        - name: impersonatorEmail
-          required: false
-          in: query
-          description: Email exact (insensible à la casse) de l'administrateur réel ayant
-            agi sous impersonation
-          schema:
-            example: admin@interieur.gouv.fr
-            type: string
-        - name: impersonatedOnly
-          required: false
-          in: query
-          description: Restreindre aux seules actions exécutées sous impersonation
-            (impersonatorId renseigné)
-          schema:
-            example: true
-            type: boolean
         - name: search
           required: false
           in: query

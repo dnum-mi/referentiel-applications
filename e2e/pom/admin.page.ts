@@ -520,7 +520,7 @@ export class AdminPage extends BasePage {
     await expect(this.orgsTable()).toBeVisible();
   }
 
-  // --- Onglet « Journal des actions » (#2061, #2228) ---
+  // --- Onglet « Journal des actions » (#2061) ---
 
   private actionLogsTable = () => this.byTestId("admin-action-logs-table");
   private actionLogsSearch = () => this.byTestId("admin-action-logs-search");
@@ -536,91 +536,10 @@ export class AdminPage extends BasePage {
   }
 
   async searchActionLogs(value: string): Promise<void> {
-    const expected = value.trim();
-    const waitForLogs = this.page.waitForResponse((response) => {
-      if (response.request().method() !== "GET") return false;
-      const url = new URL(response.url());
-      if (url.pathname !== "/api/v2/action-logs") return false;
-      return (url.searchParams.get("search") ?? "") === expected;
-    });
     await this.actionLogsSearch().locator("input").fill(value);
     await this.actionLogsSearch()
       .getByRole("button", { name: /rechercher/i })
       .click();
-    await waitForLogs;
-  }
-
-  async filterActionLogs(filters: {
-    method?: "POST" | "PATCH" | "PUT" | "DELETE" | "";
-    userEmail?: string;
-    impersonatorEmail?: string;
-    impersonatedOnly?: boolean;
-  }): Promise<void> {
-    const waitForFilteredLogs = this.page.waitForResponse((response) => {
-      if (response.request().method() !== "GET") return false;
-      const url = new URL(response.url());
-      if (url.pathname !== "/api/v2/action-logs") return false;
-      if (
-        filters.method !== undefined &&
-        (url.searchParams.get("method") ?? "") !== filters.method
-      ) {
-        return false;
-      }
-      if (
-        filters.userEmail !== undefined &&
-        (url.searchParams.get("userEmail") ?? "") !== filters.userEmail.trim()
-      ) {
-        return false;
-      }
-      if (
-        filters.impersonatorEmail !== undefined &&
-        (url.searchParams.get("impersonatorEmail") ?? "") !==
-          filters.impersonatorEmail.trim()
-      ) {
-        return false;
-      }
-      if (filters.impersonatedOnly !== undefined) {
-        const expected = filters.impersonatedOnly ? "true" : "";
-        if ((url.searchParams.get("impersonatedOnly") ?? "") !== expected) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    if (filters.method !== undefined) {
-      await this.byTestId("admin-action-logs-method").selectOption(
-        filters.method,
-      );
-    }
-    if (filters.userEmail !== undefined) {
-      await this.byTestId("admin-action-logs-user-email").fill(
-        filters.userEmail,
-      );
-    }
-    if (filters.impersonatorEmail !== undefined) {
-      await this.byTestId("admin-action-logs-impersonator-email").fill(
-        filters.impersonatorEmail,
-      );
-    }
-    if (filters.impersonatedOnly !== undefined) {
-      const checkbox = this.byTestId(
-        "admin-action-logs-impersonated-only",
-      ).locator('input[type="checkbox"]');
-      if (filters.impersonatedOnly) {
-        await this.checkDsfrCheckbox(checkbox);
-      } else if (await checkbox.isChecked()) {
-        const id = await checkbox.getAttribute("id");
-        if (id) {
-          await this.page.locator(`label[for="${id}"]`).click();
-        } else {
-          await checkbox.uncheck();
-        }
-        await expect(checkbox).not.toBeChecked();
-      }
-    }
-
-    await waitForFilteredLogs;
   }
 
   async searchOrganization(value: string): Promise<void> {
