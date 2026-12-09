@@ -2,18 +2,25 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { ActorTypeDto, CreateActorDto } from "@/client/types.gen";
 import ActorForm from "./ActorForm.vue";
 
-const { syncMaia, getOrganization } = vi.hoisted(() => ({ syncMaia: vi.fn(), getOrganization: vi.fn() }));
+const { syncMaia, getOrganization, addErrorMessage, addSuccessMessage } = vi.hoisted(() => ({
+  syncMaia: vi.fn(),
+  getOrganization: vi.fn(),
+  addErrorMessage: vi.fn(),
+  addSuccessMessage: vi.fn(),
+}));
 vi.mock("@/api/index.js", () => ({
   default: { userControllerSyncOrganizationFromMaiaByEmail: syncMaia },
 }));
 vi.mock("@/stores/organizationStore", () => ({
   useOrganizationStore: () => ({ getById: getOrganization }),
 }));
-vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage: vi.fn(), addSuccessMessage: vi.fn() }) }));
+vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage, addSuccessMessage }) }));
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   syncMaia.mockReset();
   getOrganization.mockReset().mockResolvedValue({ id: "org-1", path: "MI/DNUM" });
+  addErrorMessage.mockReset();
+  addSuccessMessage.mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -193,4 +200,29 @@ it("ignore le chargement initial d'organisation d'un ancien acteur", async () =>
     id: "org-1",
     path: "MI/DNUM",
   });
+});
+
+it("affiche le message d'indisponibilité MAIA sur une erreur 503 et préserve le nom saisi en cas d'absence MAIA (#3488)", async () => {
+  const wrapper = await renderForm();
+  syncMaia.mockResolvedValueOnce({
+    response: { ok: false, status: 503 },
+    error: { code: "MAIA_HTTP_ERROR", statusCode: 503 },
+  });
+  await wrapper.get('[data-testid="admin-user-sync-maia-btn"]').trigger("click");
+  await flushPromises();
+
+  expect(addErrorMessage).toHaveBeenCalledWith("Le service MAIA a renvoyé une erreur HTTP.");
+  expect(wrapper.get('[data-testid="actor-firstname-input"]').element).toHaveValue("Camille");
+  expect(wrapper.get('[data-testid="actor-lastname-input"]').element).toHaveValue("Initial");
+
+  syncMaia.mockResolvedValueOnce({
+    response: { ok: true, status: 200 },
+    data: { organizationId: null, organizationPath: null, firstName: "", lastName: "", fullName: "" },
+  });
+  await wrapper.get('[data-testid="admin-user-sync-maia-btn"]').trigger("click");
+  await flushPromises();
+
+  expect(addErrorMessage).toHaveBeenLastCalledWith("Aucune personne trouvée dans MAIA pour cet email.");
+  expect(wrapper.get('[data-testid="actor-firstname-input"]').element).toHaveValue("Camille");
+  expect(wrapper.get('[data-testid="actor-lastname-input"]').element).toHaveValue("Initial");
 });

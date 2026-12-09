@@ -407,7 +407,7 @@ describe.each(["moa", "moe"] as const)("synchronisation MAIA du contact %s", (ro
 
   it("refuse une demande sans email sans lancer de chargement", async () => {
     const state = setup();
-    state.data.value[role].email = "";
+    state.data.value[role].email = "   ";
 
     await state.syncContact(role);
 
@@ -430,6 +430,42 @@ describe.each(["moa", "moe"] as const)("synchronisation MAIA du contact %s", (ro
     expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Erreur lors de la synchronisation MAIA (email non trouvé)");
     expect(state.moaSyncing.value).toBe(false);
     expect(state.moeSyncing.value).toBe(false);
+  });
+
+  it("affiche le message explicite d'indisponibilité MAIA sur une erreur 503 au lieu d'annoncer un email non trouvé (#3488)", async () => {
+    const state = setup();
+    const previous = { ...state.data.value[role] };
+    mocks.syncMaia.mockResolvedValueOnce(httpError({ code: "MAIA_NETWORK_ERROR", statusCode: 503 }, 503));
+
+    await state.syncContact(role);
+
+    expect(state.data.value[role]).toEqual(previous);
+    expect(mocks.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Le service MAIA est injoignable.");
+    expect(state.moaSyncing.value).toBe(false);
+    expect(state.moeSyncing.value).toBe(false);
+  });
+
+  it("affiche un repli 503 générique si la réponse 503 ne porte pas de code métier et préserve les champs si MAIA ne trouve rien (#3488)", async () => {
+    const state = setup();
+    const previous = { ...state.data.value[role] };
+    mocks.syncMaia.mockResolvedValueOnce(httpError({}, 503));
+
+    await state.syncContact(role);
+    expect(mocks.addErrorMessage).toHaveBeenLastCalledWith("Le service MAIA est momentanément indisponible.");
+    expect(state.data.value[role]).toEqual(previous);
+
+    mocks.syncMaia.mockResolvedValueOnce(
+      success({
+        organizationId: null,
+        organizationPath: null,
+        firstName: "",
+        lastName: "",
+        fullName: "",
+      }),
+    );
+    await state.syncContact(role);
+    expect(state.data.value[role]).toEqual(previous);
+    expect(mocks.addErrorMessage).toHaveBeenLastCalledWith("Aucune personne trouvée dans MAIA pour cet email.");
   });
 
   it("termine le chargement et affiche l'erreur réseau MAIA", async () => {

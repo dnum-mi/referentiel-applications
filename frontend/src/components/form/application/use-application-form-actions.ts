@@ -102,7 +102,7 @@ export function useApplicationFormActions(
     const contact = getData()[role];
     const isSyncing = role === "moa" ? moaSyncing : moeSyncing;
     const initialOrganization = role === "moa" ? initialMoaOrganization : initialMoeOrganization;
-    const email = contact.email;
+    const email = contact.email?.trim();
     if (isSyncing.value) return;
     if (!email) {
       toaster.addErrorMessage("L'email est requis pour synchroniser depuis MAIA");
@@ -114,18 +114,25 @@ export function useApplicationFormActions(
       const response = await api.userControllerSyncOrganizationFromMaiaByEmail({ path: { email } });
       if (!request.isCurrent()) return;
       if (!isApiSuccess(response) || !response.data) {
-        toaster.addErrorMessage("Erreur lors de la synchronisation MAIA (email non trouvé)");
+        const status = (response as { response?: { status?: number } }).response?.status;
+        const fallback =
+          typeof status === "number" && status >= 500
+            ? "Le service MAIA est momentanément indisponible."
+            : "Erreur lors de la synchronisation MAIA (email non trouvé)";
+        toaster.addErrorMessage(backendErrorMessage(response.error, fallback));
         return;
       }
       const { organizationId, firstName, lastName } = response.data;
       const organization = organizationId ? await organizationStore.getById(organizationId) : null;
       if (!request.isCurrent()) return;
-      contact.firstname = firstName;
-      contact.lastname = lastName;
+      if (firstName) contact.firstname = firstName;
+      if (lastName) contact.lastname = lastName;
       if (organizationId) {
         initialOrganization.value = organization ?? null;
         contact.organizationId = organizationId;
         toaster.addSuccessMessage(`Organisation ${role.toUpperCase()} synchronisée depuis MAIA`);
+      } else if (!firstName && !lastName) {
+        toaster.addErrorMessage("Aucune personne trouvée dans MAIA pour cet email.");
       }
     } catch {
       if (request.isCurrent()) toaster.addErrorMessage("Erreur lors de la synchronisation MAIA");

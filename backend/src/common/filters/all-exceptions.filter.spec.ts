@@ -13,6 +13,7 @@ import {
   AllExceptionsFilter,
   INTERNAL_ERROR_MESSAGE,
 } from "./all-exceptions.filter";
+import { MaiaUnavailableException } from "src/user/errors/maia-unavailable.exception";
 
 interface CapturedReply {
   body: Record<string, unknown>;
@@ -264,6 +265,39 @@ describe("AllExceptionsFilter (#2292)", () => {
         error.stack,
       );
       expect(logged.mock.calls[0][0]).toContain("détail interne");
+    });
+
+    it("journalise upstreamStatus et la cause réseau sur un 503 MAIA et attache res.err pour pino-http (#3488)", () => {
+      const logged = jest
+        .spyOn(Logger.prototype, "error")
+        .mockImplementation(() => undefined);
+      const { host, filter } = setup({ "x-correlation-id": "corr-maia" });
+      const response = host.switchToHttp().getResponse() as { err?: Error };
+
+      const httpErr = new MaiaUnavailableException("http", undefined, 502);
+      filter.catch(httpErr, host);
+      expect(response.err).toBe(httpErr);
+      expect(logged).toHaveBeenLastCalledWith(
+        expect.stringContaining("upstreamStatus=502"),
+        httpErr.stack,
+      );
+
+      const cause = Object.assign(
+        new Error("connect ECONNREFUSED 10.1.2.3:443"),
+        {
+          code: "ECONNREFUSED",
+        },
+      );
+      const netErr = new MaiaUnavailableException(
+        "network",
+        new TypeError("fetch failed", { cause }),
+      );
+      filter.catch(netErr, host);
+      expect(response.err).toBe(netErr);
+      expect(logged).toHaveBeenLastCalledWith(
+        expect.stringContaining("ECONNREFUSED"),
+        netErr.stack,
+      );
     });
 
     it("traite une valeur lancée qui n'est pas une Error", () => {

@@ -9,6 +9,7 @@ import {
 import { HttpAdapterHost } from "@nestjs/core";
 import { Prisma } from "@prisma/client";
 import { resolveCorrelationId } from "../http/correlation-id";
+import { describeFetchError } from "../http/outbound-dispatcher";
 
 /** Message rendu au client quand l'erreur n'a pas été prévue : le détail reste dans les logs. */
 export const INTERNAL_ERROR_MESSAGE =
@@ -114,6 +115,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const path: string = httpAdapter.getRequestUrl(request) ?? "";
 
     const { status, body } = this.describe(exception);
+
+    if (
+      status >= HttpStatus.INTERNAL_SERVER_ERROR &&
+      exception instanceof Error
+    ) {
+      (response as { err?: Error }).err = exception;
+    }
 
     this.trace(exception, status, correlationId, path);
 
@@ -281,7 +289,17 @@ function describeCause(exception: unknown): string {
     return `PrismaClientKnownRequestError ${exception.code}: ${exception.message}`;
   }
   if (exception instanceof Error) {
-    return `${exception.name}: ${exception.message}`;
+    const details: string[] = [];
+    const upstreamStatus = (exception as { upstreamStatus?: unknown })
+      .upstreamStatus;
+    if (typeof upstreamStatus === "number") {
+      details.push(`upstreamStatus=${upstreamStatus}`);
+    }
+    if (exception.cause !== undefined) {
+      details.push(`cause=${describeFetchError(exception.cause)}`);
+    }
+    const suffix = details.length > 0 ? ` (${details.join(", ")})` : "";
+    return `${exception.name}: ${exception.message}${suffix}`;
   }
   return String(exception);
 }

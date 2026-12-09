@@ -11,6 +11,7 @@ import { Logger, PARAMS_PROVIDER_TOKEN, Params } from "nestjs-pino";
 import { Writable } from "node:stream";
 import request from "supertest";
 import { AllExceptionsFilter } from "../common/filters/all-exceptions.filter";
+import { MaiaUnavailableException } from "../user/errors/maia-unavailable.exception";
 import { httpLoggerOptions, LoggerModule } from "./logger.module";
 
 @Controller("synthetic-log-check")
@@ -19,6 +20,8 @@ class SyntheticController {
   get(@Param("status") status: string) {
     if (status === "401") throw new UnauthorizedException("Synthetic refusal");
     if (status === "500") throw new Error("Synthetic handler failure");
+    if (status === "503")
+      throw new MaiaUnavailableException("http", undefined, 502);
     return { ok: true };
   }
 }
@@ -63,7 +66,7 @@ describe("Nest HTTP log redaction (#2927)", () => {
     stream.destroy();
   });
 
-  it.each([200, 401, 500])(
+  it.each([200, 401, 500, 503])(
     "keeps request context and exception logs safe for HTTP %i",
     async (status) => {
       output.length = 0;
@@ -82,6 +85,12 @@ describe("Nest HTTP log redaction (#2927)", () => {
       if (status === 500) {
         expect(serialized).toContain("Synthetic handler failure");
         expect(serialized).toContain("AllExceptionsFilter");
+        expect(serialized).not.toContain("failed with status code 500");
+      }
+      if (status === 503) {
+        expect(serialized).toContain("MAIA returned an HTTP error.");
+        expect(serialized).toContain("upstreamStatus=502");
+        expect(serialized).not.toContain("failed with status code 503");
       }
     },
   );
