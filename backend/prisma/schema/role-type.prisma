@@ -1,0 +1,59 @@
+/// Type de rôle fonctionnel mutualisant la matrice d'habilitations applicatives
+/// entre un ou plusieurs types d'acteurs (#3437, #3474).
+///
+/// @namespace Users
+model RoleType {
+  /// Identifiant unique
+  id          String   @id @default(uuid())
+  /// Code fonctionnel stable et unique du rôle (ex. SSI, ARCHI, MOA, MOE, STD).
+  /// L'unicité insensible à la casse est également garantie en base par l'index unique
+  /// fonctionnel `RoleType_code_lower_idx` (`ON "RoleType" (LOWER("code"))`) — ne pas le
+  /// supprimer lors d'un `migrate diff`.
+  code        String   @unique @db.VarChar(50)
+  /// Libellé d'affichage du rôle
+  label       String   @db.VarChar(255)
+  /// Description fonctionnelle optionnelle du rôle
+  description String?
+  /// Rôle système nécessaire au fonctionnement du référentiel (suppression interdite)
+  isSystem    Boolean  @default(false)
+  /// Date de création
+  createdAt   DateTime @default(now())
+  /// Date de dernière modification
+  updatedAt   DateTime @updatedAt
+
+  /// Matrice des permissions applicatives associée en 1:1 à ce type de rôle
+  permissions RolePermissions?
+  /// Types d'acteurs rattachés à ce type de rôle (0..N)
+  actorTypes  ActorType[]
+}
+
+/// Matrice des permissions applicatives portée en 1:1 par un `RoleType` (#3437, #3474).
+/// Toutes les permissions démarrent à `false` à la création d'un rôle (#3475).
+///
+/// @namespace Users
+model RolePermissions {
+  roleTypeId String   @id
+  roleType   RoleType @relation(fields: [roleTypeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  AppRead          Boolean @default(false)
+  AppWrite         Boolean @default(false)
+  AppWritePriority Boolean @default(false)
+  ActorRead        Boolean @default(false)
+  ActorWrite       Boolean @default(false)
+  ComplianceRead   Boolean @default(false)
+  ComplianceWrite  Boolean @default(false)
+  HostingRead      Boolean @default(false)
+  HostingWrite     Boolean @default(false)
+  MetadataRead     Boolean @default(false)
+  DataRead         Boolean @default(false)
+  DataWrite        Boolean @default(false)
+  TechnologyRead   Boolean @default(false)
+  TechnologyWrite  Boolean @default(false)
+  RelationRead     Boolean @default(false)
+  RelationWrite    Boolean @default(false)
+  LinkRead         Boolean @default(false)
+  LinkWrite        Boolean @default(false)
+  ReportRead       Boolean @default(false)
+  ReportPost       Boolean @default(false)
+  ReportManage     Boolean @default(false)
+}

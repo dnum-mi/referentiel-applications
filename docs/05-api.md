@@ -252,13 +252,16 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 > `eolStatus` (`eol`, `eol-soon`, `eoas-passed` ou `null`, calculé à la lecture), comme
 > `GET /technologies/end-of-life`.
 
-### Acteurs & types d'acteurs
+### Acteurs, types d'acteurs & types de rôles
 
-| Verbe & chemin                                                                                                      | Rôle                                     |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `GET /actors/count`                                                                                                 | Comptage des acteurs                     |
-| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs              |
-| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Matrice de permissions par type d'acteur |
+| Verbe & chemin                                                                                                      | Rôle                                                                    |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /actors/count`                                                                                                 | Comptage des acteurs                                                    |
+| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs                                             |
+| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Matrice de permissions par type d'acteur                                |
+| `GET /role-types` · `GET /role-types/:id` · `POST /role-types`                                                      | Consultation et création des types de rôles fonctionnels (#3474, #3475) |
+
+> Les routes `/role-types` exigent la permission `GlobalAdminManage` (visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`). `GET /role-types` expose `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount` ; `GET /role-types/:id` ajoute l'objet `permissions` (les 20 booléens de matrice, hors `AppWritePriority`) et la liste `actorTypes` rattachés (`404 ROLE_TYPE_NOT_FOUND` si absent). `POST /role-types` normalise `code` et `label`, initialise toutes les permissions à `false` et renvoie `409 DUPLICATE_ROLE_TYPE_CODE` en cas de code existant (comparaison insensible à la casse).
 
 ### Conformités, hébergements & dette technique
 

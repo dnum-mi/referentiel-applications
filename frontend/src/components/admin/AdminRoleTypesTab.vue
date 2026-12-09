@@ -1,0 +1,420 @@
+<script setup lang="ts">
+import { isApiSuccess } from "@/api/api-result";
+import api from "@/api/index";
+import type { CreateRoleTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import RefAppTable from "@/components/RefAppTable.vue";
+import CreateRoleTypeForm from "@/components/admin/CreateRoleTypeForm.vue";
+import RolePermissionsTable from "@/components/admin/RolePermissionsTable.vue";
+import { useSubmissionFocus } from "@/composables/use-submission-focus";
+import { useToasterStore } from "@/stores/toasterStore";
+import type { TableColumn } from "@/types/table";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
+
+const toaster = useToasterStore();
+
+const titleEl = ref<HTMLElement | null>(null);
+const roleTypes = ref<RoleTypeSummaryDto[]>([]);
+const isLoading = ref(false);
+const hasLoadedOnce = ref(false);
+const errorMessage = ref("");
+let isTabActive = false;
+
+const statusMessage = computed(() => {
+  if (isLoading.value) return "Chargement des types de rôles…";
+  if (!hasLoadedOnce.value || errorMessage.value) return "";
+  if (roleTypes.value.length === 0) return "Aucun type de rôle enregistré.";
+  return `${roleTypes.value.length} type${roleTypes.value.length > 1 ? "s" : ""} de rôle${roleTypes.value.length > 1 ? "s" : ""}.`;
+});
+
+const columns: TableColumn[] = [
+  { field: "code", header: "Code", sortable: false },
+  { field: "label", header: "Libellé", sortable: false },
+  { field: "description", header: "Description", sortable: false },
+  { field: "actorTypesCount", header: "Types d'acteurs associés", sortable: false },
+  { field: "actions", header: "Actions", sortable: false },
+];
+
+let latestRequest = 0;
+
+async function fetchRoleTypes() {
+  const request = ++latestRequest;
+  isLoading.value = true;
+  errorMessage.value = "";
+  try {
+    const response = await api.roleTypeControllerFindAll();
+    if (request !== latestRequest || !isTabActive) return;
+    if (isApiSuccess(response) && response.data) {
+      roleTypes.value = response.data;
+      hasLoadedOnce.value = true;
+    } else {
+      throw new Error("Failed to fetch role types");
+    }
+  } catch (error) {
+    if (request !== latestRequest || !isTabActive) return;
+    console.error("Error fetching role types:", error);
+    errorMessage.value = "Erreur lors du chargement des types de rôles.";
+  } finally {
+    if (request === latestRequest) {
+      isLoading.value = false;
+    }
+  }
+}
+
+function retryFetchRoleTypes() {
+  titleEl.value?.focus();
+  void fetchRoleTypes();
+}
+
+// Modale de consultation du détail d'un type de rôle
+const isDetailModalOpen = ref(false);
+const isDetailLoading = ref(false);
+const detailError = ref("");
+const selectedSummary = ref<RoleTypeSummaryDto | null>(null);
+const selectedRole = ref<RoleTypeDetailDto | null>(null);
+const detailTriggerEl = ref<HTMLElement | null>(null);
+const detailModalOrigin = {
+  focus: () => {
+    if (isTabActive) detailTriggerEl.value?.focus();
+  },
+};
+useSubmissionFocus(isDetailLoading);
+
+const detailModalTitle = computed(() => {
+  const role = selectedRole.value ?? selectedSummary.value;
+  if (!role) return "Détail du type de rôle";
+  return `Type de rôle : ${role.label} (${role.code})`;
+});
+
+let latestDetailRequest = 0;
+
+async function openDetailModal(summary: RoleTypeSummaryDto, event?: MouseEvent) {
+  detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  selectedSummary.value = summary;
+  selectedRole.value = null;
+  detailError.value = "";
+  isDetailModalOpen.value = true;
+  await loadRoleDetail(summary.id);
+}
+
+async function loadRoleDetail(id: string) {
+  const request = ++latestDetailRequest;
+  isDetailLoading.value = true;
+  detailError.value = "";
+  try {
+    const response = await api.roleTypeControllerFindOne({ path: { id } });
+    if (request !== latestDetailRequest || !isTabActive || !isDetailModalOpen.value) return;
+    if (isApiSuccess(response) && response.data) {
+      selectedRole.value = response.data;
+    } else {
+      throw new Error("Failed to fetch role type detail");
+    }
+  } catch (error) {
+    if (request !== latestDetailRequest || !isTabActive || !isDetailModalOpen.value) return;
+    console.error("Error fetching role type detail:", error);
+    detailError.value = "Erreur lors du chargement du détail du type de rôle.";
+  } finally {
+    if (request === latestDetailRequest) {
+      isDetailLoading.value = false;
+    }
+  }
+}
+
+function closeDetailModal() {
+  latestDetailRequest++;
+  isDetailLoading.value = false;
+  isDetailModalOpen.value = false;
+  selectedRole.value = null;
+  selectedSummary.value = null;
+  detailError.value = "";
+}
+
+// Modale de création d'un type de rôle (#3475)
+const isCreateModalOpen = ref(false);
+const isCreating = ref(false);
+const createCodeError = ref("");
+const createError = ref("");
+const createTriggerEl = ref<HTMLElement | null>(null);
+const createModalOrigin = {
+  focus: () => {
+    if (isTabActive) createTriggerEl.value?.focus();
+  },
+};
+useSubmissionFocus(isCreating);
+
+let latestCreateRequest = 0;
+
+function openCreateModal(event?: MouseEvent) {
+  createTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  createCodeError.value = "";
+  createError.value = "";
+  isCreateModalOpen.value = true;
+}
+
+function closeCreateModal() {
+  latestCreateRequest++;
+  isCreating.value = false;
+  isCreateModalOpen.value = false;
+  createCodeError.value = "";
+  createError.value = "";
+}
+
+async function handleCreate(body: CreateRoleTypeDto) {
+  if (isCreating.value) return;
+  const request = ++latestCreateRequest;
+  isCreating.value = true;
+  createCodeError.value = "";
+  createError.value = "";
+  try {
+    const response = await api.roleTypeControllerCreate({ body });
+    if (request !== latestCreateRequest || !isTabActive || !isCreateModalOpen.value) return;
+    if (isApiSuccess(response)) {
+      toaster.addSuccessMessage("Type de rôle créé avec succès");
+      isCreateModalOpen.value = false;
+      await fetchRoleTypes();
+      return;
+    }
+    const status = (response as { response?: { status?: number } }).response?.status;
+    const errorCode = (response.error as { code?: string } | undefined)?.code;
+    if (status === 409 || errorCode === "DUPLICATE_ROLE_TYPE_CODE") {
+      createCodeError.value = "Un type de rôle portant ce code existe déjà.";
+    } else {
+      createError.value = "Erreur lors de la création du type de rôle. Votre saisie est conservée.";
+    }
+  } catch (error) {
+    if (request !== latestCreateRequest || !isTabActive || !isCreateModalOpen.value) return;
+    console.error("Error creating role type:", error);
+    createError.value = "Erreur lors de la création du type de rôle. Votre saisie est conservée.";
+  } finally {
+    if (request === latestCreateRequest) {
+      isCreating.value = false;
+    }
+  }
+}
+
+function cancelPendingWork() {
+  const hadOpenModal = isCreateModalOpen.value || isDetailModalOpen.value;
+  isTabActive = false;
+  latestRequest++;
+  latestDetailRequest++;
+  latestCreateRequest++;
+  isLoading.value = false;
+  isDetailLoading.value = false;
+  isCreating.value = false;
+  isCreateModalOpen.value = false;
+  createCodeError.value = "";
+  createError.value = "";
+  isDetailModalOpen.value = false;
+  selectedRole.value = null;
+  selectedSummary.value = null;
+  detailError.value = "";
+  if (hadOpenModal && typeof document !== "undefined") {
+    document.body.classList.remove("modal-open");
+  }
+}
+
+function activateTab() {
+  isTabActive = true;
+  void fetchRoleTypes();
+}
+
+onDeactivated(cancelPendingWork);
+onBeforeUnmount(cancelPendingWork);
+onActivated(activateTab);
+</script>
+
+<template>
+  <div>
+    <div class="role-types-header fr-mb-2w">
+      <div>
+        <h2 ref="titleEl" tabindex="-1" class="fr-h1 fr-mb-1w" data-testid="admin-role-types-title">Types de rôles</h2>
+        <p class="fr-mb-0">
+          Types de rôles fonctionnels mutualisant la matrice des permissions applicatives entre un ou plusieurs types d'acteurs.
+        </p>
+      </div>
+      <DsfrButton
+        label="Créer un type de rôle"
+        icon="ri-add-line"
+        data-testid="admin-role-type-create-btn"
+        @click="openCreateModal($event)"
+      />
+    </div>
+
+    <div
+      role="alert"
+      aria-live="assertive"
+      aria-atomic="true"
+      :class="errorMessage ? 'fr-alert fr-alert--error fr-mb-2w' : undefined"
+      data-testid="admin-role-types-error"
+    >
+      <p v-if="errorMessage">{{ errorMessage }}</p>
+      <DsfrButton v-if="errorMessage && !isLoading" size="sm" data-testid="admin-role-types-retry-btn" @click="retryFetchRoleTypes">
+        Réessayer
+      </DsfrButton>
+    </div>
+
+    <output class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="admin-role-types-status">{{ statusMessage }}</output>
+
+    <div v-if="isLoading && !hasLoadedOnce" class="fr-alert fr-alert--info" data-testid="admin-role-types-loading">
+      <p>Chargement des types de rôles…</p>
+    </div>
+
+    <div v-else-if="hasLoadedOnce">
+      <div v-if="roleTypes.length === 0" class="fr-card fr-p-3w" data-testid="admin-role-types-empty">
+        <p class="fr-text--center fr-mb-0">Aucun type de rôle enregistré.</p>
+      </div>
+
+      <RefAppTable
+        v-else
+        :items="roleTypes"
+        :columns="columns"
+        data-key="id"
+        :loading="isLoading"
+        :paginator="false"
+        data-testid="admin-role-types-table"
+      >
+        <template #body-code="{ data: row }">
+          <code :data-testid="`role-type-code-${row.code}`">{{ row.code }}</code>
+          <span v-if="row.isSystem" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-ml-1w">Système</span>
+        </template>
+
+        <template #body-label="{ data: row }">
+          <span :data-testid="`role-type-label-${row.code}`">{{ row.label }}</span>
+        </template>
+
+        <template #body-description="{ data: row }">
+          <span :data-testid="`role-type-description-${row.code}`">{{ row.description || "—" }}</span>
+        </template>
+
+        <template #body-actorTypesCount="{ data: row }">
+          <span :data-testid="`role-type-actor-count-${row.code}`">{{ row.actorTypesCount }}</span>
+        </template>
+
+        <template #body-actions="{ data: row }">
+          <DsfrButton
+            label="Consulter"
+            size="sm"
+            secondary
+            :data-testid="`admin-role-type-detail-btn-${row.code}`"
+            :title="`Consulter le type de rôle ${row.label} (${row.code})`"
+            :aria-label="`Consulter le type de rôle ${row.label} (${row.code})`"
+            @click="openDetailModal(row, $event)"
+          />
+        </template>
+      </RefAppTable>
+    </div>
+
+    <Teleport to="body">
+      <DsfrModal
+        :opened="isDetailModalOpen"
+        :origin="detailModalOrigin"
+        size="lg"
+        :title="detailModalTitle"
+        data-testid="admin-role-type-detail-modal"
+        @close="closeDetailModal"
+      >
+        <div
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="true"
+          :class="detailError && !isDetailLoading ? 'fr-alert fr-alert--error fr-mb-2w' : undefined"
+          data-testid="role-type-detail-error"
+        >
+          <template v-if="detailError && !isDetailLoading">
+            <p>{{ detailError }}</p>
+            <DsfrButton
+              v-if="selectedSummary"
+              size="sm"
+              data-testid="role-type-detail-retry-btn"
+              @click="loadRoleDetail(selectedSummary.id)"
+            >
+              Réessayer
+            </DsfrButton>
+          </template>
+        </div>
+
+        <div v-if="isDetailLoading" class="fr-alert fr-alert--info" data-testid="role-type-detail-loading">
+          <p>Chargement du détail du type de rôle…</p>
+        </div>
+
+        <template v-else-if="selectedRole">
+          <dl class="role-type-detail-meta fr-mb-3w">
+            <dt>Code</dt>
+            <dd data-testid="role-type-detail-code">
+              <code>{{ selectedRole.code }}</code>
+              <span v-if="selectedRole.isSystem" class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-ml-1w"> Système </span>
+            </dd>
+
+            <dt>Libellé</dt>
+            <dd data-testid="role-type-detail-label">{{ selectedRole.label }}</dd>
+
+            <dt>Description</dt>
+            <dd data-testid="role-type-detail-description">
+              {{ selectedRole.description || "Aucune description renseignée." }}
+            </dd>
+
+            <dt>Types d'acteurs associés ({{ selectedRole.actorTypesCount }})</dt>
+            <dd data-testid="role-type-detail-actor-types">
+              <span v-if="selectedRole.actorTypes.length === 0">Aucun type d'acteur associé (rôle libre).</span>
+              <ul v-else class="fr-mb-0 fr-pl-2w">
+                <li v-for="actorType in selectedRole.actorTypes" :key="actorType.id">
+                  {{ actorType.label
+                  }}<template v-if="actorType.code">
+                    (<code>{{ actorType.code }}</code
+                    >)</template
+                  >
+                </li>
+              </ul>
+            </dd>
+          </dl>
+
+          <h3 class="fr-h6 fr-mb-1w">Permissions applicatives</h3>
+          <RolePermissionsTable :permissions="selectedRole.permissions" />
+        </template>
+      </DsfrModal>
+
+      <DsfrModal
+        :opened="isCreateModalOpen"
+        :origin="createModalOrigin"
+        size="md"
+        title="Créer un type de rôle"
+        data-testid="admin-role-type-create-modal"
+        @close="closeCreateModal"
+      >
+        <CreateRoleTypeForm
+          v-if="isCreateModalOpen"
+          :saving="isCreating"
+          :code-error="createCodeError"
+          :error="createError"
+          @submit="handleCreate"
+          @cancel="closeCreateModal"
+        />
+      </DsfrModal>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.role-types-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.role-type-detail-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+}
+
+.role-type-detail-meta dt {
+  font-weight: 700;
+}
+
+.role-type-detail-meta dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

@@ -5884,6 +5884,76 @@ paths:
         default: *a42
       summary: Supprimer un type d’acteur
       tags: *a43
+  /api/v2/role-types:
+    get:
+      description: Retourne la liste des types de rôles fonctionnels avec leur code,
+        libellé, description et nombre de types d'acteurs associés.
+      operationId: RoleTypeController_findAll
+      parameters: []
+      responses:
+        "200":
+          description: Liste des types de rôles fonctionnels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleTypeSummaryDto"
+        default: &a44
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Lister tous les types de rôles
+      tags: &a45
+        - roleTypes
+    post:
+      description: Crée un type de rôle fonctionnel avec un code unique et une matrice
+        de permissions initialisée sans aucun droit activé.
+      operationId: RoleTypeController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleTypeDto"
+      responses:
+        "201":
+          description: Type de rôle créé avec succès
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleTypeDetailDto"
+        "409":
+          description: Un type de rôle portant ce code existe déjà
+        default: *a44
+      summary: Créer un nouveau type de rôle
+      tags: *a45
+  /api/v2/role-types/{id}:
+    get:
+      description: Retourne le détail d'un type de rôle fonctionnel, sa matrice de
+        permissions applicatives et les types d'acteurs associés.
+      operationId: RoleTypeController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Détail du type de rôle fonctionnel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleTypeDetailDto"
+        "404":
+          description: Type de rôle introuvable
+        default: *a44
+      summary: Consulter le détail d'un type de rôle
+      tags: *a45
   /api/v2/applications/{applicationId}/compliances:
     post:
       operationId: ApplicationCompliancesController_create
@@ -5907,14 +5977,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-        default: &a44
+        default: &a46
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une conformité pour une application
-      tags: &a45
+      tags: &a47
         - Compliances
     get:
       operationId: ApplicationCompliancesController_findOne
@@ -5932,9 +6002,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-        default: *a44
+        default: *a46
       summary: Consulter la conformité d’une application
-      tags: *a45
+      tags: *a47
     patch:
       operationId: ApplicationCompliancesController_update
       parameters:
@@ -5957,9 +6027,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ComplianceDto"
-        default: *a44
+        default: *a46
       summary: Modifier la conformité d’une application
-      tags: *a45
+      tags: *a47
   /api/v2/applications/{applicationId}/compliances/ecoindex/scan:
     post:
       operationId: ApplicationCompliancesController_scanEcoIndex
@@ -5991,9 +6061,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
-        default: *a44
+        default: *a46
       summary: Calculer et enregistrer le score EcoIndex pour cette application
-      tags: *a45
+      tags: *a47
   /api/v2/compliances/count:
     get:
       operationId: ComplianceController_countAllCompliances
@@ -6085,14 +6155,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
-        default: &a46
+        default: &a48
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un hébergement pour une application
-      tags: &a47
+      tags: &a49
         - Hostings
     get:
       operationId: ApplicationHostingsController_findAll
@@ -6112,9 +6182,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/HostingDto"
-        default: *a46
+        default: *a48
       summary: Récupérer tous les hébergements d'une application
-      tags: *a47
+      tags: *a49
   /api/v2/applications/{applicationId}/hostings/{id}:
     get:
       operationId: ApplicationHostingsController_findOne
@@ -6137,9 +6207,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
-        default: *a46
+        default: *a48
       summary: Récupérer un hébergement par ID pour une application
-      tags: *a47
+      tags: *a49
     patch:
       operationId: ApplicationHostingsController_update
       parameters:
@@ -6167,9 +6237,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HostingDto"
-        default: *a46
+        default: *a48
       summary: Mettre à jour un hébergement pour une application
-      tags: *a47
+      tags: *a49
     delete:
       operationId: ApplicationHostingsController_remove
       parameters:
@@ -6187,9 +6257,9 @@ paths:
       responses:
         "204":
           description: Hébergement supprimé
-        default: *a46
+        default: *a48
       summary: Supprimer un hébergement pour une application
-      tags: *a47
+      tags: *a49
   /api/v2/sites:
     get:
       operationId: SitesController_findDistinctSites
@@ -6787,14 +6857,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GristSyncReportDto"
-        default: &a48
+        default: &a50
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Synchroniser avec Grist les applications correspondant aux filtres
-      tags: &a49
+      tags: &a51
         - Grist
   /api/v2/grist/tables:
     get:
@@ -6812,9 +6882,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GristDocumentTablesDto"
-        default: *a48
+        default: *a50
       summary: Lister les tables RefApp des documents Grist du profil
-      tags: *a49
+      tags: *a51
   /api/v2/grist/records:
     get:
       description: Retourne les lignes d'une table RefApp du document (par défaut la
@@ -6845,9 +6915,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GristRecordDto"
-        default: *a48
+        default: *a50
       summary: Lire la table RefApp d'un document Grist
-      tags: *a49
+      tags: *a51
   /api/v2/hosting-options:
     post:
       operationId: HostingOptionController_create
@@ -6867,14 +6937,14 @@ paths:
                 $ref: "#/components/schemas/HostingOptionDto"
         "409":
           description: Cette option d’hébergement existe déjà
-        default: &a50
+        default: &a52
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une option d’hébergement
-      tags: &a51
+      tags: &a53
         - HostingOptions
     get:
       operationId: HostingOptionController_findAll
@@ -6953,9 +7023,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedHostingOptionWithUsageDto"
-        default: *a50
+        default: *a52
       summary: Lister les options d’hébergement avec des filtres facultatifs
-      tags: *a51
+      tags: *a53
   /api/v2/hosting-options/{id}:
     patch:
       operationId: HostingOptionController_update
@@ -6982,9 +7052,9 @@ paths:
           description: Option d’hébergement introuvable
         "409":
           description: Cette option d’hébergement existe déjà
-        default: *a50
+        default: *a52
       summary: Modifier une option d’hébergement par son identifiant
-      tags: *a51
+      tags: *a53
     delete:
       operationId: HostingOptionController_remove
       parameters:
@@ -6998,9 +7068,9 @@ paths:
           description: Option d’hébergement supprimée
         "404":
           description: Option d’hébergement introuvable
-        default: *a50
+        default: *a52
       summary: Supprimer une option d’hébergement par son identifiant
-      tags: *a51
+      tags: *a53
   /api/v2/applications/{applicationId}/labels:
     post:
       description: "
@@ -7035,14 +7105,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LabelDto"
-        default: &a52
+        default: &a54
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un nouveau nom
-      tags: &a53
+      tags: &a55
         - Labels
     get:
       description: "
@@ -7070,9 +7140,9 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LabelDto"
-        default: *a52
+        default: *a54
       summary: Récupérer les noms alternatifs par ID d'application
-      tags: *a53
+      tags: *a55
   /api/v2/applications/{applicationId}/labels/{id}:
     patch:
       operationId: LabelsController_update
@@ -7102,9 +7172,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LabelDto"
-        default: *a52
+        default: *a54
       summary: Mettre à jour un nom existant
-      tags: *a53
+      tags: *a55
     delete:
       description: " Cet endpoint permet de supprimer un nom alternatif existant.
 
@@ -7126,9 +7196,9 @@ paths:
       responses:
         "204":
           description: Nom alternatif supprimé avec succès
-        default: *a52
+        default: *a54
       summary: Supprimer un nom alternatif
-      tags: *a53
+      tags: *a55
   /api/v2/label-sources:
     post:
       description: "
@@ -7159,14 +7229,14 @@ paths:
                 $ref: "#/components/schemas/LabelSourceDto"
         "403":
           description: Accès refusé - Privilège admin requis
-        default: &a54
+        default: &a56
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une nouvelle source de libellés.
-      tags: &a55
+      tags: &a57
         - LabelSources
     get:
       operationId: LabelSourceController_findAll
@@ -7218,9 +7288,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedLabelSourceDto"
-        default: *a54
+        default: *a56
       summary: Rechercher des sources de libellés alternatifs avec filtre en option.
-      tags: *a55
+      tags: *a57
   /api/v2/label-sources/{id}:
     patch:
       operationId: LabelSourceController_update
@@ -7247,9 +7317,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Source non trouvée
-        default: *a54
+        default: *a56
       summary: Modifier une source de libellés alternatifs
-      tags: *a55
+      tags: *a57
     delete:
       operationId: LabelSourceController_remove
       parameters:
@@ -7265,9 +7335,9 @@ paths:
           description: Accès refusé - Privilège admin requis
         "404":
           description: Source non trouvée
-        default: *a54
+        default: *a56
       summary: Supprimer une source de libellés alternatifs
-      tags: *a55
+      tags: *a57
   /api/v2/mdit-campaigns:
     post:
       operationId: MditCampaignController_create
@@ -7289,14 +7359,14 @@ paths:
           description: Accès refusé - permission MditCampaignManage requise
         "409":
           description: Une campagne existe déjà pour ce millésime
-        default: &a56
+        default: &a58
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une campagne dette IT (millésime)
-      tags: &a57
+      tags: &a59
         - MDIT Campaigns
     get:
       operationId: MditCampaignController_findAll
@@ -7350,10 +7420,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedMditCampaignDto"
-        default: *a56
+        default: *a58
       summary: Lister les campagnes dette IT, triées du millésime le plus récent au
         plus ancien
-      tags: *a57
+      tags: *a59
   /api/v2/mdit-campaigns/{id}:
     patch:
       operationId: MditCampaignController_update
@@ -7382,9 +7452,9 @@ paths:
           description: Campagne non trouvée
         "409":
           description: Une campagne existe déjà pour ce millésime
-        default: *a56
+        default: *a58
       summary: Modifier une campagne dette IT
-      tags: *a57
+      tags: *a59
     delete:
       operationId: MditCampaignController_remove
       parameters:
@@ -7400,9 +7470,9 @@ paths:
           description: Accès refusé - permission MditCampaignManage requise
         "404":
           description: Campagne non trouvée
-        default: *a56
+        default: *a58
       summary: Supprimer une campagne dette IT
-      tags: *a57
+      tags: *a59
   /api/v2/applications/{applicationId}/links:
     post:
       operationId: ApplicationLinksController_create
@@ -7426,14 +7496,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-        default: &a58
+        default: &a60
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer un lien pour une application
-      tags: &a59
+      tags: &a61
         - Links
     get:
       description: Lister les liens d’une application
@@ -7487,9 +7557,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedLinkDto"
-        default: *a58
+        default: *a60
       summary: Consulter les liens d’une application
-      tags: *a59
+      tags: *a61
   /api/v2/applications/{applicationId}/links/{id}:
     patch:
       operationId: ApplicationLinksController_update
@@ -7519,9 +7589,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LinkDto"
-        default: *a58
+        default: *a60
       summary: Modifier un lien d’une application
-      tags: *a59
+      tags: *a61
     delete:
       operationId: ApplicationLinksController_delete
       parameters:
@@ -7540,9 +7610,9 @@ paths:
       responses:
         "204":
           description: Lien supprimé
-        default: *a58
+        default: *a60
       summary: Supprimer un lien d’une application
-      tags: *a59
+      tags: *a61
   /api/v2/applications/{applicationId}/technical-debt-info:
     post:
       operationId: ApplicationTechnicalDebtInfoController_create
@@ -7569,14 +7639,14 @@ paths:
         "409":
           description: Des informations de dette technique existent déjà pour cette
             application
-        default: &a60
+        default: &a62
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer les informations de dette technique d’une application
-      tags: &a61
+      tags: &a63
         - Technical Debt Info
     get:
       operationId: ApplicationTechnicalDebtInfoController_find
@@ -7629,9 +7699,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedTechnicalDebtInfoDto"
-        default: *a60
+        default: *a62
       summary: Consulter les informations de dette technique d’une application
-      tags: *a61
+      tags: *a63
   /api/v2/technical-debts:
     get:
       description: Retourne toutes les données de dette technique sans pagination, en
@@ -8142,14 +8212,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TechnicalDebtPointDto"
-        default: &a62
+        default: &a64
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister les points de dette technique
-      tags: &a63
+      tags: &a65
         - technical-debts
   /api/v2/technical-debts/millesimes:
     get:
@@ -8166,9 +8236,9 @@ paths:
                 type: array
                 items:
                   type: number
-        default: *a62
+        default: *a64
       summary: Lister les millésimes de campagne dette IT disponibles
-      tags: *a63
+      tags: *a65
   /api/v2/applications/{applicationId}/rgaa-compliances:
     get:
       operationId: RgaaController_findAll
@@ -8188,14 +8258,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/RgaaComplianceDto"
-        default: &a64
+        default: &a66
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister les conformités RGAA d'une application
-      tags: &a65
+      tags: &a67
         - RGAA Compliances
     post:
       operationId: RgaaController_create
@@ -8225,9 +8295,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RgaaComplianceErrorResponseDto"
-        default: *a64
+        default: *a66
       summary: Créer une conformité RGAA pour une application
-      tags: *a65
+      tags: *a67
   /api/v2/applications/{applicationId}/rgaa-compliances/{id}:
     patch:
       operationId: RgaaController_update
@@ -8257,9 +8327,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RgaaComplianceDto"
-        default: *a64
+        default: *a66
       summary: Mettre à jour une conformité RGAA
-      tags: *a65
+      tags: *a67
     delete:
       operationId: RgaaController_delete
       parameters:
@@ -8278,9 +8348,9 @@ paths:
       responses:
         "204":
           description: Conformité RGAA supprimée
-        default: *a64
+        default: *a66
       summary: Supprimer une conformité RGAA
-      tags: *a65
+      tags: *a67
   /api/v2/applications/{applicationId}/technologies:
     get:
       operationId: TechnologyController_findAll
@@ -8300,14 +8370,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TechnologyDto"
-        default: &a66
+        default: &a68
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister la stack technique d'une application
-      tags: &a67
+      tags: &a69
         - Technologies
     post:
       operationId: TechnologyController_create
@@ -8331,11 +8401,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnologyDto"
-        default: *a66
+        default: *a68
       summary: Ajouter une technologie à la stack d'une application (met à jour la
         ligne existante si le couple technologie/produit est déjà renseigné,
         sans tenir compte de la casse)
-      tags: *a67
+      tags: *a69
   /api/v2/applications/{applicationId}/technologies/eol-products:
     get:
       operationId: TechnologyController_listEolProducts
@@ -8355,10 +8425,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/EolProductDto"
-        default: *a66
+        default: *a68
       summary: Lister les produits suivis par endoflife.date (autocomplétion de la
         saisie produit)
-      tags: *a67
+      tags: *a69
   /api/v2/applications/{applicationId}/technologies/{id}:
     patch:
       operationId: TechnologyController_update
@@ -8394,9 +8464,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TechnologyErrorResponseDto"
-        default: *a66
+        default: *a68
       summary: Mettre à jour une technologie
-      tags: *a67
+      tags: *a69
     delete:
       operationId: TechnologyController_delete
       parameters:
@@ -8415,9 +8485,9 @@ paths:
       responses:
         "204":
           description: Technologie supprimée
-        default: *a66
+        default: *a68
       summary: Supprimer une technologie
-      tags: *a67
+      tags: *a69
   /api/v2/technologies/end-of-life/export:
     get:
       description: "Exige les deux capacités TechnologyList et DataExport. Applique
@@ -8504,14 +8574,14 @@ paths:
         "403":
           description: Capacité TechnologyList ou DataExport absente, rôle ou périmètre
             non autorisé
-        default: &a68
+        default: &a70
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Exporter la vue Technologies en Excel
-      tags: &a69
+      tags: &a71
         - Technologies
   /api/v2/technologies/end-of-life:
     get:
@@ -8603,9 +8673,9 @@ paths:
                 $ref: "#/components/schemas/PaginatedEndOfLifeApplicationDto"
         "403":
           description: Capacité Technologie absente, rôle ou périmètre non autorisé
-        default: *a68
+        default: *a70
       summary: Technologies utilisées par les applications, fins de vie ou non
-      tags: *a69
+      tags: *a71
   /api/v2/stats/iq-avg/period:
     get:
       description: "
@@ -8749,14 +8819,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedReportDto"
-        default: &a70
+        default: &a72
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Récupérer tous les signalements
-      tags: &a71
+      tags: &a73
         - Reports
     post:
       operationId: ReportsController_create
@@ -8774,9 +8844,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
-        default: *a70
+        default: *a72
       summary: Créer un signalement
-      tags: *a71
+      tags: *a73
   /api/v2/reports/{id}:
     patch:
       operationId: ReportsController_update
@@ -8806,9 +8876,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
-        default: *a70
+        default: *a72
       summary: Mettre à jour un signalement
-      tags: *a71
+      tags: *a73
   /api/v2/applications/{applicationId}/reports:
     post:
       operationId: ApplicationReportsController_create
@@ -8832,14 +8902,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
-        default: &a72
+        default: &a74
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Demande de modification pour une fiche application
-      tags: &a73
+      tags: &a75
         - ApplicationReports
     get:
       description: Renvoie la liste paginée des signalements pour une application donnée.
@@ -8902,9 +8972,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedReportDto"
-        default: *a72
+        default: *a74
       summary: Récupérer tous les signalements pour une application
-      tags: *a73
+      tags: *a75
   /api/v2/applications/{applicationId}/reports/{id}:
     get:
       operationId: ApplicationReportsController_findOne
@@ -8927,9 +8997,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
-        default: *a72
+        default: *a74
       summary: Récupérer un signalement spécifique par ID
-      tags: *a73
+      tags: *a75
     patch:
       operationId: ApplicationReportsController_update
       parameters:
@@ -8964,9 +9034,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReportDto"
-        default: *a72
+        default: *a74
       summary: Mettre à jour un signalement
-      tags: *a73
+      tags: *a75
     delete:
       operationId: ApplicationReportsController_remove
       parameters:
@@ -8984,9 +9054,9 @@ paths:
       responses:
         "204":
           description: Signalement supprimé avec succès
-        default: *a72
+        default: *a74
       summary: Supprimer un signalement
-      tags: *a73
+      tags: *a75
   /api/v2/saved-filters:
     get:
       description: Renvoie les filtres de recherche d'applications sauvegardés par
@@ -9002,14 +9072,14 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SavedFilterDto"
-        default: &a74
+        default: &a76
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Lister ses filtres sauvegardés
-      tags: &a75
+      tags: &a77
         - SavedFilters
     post:
       description: Sauvegarde les filtres courants sous un nom. Si un filtre du même
@@ -9029,9 +9099,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SavedFilterDto"
-        default: *a74
+        default: *a76
       summary: Sauvegarder un filtre
-      tags: *a75
+      tags: *a77
   /api/v2/saved-filters/{id}:
     patch:
       operationId: SavedFilterController_rename
@@ -9073,9 +9143,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
-        default: *a74
+        default: *a76
       summary: Renommer un filtre personnel sans modifier ses critères
-      tags: *a75
+      tags: *a77
     delete:
       operationId: SavedFilterController_remove
       parameters:
@@ -9090,9 +9160,9 @@ paths:
           description: Filtre supprimé
         "404":
           description: Filtre sauvegardé non trouvé
-        default: *a74
+        default: *a76
       summary: Supprimer un filtre sauvegardé
-      tags: *a75
+      tags: *a77
   /api/v2/quality-campaigns:
     post:
       operationId: QualityCampaignController_create
@@ -9110,14 +9180,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QualityCampaignDto"
-        default: &a76
+        default: &a78
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
       summary: Créer une campagne de mise en qualité
-      tags: &a77
+      tags: &a79
         - Quality Campaigns
     get:
       operationId: QualityCampaignController_findAll
@@ -9164,9 +9234,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaginatedQualityCampaignDto"
-        default: *a76
+        default: *a78
       summary: Lister les campagnes de mise en qualité
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}:
     get:
       operationId: QualityCampaignController_findOne
@@ -9185,9 +9255,9 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Détail d'une campagne de mise en qualité, avec son impact
-      tags: *a77
+      tags: *a79
     patch:
       operationId: QualityCampaignController_update
       parameters:
@@ -9211,9 +9281,9 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Modifier une campagne de mise en qualité
-      tags: *a77
+      tags: *a79
     delete:
       operationId: QualityCampaignController_remove
       parameters:
@@ -9227,9 +9297,9 @@ paths:
           description: Campagne supprimée
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Supprimer une campagne de mise en qualité
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}/targets:
     get:
       operationId: QualityCampaignController_findTargets
@@ -9300,9 +9370,9 @@ paths:
           description: Gestion des campagnes non autorisée
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Consulter les cibles figées et leur progression
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}/preview:
     get:
       operationId: QualityCampaignController_preview
@@ -9321,10 +9391,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignPreviewDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Aperçu à la volée des applications actuellement matchées par le filtre
         de la campagne
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}/status:
     patch:
       operationId: QualityCampaignController_updateStatus
@@ -9349,10 +9419,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Changer librement le statut de la campagne (planifiée / en cours /
         terminée), dans n'importe quel sens
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}/send:
     post:
       operationId: QualityCampaignController_send
@@ -9371,10 +9441,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Déclencher immédiatement l'envoi de la campagne aux acteurs des
         applications ciblées
-      tags: *a77
+      tags: *a79
   /api/v2/quality-campaigns/{id}/send-sponsor-report:
     post:
       operationId: QualityCampaignController_sendSponsorReport
@@ -9393,10 +9463,10 @@ paths:
                 $ref: "#/components/schemas/QualityCampaignDto"
         "404":
           description: Campagne non trouvée
-        default: *a76
+        default: *a78
       summary: Envoyer au sponsor de la campagne un email récapitulatif de l'impact
         courant
-      tags: *a77
+      tags: *a79
   /api/v2/health-check:
     get:
       description: Exécute une requête basique vers la base de données pour vérifier
@@ -9645,7 +9715,7 @@ components:
         authLevel:
           $ref: "#/components/schemas/AuthLevelDto"
         reason:
-          enum: &a79
+          enum: &a81
             - impersonation
             - personal-token
             - admin-action
@@ -9662,7 +9732,7 @@ components:
           example: A record with the same values already exists.
           description: Message en anglais. Tableau de messages pour les erreurs de
             validation.
-          oneOf: &a80
+          oneOf: &a82
             - type: string
             - type: array
               items:
@@ -9964,7 +10034,7 @@ components:
           description: Date d'expiration du token, au format ISO 8601, maximum 1 an dans
             le futur
         status:
-          enum: &a78
+          enum: &a80
             - active
             - expired
             - revoked
@@ -10132,7 +10202,7 @@ components:
           description: Date d'expiration du token, au format ISO 8601, maximum 1 an dans
             le futur
         status:
-          enum: *a78
+          enum: *a80
           type: string
           example: active
           description: Statut du token
@@ -10473,7 +10543,7 @@ components:
         authLevel:
           $ref: "#/components/schemas/AuthLevelDto"
         reason:
-          enum: *a79
+          enum: *a81
           type: string
         blocked:
           type: boolean
@@ -10486,7 +10556,7 @@ components:
         message:
           example: A record with the same values already exists.
           description: Message d’erreur en anglais.
-          oneOf: *a80
+          oneOf: *a82
         error:
           type: string
           example: Conflict
@@ -11061,7 +11131,7 @@ components:
           example: Application de gestion des demandes
           description: Description de l’application
         targetPopulations:
-          example: &a81
+          example: &a83
             - population 1
             - population 2
           description: Population associée à l’application
@@ -11073,7 +11143,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
-          example: &a82
+          example: &a84
             - finances
             - RH
           description: Finalités de l’application
@@ -11086,7 +11156,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
         tags:
-          example: &a83
+          example: &a85
             - tag1
             - tag2
           type: array
@@ -11426,7 +11496,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: &a84
+          enum: &a86
             - 96
             - 72
             - 48
@@ -11457,7 +11527,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: &a85
+          enum: &a87
             - OK
             - KO
           type: string
@@ -11468,7 +11538,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: &a86
+          enum: &a88
             - 48
             - 24
             - 2
@@ -11488,7 +11558,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: &a87
+          enum: &a89
             - S3
             - LOCAL
             - EXTERNE
@@ -11499,7 +11569,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: &a88
+          enum: &a90
             - OK
             - KO
           type: string
@@ -11509,7 +11579,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: &a89
+          enum: &a91
             - homologuee
             - en_cours
             - dispensee
@@ -11851,7 +11921,7 @@ components:
           example: Application de gestion des demandes
           description: Description de l’application
         targetPopulations:
-          example: *a81
+          example: *a83
           description: Population associée à l’application
           type: array
           items:
@@ -11861,7 +11931,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationPriorityRestart"
         purposes:
-          example: *a82
+          example: *a84
           description: Finalités de l’application
           type: array
           items:
@@ -11872,7 +11942,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/ApplicationType"
         tags:
-          example: *a83
+          example: *a85
           type: array
           items:
             type: string
@@ -13048,12 +13118,201 @@ components:
           example: La MOA définit les besoins du projet, supervise sa mise en œuvre et
             veille à ce que les objectifs métiers soient atteints.
           description: description du type d'acteur
+    RoleTypeSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type de rôle
+        code:
+          type: string
+          example: SSI
+          description: Code fonctionnel unique du type de rôle
+        label:
+          type: string
+          example: Sécurité des SI
+          description: Libellé d'affichage du type de rôle
+        description:
+          type: string
+          nullable: true
+          example: Habilitations partagées entre les acteurs de la filière SSI.
+          description: Description fonctionnelle du type de rôle
+        isSystem:
+          type: boolean
+          example: false
+          description: Indique s'il s'agit d'un type de rôle système nécessaire au
+            fonctionnement du référentiel
+        actorTypesCount:
+          type: number
+          example: 2
+          description: Nombre de types d'acteurs rattachés à ce type de rôle
+      required:
+        - id
+        - code
+        - label
+        - description
+        - isSystem
+        - actorTypesCount
+    RolePermissionsDto:
+      type: object
+      properties:
+        AppRead:
+          type: boolean
+        AppWrite:
+          type: boolean
+        ActorRead:
+          type: boolean
+        ActorWrite:
+          type: boolean
+        ComplianceRead:
+          type: boolean
+        ComplianceWrite:
+          type: boolean
+        HostingRead:
+          type: boolean
+        HostingWrite:
+          type: boolean
+        MetadataRead:
+          type: boolean
+        DataRead:
+          type: boolean
+        DataWrite:
+          type: boolean
+        TechnologyRead:
+          type: boolean
+        TechnologyWrite:
+          type: boolean
+        RelationRead:
+          type: boolean
+        RelationWrite:
+          type: boolean
+        LinkRead:
+          type: boolean
+        LinkWrite:
+          type: boolean
+        ReportRead:
+          type: boolean
+        ReportPost:
+          type: boolean
+        ReportManage:
+          type: boolean
+      required:
+        - AppRead
+        - AppWrite
+        - ActorRead
+        - ActorWrite
+        - ComplianceRead
+        - ComplianceWrite
+        - HostingRead
+        - HostingWrite
+        - MetadataRead
+        - DataRead
+        - DataWrite
+        - TechnologyRead
+        - TechnologyWrite
+        - RelationRead
+        - RelationWrite
+        - LinkRead
+        - LinkWrite
+        - ReportRead
+        - ReportPost
+        - ReportManage
+    RoleTypeActorTypeDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type d'acteur associé
+        code:
+          type: string
+          nullable: true
+          example: RSI
+          description: Code court du type d'acteur associé
+        label:
+          type: string
+          example: Responsable de la Sécurité des SI
+          description: Libellé du type d'acteur associé
+        isDefault:
+          type: boolean
+          example: false
+          description: Indique s'il s'agit du type d'acteur système représentant les
+            droits par défaut d'un non-acteur
+      required:
+        - id
+        - code
+        - label
+        - isDefault
+    RoleTypeDetailDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type de rôle
+        code:
+          type: string
+          example: SSI
+          description: Code fonctionnel unique du type de rôle
+        label:
+          type: string
+          example: Sécurité des SI
+          description: Libellé d'affichage du type de rôle
+        description:
+          type: string
+          nullable: true
+          example: Habilitations partagées entre les acteurs de la filière SSI.
+          description: Description fonctionnelle du type de rôle
+        isSystem:
+          type: boolean
+          example: false
+          description: Indique s'il s'agit d'un type de rôle système nécessaire au
+            fonctionnement du référentiel
+        actorTypesCount:
+          type: number
+          example: 2
+          description: Nombre de types d'acteurs rattachés à ce type de rôle
+        permissions:
+          description: Matrice des permissions applicatives portée par ce type de rôle
+          allOf:
+            - $ref: "#/components/schemas/RolePermissionsDto"
+        actorTypes:
+          description: Types d'acteurs rattachés à ce type de rôle
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleTypeActorTypeDto"
+      required:
+        - id
+        - code
+        - label
+        - description
+        - isSystem
+        - actorTypesCount
+        - permissions
+        - actorTypes
+    CreateRoleTypeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          example: SSI
+        label:
+          type: string
+          maxLength: 255
+          example: Sécurité des SI
+        description:
+          type: string
+      required:
+        - code
+        - label
     CreateComplianceDto:
       type: object
       properties:
         dima_duration_hours:
           type: number
-          enum: *a84
+          enum: *a86
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -13077,7 +13336,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a85
+          enum: *a87
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -13086,7 +13345,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a86
+          enum: *a88
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -13102,7 +13361,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a87
+          enum: *a89
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -13110,7 +13369,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a88
+          enum: *a90
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -13118,7 +13377,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a89
+          enum: *a91
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -13154,7 +13413,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a84
+          enum: *a86
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -13178,7 +13437,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a85
+          enum: *a87
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -13187,7 +13446,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a86
+          enum: *a88
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -13203,7 +13462,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a87
+          enum: *a89
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -13211,7 +13470,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a88
+          enum: *a90
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -13219,7 +13478,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a89
+          enum: *a91
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -13993,7 +14252,7 @@ components:
         authLevel:
           $ref: "#/components/schemas/AuthLevelDto"
         reason:
-          enum: *a79
+          enum: *a81
           type: string
         blocked:
           type: boolean
@@ -14006,7 +14265,7 @@ components:
         message:
           example: A record with the same values already exists.
           description: Message d’erreur en anglais.
-          oneOf: *a80
+          oneOf: *a82
         error:
           type: string
           example: Conflict
@@ -14113,7 +14372,7 @@ components:
         authLevel:
           $ref: "#/components/schemas/AuthLevelDto"
         reason:
-          enum: *a79
+          enum: *a81
           type: string
         blocked:
           type: boolean
@@ -14126,7 +14385,7 @@ components:
         message:
           example: A record with the same values already exists.
           description: Message d’erreur en anglais.
-          oneOf: *a80
+          oneOf: *a82
         error:
           type: string
           example: Conflict
@@ -14239,7 +14498,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         eolStatus:
           nullable: true
-          enum: &a90
+          enum: &a92
             - eol
             - eol-soon
             - eoas-passed
@@ -14395,7 +14654,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         status:
           nullable: true
-          enum: *a90
+          enum: *a92
           type: string
           description: Statut calculé côté serveur, pour que la fiche et la vue transverse
             classent une technologie de la même façon. null si la technologie ne
@@ -14439,7 +14698,7 @@ components:
             $ref: "#/components/schemas/EndOfLifeTechnologyDto"
         worstStatus:
           nullable: true
-          enum: *a90
+          enum: *a92
           type: string
           description: Statut le plus grave parmi les technologies retenues — sert au tri
             et à la pastille de synthèse. null si aucune des technologies
@@ -14891,7 +15150,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: &a91
+          enum: &a93
             - OK
             - KO
           type: string
@@ -14913,7 +15172,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: *a91
+          enum: *a93
           type: string
           description: État de la connexion à la base de données
           example: OK

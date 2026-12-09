@@ -19,6 +19,7 @@ vi.mock("@/components/admin/AdminUsersTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminOrganizationsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminActorsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminBusinessDivisionsTab.vue", () => ({ default: stubTab }));
+vi.mock("@/components/admin/AdminRoleTypesTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminPermsMatrixTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminMditCampaignsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminQualityCampaignsTab.vue", () => ({ default: stubTab }));
@@ -92,6 +93,7 @@ describe("adminPage (#2419, regroupement en tuiles thématiques)", () => {
     const tabs = screen.getByTestId("admin-tabs");
     expect(within(tabs).getByRole("tab", { name: "Gestion des utilisateurs" })).toBeInTheDocument();
     expect(within(tabs).getByRole("tab", { name: "Gestion des acteurs" })).toBeInTheDocument();
+    expect(within(tabs).queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Matrice des permissions" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Gestion des organisations" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Directions métier" })).not.toBeInTheDocument();
@@ -248,4 +250,25 @@ it("réserve l’onglet « Journal des actions » à GlobalAdminManage et le ref
   render(AdminPage, { props: { initialTab: "tab-action-logs" } });
   expect(screen.getByRole("tab", { name: "Journal des actions" })).toBeInTheDocument();
   expect(screen.getByTestId("panel-action-logs")).toBeInTheDocument();
+});
+
+it("réserve l’onglet « Types de rôles » à GlobalAdminManage et le refuse aux profils non-admin et admin local (#3474)", () => {
+  hasPermissionsMock.mockReturnValue(false);
+  render(AdminPage, { props: { initialTab: "tab-role-types" } });
+  expect(screen.queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("panel-role-types")).not.toBeInTheDocument();
+  cleanup();
+
+  hasPermissionsMock.mockImplementation((permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE));
+  render(AdminPage, { props: { initialTab: "tab-role-types" } });
+  expect(screen.queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
+  expect(screen.queryByTestId("panel-role-types")).not.toBeInTheDocument();
+  cleanup();
+
+  hasPermissionsMock.mockImplementation(
+    (permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE) || permissions.includes(Permission.GLOBAL_ADMIN_MANAGE),
+  );
+  render(AdminPage, { props: { initialTab: "tab-role-types" } });
+  expect(screen.getByRole("tab", { name: "Types de rôles" })).toBeInTheDocument();
+  expect(screen.getByTestId("panel-role-types")).toBeInTheDocument();
 });
