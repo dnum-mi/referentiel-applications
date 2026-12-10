@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { AppPermsDto } from "@/client/types.gen";
@@ -17,12 +17,6 @@ const emits = defineEmits<{
 }>();
 const actorTypeStore = useActorTypeStore();
 const toaster = useToasterStore();
-
-onMounted(async () => {
-  // `includeSystem: true` : la matrice doit résoudre le libellé de TOUTES les lignes,
-  // y compris le type d'acteur système (exclu par défaut de la liste des types assignables).
-  await actorTypeStore.fetchAll(true);
-});
 
 // Colonnes dans l’ordre des onglets de la fiche ; « Héberg. » reste accolée à « Infos ».
 const permissionSuffixes = {
@@ -129,10 +123,9 @@ function openCreateActorTypeModal() {
 function closeCreateActorTypeModal() {
   isCreateActorTypeModalOpen.value = false;
 }
-async function actorTypeCreated() {
+function actorTypeCreated() {
   toaster.addSuccessMessage("Type d'acteur créé avec succès");
   closeCreateActorTypeModal();
-  await actorTypeStore.fetchAll(true);
   emits("reload");
 }
 </script>

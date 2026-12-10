@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onActivated, onMounted } from "vue";
+import { useActorTypeStore } from "@/stores/actorTypeStore";
 import api from "@/api";
 import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrix from "@/components/admin/AppPermsMatrix.vue";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
+const actorTypeStore = useActorTypeStore();
 const loading = ref(false);
 const isSaving = ref(false);
 const error = ref<string | null>(null);
@@ -22,7 +24,7 @@ async function load() {
   loading.value = true;
   error.value = null;
   try {
-    const res = await api.actorTypeControllerGetMatrix();
+    const [res] = await Promise.all([api.actorTypeControllerGetMatrix(), actorTypeStore.fetchAll(true)]);
     if (!isApiSuccess(res) || !res.data) throw res.error ?? new Error("HTTP error");
     appPermsMatrix.value = res.data;
     return true;
@@ -63,6 +65,7 @@ async function save(body: AppPermsDto[]) {
   }
 }
 onMounted(load);
+onActivated(load);
 </script>
 
 <template>

@@ -48,6 +48,11 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
         await loginAs(page, "admin");
         const admin = new AdminPage(page);
         await admin.open();
+        await admin.openPermsMatrixTab();
+        const firstCompliance = page
+          .getByTestId(`app-perms-row-${actorTypeAId}`)
+          .getByTestId("inherited-Compliance");
+        await expect(firstCompliance).toHaveText("RW");
         await admin.openRoleTypesTab();
 
         // Création via l'UI d'un rôle libre (0 type d'acteur associé)
@@ -135,6 +140,8 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
 
         await page.keyboard.press("Escape");
         await expect(detailModal).toBeHidden();
+        await admin.openPermsMatrixTab();
+        await expect(firstCompliance).toHaveText("RO");
         await page.reload();
         await admin.openPermsMatrixTab();
         for (const [id, value] of [
