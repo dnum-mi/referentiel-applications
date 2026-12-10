@@ -1,0 +1,98 @@
+import { Roles } from "@prisma/client";
+import request from "supertest";
+import { getPrismaClient } from "./fakers/prisma";
+import { UserFaker } from "./fakers/user.faker";
+import { getToken } from "./getToken";
+import { setupTestSuite } from "./setup";
+
+describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
+  const app = setupTestSuite();
+  const prisma = getPrismaClient();
+  let token: string;
+  let roleTypeId: string;
+  const ids: string[] = [];
+  beforeAll(async () => {
+    token = await getToken(await UserFaker.create({ role: Roles.ADMIN }));
+    const role = await prisma.roleType.create({
+      data: {
+        code: `ACTOR_${Date.now()}`,
+        label: "Rôle SSI",
+        permissions: {
+          create: { ComplianceRead: true, ComplianceWrite: true },
+        },
+      },
+    });
+    roleTypeId = role.id;
+  });
+  afterAll(async () => {
+    await prisma.actorType.deleteMany({ where: { id: { in: ids } } });
+    await prisma.roleType.delete({ where: { id: roleTypeId } });
+  });
+  const create = (body: object, auth = token) =>
+    request(app().getHttpServer())
+      .post("/actorTypes")
+      .set("Authorization", `Bearer ${auth}`)
+      .send(body);
+
+  it("crée le rattachement sans matrice propre et le retrouve à la relecture", async () => {
+    const before = await prisma.rolePermissions.findUniqueOrThrow({
+      where: { roleTypeId },
+    });
+    const response = await create({
+      code: `RSSI_${Date.now()}`,
+      label: "Responsable SSI",
+      roleTypeId,
+    }).expect(201);
+    ids.push(response.body.id);
+    expect(response.body.roleTypeId).toBe(roleTypeId);
+    expect(
+      await prisma.appPermissions.findUnique({
+        where: { actorTypeId: response.body.id },
+      }),
+    ).toBeNull();
+    expect(
+      await prisma.rolePermissions.findUniqueOrThrow({ where: { roleTypeId } }),
+    ).toEqual(before);
+    const reloaded = await request(app().getHttpServer())
+      .get(`/actorTypes/${response.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(reloaded.body.roleTypeId).toBe(roleTypeId);
+    const detail = await request(app().getHttpServer())
+      .get(`/role-types/${roleTypeId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(
+      detail.body.actorTypes.map((type: { id: string }) => type.id),
+    ).toContain(response.body.id);
+    expect(detail.body.permissions.ComplianceWrite).toBe(true);
+    // La réaffectation doit passer par le parcours de confirmation dédié, pas le PATCH générique.
+    await request(app().getHttpServer())
+      .patch(`/actorTypes/${response.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ roleTypeId })
+      .expect(400);
+  });
+
+  it("refuse le rôle absent, nul, multiple, mal formé ou inconnu sans création partielle", async () => {
+    const label = `Invalide ${roleTypeId}`;
+    const count = await prisma.actorType.count({ where: { label } });
+    for (const fields of [
+      {},
+      { roleTypeId: null },
+      { roleTypeId: [roleTypeId] },
+      { roleTypeId: "unknown" },
+      { roleTypeId: "00000000-0000-4000-8000-000000000000" },
+    ]) {
+      await create({ code: "INVALID", label, ...fields }).expect(400);
+    }
+    expect(await prisma.actorType.count({ where: { label } })).toBe(count);
+  });
+
+  it("refuse la création à un utilisateur non habilité", async () => {
+    const visitorToken = await getToken(
+      await UserFaker.create({ role: Roles.VISITOR }),
+    );
+    await create({ label: "Interdit", roleTypeId }, visitorToken).expect(403);
+  });
+});

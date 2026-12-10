@@ -14,6 +14,7 @@ import {
 } from "@nestjs/common";
 import {
   ApiBody,
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -24,6 +25,7 @@ import {
 import { ActorType, Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { UserId } from "src/common/decorators/user-id.decorator";
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { PaginatedResponseDto } from "src/common/dto";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import { ActorTypeService } from "./actorType.service";
@@ -67,7 +69,12 @@ Vous devez fournir les informations suivantes :
 - **code**: Le code du type d’acteur
 - **label**: Le libellé du type d’acteur
 - **description**: La description du type d’acteur
+- **roleTypeId**: Un type de rôle existant, obligatoire (aucune matrice propre n’est créée)
     `,
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: "Rôle absent, inconnu ou demande invalide",
   })
   @HttpCode(201)
   @ApiCreatedResponse({
