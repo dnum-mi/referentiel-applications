@@ -3,11 +3,12 @@ import { defineComponent, h, KeepAlive, ref } from "vue";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
-const { findAllMock, findOneMock, createMock, removeMock, addSuccessMessageMock } = vi.hoisted(() => ({
+const { findAllMock, findOneMock, createMock, removeMock, updateMock, addSuccessMessageMock } = vi.hoisted(() => ({
   findAllMock: vi.fn(),
   findOneMock: vi.fn(),
   createMock: vi.fn(),
   removeMock: vi.fn(),
+  updateMock: vi.fn(),
   addSuccessMessageMock: vi.fn(),
 }));
 
@@ -17,6 +18,7 @@ vi.mock("@/api/index", () => ({
     roleTypeControllerFindOne: findOneMock,
     roleTypeControllerCreate: createMock,
     roleTypeControllerRemove: removeMock,
+    roleTypeControllerUpdate: updateMock,
   },
 }));
 
@@ -176,6 +178,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     findOneMock.mockReset();
     createMock.mockReset();
     removeMock.mockReset();
+    updateMock.mockReset();
     addSuccessMessageMock.mockReset();
 
     findAllMock.mockResolvedValue({
@@ -444,5 +447,62 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     await flushPromises();
     expect(emptyRender.wrapper.get('[data-testid="admin-role-types-empty"]').text()).toContain("Aucun type de rôle enregistré.");
     expect(emptyRender.wrapper.get('[data-testid="admin-role-types-status"]').text()).toBe("Aucun type de rôle enregistré.");
+  });
+  it("modifie uniquement les champs éditables et rafraîchit le détail", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await wrapper.get('[data-testid="admin-role-type-detail-btn-SSI"]').trigger("click");
+    await flushPromises();
+    const tab = wrapper.getComponent(AdminRoleTypesTab);
+    (document.querySelector('[data-testid="role-type-edit-btn"]') as HTMLButtonElement).click();
+    await flushPromises();
+    await flushPromises();
+    const form = tab.getComponent({ name: "EditRoleTypeForm" });
+    expect(form.findAll("input")).toHaveLength(1);
+    expect(form.text()).toContain("SSI (identifiant non modifiable)");
+    await form.get("input").setValue("Nouveau libellé");
+    await form.get("textarea").setValue("Nouvelle description");
+    updateMock.mockResolvedValue({
+      response: { ok: true },
+      data: { ...sharedRoleDetail, label: "Nouveau libellé", description: "Nouvelle description" },
+    });
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateMock).toHaveBeenCalledWith({
+      path: { id: "role-ssi" },
+      body: { label: "Nouveau libellé", description: "Nouvelle description" },
+    });
+    expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe("Nouveau libellé");
+    expect(document.querySelector('[data-testid="role-type-detail-actor-types"]')?.textContent).toContain("Animateur Local Sécurité");
+    expect(findAllMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("conserve la saisie après une erreur et permet d'annuler sans écriture", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await wrapper.get('[data-testid="admin-role-type-detail-btn-SSI"]').trigger("click");
+    await flushPromises();
+    const tab = wrapper.getComponent(AdminRoleTypesTab);
+    (document.querySelector('[data-testid="role-type-edit-btn"]') as HTMLButtonElement).click();
+    await flushPromises();
+    const form = tab.getComponent({ name: "EditRoleTypeForm" });
+    await form.get("input").setValue("Saisie conservée");
+    updateMock.mockResolvedValue({ response: { ok: false, status: 500 } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await form.get("form").trigger("submit");
+    await flushPromises();
+    expect(form.get("input").element.value).toBe("Saisie conservée");
+    expect(
+      form
+        .findAll('[role="alert"]')
+        .map((alert) => alert.text())
+        .join(" "),
+    ).toContain("Votre saisie est conservée");
+    await form
+      .findAll("button")
+      .find((button) => button.text() === "Annuler")!
+      .trigger("click");
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe(sharedRoleDetail.label);
   });
 });

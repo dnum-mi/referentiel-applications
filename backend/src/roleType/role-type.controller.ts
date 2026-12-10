@@ -5,11 +5,13 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from "@nestjs/common";
 import {
   ApiBody,
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -19,11 +21,13 @@ import {
   ApiOperation,
   ApiTags,
 } from "@nestjs/swagger";
-import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PermissionGuard } from "src/common/guards/permission.guard";
+import { UserId } from "src/common/decorators/user-id.decorator";
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { CreateRoleTypeDto } from "./dto/create-role-type.dto";
+import { UpdateRoleTypeDto } from "./dto/update-role-type.dto";
 import { RoleTypeDetailDto, RoleTypeSummaryDto } from "./dto/role-type.dto";
 import { RoleTypeService } from "./role-type.service";
 
@@ -89,6 +93,28 @@ export class RoleTypeController {
   })
   public async remove(@Param("id") id: string): Promise<void> {
     await this.roleTypeService.remove(id);
+  }
+
+  @Patch(":id")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary: "Modifier le libellé et la description d'un type de rôle",
+  })
+  @ApiOkResponse({ type: RoleTypeDetailDto })
+  @ApiNotFoundResponse({
+    type: ApiErrorDto,
+    description: "Type de rôle introuvable",
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: "Données invalides ou champ non modifiable",
+  })
+  public async update(
+    @Param("id") id: string,
+    @Body() dto: UpdateRoleTypeDto,
+    @UserId() requestorId: string,
+  ): Promise<RoleTypeDetailDto> {
+    return this.roleTypeService.update(id, dto, requestorId);
   }
 
   @Post()

@@ -6,6 +6,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { CreateRoleTypeDto } from "./dto/create-role-type.dto";
+import { UpdateRoleTypeDto } from "./dto/update-role-type.dto";
 import {
   RolePermissionsDto,
   RoleTypeDetailDto,
@@ -160,6 +161,48 @@ export class RoleTypeService {
       code: "ROLE_TYPE_IN_USE",
       message: "Associated actor types prevented deletion.",
       params: { actorTypes: role.actorTypes },
+    });
+  }
+
+  public async update(
+    id: string,
+    dto: UpdateRoleTypeDto,
+    requestorId: string,
+  ): Promise<RoleTypeDetailDto> {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.roleType.findUnique({ where: { id } });
+      if (!before) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
+
+      const updated = await tx.roleType.update({
+        where: { id },
+        data: {
+          label: dto.label,
+          description:
+            dto.description === undefined
+              ? undefined
+              : dto.description?.trim() || null,
+        },
+        include: ROLE_TYPE_DETAIL_INCLUDE,
+      });
+      if (
+        before.label !== updated.label ||
+        before.description !== updated.description
+      ) {
+        const description = JSON.stringify({
+          entity: "RoleType",
+          id,
+          code: before.code,
+          before: { label: before.label, description: before.description },
+          after: { label: updated.label, description: updated.description },
+        })
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        await tx.metadata.create({
+          data: { action: "update", createdById: requestorId, description },
+        });
+      }
+      return mapToRoleTypeDetailDto(updated);
     });
   }
 

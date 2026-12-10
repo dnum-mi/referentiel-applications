@@ -1234,4 +1234,58 @@ export class AdminPage extends BasePage {
     await expect(modal).toBeVisible();
     return modal;
   }
+  async editRoleTypeDetail(
+    input: { label: string; description: string },
+    cancel = false,
+  ): Promise<void> {
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await modal.getByRole("button", { name: "Modifier", exact: true }).click();
+    await modal.getByLabel("Libellé (obligatoire)").fill(input.label);
+    await modal
+      .getByLabel("Description", { exact: true })
+      .fill(input.description);
+    if (cancel) {
+      await modal.getByRole("button", { name: "Annuler", exact: true }).click();
+      return;
+    }
+    const saved = this.page.waitForResponse(
+      (response) =>
+        /\/role-types\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        response.request().method() === "PATCH",
+    );
+    await modal
+      .getByRole("button", { name: "Enregistrer", exact: true })
+      .click();
+    expect((await saved).status()).toBe(200);
+    await expect(modal.getByTestId("role-type-detail-label")).toHaveText(
+      input.label,
+    );
+  }
+  async expectRoleTypeDeletionBlocked(
+    code: string,
+    actors: string[],
+  ): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    for (const actor of actors) await expect(modal).toContainText(actor);
+    await expect(modal.getByTestId("delete-confirm-btn")).toHaveCount(0);
+    await this.page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+  }
+
+  async deleteRoleType(code: string): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    const deleted = this.page.waitForResponse(
+      (response) =>
+        /\/role-types\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        response.request().method() === "DELETE",
+    );
+    await modal.getByTestId("delete-confirm-btn").click();
+    expect((await deleted).status()).toBe(204);
+    await expect(modal).toBeHidden();
+    await expect(this.byTestId(`role-type-code-${code}`)).toHaveCount(0);
+  }
 }

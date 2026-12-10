@@ -89,8 +89,33 @@ base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
           detailModal.getByTestId("role-perm-value-Hosting"),
         ).toHaveText("Aucun droit");
 
+        await admin.editRoleTypeDetail(
+          { label: "E2E Annulation", description: "Sans effet" },
+          true,
+        );
+        await expect(
+          detailModal.getByTestId("role-type-detail-label"),
+        ).toHaveText("E2E Sécurité des SI");
+        await admin.editRoleTypeDetail({
+          label: "E2E Rôle renommé",
+          description: "E2E Description modifiée",
+        });
+        await expect(
+          detailModal.getByTestId("role-type-detail-code"),
+        ).toContainText(sharedCode);
+        await expect(
+          detailModal.getByTestId("role-perm-value-Compliance"),
+        ).toHaveText("Lecture et écriture");
+        await expect(
+          detailModal.getByTestId("role-type-detail-actor-types"),
+        ).toContainText("E2E Responsable SSI");
         await page.keyboard.press("Escape");
         await expect(detailModal).toBeHidden();
+        await admin.expectRoleTypeDeletionBlocked(sharedCode, [
+          "E2E Animateur Local Sécurité",
+          "E2E Responsable SSI",
+        ]);
+        await admin.deleteRoleType(freeCode);
       } finally {
         await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2)`, [
           actorTypeAId,

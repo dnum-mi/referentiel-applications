@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
-import type { CreateRoleTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import type { CreateRoleTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto, UpdateRoleTypeDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import CreateRoleTypeForm from "@/components/admin/CreateRoleTypeForm.vue";
+import EditRoleTypeForm from "@/components/admin/EditRoleTypeForm.vue";
 import RolePermissionsTable from "@/components/admin/RolePermissionsTable.vue";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
 import { useToasterStore } from "@/stores/toasterStore";
@@ -76,6 +77,10 @@ const conflictActorNames = ref<string[]>([]);
 const systemProtection = "Ce rôle système est nécessaire au fonctionnement du référentiel et ne peut pas être supprimé.";
 const inUseMessage = "Réaffectez les types d’acteurs suivants avant de supprimer ce rôle.";
 const isDetailLoading = ref(false);
+const isEditing = ref(false);
+const isSaving = ref(false);
+const editError = ref("");
+useSubmissionFocus(isSaving);
 const detailError = ref("");
 const selectedSummary = ref<RoleTypeSummaryDto | null>(null);
 const selectedRole = ref<RoleTypeDetailDto | null>(null);
@@ -114,6 +119,8 @@ async function openDetailModal(summary: RoleTypeSummaryDto, event: MouseEvent, d
   deleteBlock.value = "";
   conflictActorNames.value = [];
   detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  isEditing.value = false;
+  editError.value = "";
   selectedSummary.value = summary;
   selectedRole.value = null;
   detailError.value = "";
@@ -184,12 +191,46 @@ async function confirmDelete() {
 function closeDetailModal() {
   if (isDeleting.value) return;
   latestDetailRequest++;
+  isEditing.value = false;
+  isSaving.value = false;
+  editError.value = "";
   isDetailLoading.value = false;
   isDetailModalOpen.value = false;
   selectedRole.value = null;
   selectedSummary.value = null;
   detailError.value = "";
   void nextTick(() => detailModalOrigin.focus());
+}
+
+async function cancelEdit() {
+  isEditing.value = false;
+  editError.value = "";
+  await nextTick();
+  document.querySelector<HTMLElement>('[data-testid="role-type-edit-btn"]')?.focus();
+}
+
+async function handleEdit(body: UpdateRoleTypeDto) {
+  if (isSaving.value || !selectedRole.value) return;
+  const request = latestDetailRequest;
+  const id = selectedRole.value.id;
+  isSaving.value = true;
+  editError.value = "";
+  try {
+    const response = await api.roleTypeControllerUpdate({ path: { id }, body });
+    if (request !== latestDetailRequest || !isTabActive || !isDetailModalOpen.value) return;
+    if (!isApiSuccess(response) || !response.data) throw new Error("Failed to update role type");
+    selectedRole.value = response.data;
+    selectedSummary.value = response.data;
+    await cancelEdit();
+    toaster.addSuccessMessage("Type de rôle modifié avec succès");
+    await fetchRoleTypes();
+  } catch (error) {
+    if (request !== latestDetailRequest || !isTabActive || !isDetailModalOpen.value) return;
+    console.error("Error updating role type:", error);
+    editError.value = "Erreur lors de la modification du type de rôle. Votre saisie est conservée.";
+  } finally {
+    if (request === latestDetailRequest) isSaving.value = false;
+  }
 }
 
 // Modale de création d'un type de rôle (#3475)
@@ -258,6 +299,9 @@ async function handleCreate(body: CreateRoleTypeDto) {
 function cancelPendingWork() {
   const hadOpenModal = isCreateModalOpen.value || isDetailModalOpen.value;
   isTabActive = false;
+  isEditing.value = false;
+  isSaving.value = false;
+  editError.value = "";
   latestRequest++;
   latestDetailRequest++;
   latestCreateRequest++;
@@ -425,7 +469,16 @@ onActivated(activateTab);
           </template>
         </template>
 
+        <EditRoleTypeForm
+          v-else-if="selectedRole && isEditing"
+          :role="selectedRole"
+          :saving="isSaving"
+          :error="editError"
+          @submit="handleEdit"
+          @cancel="cancelEdit"
+        />
         <template v-else-if="selectedRole">
+          <DsfrButton data-testid="role-type-edit-btn" label="Modifier" secondary class="fr-mb-2w" @click="isEditing = true" />
           <dl class="role-type-detail-meta fr-mb-3w">
             <dt>Code</dt>
             <dd data-testid="role-type-detail-code">
