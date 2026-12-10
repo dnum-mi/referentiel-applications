@@ -1,3 +1,4 @@
+import { relationAddMetadata } from "./relation-add-metadata";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
   RelationApplicationDto,
@@ -41,18 +42,9 @@ export class RelationService {
     const createdRelation = await this.relationRepository.create(
       relationData(applicationSourceId, dto),
     );
-    await this.metadataService.createMetadata({
-      applicationId: createdRelation.sourceApplication.id,
-      createdById: requestorId,
-      title: `de la relation avec ${createdRelation.targetApplication.label}`,
-      type: "add",
-    });
-    await this.metadataService.createMetadata({
-      applicationId: createdRelation.targetApplication.id,
-      createdById: requestorId,
-      title: `de la relation avec ${createdRelation.sourceApplication.label}`,
-      type: "add",
-    });
+    for (const entry of relationAddMetadata(createdRelation, requestorId)) {
+      await this.metadataService.createMetadata(entry);
+    }
 
     return createdRelation;
   }
