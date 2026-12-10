@@ -5998,6 +5998,42 @@ paths:
         default: *a44
       summary: Supprimer un type de rôle libre
       tags: *a45
+    patch:
+      operationId: RoleTypeController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleTypeDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleTypeDetailDto"
+        "400":
+          description: Données invalides ou champ non modifiable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "404":
+          description: Type de rôle introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
+      summary: Modifier le libellé et la description d'un type de rôle
+      tags: *a45
   /api/v2/applications/{applicationId}/compliances:
     post:
       operationId: ApplicationCompliancesController_create
@@ -13345,6 +13381,16 @@ components:
         - actorTypesCount
         - permissions
         - actorTypes
+    UpdateRoleTypeDto:
+      type: object
+      properties:
+        label:
+          type: string
+          maxLength: 255
+          example: Sécurité des SI
+        description:
+          type: string
+          nullable: true
     CreateRoleTypeDto:
       type: object
       properties:

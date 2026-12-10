@@ -259,7 +259,7 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 | `GET /actors/count`                                                                                                 | Comptage des acteurs                                                    |
 | `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs                                             |
 | `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Matrice de permissions par type d'acteur                                |
-| `GET /role-types` · `GET /role-types/:id` · `POST /role-types`                                                      | Consultation et création des types de rôles fonctionnels (#3474, #3475) |
+| `GET /role-types` · `GET /role-types/:id` · `POST /role-types` · `PATCH /role-types/:id`                            | Consultation et création des types de rôles fonctionnels (#3474, #3475) |
 
 > Les routes `/role-types` exigent la permission `GlobalAdminManage` (visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`). `GET /role-types` expose `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount` ; `GET /role-types/:id` ajoute l'objet `permissions` (les 20 booléens de matrice, hors `AppWritePriority`) et la liste `actorTypes` rattachés (`404 ROLE_TYPE_NOT_FOUND` si absent). `POST /role-types` normalise `code` et `label`, initialise toutes les permissions à `false` et renvoie `409 DUPLICATE_ROLE_TYPE_CODE` en cas de code existant (comparaison insensible à la casse).
 
@@ -501,3 +501,5 @@ Aucune valeur n'est codée en dur : le nom du claim et ses valeurs sont déclar�
 - [Architecture backend](./08-architecture-backend.md) — modules NestJS, génération du client.
 - [Permissions & sécurité](./06-permissions-et-securite.md) — rôles, matrice de permissions, `my-perms`.
 - [Exploitation & déploiement](./12-exploitation-deploiement.md) — topologie de prod, configuration d'environnement.
+
+`PATCH /role-types/:id` (#3476) accepte uniquement `label` et `description` (chaîne vide ou `null` pour effacer la description). Le code, les permissions et les rattachements restent inchangés. La modification et sa trace `Metadata` (auteur, date, identifiant du rôle, valeurs avant/après) sont atomiques. Une requête sans changement ne crée pas de trace supplémentaire.
