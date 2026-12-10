@@ -16,6 +16,7 @@ describe("Administration des types d'acteur", () => {
     code: "MOA",
     label: "Maîtrise d'ouvrage",
     description: "Suivi",
+    roleTypeId: "role",
   };
   function setup() {
     const actorType = {
@@ -30,12 +31,15 @@ describe("Administration des types d'acteur", () => {
     );
     return { controller, actorType, metadata };
   }
-  it("crée le type avec ses droits fermés et permet de modifier son libellé", async () => {
+  it("crée le type rattaché à un rôle et permet de modifier son libellé", async () => {
     const { controller, actorType } = setup();
     await expect(controller.create(row)).resolves.toEqual(row);
-    expect(
-      actorType.create.mock.calls[0][0].data.appPermissions.create,
-    ).toMatchObject({ AppRead: false, AppWrite: false });
+    expect(actorType.create.mock.calls[0][0].data).toMatchObject({
+      roleType: { connect: { id: "role" } },
+    });
+    expect(actorType.create.mock.calls[0][0].data).not.toHaveProperty(
+      "appPermissions",
+    );
     await expect(controller.findOne(row.id)).resolves.toEqual(row);
     await controller.update(row.id, { label: "Unité" });
     expect(actorType.update).toHaveBeenCalledWith(

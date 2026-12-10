@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
 import { computed, onMounted, ref, watch } from "vue";
 import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
-import api from "@/api/index";
-import type { AppPermsDto, CreateActorTypeDto } from "@/client/types.gen";
+import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
+import CreateActorTypeForm from "./CreateActorTypeForm.vue";
 
 const props = defineProps<{
   appPermsMatrix: AppPermsDto[];
@@ -124,52 +122,17 @@ function reloadAppPermsMatrix() {
 const isHistoryModalOpen = ref(false);
 
 const isCreateActorTypeModalOpen = ref(false);
-const isCreatingActorType = ref(false);
-const createActorTypeError = ref("");
-useSubmissionFocus(isCreatingActorType);
-const newActorTypeForm = ref<CreateActorTypeDto>({ code: "", label: "", description: "" });
-
 function openCreateActorTypeModal() {
-  createActorTypeError.value = "";
-  newActorTypeForm.value = { code: "", label: "", description: "" };
   isCreateActorTypeModalOpen.value = true;
 }
-
 function closeCreateActorTypeModal() {
   isCreateActorTypeModalOpen.value = false;
 }
-
-const isNewActorTypeFormValid = computed(() => newActorTypeForm.value.code.trim() !== "" && newActorTypeForm.value.label.trim() !== "");
-
-async function createActorType() {
-  createActorTypeError.value = "";
-  isCreatingActorType.value = true;
-  try {
-    const response = await api.actorTypeControllerCreate({
-      body: {
-        code: newActorTypeForm.value.code.trim(),
-        label: newActorTypeForm.value.label.trim(),
-        description: newActorTypeForm.value.description?.trim() || undefined,
-      },
-    });
-    if (isApiSuccess(response)) {
-      toaster.addSuccessMessage("Type d'acteur créé avec succès");
-      closeCreateActorTypeModal();
-      // Rafraîchit le store partagé (liste utilisée par la matrice ET par le select de
-      // type d'acteur des modales create/edit acteur, qui refera son propre fetch sans
-      // `includeSystem` à sa prochaine ouverture) et la matrice elle-même (nouvelle ligne
-      // créée côté back avec des droits à zéro, cf. DEFAULT_APP_PERMISSIONS).
-      await actorTypeStore.fetchAll(true);
-      emits("reload");
-    } else {
-      createActorTypeError.value = "Erreur lors de la création du type d'acteur. Votre saisie est conservée.";
-    }
-  } catch (error) {
-    console.error("Error creating actor type:", error);
-    createActorTypeError.value = "Erreur lors de la création du type d'acteur. Votre saisie est conservée.";
-  } finally {
-    isCreatingActorType.value = false;
-  }
+async function actorTypeCreated() {
+  toaster.addSuccessMessage("Type d'acteur créé avec succès");
+  closeCreateActorTypeModal();
+  await actorTypeStore.fetchAll(true);
+  emits("reload");
 }
 </script>
 
@@ -322,51 +285,7 @@ async function createActorType() {
     data-testid="create-actor-type-modal"
     @close="closeCreateActorTypeModal"
   >
-    <p class="fr-text--sm fr-mb-3w" data-testid="required-fields-hint">* = champs obligatoires</p>
-    <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="create-actor-type-error">
-      <p v-if="createActorTypeError" class="fr-error-text">{{ createActorTypeError }}</p>
-    </div>
-    <DsfrInput
-      v-model="newActorTypeForm.code"
-      label="Code"
-      label-visible
-      required
-      placeholder="MOA"
-      data-testid="create-actor-type-code-input"
-      class="fr-mb-3w"
-    />
-    <DsfrInput
-      v-model="newActorTypeForm.label"
-      label="Libellé"
-      label-visible
-      required
-      placeholder="Maîtrise d'Ouvrage"
-      data-testid="create-actor-type-label-input"
-      class="fr-mb-3w"
-    />
-    <DsfrInput
-      v-model="newActorTypeForm.description"
-      label="Description"
-      label-visible
-      is-textarea
-      placeholder="Description du rôle de ce type d'acteur"
-      data-testid="create-actor-type-description-input"
-      class="fr-mb-3w"
-    />
-    <DsfrAlert
-      type="info"
-      description="Le nouveau type d'acteur est créé sans aucun droit : ouvrez-les depuis la matrice une fois la création effectuée."
-      class="fr-mb-3w alert-wrap"
-    />
-    <template #footer>
-      <DsfrButton label="Annuler" secondary data-testid="create-actor-type-cancel-btn" @click="closeCreateActorTypeModal" />
-      <DsfrButton
-        label="Créer"
-        :disabled="isCreatingActorType || !isNewActorTypeFormValid"
-        data-testid="create-actor-type-submit-btn"
-        @click="createActorType"
-      />
-    </template>
+    <CreateActorTypeForm v-if="isCreateActorTypeModalOpen" @created="actorTypeCreated" @cancel="closeCreateActorTypeModal" />
   </DsfrModal>
 </template>
 

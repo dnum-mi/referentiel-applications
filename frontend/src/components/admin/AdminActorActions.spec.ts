@@ -36,7 +36,7 @@ const actor: ActorDto = {
   lastname: "Initial",
   isGroup: false,
 };
-const actorTypes: ActorTypeDto[] = [{ id: "type-1", code: "MOA", label: "Maîtrise d’ouvrage", isDefault: false }];
+const actorTypes: ActorTypeDto[] = [{ id: "type-1", code: "MOA", label: "Maîtrise d’ouvrage", roleTypeId: null, isDefault: false }];
 
 async function renderActions() {
   const wrapper = mount(AdminActorActions, {
