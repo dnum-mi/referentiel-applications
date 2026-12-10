@@ -5954,6 +5954,41 @@ paths:
         default: *a44
       summary: Consulter le détail d'un type de rôle
       tags: *a45
+    delete:
+      operationId: RoleTypeController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Type de rôle et matrice de permissions supprimés
+        "403":
+          description: Permission GlobalAdminManage requise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "404":
+          description: ROLE_TYPE_NOT_FOUND — type de rôle introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "409":
+          description: ROLE_TYPE_SYSTEM pour un rôle système. ROLE_TYPE_IN_USE pour un
+            rôle rattaché, avec l'identifiant, le code et le libellé de chaque
+            type d'acteur dans params.actorTypes, triés par libellé puis par
+            code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
+      summary: Supprimer un type de rôle libre
+      tags: *a45
   /api/v2/applications/{applicationId}/compliances:
     post:
       operationId: ApplicationCompliancesController_create

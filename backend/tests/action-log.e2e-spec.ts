@@ -1,4 +1,4 @@
-import type { ActionLog } from "@prisma/client";
+import { waitForActionLog } from "./wait-for-action-log";
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { Roles } from "@prisma/client";
 import request from "supertest";
@@ -8,22 +8,6 @@ import { getToken } from "./getToken";
 import { setupTestSuite } from "./setup";
 
 const IMPERSONATE_HEADER = "x-impersonate-user-id";
-
-/** L'écriture du log est asynchrone (fire-and-forget) : on poll jusqu'à 2 s. */
-async function waitForActionLog(
-  where: Record<string, unknown>,
-): Promise<ActionLog | null> {
-  const prisma = getPrismaClient();
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const log = await prisma.actionLog.findFirst({
-      where,
-      orderBy: { createdAt: "desc" },
-    });
-    if (log) return log;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return null;
-}
 
 describe("ActionLog — middleware de traçabilité (#2224)", () => {
   const app = setupTestSuite();
@@ -70,13 +54,9 @@ describe("ActionLog — middleware de traçabilité (#2224)", () => {
       .set("Authorization", `Bearer ${CONTRIBUTOR_TOKEN}`)
       .expect(200);
 
-    // Laisse le temps à un éventuel log fautif d'être écrit.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const prisma = getPrismaClient();
-    const getLogs = await prisma.actionLog.count({
-      where: { userId: contributor.id, method: "GET" },
-    });
-    expect(getLogs).toBe(0);
+    await expect(
+      waitForActionLog({ userId: contributor.id, method: "GET" }),
+    ).resolves.toBeNull();
   });
 
   it("journalise les refus avec leur code de statut", async () => {

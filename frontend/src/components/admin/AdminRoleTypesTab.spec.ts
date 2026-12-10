@@ -3,10 +3,11 @@ import { defineComponent, h, KeepAlive, ref } from "vue";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
-const { findAllMock, findOneMock, createMock, addSuccessMessageMock } = vi.hoisted(() => ({
+const { findAllMock, findOneMock, createMock, removeMock, addSuccessMessageMock } = vi.hoisted(() => ({
   findAllMock: vi.fn(),
   findOneMock: vi.fn(),
   createMock: vi.fn(),
+  removeMock: vi.fn(),
   addSuccessMessageMock: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock("@/api/index", () => ({
     roleTypeControllerFindAll: findAllMock,
     roleTypeControllerFindOne: findOneMock,
     roleTypeControllerCreate: createMock,
+    roleTypeControllerRemove: removeMock,
   },
 }));
 
@@ -173,6 +175,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     findAllMock.mockReset();
     findOneMock.mockReset();
     createMock.mockReset();
+    removeMock.mockReset();
     addSuccessMessageMock.mockReset();
 
     findAllMock.mockResolvedValue({
@@ -250,6 +253,71 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     await freeDetailBtn.trigger("click");
     await flushPromises();
     expect(modal.querySelector('[data-testid="role-perm-value-Report"]')?.textContent).toBe("Gestion");
+  });
+
+  it("annule sans requête, puis confirme une seule suppression et replace le focus après le retrait de la ligne", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    const trigger = wrapper.get('[data-testid="admin-role-type-delete-btn-ARCHI"]');
+    await trigger.trigger("click");
+    const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]")!;
+    expect(dialog().textContent).toContain("Architecture (ARCHI)");
+    dialog().querySelector<HTMLButtonElement>('[data-testid="delete-cancel-btn"]')!.click();
+    await flushPromises();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(trigger.element);
+    expect(findOneMock).not.toHaveBeenCalled();
+    expect(removeMock).not.toHaveBeenCalled();
+    expect(findAllMock).toHaveBeenCalledTimes(1);
+
+    await trigger.trigger("click");
+    findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [sharedRoleSummary] });
+    removeMock.mockResolvedValueOnce({ response: { ok: true, status: 204 } });
+    const confirm = dialog().querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!;
+    confirm.click();
+    confirm.click();
+    await flushPromises();
+    expect(removeMock).toHaveBeenCalledTimes(1);
+    expect(removeMock).toHaveBeenCalledWith({ path: { id: freeRoleSummary.id } });
+    expect(findAllMock).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-testid="row-ARCHI"]').exists()).toBe(false);
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="admin-role-types-title"]').element);
+  });
+
+  it.each(["système", "rattaché", "rattachement concurrent"])("explique le blocage (%s) dans la modale", async (scenario) => {
+    const summary = { ...sharedRoleSummary, isSystem: scenario === "système", actorTypesCount: scenario === "rattaché" ? 2 : 0 };
+    findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [summary] });
+    findOneMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...sharedRoleDetail, ...summary } });
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await wrapper.get('[data-testid="admin-role-type-delete-btn-SSI"]').trigger("click");
+    await flushPromises();
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+    if (scenario === "rattachement concurrent") {
+      removeMock.mockResolvedValueOnce({
+        response: { ok: false, status: 409 },
+        error: {
+          code: "ROLE_TYPE_IN_USE",
+          params: { actorTypes: sharedRoleDetail.actorTypes },
+        },
+      });
+      dialog.querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!.click();
+      await flushPromises();
+    } else {
+      expect(removeMock).not.toHaveBeenCalled();
+    }
+    expect(dialog.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+    if (scenario === "système") {
+      expect(dialog.textContent).toContain("Ce rôle système");
+    } else {
+      expect(dialog.textContent).toContain("Réaffectez");
+      expect(Array.from(dialog.querySelectorAll("li"), (li) => li.textContent)).toEqual([
+        "Animateur Local Sécurité (ALS)",
+        "Responsable Sécurité SI (RSI)",
+      ]);
+    }
+    expect(wrapper.find('[data-testid="row-SSI"]').exists()).toBe(true);
   });
 
   it("crée un type de rôle depuis la modale, gère le doublon 409 sans perdre la saisie et ferme les modales à la désactivation KeepAlive", async () => {

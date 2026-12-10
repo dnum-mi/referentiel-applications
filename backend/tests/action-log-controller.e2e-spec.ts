@@ -1,4 +1,4 @@
-import type { ActionLog } from "@prisma/client";
+import { waitForActionLog } from "./wait-for-action-log";
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { randomUUID } from "node:crypto";
 import { Roles } from "@prisma/client";
@@ -10,22 +10,6 @@ import { getToken } from "./getToken";
 import { setupTestSuite } from "./setup";
 
 const IMPERSONATE_HEADER = "x-impersonate-user-id";
-
-/** L'écriture du log est asynchrone (fire-and-forget) : on poll jusqu'à 2 s. */
-async function waitForActionLog(
-  where: Record<string, unknown>,
-): Promise<ActionLog | null> {
-  const prisma = getPrismaClient();
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const log = await prisma.actionLog.findFirst({
-      where,
-      orderBy: { createdAt: "desc" },
-    });
-    if (log) return log;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return null;
-}
 
 describe("GET /action-logs — consultation et filtres du journal d'audit (#2061, #2228)", () => {
   const app = setupTestSuite();
