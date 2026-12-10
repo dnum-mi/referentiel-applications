@@ -1,8 +1,56 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { ActorTypeService } from "./actorType.service";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
+
+describe("ActorTypeService — erreurs de création avec un rôle", () => {
+  const data = {
+    code: "RSSI",
+    label: "Responsable SSI",
+    description: "Rôle sécurité",
+    roleTypeId: "role-ssi",
+  };
+
+  function serviceRejectingCreate(error: Error) {
+    return new ActorTypeService({
+      actorType: { create: jest.fn().mockRejectedValue(error) },
+    } as unknown as PrismaService);
+  }
+
+  it.each(["P2025", "P2003"])(
+    "renvoie une erreur métier si le rôle disparaît avant son rattachement (%s)",
+    async (code) => {
+      const error = new Prisma.PrismaClientKnownRequestError(
+        "Related role type no longer exists",
+        { code, clientVersion: Prisma.prismaVersion.client },
+      );
+
+      await expect(serviceRejectingCreate(error).create(data)).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(
+        serviceRejectingCreate(error).create(data),
+      ).rejects.toMatchObject({
+        response: {
+          code: "ROLE_TYPE_NOT_FOUND",
+        },
+      });
+    },
+  );
+
+  it.each([
+    new Error("Database unavailable"),
+    new Prisma.PrismaClientKnownRequestError("Duplicate actor type", {
+      code: "P2002",
+      clientVersion: Prisma.prismaVersion.client,
+    }),
+  ])("préserve les autres erreurs de création (%s)", async (error) => {
+    await expect(serviceRejectingCreate(error).create(data)).rejects.toBe(
+      error,
+    );
+  });
+});
 
 describe("ActorTypeService — suppression concurrente", () => {
   function restrictionError(
