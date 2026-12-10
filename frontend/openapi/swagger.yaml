@@ -5663,6 +5663,9 @@ paths:
 
         - **description**: La description du type d’acteur
 
+        - **roleTypeId**: Un type de rôle existant, obligatoire (aucune matrice
+        propre n’est créée)
+
         \    "
       operationId: ActorTypeController_create
       parameters: []
@@ -5679,6 +5682,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActorTypeDto"
+        "400":
+          description: Rôle absent, inconnu ou demande invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
         default: &a42
           description: Erreur HTTP avec un code stable et un message en anglais.
           content:
@@ -11430,6 +11439,10 @@ components:
           example: La MOA définit les besoins du projet, supervise sa mise en œuvre et
             veille à ce que les objectifs métiers soient atteints.
           description: description du type d'acteur
+        roleTypeId:
+          type: string
+          nullable: true
+          description: Rôle associé ; null pour les types historiques non encore migrés
         id:
           type: string
           example: 12345678-1234-1234-1234-123456789012
@@ -11443,6 +11456,7 @@ components:
       required:
         - code
         - label
+        - roleTypeId
         - id
         - isDefault
     ApplicationSearchActorOrganizationDto:
@@ -12994,9 +13008,14 @@ components:
           example: La MOA définit les besoins du projet, supervise sa mise en œuvre et
             veille à ce que les objectifs métiers soient atteints.
           description: description du type d'acteur
+        roleTypeId:
+          type: string
+          format: uuid
+          description: Identifiant du type de rôle dont les permissions sont héritées
       required:
         - code
         - label
+        - roleTypeId
     AppPermsDto:
       type: object
       properties:

@@ -17,25 +17,6 @@ const ACTOR_TYPE_IN_USE = {
     "Reassign or remove the associated actors before deleting this actor type.",
 };
 
-// Aucun droit par défaut : un nouveau type d'acteur démarre sans accès, à ouvrir explicitement
-// depuis la matrice des permissions. Seuls les champs sans `@default` en base sont listés ici ;
-// les autres (DataRead, TechnologyRead, ReportPost, ...) reprennent leur défaut du schema Prisma.
-const DEFAULT_APP_PERMISSIONS = {
-  AppRead: false,
-  AppWrite: false,
-  ActorRead: false,
-  ActorWrite: false,
-  ComplianceRead: false,
-  ComplianceWrite: false,
-  HostingRead: false,
-  HostingWrite: false,
-  MetadataRead: false,
-  RelationRead: false,
-  RelationWrite: false,
-  LinkRead: false,
-  LinkWrite: false,
-} as const;
-
 // Préfixe utilisé pour retrouver, parmi les entrées Metadata (globales, sans applicationId),
 // celles qui journalisent une modification de la matrice des droits.
 const MATRIX_HISTORY_DESCRIPTION_PREFIX =
@@ -98,15 +79,28 @@ export class ActorTypeService extends BaseService<
     });
   }
 
-  // Surcharge de BaseService.create : crée aussi la ligne AppPermissions associée (relation 1:1)
-  // pour que le nouveau type d'acteur apparaisse immédiatement dans la matrice des permissions.
   public async create(data: CreateActorTypeDto): Promise<ActorType> {
-    return this.prisma.actorType.create({
-      data: {
-        ...data,
-        appPermissions: { create: DEFAULT_APP_PERMISSIONS },
-      },
-    });
+    try {
+      return await this.prisma.actorType.create({
+        data: {
+          code: data.code,
+          label: data.label,
+          description: data.description,
+          roleType: { connect: { id: data.roleTypeId } },
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        ["P2025", "P2003"].includes(error.code)
+      ) {
+        throw new BadRequestException({
+          code: "ROLE_TYPE_NOT_FOUND",
+          message: "The selected role type does not exist.",
+        });
+      }
+      throw error;
+    }
   }
 
   // Le type système et les types utilisés restent nécessaires à la résolution
