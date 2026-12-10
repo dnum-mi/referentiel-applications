@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -11,11 +12,14 @@ import {
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from "@nestjs/swagger";
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PermissionGuard } from "src/common/guards/permission.guard";
@@ -61,6 +65,30 @@ export class RoleTypeController {
   })
   public async findOne(@Param("id") id: string): Promise<RoleTypeDetailDto> {
     return this.roleTypeService.findOne(id);
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Supprimer un type de rôle libre" })
+  @ApiNoContentResponse({
+    description: "Type de rôle et matrice de permissions supprimés",
+  })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: "Permission GlobalAdminManage requise",
+  })
+  @ApiNotFoundResponse({
+    type: ApiErrorDto,
+    description: "ROLE_TYPE_NOT_FOUND — type de rôle introuvable",
+  })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description:
+      "ROLE_TYPE_SYSTEM pour un rôle système. ROLE_TYPE_IN_USE pour un rôle rattaché, avec l'identifiant, le code et le libellé de chaque type d'acteur dans params.actorTypes, triés par libellé puis par code.",
+  })
+  public async remove(@Param("id") id: string): Promise<void> {
+    await this.roleTypeService.remove(id);
   }
 
   @Post()
