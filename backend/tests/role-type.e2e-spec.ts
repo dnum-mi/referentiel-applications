@@ -1,4 +1,5 @@
 import type { UserFakerReturnType } from "./fakers/user.faker";
+import { waitForActionLog } from "./wait-for-action-log";
 import { Roles } from "@prisma/client";
 import request from "supertest";
 import { OrganizationFaker } from "./fakers/organization.faker";
@@ -7,7 +8,7 @@ import { UserFaker } from "./fakers/user.faker";
 import { getToken } from "./getToken";
 import { setupTestSuite } from "./setup";
 
-describe("Types de rôles fonctionnels — consultation et création (#3474, #3475)", () => {
+describe("Types de rôles fonctionnels — consultation, création et suppression", () => {
   const app = setupTestSuite();
   const prisma = getPrismaClient();
   const suffix = Date.now();
@@ -79,6 +80,11 @@ describe("Types de rôles fonctionnels — consultation et création (#3474, #34
         .expect(403);
 
       await request(app().getHttpServer())
+        .delete("/role-types/00000000-0000-0000-0000-000000000000")
+        .set("Authorization", `Bearer ${token}`)
+        .expect(403);
+
+      await request(app().getHttpServer())
         .post("/role-types")
         .set("Authorization", `Bearer ${token}`)
         .send({ code: `DENIED_${suffix}`, label: "Interdit" })
@@ -132,6 +138,48 @@ describe("Types de rôles fonctionnels — consultation et création (#3474, #34
         data: { code: code.toLowerCase(), label: "Doublon SQL" },
       }),
     ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  function removeRole(id: string) {
+    return request(app().getHttpServer())
+      .delete(`/role-types/${id}`)
+      .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`);
+  }
+
+  it("supprime un rôle libre avec sa matrice et journalise son identifiant et son auteur", async () => {
+    const { id } = await prisma.roleType.create({
+      data: {
+        code: `DELETE_${suffix}`,
+        label: "Rôle libre",
+        permissions: { create: { AppRead: true } },
+      },
+    });
+    createdRoleIds.push(id);
+    await removeRole(id).expect(204);
+    expect(await prisma.roleType.findUnique({ where: { id } })).toBeNull();
+    expect(
+      await prisma.rolePermissions.findUnique({ where: { roleTypeId: id } }),
+    ).toBeNull();
+    const log = await waitForActionLog({
+      userId: globalAdmin.id,
+      method: "DELETE",
+      path: `/role-types/${id}`,
+      statusCode: 204,
+    });
+    expect(log).not.toBeNull();
+
+    const missing = await removeRole(id).expect(404);
+    expect(missing.body.code).toBe("ROLE_TYPE_NOT_FOUND");
+  });
+
+  it("préserve les rôles système", async () => {
+    const { id } = await prisma.roleType.create({
+      data: { code: `SYSTEM_${suffix}`, label: "Rôle système", isSystem: true },
+    });
+    createdRoleIds.push(id);
+    const response = await removeRole(id).expect(409);
+    expect(response.body.code).toBe("ROLE_TYPE_SYSTEM");
+    expect(await prisma.roleType.count({ where: { id } })).toBe(1);
   });
 
   it("affiche dans la liste et dans le détail les permissions et le nombre de types d'acteurs associés (0 et 2)", async () => {
@@ -241,6 +289,15 @@ describe("Types de rôles fonctionnels — consultation et création (#3474, #34
     expect(
       detailRes.body.actorTypes.map((at: { label: string }) => at.label),
     ).toEqual(["Animateur Local Sécurité", "Responsable Sécurité SI"]);
+
+    const blocked = await removeRole(sharedRoleId).expect(409);
+    expect(blocked.body).toMatchObject({ code: "ROLE_TYPE_IN_USE" });
+    expect(blocked.body.params.actorTypes).toEqual(
+      [als, rsi].map(({ id, code, label }) => ({ id, code, label })),
+    );
+    expect(
+      await prisma.actorType.count({ where: { roleTypeId: sharedRoleId } }),
+    ).toBe(2);
 
     // Contrainte d'intégrité référentielle ON DELETE RESTRICT tant que des ActorType y sont rattachés
     await expect(
