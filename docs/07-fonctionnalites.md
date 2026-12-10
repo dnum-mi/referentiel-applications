@@ -508,3 +508,5 @@ Un traitement horaire envoie une notification in-app au créateur humain d’un 
 Chaque échéance est notifiée au plus une fois, même après suppression de la notification ou redémarrage. Une régénération avec une autre échéance permet un nouveau rappel. Un jeton révoqué ou déjà expiré est ignoré. Un créateur bloqué ou non humain ne reçoit rien ; un compte débloqué avant expiration redevient éligible. Aucun destinataire de remplacement, email ou renouvellement automatique n’est prévu.
 
 Les rappels et leur journal sont enregistrés dans une même transaction. Un échec est journalisé puis retenté au passage suivant. Le backend doit fonctionner avant l’expiration ; le premier passage après déploiement traite aussi les jetons déjà dans la fenêtre de sept jours.
+
+La création d'un type d'acteur depuis la matrice des permissions demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions. L'application des droits hérités à l'exécution est couverte par #3482.
