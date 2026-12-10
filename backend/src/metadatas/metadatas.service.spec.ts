@@ -188,6 +188,21 @@ it("n'émet pas de notification pour une application supprimée entre-temps", as
   expect(createForUsers).not.toHaveBeenCalled();
 });
 
+it("notifie les abonnés de la création d'une relation quand la liste des champs est omise", async () => {
+  const { service, createForUsers } = buildService();
+  await service.notifyFollowedApplicationSubscribers(
+    "app-1",
+    "author-1",
+    "Création de la relation avec Annuaire",
+  );
+  expect(createForUsers).toHaveBeenCalledWith(
+    ["subscriber-1"],
+    NotificationType.application_followed_changed,
+    "Création de la relation avec Annuaire sur Portail Agent par author@example.com.",
+    { link: "/applications/app-1", applicationId: "app-1" },
+  );
+});
+
 it("produit une notification d'ajout sans champs ni auteur résolu", async () => {
   const { service, userFindUnique, createForUsers } = buildService();
   userFindUnique.mockResolvedValue(null);
