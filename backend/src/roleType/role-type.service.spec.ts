@@ -14,6 +14,7 @@ describe("RoleTypeService & RoleTypeController", () => {
   const findUnique = jest.fn();
   const findFirst = jest.fn();
   const create = jest.fn();
+  const deleteMany = jest.fn();
 
   const prisma = {
     roleType: {
@@ -21,6 +22,7 @@ describe("RoleTypeService & RoleTypeController", () => {
       findUnique,
       findFirst,
       create,
+      deleteMany,
     },
   } as unknown as PrismaService;
 
@@ -116,6 +118,33 @@ describe("RoleTypeService & RoleTypeController", () => {
 
     const fallbackDetail = await service.findOne("role-orphan");
     expect(fallbackDetail.permissions).toEqual(expectedMatrixPermissions);
+  });
+
+  it("traduit un rattachement concurrent refusé par la clé étrangère", async () => {
+    deleteMany.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError("Foreign key constraint", {
+        code: "P2003",
+        clientVersion: "test",
+      }),
+    );
+    const actorTypes = [{ id: "at-1", code: null, label: "Pilote" }];
+    findUnique.mockResolvedValueOnce({ isSystem: false, actorTypes });
+    await expect(controller.remove("role-1")).rejects.toMatchObject({
+      response: { code: "ROLE_TYPE_IN_USE", params: { actorTypes } },
+    });
+  });
+
+  it.each([
+    new Error("Connexion interrompue"),
+    new Prisma.PrismaClientKnownRequestError("Transaction conflict", {
+      code: "P2034",
+      clientVersion: "test",
+    }),
+  ])("remove propage l'erreur de suppression %s", async (error) => {
+    deleteMany.mockRejectedValueOnce(error);
+
+    await expect(service.remove("role-1")).rejects.toBe(error);
+    expect(findUnique).not.toHaveBeenCalled();
   });
 
   it("findOne lève NotFoundException si le rôle n'existe pas", async () => {

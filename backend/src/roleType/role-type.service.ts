@@ -121,6 +121,48 @@ export class RoleTypeService {
     return mapToRoleTypeDetailDto(role);
   }
 
+  public async remove(id: string): Promise<void> {
+    try {
+      const { count } = await this.prisma.roleType.deleteMany({
+        where: { id, isSystem: false, actorTypes: { none: {} } },
+      });
+      if (count) return;
+    } catch (error) {
+      // Un rattachement peut être validé après l'évaluation du filtre de suppression.
+      if (
+        !(
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2003"
+        )
+      ) {
+        throw error;
+      }
+    }
+
+    const role = await this.prisma.roleType.findUnique({
+      where: { id },
+      select: {
+        isSystem: true,
+        actorTypes: {
+          select: { id: true, code: true, label: true },
+          orderBy: ROLE_TYPE_DETAIL_INCLUDE.actorTypes.orderBy,
+        },
+      },
+    });
+    if (!role) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
+    if (role.isSystem) {
+      throw new ConflictException({
+        code: "ROLE_TYPE_SYSTEM",
+        message: "System role types cannot be deleted.",
+      });
+    }
+    throw new ConflictException({
+      code: "ROLE_TYPE_IN_USE",
+      message: "Associated actor types prevented deletion.",
+      params: { actorTypes: role.actorTypes },
+    });
+  }
+
   public async create(dto: CreateRoleTypeDto): Promise<RoleTypeDetailDto> {
     const existing = await this.prisma.roleType.findFirst({
       where: {
