@@ -1,3 +1,4 @@
+import { RoleTypeService } from "../src/roleType/role-type.service";
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { waitForActionLog } from "./wait-for-action-log";
 import { Roles } from "@prisma/client";
@@ -80,6 +81,13 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         .expect(403);
 
       await request(app().getHttpServer())
+        .patch("/role-types/unknown/permissions")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ MetadataRead: true })
+        .expect(({ body }) => expect(body.code).toBe("PERMISSION_DENIED"))
+        .expect(403);
+
+      await request(app().getHttpServer())
         .delete("/role-types/00000000-0000-0000-0000-000000000000")
         .set("Authorization", `Bearer ${token}`)
         .expect(403);
@@ -138,6 +146,121 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         data: { code: code.toLowerCase(), label: "Doublon SQL" },
       }),
     ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("propage les droits aux deux types du rôle, protège les autres et journalise chaque changement", async () => {
+    const [a, b] = await Promise.all(
+      ["A", "B"].map((code) =>
+        prisma.roleType.create({
+          data: { code: `MATRIX_${code}_${suffix}`, label: `Rôle <${code}>` },
+        }),
+      ),
+    );
+    createdRoleIds.push(a.id, b.id);
+    await prisma.rolePermissions.create({
+      data: { roleTypeId: a.id, ComplianceRead: true, AppWritePriority: true },
+    });
+    const types = await Promise.all(
+      [a, a, b].map((role, i) =>
+        prisma.actorType.create({
+          data: { label: `Type ${i} ${suffix}`, roleTypeId: role.id },
+        }),
+      ),
+    );
+    createdActorTypeIds.push(...types.map((type) => type.id));
+    const server = app().getHttpServer();
+    const auth = `Bearer ${GLOBAL_ADMIN_TOKEN}`;
+    const patch = (body: object, id = a.id) =>
+      request(server)
+        .patch(`/role-types/${id}/permissions`)
+        .set("Authorization", auth)
+        .send(body);
+    const matrices = async () => {
+      const result = await request(server)
+        .get("/actorTypes/perms-matrix")
+        .set("Authorization", auth)
+        .expect(200);
+      return types.map((type) =>
+        result.body.find(
+          (row: { actorTypeId: string }) => row.actorTypeId === type.id,
+        ),
+      );
+    };
+    const before = await matrices();
+    expect(before[2]).toMatchObject({
+      ComplianceRead: false,
+      ComplianceWrite: false,
+    });
+    await patch({}, "unknown").expect(404);
+    for (const body of [
+      { AppWritePriority: false },
+      { MetadataWrite: true },
+      { ComplianceWrite: null },
+      { ActorWrite: "false" },
+      { ActorWrite: true },
+      { ReportManage: true },
+      { ReportManage: true, ReportRead: true },
+    ])
+      await patch(body).expect(400);
+    await patch({ AppRead: true, DataRead: true }, b.id).expect(200);
+    await patch({ AppRead: false }, b.id).expect(400);
+    await patch({ DataRead: false }, b.id).expect(400);
+    await patch(
+      { ReportRead: true, ReportPost: true, ReportManage: true },
+      b.id,
+    ).expect(200);
+    const other = (await matrices())[2];
+
+    for (const write of [true, false]) {
+      const res = await patch({ ComplianceWrite: write }).expect(200);
+      expect(res.body.permissions).toMatchObject({
+        ComplianceWrite: write,
+        ComplianceRead: true,
+      });
+      const rows = await matrices();
+      expect(rows).toEqual([
+        { ...before[0], ComplianceWrite: write },
+        { ...before[1], ComplianceWrite: write },
+        other,
+      ]);
+      await request(server)
+        .patch("/actorTypes/perms-matrix")
+        .set("Authorization", auth)
+        .send(rows)
+        .expect(200);
+      await request(server)
+        .patch("/actorTypes/perms-matrix")
+        .set("Authorization", auth)
+        .send([{ ...rows[0], ComplianceWrite: !write }])
+        .expect(409);
+      await patch({ ComplianceWrite: write }).expect(200);
+    }
+    const logs = await request(server)
+      .get("/actorTypes/perms-matrix/history")
+      .set("Authorization", auth)
+      .expect(200);
+    const history = logs.body.filter((log: { description: string }) =>
+      log.description.includes(a.code),
+    );
+    expect(history).toHaveLength(2);
+    expect(history[0]).toMatchObject({
+      changedByEmail: globalAdmin.email,
+      description: expect.stringContaining("Conformités - Écriture: Oui → Non"),
+    });
+    expect(history[1].description).toContain(
+      "Conformités - Écriture: Non → Oui",
+    );
+    expect(history[1].description).toContain("Rôle &lt;A&gt;");
+    await expect(
+      app()
+        .get(RoleTypeService)
+        .updatePermissions(a.id, { ComplianceWrite: true }, "unknown-author"),
+    ).rejects.toThrow();
+    expect(
+      await prisma.rolePermissions.findUniqueOrThrow({
+        where: { roleTypeId: a.id },
+      }),
+    ).toMatchObject({ ComplianceWrite: false, AppWritePriority: true });
   });
 
   function removeRole(id: string) {
