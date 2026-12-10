@@ -4,9 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { MetadatasService } from "src/metadatas/metadatas.service";
 import { PaginatedResponseDto } from "src/common/dto";
-import { RelationService } from "../relation.service";
 import {
   CorrelationSignalsDto,
   CorrelationSuggestionDto,
@@ -19,20 +18,12 @@ import {
   ICorrelationSuggestionRepository,
 } from "./infrastructure/repository/correlation-suggestion.repository.interface";
 
-/** Violation de contrainte d'unicité Prisma : la ligne existe déjà. */
-function isUniqueConstraintViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  );
-}
-
 @Injectable()
 export class CorrelationSuggestionService {
   constructor(
     @Inject("ICorrelationSuggestionRepository")
     private readonly correlationSuggestionRepository: ICorrelationSuggestionRepository,
-    private readonly relationService: RelationService,
+    private readonly metadatasService: MetadatasService,
     private readonly correlationDetectionService: CorrelationDetectionService,
   ) {}
 
@@ -44,58 +35,12 @@ export class CorrelationSuggestionService {
     return { results: results.map(toCorrelationSuggestionDto), total };
   }
 
-  /**
-   * Accepte une suggestion : crée la Relation `is_correlated_with` en passant
-   * par RelationService.create (traçabilité Metadata sur les deux fiches),
-   * puis passe la suggestion en ACCEPTED avec revieweur et date.
-   *
-   * La paire de la suggestion étant stockée en ordre canonique, la relation
-   * créée respecte la convention d'ordre du type symétrique (#2283).
-   * Un second accept (ou l'accept d'une suggestion rejetée) renvoie 409.
-   */
-  async accept(id: string, userId: string): Promise<CorrelationSuggestionDto> {
-    const suggestion = await this.findPendingOrThrow(id);
-
-    try {
-      await this.relationService.create(
-        suggestion.applicationSourceId,
-        {
-          applicationTargetId: suggestion.applicationTargetId,
-          type: "is_correlated_with",
-          mediationServiceId: null,
-        },
-        userId,
-      );
-    } catch (error) {
-      // La création de la relation et le passage en ACCEPTED ne partagent pas
-      // de transaction : si la seconde échoue, la relation reste. Une reprise
-      // de l'acceptation bute alors sur la contrainte d'unicité — de même que
-      // deux acceptations concurrentes, ou une relation déjà saisie à la main.
-      // Dans tous ces cas la relation attendue existe : poursuivre la revue
-      // vaut mieux qu'un 500 sur une suggestion devenue inacceptable.
-      if (!isUniqueConstraintViolation(error)) throw error;
-    }
-
-    const updated = await this.correlationSuggestionRepository.updateStatus(
-      id,
-      "ACCEPTED",
-      userId,
-    );
-    return toCorrelationSuggestionDto(updated);
+  accept(id: string, userId: string) {
+    return this.review(id, "ACCEPTED", userId);
   }
 
-  /**
-   * Rejette une suggestion sans créer de relation : la paire ne sera plus
-   * jamais re-proposée par le moteur de détection (exclusion des revues).
-   */
-  async reject(id: string, userId: string): Promise<CorrelationSuggestionDto> {
-    await this.findPendingOrThrow(id);
-    const updated = await this.correlationSuggestionRepository.updateStatus(
-      id,
-      "REJECTED",
-      userId,
-    );
-    return toCorrelationSuggestionDto(updated);
+  reject(id: string, userId: string) {
+    return this.review(id, "REJECTED", userId);
   }
 
   /**
@@ -113,24 +58,34 @@ export class CorrelationSuggestionService {
     return result;
   }
 
-  private async findPendingOrThrow(
+  private async review(
     id: string,
-  ): Promise<CorrelationSuggestionWithApplications> {
-    const suggestion = await this.correlationSuggestionRepository.findOne(id);
+    status: "ACCEPTED" | "REJECTED",
+    userId: string,
+  ) {
+    const { suggestion, applied, notifications } =
+      await this.correlationSuggestionRepository.review(id, status, userId);
     if (!suggestion) {
       throw new NotFoundException({
         code: "CORRELATION_SUGGESTION_NOT_FOUND",
         message: "Correlation suggestion not found.",
       });
     }
-    if (suggestion.status !== "PENDING") {
+    if (!applied) {
       throw new ConflictException({
         code: "CORRELATION_ALREADY_REVIEWED",
         message: `This correlation suggestion has already been reviewed (${suggestion.status}).`,
         params: { status: suggestion.status },
       });
     }
-    return suggestion;
+    for (const { applicationId, description } of notifications) {
+      await this.metadatasService.notifyFollowedApplicationSubscribers(
+        applicationId,
+        userId,
+        description,
+      );
+    }
+    return toCorrelationSuggestionDto(suggestion);
   }
 }
 
