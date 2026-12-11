@@ -163,15 +163,44 @@ describe("ActorTypeService — historique des permissions", () => {
       metadata,
       $transaction: transaction,
     } as never);
-    return { service, appPermissions, actorType, metadata, transaction };
+    const getMatrix = jest.spyOn(service, "getPermsMatrix");
+    return { service, getMatrix, actorType, metadata, transaction };
   }
 
+  it("omet les anciens types sans rôle ni matrice et utilise les droits du rôle même sans ligne locale", async () => {
+    const row = permissions("local");
+    const { actorTypeId: _id, ...flags } = row;
+    const service = new ActorTypeService({
+      actorType: {
+        findMany: async () => [
+          { id: "absent", roleType: null, appPermissions: [] },
+          { id: "local", roleType: null, appPermissions: [row] },
+          {
+            id: "vide",
+            roleType: { permissions: null },
+            appPermissions: [row],
+          },
+          {
+            id: "lié",
+            roleType: { permissions: { ...flags, ComplianceWrite: true } },
+            appPermissions: [],
+          },
+        ],
+      },
+    } as never);
+    expect(await service.getPermsMatrix()).toEqual([
+      row,
+      permissions("vide"),
+      { ...permissions("lié"), ComplianceWrite: true },
+    ]);
+  });
+
   it("journalise les droits accordés et retirés, avec repli sur l'identifiant du type", async () => {
-    const { service, appPermissions, metadata, transaction } = setup();
+    const { service, getMatrix, metadata, transaction } = setup();
     const old = { ...permissions("known"), AppRead: true };
     const updated = { ...permissions("known"), AppWrite: true };
     const newlyCreated = permissions("new");
-    appPermissions.findMany
+    getMatrix
       .mockResolvedValueOnce([old])
       .mockResolvedValue([updated, newlyCreated]);
 
@@ -194,9 +223,9 @@ describe("ActorTypeService — historique des permissions", () => {
   });
 
   it("n'écrit pas d'historique pour une matrice inchangée", async () => {
-    const { service, appPermissions, actorType, metadata } = setup();
+    const { service, getMatrix, actorType, metadata } = setup();
     const row = permissions("known");
-    appPermissions.findMany.mockResolvedValue([row]);
+    getMatrix.mockResolvedValue([row]);
     actorType.findMany.mockResolvedValue([{ id: "known", label: "Lecteur" }]);
     await service.updatePermsMatrix([row], "admin");
     expect(metadata.create).not.toHaveBeenCalled();

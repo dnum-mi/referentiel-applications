@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
-import type { CreateRoleTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto, UpdateRoleTypeDto } from "@/client/types.gen";
+import type { CreateRoleTypeDto, RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto, UpdateRoleTypeDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import CreateRoleTypeForm from "@/components/admin/CreateRoleTypeForm.vue";
 import EditRoleTypeForm from "@/components/admin/EditRoleTypeForm.vue";
@@ -84,6 +84,43 @@ useSubmissionFocus(isSaving);
 const detailError = ref("");
 const selectedSummary = ref<RoleTypeSummaryDto | null>(null);
 const selectedRole = ref<RoleTypeDetailDto | null>(null);
+const draft = ref<RolePermissionsDto | null>(null);
+const preview = ref(false);
+const savingPermissions = ref(false);
+const permissionError = ref("");
+useSubmissionFocus(savingPermissions);
+const permissionPatch = computed(() => {
+  const patch: Partial<RolePermissionsDto> = {};
+  if (draft.value && selectedRole.value) {
+    for (const key of Object.keys(draft.value) as (keyof RolePermissionsDto)[]) {
+      if (draft.value[key] !== selectedRole.value.permissions[key]) patch[key] = draft.value[key];
+    }
+  }
+  return patch;
+});
+function cancelPermissions() {
+  draft.value = null;
+  preview.value = false;
+  permissionError.value = "";
+}
+async function savePermissions() {
+  if (!selectedRole.value || savingPermissions.value) return;
+  const request = latestDetailRequest;
+  savingPermissions.value = true;
+  permissionError.value = "";
+  try {
+    const response = await api.roleTypeControllerUpdatePermissions({ path: { id: selectedRole.value.id }, body: permissionPatch.value });
+    if (request !== latestDetailRequest) return;
+    if (!isApiSuccess(response) || !response.data) throw new Error();
+    selectedRole.value = response.data;
+    cancelPermissions();
+    toaster.addSuccessMessage("Permissions du rôle enregistrées.");
+  } catch {
+    if (request === latestDetailRequest) permissionError.value = "Échec de l’enregistrement des permissions. Votre saisie est conservée.";
+  } finally {
+    if (request === latestDetailRequest) savingPermissions.value = false;
+  }
+}
 function actorName(actor: { label: string; code?: string | null }) {
   return actor.code ? `${actor.label} (${actor.code})` : actor.label;
 }
@@ -114,6 +151,7 @@ const detailModalTitle = computed(() => {
 let latestDetailRequest = 0;
 
 async function openDetailModal(summary: RoleTypeSummaryDto, event: MouseEvent, deleting = false) {
+  cancelPermissions();
   deleteMode.value = deleting;
   deleteError.value = "";
   deleteBlock.value = "";
@@ -189,7 +227,7 @@ async function confirmDelete() {
 }
 
 function closeDetailModal() {
-  if (isDeleting.value) return;
+  if (isDeleting.value || savingPermissions.value) return;
   latestDetailRequest++;
   isEditing.value = false;
   isSaving.value = false;
@@ -302,6 +340,8 @@ function cancelPendingWork() {
   isEditing.value = false;
   isSaving.value = false;
   editError.value = "";
+  savingPermissions.value = false;
+  cancelPermissions();
   latestRequest++;
   latestDetailRequest++;
   latestCreateRequest++;
@@ -478,7 +518,14 @@ onActivated(activateTab);
           @cancel="cancelEdit"
         />
         <template v-else-if="selectedRole">
-          <DsfrButton data-testid="role-type-edit-btn" label="Modifier" secondary class="fr-mb-2w" @click="isEditing = true" />
+          <DsfrButton
+            v-if="!draft"
+            data-testid="role-type-edit-btn"
+            label="Modifier"
+            secondary
+            class="fr-mb-2w"
+            @click="isEditing = true"
+          />
           <dl class="role-type-detail-meta fr-mb-3w">
             <dt>Code</dt>
             <dd data-testid="role-type-detail-code">
@@ -509,8 +556,48 @@ onActivated(activateTab);
             </dd>
           </dl>
 
-          <h3 class="fr-h6 fr-mb-1w">Permissions applicatives</h3>
-          <RolePermissionsTable :permissions="selectedRole.permissions" />
+          <h3 class="fr-h6 fr-mb-1w">{{ preview ? "Modifications à confirmer" : "Permissions applicatives" }}</h3>
+          <RolePermissionsTable
+            :permissions="draft ?? selectedRole.permissions"
+            :editing="!!draft && !preview"
+            :previous="preview ? selectedRole.permissions : undefined"
+            @change="Object.assign(draft!, $event)"
+          />
+          <p v-if="preview" data-testid="role-permission-impact">
+            {{
+              selectedRole.actorTypes.length
+                ? "Types d’acteurs concernés : " + selectedRole.actorTypes.map(actorName).join(", ")
+                : "Aucun type d’acteur concerné."
+            }}
+          </p>
+          <p v-if="permissionError" role="alert">{{ permissionError }}</p>
+          <div class="fr-mt-2w">
+            <DsfrButton
+              v-if="!draft"
+              label="Modifier les permissions"
+              data-testid="role-edit"
+              @click="draft = { ...selectedRole.permissions }"
+            />
+            <template v-else>
+              <DsfrButton secondary label="Annuler" data-testid="role-cancel" :disabled="savingPermissions" @click="cancelPermissions" />
+              <DsfrButton
+                v-if="!preview"
+                class="fr-ml-1w"
+                label="Prévisualiser"
+                data-testid="role-preview"
+                :disabled="!Object.keys(permissionPatch).length"
+                @click="preview = true"
+              />
+              <DsfrButton
+                v-else
+                class="fr-ml-1w"
+                label="Confirmer les modifications"
+                data-testid="role-confirm"
+                :disabled="savingPermissions"
+                @click="savePermissions"
+              />
+            </template>
+          </div>
         </template>
       </DsfrModal>
 

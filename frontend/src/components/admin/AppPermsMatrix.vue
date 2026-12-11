@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { AppPermsDto } from "@/client/types.gen";
@@ -17,12 +17,6 @@ const emits = defineEmits<{
 }>();
 const actorTypeStore = useActorTypeStore();
 const toaster = useToasterStore();
-
-onMounted(async () => {
-  // `includeSystem: true` : la matrice doit résoudre le libellé de TOUTES les lignes,
-  // y compris le type d'acteur système (exclu par défaut de la liste des types assignables).
-  await actorTypeStore.fetchAll(true);
-});
 
 // Colonnes dans l’ordre des onglets de la fiche ; « Héberg. » reste accolée à « Infos ».
 const permissionSuffixes = {
@@ -85,30 +79,33 @@ const sortedMatrix = computed(() =>
   }),
 );
 
+const inheritedTypes = computed(() => new Set(actorTypeStore.actorTypes.filter((type) => type.roleTypeId).map((type) => type.id)));
 type PermissionValue = "none" | "Read" | "Write";
-type PermissionKey = keyof typeof permissionSuffixes;
-// Les informations et les données restent lisibles. La colonne Technologie permet aussi de rétablir l’absence de droits.
-const permissionOrders: Partial<Record<PermissionKey, PermissionValue[]>> = {
-  App: ["Read", "Write"],
-  Data: ["Read", "Write"],
-  Technology: ["Read", "Write", "none"],
-};
-
-function updateMatrix(row: AppPermsDto, permission: PermissionKey, value: PermissionValue) {
-  row[`${permission}Read`] = value !== "none";
-  if (permission !== "Metadata") row[`${permission}Write`] = value === "Write";
+function updateMatrix(actorTypeId: string, permission: keyof typeof permissionSuffixes, value: PermissionValue) {
+  const actorTypeIdx = updatedMatrix.value.findIndex((at) => at.actorTypeId === actorTypeId);
+  if (actorTypeIdx === -1) return;
+  updatedMatrix.value[actorTypeIdx][`${permission}Read`] = value === "Read" || value === "Write";
+  // Seul « Metadata » n'a pas d'écriture (historique auto-généré). « Data » — et « Technology » —
+  // ont bien un couple lecture/écriture : les exclure faisait que passer la colonne en RW ne
+  // persistait jamais le `Write` (bug d'enregistrement de la colonne Données).
+  if (permission !== "Metadata") {
+    updatedMatrix.value[actorTypeIdx][`${permission}Write`] = value === "Write";
+  }
 }
 
 type ReportPermissionValue = "Read" | "Post" | "Manage";
-function updateReportMatrix(row: AppPermsDto, values: ReportPermissionValue[]) {
-  row.ReportManage = values.includes("Manage");
-  row.ReportRead = row.ReportManage || values.includes("Read");
-  row.ReportPost = row.ReportManage || values.includes("Post");
+function updateReportMatrix(actorTypeId: string, values: ReportPermissionValue[]) {
+  const actorTypeIdx = updatedMatrix.value.findIndex((at) => at.actorTypeId === actorTypeId);
+  if (actorTypeIdx === -1) return;
+
+  updatedMatrix.value[actorTypeIdx].ReportRead = values.includes("Read") || values.includes("Manage");
+  updatedMatrix.value[actorTypeIdx].ReportPost = values.includes("Post") || values.includes("Manage");
+  updatedMatrix.value[actorTypeIdx].ReportManage = values.includes("Manage");
 }
 
 function saveAppPermsMatrix() {
   if (props.isSaving) return;
-  submittedMatrix.value = updatedMatrix.value.map((perms) => ({ ...perms }));
+  submittedMatrix.value = updatedMatrix.value.filter((row) => !inheritedTypes.value.has(row.actorTypeId)).map((perms) => ({ ...perms }));
   emits("update:appPermsMatrix", submittedMatrix.value);
 }
 
@@ -126,10 +123,9 @@ function openCreateActorTypeModal() {
 function closeCreateActorTypeModal() {
   isCreateActorTypeModalOpen.value = false;
 }
-async function actorTypeCreated() {
+function actorTypeCreated() {
   toaster.addSuccessMessage("Type d'acteur créé avec succès");
   closeCreateActorTypeModal();
-  await actorTypeStore.fetchAll(true);
   emits("reload");
 }
 </script>
@@ -168,36 +164,81 @@ async function actorTypeCreated() {
       </tr>
     </template>
     <tr v-for="perms in sortedMatrix" :key="perms.actorTypeId" :data-testid="`app-perms-row-${perms.actorTypeId}`">
-      <th scope="row">{{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}</th>
+      <th scope="row">
+        {{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}
+        <small v-if="inheritedTypes.has(perms.actorTypeId)">Droits hérités du rôle</small>
+      </th>
       <td v-for="perm in gridKeys" :key="perm">
+        <span v-if="inheritedTypes.has(perms.actorTypeId)" :data-testid="`inherited-${perm}`">{{
+          perms[`${perm}Write`] ? "RW" : perms[`${perm}Read`] ? "RO" : "-"
+        }}</span>
         <PermissionSelect
+          v-else-if="perm === 'App'"
           :id="`${perms.actorTypeId}-${perm}`"
           class="permission-select"
-          :read="perms[`${perm}Read`]"
-          :write="perms[`${perm}Write`]"
-          :perm-order="permissionOrders[perm]"
+          :read="perms[`${perm}Read`] || false"
+          :write="perms[`${perm}Write`] || false"
+          :perm-order="['Read', 'Write']"
           :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms, perm, value)"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
+        />
+        <!-- Données : la lecture est acquise à tout utilisateur authentifié (socle Visiteur, #2510),
+             comme pour « Infos » — proposer « Aucun » laissait croire à une restriction sans effet. -->
+        <PermissionSelect
+          v-else-if="perm === 'Data'"
+          :id="`${perms.actorTypeId}-${perm}`"
+          class="permission-select"
+          :read="perms[`${perm}Read`] || false"
+          :write="perms[`${perm}Write`] || false"
+          :perm-order="['Read', 'Write']"
+          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
+        />
+        <PermissionSelect
+          v-else-if="perm === 'Technology'"
+          :id="`${perms.actorTypeId}-${perm}`"
+          class="permission-select"
+          :read="perms[`${perm}Read`] || false"
+          :write="perms[`${perm}Write`] || false"
+          :perm-order="['Read', 'Write', 'none']"
+          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
+        />
+        <PermissionSelect
+          v-else
+          :id="`${perms.actorTypeId}-${perm}`"
+          class="permission-select"
+          :read="perms[`${perm}Read`] || false"
+          :write="perms[`${perm}Write`] || false"
+          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
         />
       </td>
       <td style="min-width: 15rem">
+        <span v-if="inheritedTypes.has(perms.actorTypeId)">{{
+          [perms.ReportRead && "Lecture", perms.ReportPost && "Publication", perms.ReportManage && "Gestion"].filter(Boolean).join(", ") ||
+          "-"
+        }}</span>
         <ReportPermissionSelect
+          v-else
           :id="`${perms.actorTypeId}`"
           :read="perms.ReportRead"
           :post="perms.ReportPost"
           :manage="perms.ReportManage"
           :data-testid="`app-perms-report-${perms.actorTypeId}`"
-          @update:model-value="(value: ReportPermissionValue[]) => updateReportMatrix(perms, value)"
+          @update:model-value="(value: ReportPermissionValue[]) => updateReportMatrix(perms.actorTypeId, value)"
         />
       </td>
       <td>
+        <span v-if="inheritedTypes.has(perms.actorTypeId)">{{ perms.MetadataRead ? "RO" : "-" }}</span>
         <PermissionSelect
+          v-else
           :id="`${perms.actorTypeId}-Metadata`"
           class="permission-select"
-          :read="perms.MetadataRead"
+          :read="perms.MetadataRead || false"
           :perm-order="['none', 'Read']"
           :data-testid="`app-perms-select-${perms.actorTypeId}-Metadata`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms, 'Metadata', value)"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, 'Metadata', value)"
         />
       </td>
     </tr>
