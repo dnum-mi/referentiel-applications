@@ -6,6 +6,7 @@ import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
 import ReassignActorRole from "./ReassignActorRole.vue";
 import CreateActorTypeForm from "./CreateActorTypeForm.vue";
+import ActorTypePermissions from "./ActorTypePermissions.vue";
 
 const props = defineProps<{
   appPermsMatrix: AppPermsDto[];
@@ -123,6 +124,7 @@ function roleChanged() {
 }
 
 const isHistoryModalOpen = ref(false);
+const selectedActorType = ref<string | null>(null);
 
 const isCreateActorTypeModalOpen = ref(false);
 function openCreateActorTypeModal() {
@@ -176,7 +178,9 @@ function actorTypeCreated() {
     </template>
     <tr v-for="perms in sortedMatrix" :key="perms.actorTypeId" :data-testid="`app-perms-row-${perms.actorTypeId}`">
       <th scope="row">
-        {{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}
+        <button type="button" class="fr-link" @click="selectedActorType = perms.actorTypeId">
+          {{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}
+        </button>
         <small v-if="inheritedTypes.has(perms.actorTypeId)">Droits hérités du rôle</small>
       </th>
       <td v-for="perm in gridKeys" :key="perm">
@@ -297,6 +301,10 @@ function actorTypeCreated() {
     @close="isHistoryModalOpen = false"
   >
     <AppPermsMatrixHistory v-if="isHistoryModalOpen" />
+  </DsfrModal>
+
+  <DsfrModal :opened="!!selectedActorType" title="Droits du type d’acteur" @close="selectedActorType = null">
+    <ActorTypePermissions v-if="selectedActorType" :key="selectedActorType" :actor-type-id="selectedActorType" />
   </DsfrModal>
 
   <DsfrModal

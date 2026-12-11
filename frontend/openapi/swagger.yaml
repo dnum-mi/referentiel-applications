@@ -5821,6 +5821,25 @@ paths:
         default: *a42
       summary: Récupérer l'historique des modifications de la matrice des permissions
       tags: *a43
+  /api/v2/actorTypes/{id}/inherited-permissions:
+    get:
+      operationId: ActorTypeController_inheritedPermissions
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InheritedPermissionsDto"
+        default: *a42
+      summary: Consulter les droits hérités d'un type d'acteur
+      tags: *a43
   /api/v2/actorTypes/{id}:
     get:
       description: Cet endpoint permet de récupérer les détails complets d'un type
@@ -13276,6 +13295,108 @@ components:
         - id
         - createdAt
         - description
+    InheritedRoleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type de rôle
+        code:
+          type: string
+          example: SSI
+          description: Code fonctionnel unique du type de rôle
+        label:
+          type: string
+          example: Sécurité des SI
+          description: Libellé d'affichage du type de rôle
+      required:
+        - id
+        - code
+        - label
+    RolePermissionsDto:
+      type: object
+      properties:
+        AppRead:
+          type: boolean
+        AppWrite:
+          type: boolean
+        ActorRead:
+          type: boolean
+        ActorWrite:
+          type: boolean
+        ComplianceRead:
+          type: boolean
+        ComplianceWrite:
+          type: boolean
+        HostingRead:
+          type: boolean
+        HostingWrite:
+          type: boolean
+        MetadataRead:
+          type: boolean
+        DataRead:
+          type: boolean
+        DataWrite:
+          type: boolean
+        TechnologyRead:
+          type: boolean
+        TechnologyWrite:
+          type: boolean
+        RelationRead:
+          type: boolean
+        RelationWrite:
+          type: boolean
+        LinkRead:
+          type: boolean
+        LinkWrite:
+          type: boolean
+        ReportRead:
+          type: boolean
+        ReportPost:
+          type: boolean
+        ReportManage:
+          type: boolean
+      required:
+        - AppRead
+        - AppWrite
+        - ActorRead
+        - ActorWrite
+        - ComplianceRead
+        - ComplianceWrite
+        - HostingRead
+        - HostingWrite
+        - MetadataRead
+        - DataRead
+        - DataWrite
+        - TechnologyRead
+        - TechnologyWrite
+        - RelationRead
+        - RelationWrite
+        - LinkRead
+        - LinkWrite
+        - ReportRead
+        - ReportPost
+        - ReportManage
+    InheritedPermissionsDto:
+      type: object
+      properties:
+        role:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/InheritedRoleDto"
+        permissions:
+          $ref: "#/components/schemas/RolePermissionsDto"
+        source:
+          enum:
+            - role
+            - legacy
+          type: string
+      required:
+        - role
+        - permissions
+        - source
     PaginatedActorTypeDto:
       type: object
       properties:
@@ -13404,70 +13525,6 @@ components:
         - description
         - isSystem
         - actorTypesCount
-    RolePermissionsDto:
-      type: object
-      properties:
-        AppRead:
-          type: boolean
-        AppWrite:
-          type: boolean
-        ActorRead:
-          type: boolean
-        ActorWrite:
-          type: boolean
-        ComplianceRead:
-          type: boolean
-        ComplianceWrite:
-          type: boolean
-        HostingRead:
-          type: boolean
-        HostingWrite:
-          type: boolean
-        MetadataRead:
-          type: boolean
-        DataRead:
-          type: boolean
-        DataWrite:
-          type: boolean
-        TechnologyRead:
-          type: boolean
-        TechnologyWrite:
-          type: boolean
-        RelationRead:
-          type: boolean
-        RelationWrite:
-          type: boolean
-        LinkRead:
-          type: boolean
-        LinkWrite:
-          type: boolean
-        ReportRead:
-          type: boolean
-        ReportPost:
-          type: boolean
-        ReportManage:
-          type: boolean
-      required:
-        - AppRead
-        - AppWrite
-        - ActorRead
-        - ActorWrite
-        - ComplianceRead
-        - ComplianceWrite
-        - HostingRead
-        - HostingWrite
-        - MetadataRead
-        - DataRead
-        - DataWrite
-        - TechnologyRead
-        - TechnologyWrite
-        - RelationRead
-        - RelationWrite
-        - LinkRead
-        - LinkWrite
-        - ReportRead
-        - ReportPost
-        - ReportManage
     RoleTypeActorTypeDto:
       type: object
       properties:
