@@ -10,6 +10,8 @@ import { UserService } from "./user.service";
 import { UserPermissionLogService } from "./user-permission-log.service";
 import { UserConnexionLogService } from "./user-connexion-log.service";
 import { ScopedPermissionService } from "./scope-permission/scoped-permission.service";
+import { PermissionDiagnosticController } from "./permission-diagnostic.controller";
+import { PermissionDiagnosticService } from "./permission-diagnostic.service";
 
 @Module({
   imports: [
@@ -19,13 +21,14 @@ import { ScopedPermissionService } from "./scope-permission/scoped-permission.se
     EmailModule,
     NotificationModule,
   ],
-  controllers: [UserController],
+  controllers: [UserController, PermissionDiagnosticController],
   providers: [
     UserService,
     LoggerService,
     UserPermissionLogService,
     UserConnexionLogService,
     ScopedPermissionService,
+    PermissionDiagnosticService,
   ],
   exports: [UserService, UserConnexionLogService, ScopedPermissionService],
 })

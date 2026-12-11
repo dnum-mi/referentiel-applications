@@ -518,6 +518,16 @@ Tous les exports HTML sont en bêta. L’export HTML du catalogue et de la fiche
 
 La migration ajoute uniquement la valeur à l'énumération : aucun compte existant ne reçoit la capacité. Le compte synthétique `admin@example.com` du seed de développement/QA la reçoit explicitement pour les scénarios d'export ; cette fixture ne constitue pas une règle d'attribution en production.
 
+### 7.6. Diagnostic des droits d'un compte (#3486)
+
+L'onglet **Utilisateurs & droits → Diagnostic des droits**, réservé à `GlobalAdminManage`, permet de choisir un compte humain ou machine et une application. `GET /permission-diagnostics?userId=<uuid>&applicationId=<uuid>` expose le même instantané en lecture seule. Les administrateurs de périmètre et les autres profils reçoivent un 403.
+
+Le diagnostic affiche les affectations individuelles et de groupe applicables, leur organisation, les types d'acteurs et leurs rôles fonctionnels. Chaque permission du catalogue indique la décision et toutes ses sources : rôle global, permission individuelle, projection du rôle dans le périmètre, rôle hérité d'un acteur, matrice historique ou type par défaut. Un droit accordé deux fois conserve ses deux explications ; une affectation propre à A n'apparaît pas sur B. Les acteurs sans type restent visibles et empêchent le recours au type par défaut, comme dans le moteur. Les comptes machines ne reçoivent pas de droits de leurs acteurs ni du type par défaut.
+
+Les décisions proviennent de `CheckPermissions.effectivePermissions`. La projection et le périmètre SQL des groupes sont partagés avec le moteur ; une divergence entre les sources et son résultat produit un 409 invitant à relancer. Le diagnostic décrit le **compte enregistré**, sans simuler les restrictions propres à une session, une impersonation ou un jeton. Pour un compte bloqué, tous les accès sont indiqués refusés et les sources restent affichées comme configuration. Aucune clé Grist ni donnée de jeton n'est renvoyée.
+
+Changer ou retaper une sélection efface immédiatement le résultat. Une réponse arrivée après un changement de sélection ou d'onglet est ignorée. L'instantané est daté et doit être relancé après une modification des habilitations. Aucun contrôle de modification des droits n'est présent dans cet écran.
+
 ## 8. Bonnes pratiques de sécurité
 
 - **Aucun secret en clair.** Les identifiants OIDC sont injectés par variables d'environnement obligatoires (`OIDC_JWKS_URL`, `OIDC_CONFIG_URL`, `OIDC_CLIENT_ID` — `oidc.config.ts`), et le frontend récupère sa configuration auprès du backend plutôt que de l'embarquer. La gestion des secrets passe par Vault et/ou SOPS, aucun secret en dur dans le dépôt — voir [Exploitation & déploiement](./12-exploitation-deploiement.md).
