@@ -57,3 +57,14 @@ model RolePermissions {
   ReportPost       Boolean @default(false)
   ReportManage     Boolean @default(false)
 }
+
+/// Sauvegarde de la reprise iso-droits #3484. Sans relation destructive :
+/// une suppression/réaffectation ultérieure doit pouvoir être détectée au rollback.
+model ActorRoleMigrationBackup {
+  actorTypeId    String    @id
+  roleTypeId     String    @unique
+  permissions    Json
+  hadPermissions Boolean
+  createdAt      DateTime  @default(now())
+  rolledBackAt   DateTime?
+}
