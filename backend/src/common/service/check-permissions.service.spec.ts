@@ -49,6 +49,7 @@ type MakeServiceOptions = {
   businessDivision?: unknown | null;
   /** Matrice du type d'acteur par défaut (`getDefaultActorTypePermissions`). */
   defaultActorTypePermissions?: unknown | null;
+  defaultActorType?: unknown | null;
 };
 
 const makeService = ({
@@ -58,6 +59,7 @@ const makeService = ({
   scopeActors = [],
   businessDivision = null,
   defaultActorTypePermissions = null,
+  defaultActorType = null,
 }: MakeServiceOptions = {}) => {
   const prisma = {
     actor: {
@@ -74,9 +76,10 @@ const makeService = ({
       findFirst: jest
         .fn()
         .mockResolvedValue(
-          defaultActorTypePermissions
-            ? { appPermissions: [defaultActorTypePermissions] }
-            : null,
+          defaultActorType ??
+            (defaultActorTypePermissions
+              ? { appPermissions: [defaultActorTypePermissions] }
+              : null),
         ),
     },
     businessDivision: {
@@ -114,6 +117,38 @@ it("autorise une opération sans permission requise sans consulter les acteurs",
 });
 
 describe("CheckPermissions.getUserAppPermissions", () => {
+  it("résout le rôle du type par défaut et ne reprend jamais sa matrice historique", async () => {
+    const { service } = makeService({
+      defaultActorType: {
+        roleTypeId: "default-role",
+        roleType: { permissions: READ_ONLY_MATRIX },
+        appPermissions: [{ ...READ_ONLY_MATRIX, AppWrite: true }],
+      },
+    });
+    expect(await service.can([Permission.AppRead], baseUser(), "app-1")).toBe(
+      true,
+    );
+    expect(await service.can([Permission.AppWrite], baseUser(), "app-1")).toBe(
+      false,
+    );
+  });
+
+  it("refuse les droits d'un rôle sans matrice au lieu de retomber sur les anciens droits", async () => {
+    const { service } = makeService({
+      emailActors: [
+        {
+          actorType: {
+            roleTypeId: "empty-role",
+            roleType: { permissions: null },
+            appPermissions: [READ_ONLY_MATRIX],
+          },
+        },
+      ],
+    });
+    expect(await service.resolveAppPermissions("app-1", baseUser())).toEqual(
+      [],
+    );
+  });
   it("acteur : dispose exactement des droits de la matrice de son type (lecture seule)", async () => {
     const { service } = makeService({ emailActors: [emailActor()] });
     const user = baseUser();
