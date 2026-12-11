@@ -5893,6 +5893,61 @@ paths:
         default: *a42
       summary: Supprimer un type d’acteur
       tags: *a43
+  /api/v2/actorTypes/{id}/role/preview:
+    post:
+      operationId: ActorTypeController_previewRole
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewRoleDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleReassignmentPreviewDto"
+        "404":
+          description: Type d’acteur ou rôle introuvable
+        "409":
+          description: Rôle déjà associé
+        default: *a42
+      summary: Prévisualiser les droits et affectations concernés par un changement de
+        rôle
+      tags: *a43
+  /api/v2/actorTypes/{id}/role:
+    patch:
+      operationId: ActorTypeController_confirmRole
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmRoleDto"
+      responses:
+        "204":
+          description: Rôle remplacé et modification journalisée
+        "404":
+          description: Type d’acteur ou rôle introuvable
+        "409":
+          description: Prévisualisation périmée ou rôle déjà associé
+        default: *a42
+      summary: Confirmer le changement de rôle prévisualisé
+      tags: *a43
   /api/v2/role-types:
     get:
       description: Retourne la liste des types de rôles fonctionnels avec leur code,
@@ -13252,6 +13307,67 @@ components:
           example: La MOA définit les besoins du projet, supervise sa mise en œuvre et
             veille à ce que les objectifs métiers soient atteints.
           description: description du type d'acteur
+    PreviewRoleDto:
+      type: object
+      properties:
+        roleTypeId:
+          type: string
+          format: uuid
+      required:
+        - roleTypeId
+    AffectedApplicationDto:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        assignments:
+          type: number
+      required:
+        - id
+        - label
+        - assignments
+    RoleReassignmentPreviewDto:
+      type: object
+      properties:
+        currentRole:
+          type: string
+        nextRole:
+          type: string
+        gains:
+          type: array
+          items:
+            type: string
+        losses:
+          type: array
+          items:
+            type: string
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffectedApplicationDto"
+        revision:
+          type: string
+      required:
+        - currentRole
+        - nextRole
+        - gains
+        - losses
+        - applications
+        - revision
+    ConfirmRoleDto:
+      type: object
+      properties:
+        roleTypeId:
+          type: string
+          format: uuid
+        revision:
+          type: string
+          description: Empreinte de la prévisualisation confirmée
+      required:
+        - roleTypeId
+        - revision
     RoleTypeSummaryDto:
       type: object
       properties:
