@@ -1,66 +1,12 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
+import { AppPermsDto } from "src/actorType/dto/app-perms-matrix.dto";
 
-export class RolePermissionsDto {
-  @ApiProperty()
-  AppRead: boolean;
-
-  @ApiProperty()
-  AppWrite: boolean;
-
-  @ApiProperty()
-  ActorRead: boolean;
-
-  @ApiProperty()
-  ActorWrite: boolean;
-
-  @ApiProperty()
-  ComplianceRead: boolean;
-
-  @ApiProperty()
-  ComplianceWrite: boolean;
-
-  @ApiProperty()
-  HostingRead: boolean;
-
-  @ApiProperty()
-  HostingWrite: boolean;
-
-  @ApiProperty()
-  MetadataRead: boolean;
-
-  @ApiProperty()
-  DataRead: boolean;
-
-  @ApiProperty()
-  DataWrite: boolean;
-
-  @ApiProperty()
-  TechnologyRead: boolean;
-
-  @ApiProperty()
-  TechnologyWrite: boolean;
-
-  @ApiProperty()
-  RelationRead: boolean;
-
-  @ApiProperty()
-  RelationWrite: boolean;
-
-  @ApiProperty()
-  LinkRead: boolean;
-
-  @ApiProperty()
-  LinkWrite: boolean;
-
-  @ApiProperty()
-  ReportRead: boolean;
-
-  @ApiProperty()
-  ReportPost: boolean;
-
-  @ApiProperty()
-  ReportManage: boolean;
-}
+export class RolePermissionsDto extends OmitType(AppPermsDto, [
+  "actorTypeId",
+]) {}
+export class UpdateRolePermissionsDto extends PartialType(RolePermissionsDto, {
+  skipNullProperties: false,
+}) {}
 
 export class RoleTypeActorTypeDto {
   @ApiProperty({

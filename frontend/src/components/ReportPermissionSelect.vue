@@ -13,51 +13,45 @@ const emits = defineEmits<{
   (e: "update:model-value", value: ReportPermissionValue[]): void;
 }>();
 
-const canManage = ref(props.manage);
-const canRead = ref(props.read || canManage.value);
-const canPost = ref(props.post || canManage.value);
-
-function updateSelectedValues() {
-  nextTick(() => {
-    const selectedValues = [] as ReportPermissionValue[];
-    if (canRead.value || canManage.value) {
-      selectedValues.push("Read");
-    }
-    if (canPost.value || canManage.value) {
-      selectedValues.push("Post");
-    }
-    if (canManage.value) {
-      selectedValues.push("Manage");
-    }
-    emits("update:model-value", selectedValues);
-  });
+function toggle(permission: ReportPermissionValue, enabled: boolean) {
+  const values = {
+    Read: props.read,
+    Post: props.post,
+    Manage: props.manage,
+    [permission]: enabled,
+  };
+  if (values.Manage) values.Read = values.Post = true;
+  emits(
+    "update:model-value",
+    (Object.keys(values) as ReportPermissionValue[]).filter((key) => values[key]),
+  );
 }
 </script>
 
 <template>
   <div class="report-permission-select" data-testid="report-permission-select">
     <DsfrToggleSwitch
-      v-model="canRead"
+      :model-value="read || manage"
       label="Lecture"
       no-text
-      :disabled="canManage"
+      :disabled="manage"
       data-testid="report-permission-read"
-      @update:model-value="updateSelectedValues"
+      @update:model-value="toggle('Read', $event)"
     />
     <DsfrToggleSwitch
-      v-model="canPost"
+      :model-value="post || manage"
       label="Publication"
       no-text
-      :disabled="canManage"
+      :disabled="manage"
       data-testid="report-permission-post"
-      @update:model-value="updateSelectedValues"
+      @update:model-value="toggle('Post', $event)"
     />
     <DsfrToggleSwitch
-      v-model="canManage"
+      :model-value="manage"
       label="Gestion"
       no-text
       data-testid="report-permission-manage"
-      @update:model-value="updateSelectedValues"
+      @update:model-value="toggle('Manage', $event)"
     />
   </div>
 </template>

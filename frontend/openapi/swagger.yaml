@@ -6034,6 +6034,50 @@ paths:
         default: *a44
       summary: Modifier le libellé et la description d'un type de rôle
       tags: *a45
+  /api/v2/role-types/{id}/permissions:
+    patch:
+      operationId: RoleTypeController_updatePermissions
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRolePermissionsDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleTypeDetailDto"
+        "400":
+          description: Champ ou combinaison de permissions invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "403":
+          description: Permission GlobalAdminManage requise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "404":
+          description: Type de rôle introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
+      summary: Modifier les permissions applicatives du rôle et journaliser les
+        changements
+      tags: *a45
   /api/v2/applications/{applicationId}/compliances:
     post:
       operationId: ApplicationCompliancesController_create
@@ -13381,6 +13425,49 @@ components:
         - actorTypesCount
         - permissions
         - actorTypes
+    UpdateRolePermissionsDto:
+      type: object
+      properties:
+        AppRead:
+          type: boolean
+        AppWrite:
+          type: boolean
+        ActorRead:
+          type: boolean
+        ActorWrite:
+          type: boolean
+        ComplianceRead:
+          type: boolean
+        ComplianceWrite:
+          type: boolean
+        HostingRead:
+          type: boolean
+        HostingWrite:
+          type: boolean
+        MetadataRead:
+          type: boolean
+        DataRead:
+          type: boolean
+        DataWrite:
+          type: boolean
+        TechnologyRead:
+          type: boolean
+        TechnologyWrite:
+          type: boolean
+        RelationRead:
+          type: boolean
+        RelationWrite:
+          type: boolean
+        LinkRead:
+          type: boolean
+        LinkWrite:
+          type: boolean
+        ReportRead:
+          type: boolean
+        ReportPost:
+          type: boolean
+        ReportManage:
+          type: boolean
     UpdateRoleTypeDto:
       type: object
       properties:

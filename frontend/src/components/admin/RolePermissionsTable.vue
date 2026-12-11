@@ -4,13 +4,29 @@ import type { RolePermissionsDto } from "@/client/types.gen";
 
 const props = defineProps<{
   permissions: RolePermissionsDto;
+  editing?: boolean;
+  previous?: RolePermissionsDto;
 }>();
+const emit = defineEmits<{ change: [patch: Partial<RolePermissionsDto>] }>();
+const domains = {
+  App: "Informations générales",
+  Hosting: "Hébergements",
+  Link: "Liens externes",
+  Compliance: "Conformités",
+  Actor: "Acteurs",
+  Technology: "Technologies",
+  Relation: "Relations applicatives",
+  Data: "Données",
+  Report: "Signalements",
+  Metadata: "Modifications (historique)",
+} as const;
+type Domain = keyof typeof domains;
+type Access = "none" | "Read" | "Write";
 
-interface PermissionDomainRow {
-  key: string;
-  label: string;
-  accessLabel: string;
-  badgeClass: string;
+function update(domain: Exclude<Domain, "Report">, value: Access) {
+  const change: Partial<RolePermissionsDto> = { [`${domain}Read`]: value !== "none" };
+  if (domain !== "Metadata") change[`${domain}Write`] = value === "Write";
+  emit("change", change);
 }
 
 function formatReadWrite(
@@ -74,61 +90,21 @@ function formatReports(
   };
 }
 
-const rows = computed<PermissionDomainRow[]>(() => {
-  const p = props.permissions;
-  return [
-    {
-      key: "App",
-      label: "Informations générales",
-      ...formatReadWrite(p.AppRead, p.AppWrite),
-    },
-    {
-      key: "Hosting",
-      label: "Hébergements",
-      ...formatReadWrite(p.HostingRead, p.HostingWrite),
-    },
-    {
-      key: "Link",
-      label: "Liens externes",
-      ...formatReadWrite(p.LinkRead, p.LinkWrite),
-    },
-    {
-      key: "Compliance",
-      label: "Conformités",
-      ...formatReadWrite(p.ComplianceRead, p.ComplianceWrite),
-    },
-    {
-      key: "Actor",
-      label: "Acteurs",
-      ...formatReadWrite(p.ActorRead, p.ActorWrite),
-    },
-    {
-      key: "Technology",
-      label: "Technologies",
-      ...formatReadWrite(p.TechnologyRead, p.TechnologyWrite),
-    },
-    {
-      key: "Relation",
-      label: "Relations applicatives",
-      ...formatReadWrite(p.RelationRead, p.RelationWrite),
-    },
-    {
-      key: "Data",
-      label: "Données",
-      ...formatReadWrite(p.DataRead, p.DataWrite),
-    },
-    {
-      key: "Report",
-      label: "Signalements",
-      ...formatReports(p.ReportRead, p.ReportPost, p.ReportManage),
-    },
-    {
-      key: "Metadata",
-      label: "Modifications (historique)",
-      ...formatReadWrite(p.MetadataRead, false),
-    },
-  ];
-});
+function format(domain: Domain, p: RolePermissionsDto) {
+  if (domain === "Report") return formatReports(p.ReportRead, p.ReportPost, p.ReportManage);
+  return formatReadWrite(p[`${domain}Read`], domain !== "Metadata" && p[`${domain}Write`]);
+}
+
+const rows = computed(() =>
+  (Object.keys(domains) as Domain[])
+    .map((key) => ({
+      key,
+      label: domains[key],
+      ...format(key, props.permissions),
+      previous: props.previous && format(key, props.previous).accessLabel,
+    }))
+    .filter((row) => row.previous !== row.accessLabel),
+);
 </script>
 
 <template>
@@ -147,7 +123,34 @@ const rows = computed<PermissionDomainRow[]>(() => {
         <tr v-for="row in rows" :key="row.key" :data-testid="`role-perm-row-${row.key}`">
           <th scope="row">{{ row.label }}</th>
           <td :data-testid="`role-perm-value-${row.key}`">
-            <span :class="row.badgeClass">{{ row.accessLabel }}</span>
+            <ReportPermissionSelect
+              v-if="editing && row.key === 'Report'"
+              id="role-reports"
+              :read="permissions.ReportRead"
+              :post="permissions.ReportPost"
+              :manage="permissions.ReportManage"
+              @update:model-value="
+                (values) =>
+                  emit('change', {
+                    ReportRead: values.includes('Read'),
+                    ReportPost: values.includes('Post'),
+                    ReportManage: values.includes('Manage'),
+                  })
+              "
+            />
+            <PermissionSelect
+              v-else-if="editing && row.key !== 'Report'"
+              :id="`role-${row.key}`"
+              :read="permissions[`${row.key}Read`]"
+              :write="row.key !== 'Metadata' && permissions[`${row.key}Write`]"
+              :perm-order="
+                row.key === 'Metadata' ? ['none', 'Read'] : row.key === 'App' || row.key === 'Data' ? ['Read', 'Write'] : undefined
+              "
+              @update:model-value="update(row.key, $event)"
+            />
+            <template v-else
+              ><span v-if="row.previous">{{ row.previous }} → </span><span :class="row.badgeClass">{{ row.accessLabel }}</span></template
+            >
           </td>
         </tr>
       </tbody>

@@ -3,9 +3,9 @@ import { test as base, expect } from "@playwright/test";
 import { AdminPage, loginAs } from "../pom";
 import { dbQuery } from "../support/db";
 
-base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
+base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
   base(
-    "consultation de la liste (rôle libre 0 et rôle partagé 2), du détail des permissions et refus aux non-habilités",
+    "crée un rôle libre, modifie un rôle partagé et relit les droits des trois types d’acteurs",
     async ({ page }) => {
       const suffix = Date.now();
       const freeCode = `E2E_FREE_${suffix}`;
@@ -13,6 +13,7 @@ base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
       const sharedId = randomUUID();
       const actorTypeAId = randomUUID();
       const actorTypeBId = randomUUID();
+      const actorTypeCId = randomUUID();
 
       await dbQuery(
         `INSERT INTO "RoleType" ("id", "code", "label", "description", "isSystem", "updatedAt")
@@ -47,6 +48,11 @@ base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
         await loginAs(page, "admin");
         const admin = new AdminPage(page);
         await admin.open();
+        await admin.openPermsMatrixTab();
+        const firstCompliance = page
+          .getByTestId(`app-perms-row-${actorTypeAId}`)
+          .getByTestId("inherited-Compliance");
+        await expect(firstCompliance).toHaveText("RW");
         await admin.openRoleTypesTab();
 
         // Création via l'UI d'un rôle libre (0 type d'acteur associé)
@@ -109,17 +115,60 @@ base.describe("Types de rôles fonctionnels (#3474, #3475)", () => {
         await expect(
           detailModal.getByTestId("role-type-detail-actor-types"),
         ).toContainText("E2E Responsable SSI");
+        await dbQuery(
+          `INSERT INTO "ActorType" (id, label, "roleTypeId")
+           SELECT $1, $2, id FROM "RoleType" WHERE code = $3`,
+          [actorTypeCId, "E2E Type témoin", freeCode],
+        );
+        await detailModal.getByTestId("role-edit").click();
+        const compliance = detailModal.getByTestId(
+          "role-perm-value-Compliance",
+        );
+        // De lecture/écriture à lecture seule.
+        await compliance.getByRole("button").click();
+        await compliance.getByRole("button").click();
+        await detailModal.getByTestId("role-preview").click();
+        await expect(compliance).toContainText(
+          "Lecture et écriture → Lecture seule",
+        );
+        const impact = detailModal.getByTestId("role-permission-impact");
+        await expect(impact).toContainText("E2E Responsable SSI");
+        await expect(impact).toContainText("E2E Animateur Local Sécurité");
+        await expect(impact).not.toContainText("E2E Type témoin");
+        await detailModal.getByTestId("role-confirm").click();
+        await expect(compliance).toHaveText("Lecture seule");
+
         await page.keyboard.press("Escape");
         await expect(detailModal).toBeHidden();
+        await admin.openPermsMatrixTab();
+        await expect(firstCompliance).toHaveText("RO");
+        await page.reload();
+        await admin.openPermsMatrixTab();
+        for (const [id, value] of [
+          [actorTypeAId, "RO"],
+          [actorTypeBId, "RO"],
+          [actorTypeCId, "-"],
+        ]) {
+          const row = page.getByTestId(`app-perms-row-${id}`);
+          await expect(row.getByRole("rowheader")).toContainText(
+            "Droits hérités du rôle",
+          );
+          await expect(row.getByTestId("inherited-Compliance")).toHaveText(
+            value,
+          );
+        }
+        await dbQuery('DELETE FROM "ActorType" WHERE id = $1', [actorTypeCId]);
+        await admin.openRoleTypesTab();
         await admin.expectRoleTypeDeletionBlocked(sharedCode, [
           "E2E Animateur Local Sécurité",
           "E2E Responsable SSI",
         ]);
         await admin.deleteRoleType(freeCode);
       } finally {
-        await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2)`, [
+        await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2, $3)`, [
           actorTypeAId,
           actorTypeBId,
+          actorTypeCId,
         ]);
         await dbQuery(`DELETE FROM "RoleType" WHERE "code" IN ($1, $2)`, [
           freeCode,

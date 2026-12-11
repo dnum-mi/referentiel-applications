@@ -28,7 +28,11 @@ import { UserId } from "src/common/decorators/user-id.decorator";
 import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { CreateRoleTypeDto } from "./dto/create-role-type.dto";
 import { UpdateRoleTypeDto } from "./dto/update-role-type.dto";
-import { RoleTypeDetailDto, RoleTypeSummaryDto } from "./dto/role-type.dto";
+import {
+  RoleTypeDetailDto,
+  RoleTypeSummaryDto,
+  UpdateRolePermissionsDto,
+} from "./dto/role-type.dto";
 import { RoleTypeService } from "./role-type.service";
 
 @ApiTags("roleTypes")
@@ -69,6 +73,33 @@ export class RoleTypeController {
   })
   public async findOne(@Param("id") id: string): Promise<RoleTypeDetailDto> {
     return this.roleTypeService.findOne(id);
+  }
+
+  @Patch(":id/permissions")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary:
+      "Modifier les permissions applicatives du rôle et journaliser les changements",
+  })
+  @ApiOkResponse({ type: RoleTypeDetailDto })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: "Champ ou combinaison de permissions invalide",
+  })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: "Permission GlobalAdminManage requise",
+  })
+  @ApiNotFoundResponse({
+    type: ApiErrorDto,
+    description: "Type de rôle introuvable",
+  })
+  public updatePermissions(
+    @Param("id") id: string,
+    @Body() dto: UpdateRolePermissionsDto,
+    @UserId() userId: string,
+  ) {
+    return this.roleTypeService.updatePermissions(id, dto, userId);
   }
 
   @Delete(":id")

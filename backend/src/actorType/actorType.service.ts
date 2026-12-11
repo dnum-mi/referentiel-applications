@@ -1,9 +1,15 @@
+import { defaultEditablePermissions } from "src/roleType/initial-role-permissions";
+import {
+  escapeHtml,
+  MATRIX_HISTORY_DESCRIPTION_PREFIX,
+  permissionChanges,
+} from "src/roleType/permission-history";
 import {
   BadRequestException,
   ConflictException,
   Injectable,
 } from "@nestjs/common";
-import { ActorType, AppPermissions, Prisma } from "@prisma/client";
+import { ActorType, Prisma } from "@prisma/client";
 import { BaseService } from "src/common/base.service";
 import { PaginatedResponseDto } from "src/common/dto";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -15,46 +21,6 @@ const ACTOR_TYPE_IN_USE = {
   code: "ACTOR_TYPE_IN_USE",
   message:
     "Reassign or remove the associated actors before deleting this actor type.",
-};
-
-// Préfixe utilisé pour retrouver, parmi les entrées Metadata (globales, sans applicationId),
-// celles qui journalisent une modification de la matrice des droits.
-const MATRIX_HISTORY_DESCRIPTION_PREFIX =
-  "Modification de la matrice des droits";
-
-// Le libellé du type d'acteur est une donnée admin (éditable librement) : on l'échappe avant de
-// l'insérer dans une description affichée en `<b>` (rendue en v-html côté front) pour éviter
-// toute injection HTML depuis ce champ.
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-// Libellés des lignes d'historique, dans l'ordre d'affichage de la matrice (= ordre des
-// onglets de la fiche, #2083).
-const PERM_FIELDS: Record<string, string> = {
-  AppRead: "Informations - Lecture",
-  AppWrite: "Informations - Écriture",
-  HostingRead: "Hébergements - Lecture",
-  HostingWrite: "Hébergements - Écriture",
-  LinkRead: "Liens - Lecture",
-  LinkWrite: "Liens - Écriture",
-  ComplianceRead: "Conformités - Lecture",
-  ComplianceWrite: "Conformités - Écriture",
-  ActorRead: "Acteurs - Lecture",
-  ActorWrite: "Acteurs - Écriture",
-  TechnologyRead: "Technologie - Lecture",
-  TechnologyWrite: "Technologie - Écriture",
-  RelationRead: "Relations - Lecture",
-  RelationWrite: "Relations - Écriture",
-  DataRead: "Données - Lecture",
-  DataWrite: "Données - Écriture",
-  ReportRead: "Signalements - Lecture",
-  ReportPost: "Signalements - Publication",
-  ReportManage: "Signalements - Gestion",
-  MetadataRead: "Historique - Lecture",
 };
 
 @Injectable()
@@ -140,9 +106,27 @@ export class ActorTypeService extends BaseService<
   }
 
   public async getPermsMatrix(): Promise<AppPermsDto[]> {
-    return this.prisma.appPermissions.findMany({
-      omit: { AppWritePriority: true },
+    const types = await this.prisma.actorType.findMany({
+      select: {
+        id: true,
+        roleType: {
+          select: {
+            permissions: { omit: { AppWritePriority: true, roleTypeId: true } },
+          },
+        },
+        appPermissions: { omit: { AppWritePriority: true } },
+      },
     });
+    return types.flatMap(({ id, roleType, appPermissions }) =>
+      roleType
+        ? [
+            {
+              actorTypeId: id,
+              ...(roleType.permissions ?? defaultEditablePermissions),
+            },
+          ]
+        : appPermissions,
+    );
   }
 
   public async updatePermsMatrix(
@@ -153,37 +137,21 @@ export class ActorTypeService extends BaseService<
     const actorTypes = await this.prisma.actorType.findMany();
     const actorTypeMap = new Map(actorTypes.map((at) => [at.id, at]));
 
-    // Écritures groupées dans une transaction (#2440) : appliquées une par une auparavant, un
-    // échec en cours de boucle (contrainte, timeout…) laissait la matrice des droits partiellement
-    // mise à jour sans rollback ni indication claire de ce qui avait réellement été écrit.
-    await this.prisma.$transaction(
-      matrix.map((perm) =>
-        this.prisma.appPermissions.update({
-          where: { actorTypeId: perm.actorTypeId },
-          data: perm as AppPermissions,
-        }),
-      ),
-    );
-
+    const editable: AppPermsDto[] = [];
     const changeLines: string[] = [];
     for (const perm of matrix) {
       const oldPerm = oldMatrix.find((p) => p.actorTypeId === perm.actorTypeId);
-      if (!oldPerm) continue;
-
       const actorType = actorTypeMap.get(perm.actorTypeId);
-      const label = actorType?.label ?? perm.actorTypeId;
-
-      const permChanges: string[] = [];
-      for (const [field, fieldLabel] of Object.entries(PERM_FIELDS)) {
-        const oldVal = oldPerm[field as keyof AppPermissions] as boolean;
-        const newVal = perm[field as keyof AppPermsDto] as boolean;
-        if (oldVal !== newVal) {
-          permChanges.push(
-            `${fieldLabel}: ${oldVal ? "Oui" : "Non"} → ${newVal ? "Oui" : "Non"}`,
+      const permChanges = oldPerm ? permissionChanges(oldPerm, perm) : [];
+      if (actorType?.roleTypeId) {
+        if (permChanges.length)
+          throw new ConflictException(
+            "Modifiez les permissions depuis le type de rôle associé.",
           );
-        }
+        continue;
       }
-
+      editable.push(perm);
+      const label = actorType?.label ?? perm.actorTypeId;
       if (permChanges.length > 0) {
         changeLines.push(
           `<b>Type d'acteur ${escapeHtml(label)} :</b>\n${permChanges.map((c) => `\t• ${c}`).join("\n")}`,
@@ -191,17 +159,28 @@ export class ActorTypeService extends BaseService<
       }
     }
 
-    if (changeLines.length > 0) {
-      await this.prisma.metadata.create({
-        data: {
-          createdById: requestorId,
-          action: "update",
-          description: [MATRIX_HISTORY_DESCRIPTION_PREFIX, ...changeLines].join(
-            "\n",
-          ),
-        },
-      });
-    }
+    await this.prisma.$transaction([
+      ...editable.map(({ actorTypeId, ...data }) =>
+        this.prisma.appPermissions.update({
+          where: { actorTypeId, actorType: { roleTypeId: null } },
+          data,
+        }),
+      ),
+      ...(changeLines.length
+        ? [
+            this.prisma.metadata.create({
+              data: {
+                createdById: requestorId,
+                action: "update",
+                description: [
+                  MATRIX_HISTORY_DESCRIPTION_PREFIX,
+                  ...changeLines,
+                ].join("\n"),
+              },
+            }),
+          ]
+        : []),
+    ]);
 
     return this.getPermsMatrix();
   }
