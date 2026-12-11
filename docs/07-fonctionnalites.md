@@ -514,3 +514,13 @@ Les rappels et leur journal sont enregistrés dans une même transaction. Un éc
 La création d'un type d'acteur depuis la matrice des permissions demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
 
 Pour changer le rôle d’un type existant (#3480), ouvrez **Modifier le rôle d’un type d’acteur** dans la matrice. Choisissez le type et son nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
+
+### Consulter les droits d’un type d’acteur (#3481)
+
+Depuis la matrice des permissions, un clic sur le libellé d’un type ouvre sa
+fiche de droits. Elle indique le rôle source (code et libellé), affiche sa
+matrice en lecture seule et propose un lien ouvrant ce rôle dans l’onglet
+**Types de rôles**. Ce parcours et l’API de consultation sont réservés aux
+administrateurs globaux. Les types non migrés sont explicitement présentés
+comme utilisant une matrice historique. Une ancienne écriture par type
+ne peut pas modifier la matrice d’un rôle associé.

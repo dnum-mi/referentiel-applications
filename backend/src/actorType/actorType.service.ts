@@ -8,6 +8,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from "@nestjs/common";
 import { ActorType, Prisma } from "@prisma/client";
 import { BaseService } from "src/common/base.service";
@@ -17,6 +18,7 @@ import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 import { AppPermsMatrixHistoryDto } from "./dto/app-perms-matrix-history.dto";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 import { CreateActorTypeDto } from "./dto/actorType.dto";
+import { InheritedPermissionsDto } from "./dto/inherited-permissions.dto";
 const ACTOR_TYPE_IN_USE = {
   code: "ACTOR_TYPE_IN_USE",
   message:
@@ -127,6 +129,43 @@ export class ActorTypeService extends BaseService<
           ]
         : appPermissions,
     );
+  }
+
+  public async getInheritedPermissions(
+    id: string,
+  ): Promise<InheritedPermissionsDto> {
+    const detail = await this.prisma.actorType.findUnique({
+      where: { id },
+      include: {
+        roleType: { include: { permissions: true } },
+        appPermissions: true,
+      },
+    });
+    if (!detail)
+      throw new NotFoundException({
+        code: "RESOURCE_NOT_FOUND",
+        message: "The requested resource was not found.",
+      });
+    const matrix = detail.roleTypeId
+      ? detail.roleType?.permissions
+      : detail.appPermissions[0];
+    const permissions: InheritedPermissionsDto["permissions"] = {
+      ...defaultEditablePermissions,
+    };
+    for (const key of Object.keys(
+      defaultEditablePermissions,
+    ) as (keyof typeof defaultEditablePermissions)[]) {
+      permissions[key] = matrix?.[key] ?? false;
+    }
+    return {
+      role: detail.roleType && {
+        id: detail.roleType.id,
+        code: detail.roleType.code,
+        label: detail.roleType.label,
+      },
+      source: detail.roleTypeId ? "role" : "legacy",
+      permissions,
+    };
   }
 
   public async updatePermsMatrix(
