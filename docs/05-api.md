@@ -312,6 +312,12 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 | `POST /users/:id/block` · `POST /users/:id/unblock`                                        | Bloquer / débloquer l'accès d'un utilisateur                     |
 | `GET /users`                                                                               | Liste des utilisateurs                                           |
 
+### Diagnostic des droits effectifs (#3486)
+
+`GET /permission-diagnostics?userId=<uuid>&applicationId=<uuid>` exige `GlobalAdminManage`. Il renvoie le compte et l'application sélectionnés, l'horodatage, les affectations applicables avec leurs rôles, le type par défaut éventuel et toutes les permissions du catalogue (`granted`, `scope`, `sources`). Les sources distinguent rôle global, permission individuelle, projection du rôle, héritage d'acteur et droits par défaut ; plusieurs sources d'une même permission sont conservées.
+
+Le contexte `account` décrit le compte enregistré, hors restrictions de session, d'impersonation ou de jeton. Un compte bloqué a toutes ses décisions à `false` ; ses sources décrivent seulement sa configuration. Aucun secret utilisateur n'est exposé. L'accès est en lecture seule : aucune route POST/PATCH/DELETE. Réponses : 400 pour une requête invalide, 403 sans habilitation, 404 si le compte ou l'application manque, 409 `PERMISSIONS_CHANGED` si les sources divergent du moteur pendant le calcul (relancer la consultation).
+
 ### Revue des corrélations
 
 | Verbe & chemin                             | Rôle                                                                |

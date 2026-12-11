@@ -691,6 +691,47 @@ paths:
         default: *a3
       summary: Lister tous les utilisateurs
       tags: *a4
+  /api/v2/permission-diagnostics:
+    get:
+      description: Consultation seule, réservée à l’administration globale. Les
+        restrictions propres à une session, une impersonation ou un jeton ne
+        sont pas simulées.
+      operationId: PermissionDiagnosticController_inspect
+      parameters:
+        - name: userId
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+        - name: applicationId
+          required: true
+          in: query
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionDiagnosticDto"
+        "403":
+          description: Administration globale requise
+        "404":
+          description: Utilisateur ou application absent
+        "409":
+          description: "Droits modifiés pendant le calcul : actualiser"
+        default:
+          description: Erreur HTTP avec un code stable et un message en anglais.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+      summary: Expliquer les droits d’un compte sur une application
+      tags:
+        - permission-diagnostics
   /api/v2/organization-maia-references:
     post:
       operationId: OrganizationMaiaReferencesController_create
@@ -10863,6 +10904,183 @@ components:
       required:
         - results
         - total
+    DiagnosticUserDto:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        role:
+          allOf:
+            - $ref: "#/components/schemas/Roles"
+        type:
+          allOf:
+            - $ref: "#/components/schemas/UserType"
+        isBlocked:
+          type: boolean
+        scopeOrganizationPath:
+          type: string
+          nullable: true
+      required:
+        - id
+        - email
+        - role
+        - type
+        - isBlocked
+        - scopeOrganizationPath
+    DiagnosticApplicationDto:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+      required:
+        - id
+        - label
+    DiagnosticRoleDto:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        label:
+          type: string
+      required:
+        - id
+        - code
+        - label
+    DiagnosticActorTypeDto:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          nullable: true
+        label:
+          type: string
+        role:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/DiagnosticRoleDto"
+      required:
+        - id
+        - code
+        - label
+        - role
+    DiagnosticAssignmentDto:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+            - individual
+            - group
+          type: string
+        organizationPath:
+          type: string
+          nullable: true
+        actorType:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/DiagnosticActorTypeDto"
+      required:
+        - id
+        - kind
+        - organizationPath
+        - actorType
+    PermissionSourceDto:
+      type: object
+      properties:
+        kind:
+          enum:
+            - global-role
+            - individual-permission
+            - role-projection
+            - actor-role
+            - legacy-actor-type
+            - default-role
+            - default-actor-type
+          type: string
+        label:
+          type: string
+        actorId:
+          type: string
+        actorTypeId:
+          type: string
+        roleTypeId:
+          type: string
+      required:
+        - kind
+        - label
+    PermissionDecisionDto:
+      type: object
+      properties:
+        permission:
+          allOf:
+            - $ref: "#/components/schemas/Permission"
+        label:
+          type: string
+        scope:
+          enum:
+            - application
+            - global
+          type: string
+        granted:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionSourceDto"
+      required:
+        - permission
+        - label
+        - scope
+        - granted
+        - sources
+    PermissionDiagnosticDto:
+      type: object
+      properties:
+        context:
+          type: string
+          enum:
+            - account
+          description: Droits du compte enregistré, hors restrictions propres à une
+            session ou à un jeton.
+        generatedAt:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/DiagnosticUserDto"
+        application:
+          $ref: "#/components/schemas/DiagnosticApplicationDto"
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagnosticAssignmentDto"
+        defaultActorType:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/DiagnosticActorTypeDto"
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionDecisionDto"
+      required:
+        - context
+        - generatedAt
+        - user
+        - application
+        - assignments
+        - defaultActorType
+        - permissions
     CreateOrganizationMaiaReferenceDto:
       type: object
       properties:

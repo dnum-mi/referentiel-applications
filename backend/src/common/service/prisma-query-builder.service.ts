@@ -41,9 +41,26 @@ export class QueryBuilderGroupActor {
     applicationId: string,
     user: Requestor,
   ): Prisma.Sql {
-    const userOrganization: string | null = user.organization?.path ?? null;
     return Prisma.sql`
       SELECT DISTINCT a."actorTypeId"
+      ${this.actorsOnApplication(applicationId, user)}
+    `;
+  }
+
+  /** Affectations détaillées du diagnostic, avec le même périmètre que le moteur. */
+  public buildActorIdsByApplication(
+    applicationId: string,
+    user: Requestor,
+  ): Prisma.Sql {
+    return Prisma.sql`SELECT a.id ${this.actorsOnApplication(applicationId, user)}`;
+  }
+
+  private actorsOnApplication(
+    applicationId: string,
+    user: Requestor,
+  ): Prisma.Sql {
+    const userOrganization = user.organization?.path ?? null;
+    return Prisma.sql`
       FROM "Actor" a
       JOIN "Organization" o ON o.id = a."organizationId"
       WHERE a."applicationId" = ${applicationId}

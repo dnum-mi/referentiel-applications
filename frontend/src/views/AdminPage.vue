@@ -7,6 +7,7 @@ import AdminActorsTab from "@/components/admin/AdminActorsTab.vue";
 import { markRaw, ref, watch, type Component } from "vue";
 import AdminPermsMatrixTab from "@/components/admin/AdminPermsMatrixTab.vue";
 import AdminRoleTypesTab from "@/components/admin/AdminRoleTypesTab.vue";
+import PermissionDiagnosticTab from "@/components/admin/PermissionDiagnosticTab.vue";
 import AdminLabelSourcesTab from "@/components/admin/AdminLabelSourcesTab.vue";
 import AdminMditCampaignsTab from "@/components/admin/AdminMditCampaignsTab.vue";
 import AdminTokensTab from "@/components/admin/AdminTokensTab.vue";
@@ -55,7 +56,7 @@ const themes: AdminTheme[] = [
   {
     id: "users-rights",
     title: "Utilisateurs & droits",
-    description: "Utilisateurs, organisations, directions métier, acteurs, types de rôles et matrice des permissions.",
+    description: "Utilisateurs, organisations, directions métier, acteurs, types de rôles, matrice et diagnostic des droits.",
   },
   {
     id: "campaigns",
@@ -120,6 +121,14 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-app-perms-matrix",
     panelId: "panel-app-perms-matrix",
     component: markRaw(AdminPermsMatrixTab),
+    themeId: "users-rights",
+  },
+  {
+    title: "Diagnostic des droits",
+    icon: "ri-search-eye-line",
+    tabId: "tab-permission-diagnostic",
+    panelId: "panel-permission-diagnostic",
+    component: markRaw(PermissionDiagnosticTab),
     themeId: "users-rights",
   },
   {
