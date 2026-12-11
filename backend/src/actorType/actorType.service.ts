@@ -1,5 +1,10 @@
 import { defaultEditablePermissions } from "src/roleType/initial-role-permissions";
 import {
+  assignmentAudit,
+  auditObject,
+  legacyRoleAudit,
+  LEGACY_ROLE_PREFIX,
+  permissionLine,
   escapeHtml,
   MATRIX_HISTORY_DESCRIPTION_PREFIX,
   permissionChanges,
@@ -15,7 +20,10 @@ import { BaseService } from "src/common/base.service";
 import { PaginatedResponseDto } from "src/common/dto";
 import { PrismaService } from "src/prisma/prisma.service";
 import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
-import { AppPermsMatrixHistoryDto } from "./dto/app-perms-matrix-history.dto";
+import {
+  AppPermsMatrixHistoryDto,
+  PermissionAuditDto,
+} from "./dto/app-perms-matrix-history.dto";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 import { CreateActorTypeDto } from "./dto/actorType.dto";
 import { InheritedPermissionsDto } from "./dto/inherited-permissions.dto";
@@ -47,28 +55,43 @@ export class ActorTypeService extends BaseService<
     });
   }
 
-  public async create(data: CreateActorTypeDto): Promise<ActorType> {
-    try {
-      return await this.prisma.actorType.create({
+  public async createWithRole(
+    data: CreateActorTypeDto,
+    userId: string,
+  ): Promise<ActorType> {
+    return this.prisma.$transaction(async (tx) => {
+      const { roleType, ...actorType } = await tx.actorType
+        .create({
+          include: { roleType: true },
+          data: {
+            code: data.code,
+            label: data.label,
+            description: data.description,
+            roleType: { connect: { id: data.roleTypeId } },
+          },
+        })
+        .catch((error) => {
+          if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            ["P2025", "P2003"].includes(error.code)
+          ) {
+            throw new BadRequestException({
+              code: "ROLE_TYPE_NOT_FOUND",
+              message: "The selected role type does not exist.",
+            });
+          }
+          throw error;
+        });
+      await tx.metadata.create({
         data: {
-          code: data.code,
-          label: data.label,
-          description: data.description,
-          roleType: { connect: { id: data.roleTypeId } },
+          action: "add",
+          createdById: userId,
+          description: `Rattachement initial du type d’acteur ${escapeHtml(actorType.label)}`,
+          permissionAudit: assignmentAudit(actorType, null, roleType!),
         },
       });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        ["P2025", "P2003"].includes(error.code)
-      ) {
-        throw new BadRequestException({
-          code: "ROLE_TYPE_NOT_FOUND",
-          message: "The selected role type does not exist.",
-        });
-      }
-      throw error;
-    }
+      return actorType;
+    });
   }
 
   // Le type système et les types utilisés restent nécessaires à la résolution
@@ -107,8 +130,10 @@ export class ActorTypeService extends BaseService<
     }
   }
 
-  public async getPermsMatrix(): Promise<AppPermsDto[]> {
-    const types = await this.prisma.actorType.findMany({
+  public async getPermsMatrix(
+    tx: Pick<PrismaService, "actorType"> = this.prisma,
+  ): Promise<AppPermsDto[]> {
+    const types = await tx.actorType.findMany({
       select: {
         id: true,
         roleType: {
@@ -172,78 +197,98 @@ export class ActorTypeService extends BaseService<
     matrix: AppPermsDto[],
     requestorId: string,
   ): Promise<AppPermsDto[]> {
-    const oldMatrix = await this.getPermsMatrix();
-    const actorTypes = await this.prisma.actorType.findMany();
-    const actorTypeMap = new Map(actorTypes.map((at) => [at.id, at]));
+    return this.prisma.$transaction(
+      async (tx) => {
+        const oldMatrix = await this.getPermsMatrix(tx);
+        const actorTypes = await tx.actorType.findMany({
+          select: { id: true, code: true, label: true, roleTypeId: true },
+        });
+        const actorTypeMap = new Map(actorTypes.map((at) => [at.id, at]));
 
-    const editable: AppPermsDto[] = [];
-    const changeLines: string[] = [];
-    for (const perm of matrix) {
-      const oldPerm = oldMatrix.find((p) => p.actorTypeId === perm.actorTypeId);
-      const actorType = actorTypeMap.get(perm.actorTypeId);
-      const permChanges = oldPerm ? permissionChanges(oldPerm, perm) : [];
-      if (actorType?.roleTypeId) {
-        if (permChanges.length)
-          throw new ConflictException(
-            "Modifiez les permissions depuis le type de rôle associé.",
+        const objects: ReturnType<typeof auditObject>[] = [];
+        const changeLines: string[] = [];
+        const finalRows = new Map(matrix.map((row) => [row.actorTypeId, row]));
+        for (const perm of finalRows.values()) {
+          const oldPerm = oldMatrix.find(
+            (p) => p.actorTypeId === perm.actorTypeId,
           );
-        continue;
-      }
-      editable.push(perm);
-      const label = actorType?.label ?? perm.actorTypeId;
-      if (permChanges.length > 0) {
-        changeLines.push(
-          `<b>Type d'acteur ${escapeHtml(label)} :</b>\n${permChanges.map((c) => `\t• ${c}`).join("\n")}`,
-        );
-      }
-    }
+          const actorType = actorTypeMap.get(perm.actorTypeId);
+          const permChanges = oldPerm ? permissionChanges(oldPerm, perm) : [];
+          if (oldPerm && !permChanges.length) continue;
+          if (actorType?.roleTypeId)
+            throw new ConflictException(
+              "Modifiez les permissions depuis le type de rôle associé.",
+            );
+          const { actorTypeId, ...data } = perm;
+          await tx.appPermissions.update({
+            where: { actorTypeId, actorType: { roleTypeId: null } },
+            data,
+          });
+          const label = actorType?.label ?? perm.actorTypeId;
+          if (permChanges.length > 0) {
+            objects.push(
+              auditObject(
+                { id: perm.actorTypeId, code: actorType?.code ?? null, label },
+                permChanges,
+              ),
+            );
+            changeLines.push(
+              `<b>Type d'acteur ${escapeHtml(label)} :</b>\n${permChanges.map((c) => `\t• ${permissionLine(c)}`).join("\n")}`,
+            );
+          }
+        }
 
-    await this.prisma.$transaction([
-      ...editable.map(({ actorTypeId, ...data }) =>
-        this.prisma.appPermissions.update({
-          where: { actorTypeId, actorType: { roleTypeId: null } },
-          data,
-        }),
-      ),
-      ...(changeLines.length
-        ? [
-            this.prisma.metadata.create({
-              data: {
-                createdById: requestorId,
-                action: "update",
-                description: [
-                  MATRIX_HISTORY_DESCRIPTION_PREFIX,
-                  ...changeLines,
-                ].join("\n"),
-              },
-            }),
-          ]
-        : []),
-    ]);
-
-    return this.getPermsMatrix();
+        if (objects.length) {
+          await tx.metadata.create({
+            data: {
+              action: "update",
+              createdById: requestorId,
+              description: [
+                MATRIX_HISTORY_DESCRIPTION_PREFIX,
+                ...changeLines,
+              ].join("\n"),
+              permissionAudit: { operation: "actorPermissions", objects },
+            },
+          });
+        }
+        return this.getPermsMatrix(tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   public async getPermsMatrixHistory(): Promise<AppPermsMatrixHistoryDto[]> {
     const logs = await this.prisma.metadata.findMany({
       where: {
         applicationId: null,
-        action: "update",
-        description: { startsWith: MATRIX_HISTORY_DESCRIPTION_PREFIX },
+        OR: [
+          { permissionAudit: { not: Prisma.DbNull } },
+          {
+            action: "update",
+            description: { startsWith: MATRIX_HISTORY_DESCRIPTION_PREFIX },
+          },
+          { action: "update", description: { startsWith: LEGACY_ROLE_PREFIX } },
+        ],
       },
       orderBy: { createdAt: "desc" },
-      include: { createdBy: { select: { email: true } } },
+      include: {
+        createdBy: { select: { email: true } },
+        impersonator: { select: { email: true } },
+      },
     });
 
     return logs.map((log) => ({
       id: log.id,
       createdAt: log.createdAt,
-      // Compat entrées existantes : avant ce fix la mise en avant était en markdown (`**texte**`),
-      // remplacé depuis par du <b> directement (rendu en v-html côté front, cf. AppPermsMatrixHistory).
+      // Préserve le format historique de la description pour les clients existants.
       description: (log.description ?? "").replace(
         /\*\*(.+?)\*\*/g,
         "<b>$1</b>",
       ),
+      details:
+        (log.permissionAudit as unknown as PermissionAuditDto | null) ??
+        legacyRoleAudit(log.description ?? ""),
+      impersonatorEmail: log.impersonator?.email,
       changedByEmail: log.createdBy?.email ?? null,
     }));
   }

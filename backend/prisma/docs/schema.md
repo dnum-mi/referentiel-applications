@@ -713,6 +713,7 @@ erDiagram
   String id PK
   DateTime createdAt
   String description "nullable"
+  Json permissionAudit "nullable"
   MetadataAction action
   String applicationId FK "nullable"
   String createdById FK
@@ -741,6 +742,7 @@ Properties as follows:
 - `id`: Identifiant unique
 - `createdAt`: Quand cette entrée de métadonnée a été créée
 - `description`: Description ou raison optionnelle du changement
+- `permissionAudit`: Événement d’habilitation global, indépendant des objets supprimés
 - `action`: Type d'action (ajout, mise à jour, suppression)
 - `applicationId`:
 - `createdById`:

@@ -9,6 +9,8 @@ model Metadata {
   createdAt   DateTime @default(now())
   /// Description ou raison optionnelle du changement
   description String?
+  /// Événement d’habilitation global, indépendant des objets supprimés
+  permissionAudit Json?
 
   /// Type d'action (ajout, mise à jour, suppression)
   action MetadataAction @default(add)

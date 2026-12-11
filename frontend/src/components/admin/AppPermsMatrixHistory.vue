@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
-import type { AppPermsMatrixHistoryDto } from "@/client/types.gen";
+import type { AppPermsMatrixHistoryDto, PermissionAuditDto } from "@/client/types.gen";
 import AppLoader from "@/components/AppLoader.vue";
 import RefAppTable from "@/components/RefAppTable.vue";
-import { formatDateFR } from "@/composables/use-date";
+import { formatDate } from "@/composables/use-date";
 import type { TableColumn } from "@/types/table";
 import { computed, onMounted, ref } from "vue";
 
@@ -18,14 +18,46 @@ const headers: TableColumn[] = [
   { field: "Modifié par", header: "Modifié par", sortable: true },
 ];
 
+const operationLabels: Record<PermissionAuditDto["operation"], string> = {
+  roleCreated: "Création du rôle",
+  roleUpdated: "Modification du rôle",
+  roleDeleted: "Suppression du rôle",
+  rolePermissions: "Modification des droits du rôle",
+  actorPermissions: "Modification des droits du type d’acteur",
+  roleAssigned: "Rattachement du type d’acteur",
+};
+
+function displayValue(value: string | boolean | null) {
+  if (typeof value === "boolean") return value ? "Oui" : "Non";
+  return value ?? "—";
+}
+
+function historyDetail(log: AppPermsMatrixHistoryDto) {
+  if (!log.details)
+    return log.description
+      .replace(/<\/?b>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  return [
+    operationLabels[log.details.operation],
+    ...log.details.objects.flatMap((object) => [
+      `${object.label} (${object.code ?? object.id})`,
+      ...object.changes.map((c) => `${c.label} : ${displayValue(c.before)} → ${displayValue(c.after)}`),
+    ]),
+  ].join("\n");
+}
+
 const rows = computed(() =>
   logs.value.map((log) => ({
     id: log.id,
     // Objet Date brut (pas la chaîne formatée) pour que le tri chronologique de RefAppTable
     // fonctionne correctement ; l'affichage formaté se fait via le slot #body-Date.
     Date: new Date(log.createdAt),
-    Detail: log.description,
-    "Modifié par": log.changedByEmail ?? "Système / utilisateur supprimé",
+    Detail: historyDetail(log),
+    "Modifié par": log.impersonatorEmail
+      ? `${log.changedByEmail} (via ${log.impersonatorEmail})`
+      : (log.changedByEmail ?? "Système / utilisateur supprimé"),
   })),
 );
 
@@ -80,13 +112,10 @@ onMounted(() => {
         data-testid="app-perms-matrix-history-table"
       >
         <template #body-Date="{ data }">
-          {{ formatDateFR(data.Date) }}
+          {{ formatDate(data.Date) }}
         </template>
         <template #body-Detail="{ data }">
-          <!-- Contenu généré côté back : seuls des <b> et le libellé du type d'acteur (échappé
-               côté back) sont insérés, pas de saisie libre. -->
-          <!-- eslint-disable-next-line vue/no-v-html -->
-          <span class="history-detail" v-html="data.Detail" />
+          <span class="history-detail">{{ data.Detail }}</span>
         </template>
       </RefAppTable>
     </div>

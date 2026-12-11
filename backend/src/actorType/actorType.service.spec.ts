@@ -14,7 +14,8 @@ describe("ActorTypeService — erreurs de création avec un rôle", () => {
 
   function serviceRejectingCreate(error: Error) {
     return new ActorTypeService({
-      actorType: { create: jest.fn().mockRejectedValue(error) },
+      $transaction: (work) =>
+        work({ actorType: { create: jest.fn().mockRejectedValue(error) } }),
     } as unknown as PrismaService);
   }
 
@@ -26,11 +27,11 @@ describe("ActorTypeService — erreurs de création avec un rôle", () => {
         { code, clientVersion: Prisma.prismaVersion.client },
       );
 
-      await expect(serviceRejectingCreate(error).create(data)).rejects.toThrow(
-        BadRequestException,
-      );
       await expect(
-        serviceRejectingCreate(error).create(data),
+        serviceRejectingCreate(error).createWithRole(data, "admin"),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        serviceRejectingCreate(error).createWithRole(data, "admin"),
       ).rejects.toMatchObject({
         response: {
           code: "ROLE_TYPE_NOT_FOUND",
@@ -46,9 +47,9 @@ describe("ActorTypeService — erreurs de création avec un rôle", () => {
       clientVersion: Prisma.prismaVersion.client,
     }),
   ])("préserve les autres erreurs de création (%s)", async (error) => {
-    await expect(serviceRejectingCreate(error).create(data)).rejects.toBe(
-      error,
-    );
+    await expect(
+      serviceRejectingCreate(error).createWithRole(data, "admin"),
+    ).rejects.toBe(error);
   });
 });
 
@@ -154,8 +155,8 @@ describe("ActorTypeService — historique des permissions", () => {
     };
     const actorType = { findMany: jest.fn().mockResolvedValue([]) };
     const metadata = { create: jest.fn(), findMany: jest.fn() };
-    const transaction = jest.fn(async (writes: Promise<unknown>[]) =>
-      Promise.all(writes),
+    const transaction = jest.fn(async (work) =>
+      work({ appPermissions, actorType, metadata }),
     );
     const service = new ActorTypeService({
       appPermissions,
@@ -212,6 +213,9 @@ describe("ActorTypeService — historique des permissions", () => {
       data: {
         createdById: "admin",
         action: "update",
+        permissionAudit: expect.objectContaining({
+          operation: "actorPermissions",
+        }),
         description: expect.stringContaining("<b>Type d'acteur known :</b>"),
       },
     });
@@ -222,13 +226,85 @@ describe("ActorTypeService — historique des permissions", () => {
     expect(description).not.toContain("Type d'acteur new");
   });
 
-  it("n'écrit pas d'historique pour une matrice inchangée", async () => {
+  it("conserve le code fonctionnel du type quand il existe", async () => {
+    const { service, getMatrix, actorType, metadata } = setup();
+    const row = permissions("referent");
+    actorType.findMany.mockResolvedValue([
+      { id: "referent", label: "Référent", code: "REF" },
+    ]);
+    getMatrix.mockResolvedValue([row]);
+    await service.updatePermsMatrix([{ ...row, ActorRead: true }], "admin");
+    expect(
+      metadata.create.mock.calls[0][0].data.permissionAudit.objects,
+    ).toEqual([
+      {
+        id: "referent",
+        label: "Référent",
+        code: "REF",
+        changes: [
+          {
+            field: "ActorRead",
+            label: "Acteurs - Lecture",
+            before: false,
+            after: true,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("n'écrit pas d'historique si la dernière valeur soumise est inchangée", async () => {
     const { service, getMatrix, actorType, metadata } = setup();
     const row = permissions("known");
     getMatrix.mockResolvedValue([row]);
     actorType.findMany.mockResolvedValue([{ id: "known", label: "Lecteur" }]);
-    await service.updatePermsMatrix([row], "admin");
+    await service.updatePermsMatrix(
+      [{ ...row, ActorRead: true }, row],
+      "admin",
+    );
     expect(metadata.create).not.toHaveBeenCalled();
+  });
+
+  it("relit les modifications de rôle historiques malgré les descriptions incomplètes", async () => {
+    const { service, metadata } = setup();
+    const prefix = '{"entity":"RoleType",';
+    const old = {
+      id: "r",
+      code: "C",
+      before: { label: "A", description: null },
+      after: { label: "&lt;b&gt;&amp;", description: "Texte" },
+    };
+    const descriptions = [
+      JSON.stringify({ entity: "RoleType", ...old }),
+      prefix,
+      ...[
+        { id: 1 },
+        { code: null },
+        { before: null },
+        { after: { label: "A", description: 2 } },
+      ].map((patch) =>
+        JSON.stringify({ entity: "RoleType", ...old, ...patch }),
+      ),
+    ];
+    metadata.findMany.mockResolvedValue(
+      descriptions.map((description) => ({ description })),
+    );
+    const rows = await service.getPermsMatrixHistory();
+    expect(rows[0].details).toMatchObject({
+      operation: "roleUpdated",
+      objects: [
+        {
+          id: "r",
+          code: "C",
+          label: "<b>&",
+          changes: [
+            { before: "A", after: "<b>&" },
+            { before: null, after: "Texte" },
+          ],
+        },
+      ],
+    });
+    expect(rows.slice(1).every((row) => row.details === undefined)).toBe(true);
   });
 
   it("tolère une ancienne entrée sans description ou sans auteur", async () => {

@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { defaultEditablePermissions } from "src/roleType/initial-role-permissions";
 import {
+  assignmentAudit,
   escapeHtml,
   MATRIX_HISTORY_DESCRIPTION_PREFIX,
   PERM_FIELDS,
@@ -97,7 +98,7 @@ export class RoleReassignmentService {
     const revision = createHash("sha256")
       .update(JSON.stringify([id, type.roleTypeId, roleTypeId, impact]))
       .digest("hex");
-    return { type, preview: { ...impact, revision } };
+    return { type, role, preview: { ...impact, revision } };
   }
 
   async preview(
@@ -114,7 +115,11 @@ export class RoleReassignmentService {
     try {
       await this.prisma.$transaction(
         async (tx) => {
-          const { type, preview } = await this.impact(tx, id, dto.roleTypeId);
+          const { type, role, preview } = await this.impact(
+            tx,
+            id,
+            dto.roleTypeId,
+          );
           if (preview.revision !== dto.revision)
             throw new ConflictException(stalePreview);
           await tx.actorType.update({
@@ -124,6 +129,7 @@ export class RoleReassignmentService {
           await tx.metadata.create({
             data: {
               action: "update",
+              permissionAudit: assignmentAudit(type, type.roleType, role),
               createdById: userId,
               description: [
                 MATRIX_HISTORY_DESCRIPTION_PREFIX,

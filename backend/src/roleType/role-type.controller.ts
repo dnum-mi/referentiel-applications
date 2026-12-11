@@ -122,8 +122,11 @@ export class RoleTypeController {
     description:
       "ROLE_TYPE_SYSTEM pour un rôle système. ROLE_TYPE_IN_USE pour un rôle rattaché, avec l'identifiant, le code et le libellé de chaque type d'acteur dans params.actorTypes, triés par libellé puis par code.",
   })
-  public async remove(@Param("id") id: string): Promise<void> {
-    await this.roleTypeService.remove(id);
+  public async remove(
+    @Param("id") id: string,
+    @UserId() userId: string,
+  ): Promise<void> {
+    await this.roleTypeService.remove(id, userId);
   }
 
   @Patch(":id")
@@ -166,7 +169,8 @@ export class RoleTypeController {
   })
   public async create(
     @Body() dto: CreateRoleTypeDto,
+    @UserId() userId: string,
   ): Promise<RoleTypeDetailDto> {
-    return this.roleTypeService.create(dto);
+    return this.roleTypeService.create(dto, userId);
   }
 }

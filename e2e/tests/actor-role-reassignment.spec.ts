@@ -76,6 +76,14 @@ test("prévisualise, annule puis confirme le remplacement des droits sur deux ap
     await expect(row.getByTestId("inherited-Compliance")).toHaveText("RO");
     await expect(row.getByTestId("inherited-Technology")).toHaveText("RW");
     expect(await role()).toEqual([{ roleTypeId: technology }]);
+    await page.getByTestId("app-perms-history-btn").click();
+    const audit = page
+      .getByTestId("app-perms-matrix-history-table")
+      .getByRole("row")
+      .filter({ hasText: type });
+    await expect(audit).toContainText("Rattachement du type d’acteur");
+    await expect(audit).toContainText("E2E Architecte technique");
+    await expect(audit).toContainText("Conformité → Technologies");
   } finally {
     await dbQuery('DELETE FROM "Application" WHERE id = ANY($1)', [
       applications,

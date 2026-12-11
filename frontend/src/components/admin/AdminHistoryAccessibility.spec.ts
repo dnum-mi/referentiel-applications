@@ -22,7 +22,8 @@ const global = {
     AppLoader: { template: "<div>Chargement</div>" },
     RefAppTable: {
       props: ["items"],
-      template: '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td></tr></tbody></table>',
+      template:
+        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td><td><slot name="body-Date" :data="item" /></td><td><slot name="body-Detail" :data="item" /></td><td>{{ item["Modifié par"] }}</td></tr></tbody></table>',
     },
   },
 };
@@ -116,4 +117,47 @@ describe.each(cases)("annonces de l’historique : $name", ({ apiMock, render: r
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     expect(screen.queryByTestId(`${prefix}-empty`)).not.toBeInTheDocument();
   });
+});
+
+it("affiche les valeurs et les auteurs comme texte dans le journal des habilitations", async () => {
+  const createdAt = new Date(2026, 9, 12, 14, 37);
+  const object = {
+    id: "type-1",
+    code: null,
+    label: "<b>Pilote</b>",
+    changes: [
+      { field: "label", label: "Libellé", before: null, after: "<i>Rôle</i>" },
+      { field: "MetadataRead", label: "Historique", before: false, after: true },
+    ],
+  };
+  matrixHistory.mockResolvedValue({
+    response: { ok: true },
+    data: [
+      {
+        id: "a",
+        createdAt,
+        changedByEmail: "a@test.fr",
+        impersonatorEmail: "b@test.fr",
+        details: { operation: "roleAssigned", objects: [object] },
+      },
+      { id: "b", createdAt, changedByEmail: "b@test.fr", details: { operation: "roleCreated", objects: [{ ...object, code: "PIL" }] } },
+      { id: "c", createdAt, description: "<b>Ancien</b> &lt;texte&gt; &amp; suite" },
+    ],
+  });
+  render(AppPermsMatrixHistory, { global });
+  const table = await screen.findByRole("table");
+  for (const value of [
+    "14:37",
+    "Rattachement du type d’acteur",
+    "<b>Pilote</b> (type-1)",
+    "Libellé : — → <i>Rôle</i>",
+    "Historique : Non → Oui",
+    "a@test.fr (via b@test.fr)",
+    "Création du rôle",
+    "<b>Pilote</b> (PIL)",
+    "Ancien <texte> & suite",
+    "Système / utilisateur supprimé",
+  ])
+    expect(table).toHaveTextContent(value);
+  expect(table.querySelector("b, i")).toBeNull();
 });
