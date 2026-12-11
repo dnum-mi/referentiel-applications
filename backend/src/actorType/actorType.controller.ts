@@ -1,4 +1,10 @@
 import {
+  ConfirmRoleDto,
+  PreviewRoleDto,
+  RoleReassignmentPreviewDto,
+} from "./dto/role-reassignment.dto";
+import { RoleReassignmentService } from "./role-reassignment.service";
+import {
   Body,
   Controller,
   Delete,
@@ -18,6 +24,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -46,7 +53,10 @@ import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 @UseGuards(PermissionGuard)
 @Controller("actorTypes")
 export class ActorTypeController {
-  constructor(private readonly actorTypeService: ActorTypeService) {}
+  constructor(
+    private readonly actorTypeService: ActorTypeService,
+    private readonly reassignment: RoleReassignmentService,
+  ) {}
 
   /**
    * Crée un nouveau type d'acteur
@@ -234,5 +244,37 @@ Les données de mise à jour doivent correspondre aux champs
   })
   public async delete(@Param("id") id: string) {
     return this.actorTypeService.delete(id);
+  }
+  @Post(":id/role/preview")
+  @HttpCode(200)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary:
+      "Prévisualiser les droits et affectations concernés par un changement de rôle",
+  })
+  @ApiOkResponse({ type: RoleReassignmentPreviewDto })
+  @ApiNotFoundResponse({ description: "Type d’acteur ou rôle introuvable" })
+  @ApiConflictResponse({ description: "Rôle déjà associé" })
+  previewRole(@Param("id") id: string, @Body() dto: PreviewRoleDto) {
+    return this.reassignment.preview(id, dto.roleTypeId);
+  }
+
+  @Patch(":id/role")
+  @HttpCode(204)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Confirmer le changement de rôle prévisualisé" })
+  @ApiNotFoundResponse({ description: "Type d’acteur ou rôle introuvable" })
+  @ApiNoContentResponse({
+    description: "Rôle remplacé et modification journalisée",
+  })
+  @ApiConflictResponse({
+    description: "Prévisualisation périmée ou rôle déjà associé",
+  })
+  confirmRole(
+    @Param("id") id: string,
+    @Body() dto: ConfirmRoleDto,
+    @UserId() userId: string,
+  ) {
+    return this.reassignment.confirm(id, dto, userId);
   }
 }

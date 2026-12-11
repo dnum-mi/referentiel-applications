@@ -17,7 +17,7 @@ export function escapeHtml(value: string): string {
 
 // Libellés des lignes d'historique, dans l'ordre d'affichage de la matrice (= ordre des
 // onglets de la fiche, #2083).
-const PERM_FIELDS = {
+export const PERM_FIELDS = {
   AppRead: "Informations - Lecture",
   AppWrite: "Informations - Écriture",
   HostingRead: "Hébergements - Lecture",

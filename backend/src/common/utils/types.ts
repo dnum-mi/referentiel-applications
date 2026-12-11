@@ -40,7 +40,7 @@ export const AppPermissionsValues = Object.keys(
 ) as APP_PERMISSIONS[];
 
 export const transformAppPermissionsObjectToArray = (
-  appPermissions: AppPermissions,
+  appPermissions: Omit<AppPermissions, "actorTypeId">,
 ) => {
   return Object.keys(appPermissions).filter((value) => {
     // #3260 : les anciennes valeurs de matrice ne doivent plus accorder cette capacité.
