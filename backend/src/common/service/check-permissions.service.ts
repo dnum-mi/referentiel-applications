@@ -1,16 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { Permission, Prisma, UserType } from "@prisma/client";
+import { Permission, UserType } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { Requestor } from "src/user/entities/user.entity";
-import {
-  APP_PERMISSIONS,
-  AppPermissionsValues,
-  transformAppPermissionsObjectToArray,
-} from "../utils/types";
+import { APP_PERMISSIONS, AppPermissionsValues } from "../utils/types";
 import {
   READ_APP_PERMISSIONS,
   roleToAppPermissions,
 } from "src/permissions/role-to-permissions";
+import { actorTypePermissions } from "../utils/actor-type-permissions";
 import { QueryBuilderGroupActor } from "./prisma-query-builder.service";
 import { organizationWithinScope } from "src/common/utils/organization-scope.utils";
 import { emailEquals } from "src/common/utils/email.utils";
@@ -27,19 +24,6 @@ const actorPermissionsInclude = {
   appPermissions: true,
   roleType: { select: { permissions: true } },
 } as const;
-
-function actorPermissions(
-  type: Prisma.ActorTypeGetPayload<{
-    include: typeof actorPermissionsInclude;
-  }> | null,
-) {
-  if (!type) return [];
-  if (type.roleType)
-    return type.roleType.permissions
-      ? transformAppPermissionsObjectToArray(type.roleType.permissions)
-      : [];
-  return type.appPermissions.flatMap(transformAppPermissionsObjectToArray);
-}
 
 @Injectable()
 export class CheckPermissions {
@@ -190,13 +174,13 @@ export class CheckPermissions {
 
     // Un acteur historique sans type reste un acteur, mais n'accorde aucun droit de matrice.
     return [
-      ...emailActors.flatMap((actor) => actorPermissions(actor.actorType)),
-      ...groupActorTypes.flatMap(actorPermissions),
+      ...emailActors.flatMap((actor) => actorTypePermissions(actor.actorType)),
+      ...groupActorTypes.flatMap(actorTypePermissions),
     ];
   }
 
   private async getDefaultActorTypePermissions(): Promise<APP_PERMISSIONS[]> {
-    return actorPermissions(
+    return actorTypePermissions(
       await this.prisma.actorType.findFirst({
         where: { isDefault: true },
         include: actorPermissionsInclude,
