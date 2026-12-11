@@ -3,12 +3,13 @@ import { defineComponent, h, KeepAlive, ref } from "vue";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
-const { findAllMock, findOneMock, createMock, removeMock, updateMock, addSuccessMessageMock } = vi.hoisted(() => ({
+const { findAllMock, findOneMock, createMock, removeMock, updateMock, updatePermissionsMock, addSuccessMessageMock } = vi.hoisted(() => ({
   findAllMock: vi.fn(),
   findOneMock: vi.fn(),
   createMock: vi.fn(),
   removeMock: vi.fn(),
   updateMock: vi.fn(),
+  updatePermissionsMock: vi.fn(),
   addSuccessMessageMock: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock("@/api/index", () => ({
     roleTypeControllerCreate: createMock,
     roleTypeControllerRemove: removeMock,
     roleTypeControllerUpdate: updateMock,
+    roleTypeControllerUpdatePermissions: updatePermissionsMock,
   },
 }));
 
@@ -179,6 +181,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     createMock.mockReset();
     removeMock.mockReset();
     updateMock.mockReset();
+    updatePermissionsMock.mockReset();
     addSuccessMessageMock.mockReset();
 
     findAllMock.mockResolvedValue({
@@ -256,6 +259,42 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     await freeDetailBtn.trigger("click");
     await flushPromises();
     expect(modal.querySelector('[data-testid="role-perm-value-Report"]')?.textContent).toBe("Gestion");
+  });
+
+  it.each([sharedRoleDetail, freeRoleDetail])("prévisualise, annule et conserve le brouillon de $code après un échec", async (role) => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await wrapper.get(`[data-testid="admin-role-type-detail-btn-${role.code}"]`).trigger("click");
+    await flushPromises();
+    const modal = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+    async function click(selector: string) {
+      modal.querySelector<HTMLButtonElement>(selector)!.click();
+      await flushPromises();
+    }
+    const action = (name: string) => click(`[data-testid="role-${name}"]`);
+    for (const step of ["cancel", "confirm"]) {
+      await action("edit");
+      expect(modal.querySelector<HTMLButtonElement>('[data-testid="role-preview"]')!.disabled).toBe(true);
+      await click('[data-testid="role-perm-value-Link"] button');
+      await action("preview");
+      expect(modal.querySelector('[data-testid="role-perm-value-Link"]')!.textContent).toContain("Aucun droit → Lecture seule");
+      const impact = modal.querySelector('[data-testid="role-permission-impact"]')!.textContent;
+      if (role.actorTypes.length) {
+        for (const type of role.actorTypes) expect(impact).toContain(type.label);
+      } else expect(impact).toContain("Aucun type d’acteur concerné");
+      expect(updatePermissionsMock).not.toHaveBeenCalled();
+      if (step === "cancel") await action("cancel");
+    }
+    updatePermissionsMock.mockRejectedValueOnce(new Error("indisponible")).mockResolvedValueOnce({
+      response: { ok: true },
+      data: { ...role, permissions: { ...role.permissions, LinkRead: true } },
+    });
+    await action("confirm");
+    expect(modal.textContent).toContain("Votre saisie est conservée");
+    await action("confirm");
+    expect(updatePermissionsMock.mock.calls).toEqual(Array(2).fill([{ path: { id: role.id }, body: { LinkRead: true } }]));
+    expect(modal.querySelector('[data-testid="role-perm-value-Link"]')!.textContent).toContain("Lecture seule");
+    expect(modal.querySelector('[data-testid="role-edit"]')).not.toBeNull();
   });
 
   it("annule sans requête, puis confirme une seule suppression et replace le focus après le retrait de la ligne", async () => {

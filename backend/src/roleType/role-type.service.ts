@@ -1,4 +1,10 @@
 import {
+  escapeHtml,
+  MATRIX_HISTORY_DESCRIPTION_PREFIX,
+  permissionChanges,
+} from "./permission-history";
+import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,11 +14,14 @@ import { PrismaService } from "src/prisma/prisma.service";
 import { CreateRoleTypeDto } from "./dto/create-role-type.dto";
 import { UpdateRoleTypeDto } from "./dto/update-role-type.dto";
 import {
-  RolePermissionsDto,
+  UpdateRolePermissionsDto,
   RoleTypeDetailDto,
   RoleTypeSummaryDto,
 } from "./dto/role-type.dto";
-import { initialRolePermissions } from "./initial-role-permissions";
+import {
+  defaultEditablePermissions,
+  initialRolePermissions,
+} from "./initial-role-permissions";
 
 const ROLE_TYPE_NOT_FOUND = {
   code: "ROLE_TYPE_NOT_FOUND",
@@ -22,29 +31,6 @@ const ROLE_TYPE_NOT_FOUND = {
 const DUPLICATE_ROLE_TYPE_CODE = {
   code: "DUPLICATE_ROLE_TYPE_CODE",
   message: "A role type with this code already exists.",
-};
-
-const DEFAULT_ROLE_PERMISSIONS_DTO: RolePermissionsDto = {
-  AppRead: initialRolePermissions.AppRead,
-  AppWrite: initialRolePermissions.AppWrite,
-  ActorRead: initialRolePermissions.ActorRead,
-  ActorWrite: initialRolePermissions.ActorWrite,
-  ComplianceRead: initialRolePermissions.ComplianceRead,
-  ComplianceWrite: initialRolePermissions.ComplianceWrite,
-  HostingRead: initialRolePermissions.HostingRead,
-  HostingWrite: initialRolePermissions.HostingWrite,
-  MetadataRead: initialRolePermissions.MetadataRead,
-  DataRead: initialRolePermissions.DataRead,
-  DataWrite: initialRolePermissions.DataWrite,
-  TechnologyRead: initialRolePermissions.TechnologyRead,
-  TechnologyWrite: initialRolePermissions.TechnologyWrite,
-  RelationRead: initialRolePermissions.RelationRead,
-  RelationWrite: initialRolePermissions.RelationWrite,
-  LinkRead: initialRolePermissions.LinkRead,
-  LinkWrite: initialRolePermissions.LinkWrite,
-  ReportRead: initialRolePermissions.ReportRead,
-  ReportPost: initialRolePermissions.ReportPost,
-  ReportManage: initialRolePermissions.ReportManage,
 };
 
 const ROLE_TYPE_DETAIL_INCLUDE = {
@@ -80,7 +66,7 @@ function mapToRoleTypeDetailDto(role: RoleTypeWithDetail): RoleTypeDetailDto {
     description: role.description,
     isSystem: role.isSystem,
     actorTypesCount: role._count.actorTypes,
-    permissions: role.permissions ?? DEFAULT_ROLE_PERMISSIONS_DTO,
+    permissions: role.permissions ?? defaultEditablePermissions,
     actorTypes: role.actorTypes,
   };
 }
@@ -120,6 +106,82 @@ export class RoleTypeService {
     }
 
     return mapToRoleTypeDetailDto(role);
+  }
+
+  public async updatePermissions(
+    id: string,
+    patch: UpdateRolePermissionsDto,
+    userId: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      // Sérialise la lecture avant/après, même si le rôle n’a pas encore de matrice.
+      await tx.$queryRaw`SELECT id FROM "RoleType" WHERE id = ${id} FOR UPDATE`;
+      const role = await tx.roleType.findUnique({
+        where: { id },
+        include: ROLE_TYPE_DETAIL_INCLUDE,
+      });
+      if (!role) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
+      const detail = mapToRoleTypeDetailDto(role);
+      const next = { ...detail.permissions, ...patch };
+      const changes = permissionChanges(detail.permissions, next);
+      if (!changes.length) return detail;
+
+      for (const domain of [
+        "App",
+        "Actor",
+        "Compliance",
+        "Hosting",
+        "Data",
+        "Technology",
+        "Relation",
+        "Link",
+      ] as const) {
+        const read = `${domain}Read` as const;
+        const write = `${domain}Write` as const;
+        if (
+          next[read] === detail.permissions[read] &&
+          next[write] === detail.permissions[write]
+        )
+          continue;
+        if (
+          !next[read] &&
+          (next[write] || domain === "App" || domain === "Data")
+        ) {
+          throw new BadRequestException(
+            `La lecture est requise pour le domaine ${domain}.`,
+          );
+        }
+      }
+      const reportsChanged = (
+        ["ReportRead", "ReportPost", "ReportManage"] as const
+      ).some((field) => next[field] !== detail.permissions[field]);
+      if (
+        reportsChanged &&
+        next.ReportManage &&
+        (!next.ReportRead || !next.ReportPost)
+      ) {
+        throw new BadRequestException(
+          "La gestion des signalements nécessite la lecture et la publication.",
+        );
+      }
+      await tx.rolePermissions.upsert({
+        where: { roleTypeId: id },
+        update: patch,
+        create: { roleTypeId: id, ...patch },
+      });
+      await tx.metadata.create({
+        data: {
+          createdById: userId,
+          action: "update",
+          description: [
+            MATRIX_HISTORY_DESCRIPTION_PREFIX,
+            `<b>Type de rôle ${escapeHtml(role.label)} (${escapeHtml(role.code)}) :</b>`,
+            ...changes,
+          ].join("\n"),
+        },
+      });
+      return { ...detail, permissions: next };
+    });
   }
 
   public async remove(id: string): Promise<void> {

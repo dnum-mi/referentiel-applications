@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { AppPermsDto } from "@/client/types.gen";
@@ -17,12 +17,6 @@ const emits = defineEmits<{
 }>();
 const actorTypeStore = useActorTypeStore();
 const toaster = useToasterStore();
-
-onMounted(async () => {
-  // `includeSystem: true` : la matrice doit résoudre le libellé de TOUTES les lignes,
-  // y compris le type d'acteur système (exclu par défaut de la liste des types assignables).
-  await actorTypeStore.fetchAll(true);
-});
 
 // Colonnes dans l’ordre des onglets de la fiche ; « Héberg. » reste accolée à « Infos ».
 const permissionSuffixes = {
@@ -85,6 +79,7 @@ const sortedMatrix = computed(() =>
   }),
 );
 
+const inheritedTypes = computed(() => new Set(actorTypeStore.actorTypes.filter((type) => type.roleTypeId).map((type) => type.id)));
 type PermissionValue = "none" | "Read" | "Write";
 function updateMatrix(actorTypeId: string, permission: keyof typeof permissionSuffixes, value: PermissionValue) {
   const actorTypeIdx = updatedMatrix.value.findIndex((at) => at.actorTypeId === actorTypeId);
@@ -110,7 +105,7 @@ function updateReportMatrix(actorTypeId: string, values: ReportPermissionValue[]
 
 function saveAppPermsMatrix() {
   if (props.isSaving) return;
-  submittedMatrix.value = updatedMatrix.value.map((perms) => ({ ...perms }));
+  submittedMatrix.value = updatedMatrix.value.filter((row) => !inheritedTypes.value.has(row.actorTypeId)).map((perms) => ({ ...perms }));
   emits("update:appPermsMatrix", submittedMatrix.value);
 }
 
@@ -128,10 +123,9 @@ function openCreateActorTypeModal() {
 function closeCreateActorTypeModal() {
   isCreateActorTypeModalOpen.value = false;
 }
-async function actorTypeCreated() {
+function actorTypeCreated() {
   toaster.addSuccessMessage("Type d'acteur créé avec succès");
   closeCreateActorTypeModal();
-  await actorTypeStore.fetchAll(true);
   emits("reload");
 }
 </script>
@@ -170,10 +164,16 @@ async function actorTypeCreated() {
       </tr>
     </template>
     <tr v-for="perms in sortedMatrix" :key="perms.actorTypeId" :data-testid="`app-perms-row-${perms.actorTypeId}`">
-      <th scope="row">{{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}</th>
+      <th scope="row">
+        {{ actorTypeStore.actorTypes.find((at) => at.id === perms.actorTypeId)?.label ?? perms.actorTypeId }}
+        <small v-if="inheritedTypes.has(perms.actorTypeId)">Droits hérités du rôle</small>
+      </th>
       <td v-for="perm in gridKeys" :key="perm">
+        <span v-if="inheritedTypes.has(perms.actorTypeId)" :data-testid="`inherited-${perm}`">{{
+          perms[`${perm}Write`] ? "RW" : perms[`${perm}Read`] ? "RO" : "-"
+        }}</span>
         <PermissionSelect
-          v-if="perm === 'App'"
+          v-else-if="perm === 'App'"
           :id="`${perms.actorTypeId}-${perm}`"
           class="permission-select"
           :read="perms[`${perm}Read`] || false"
@@ -215,7 +215,12 @@ async function actorTypeCreated() {
         />
       </td>
       <td style="min-width: 15rem">
+        <span v-if="inheritedTypes.has(perms.actorTypeId)">{{
+          [perms.ReportRead && "Lecture", perms.ReportPost && "Publication", perms.ReportManage && "Gestion"].filter(Boolean).join(", ") ||
+          "-"
+        }}</span>
         <ReportPermissionSelect
+          v-else
           :id="`${perms.actorTypeId}`"
           :read="perms.ReportRead"
           :post="perms.ReportPost"
@@ -225,7 +230,9 @@ async function actorTypeCreated() {
         />
       </td>
       <td>
+        <span v-if="inheritedTypes.has(perms.actorTypeId)">{{ perms.MetadataRead ? "RO" : "-" }}</span>
         <PermissionSelect
+          v-else
           :id="`${perms.actorTypeId}-Metadata`"
           class="permission-select"
           :read="perms.MetadataRead || false"
