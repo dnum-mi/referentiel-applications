@@ -4,6 +4,7 @@ import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
+import ReassignActorRole from "./ReassignActorRole.vue";
 import CreateActorTypeForm from "./CreateActorTypeForm.vue";
 
 const props = defineProps<{
@@ -51,7 +52,7 @@ watch(
       const draft = updatedMatrix.value.find((row) => row.actorTypeId === perms.actorTypeId);
       const previous = baseline.find((row) => row.actorTypeId === perms.actorTypeId);
       const changes: Partial<AppPermsDto> = {};
-      if (draft && previous) {
+      if (draft && previous && !inheritedTypes.value.has(perms.actorTypeId)) {
         for (const key of Object.keys(draft) as (keyof AppPermsDto)[]) {
           if (key !== "actorTypeId" && draft[key] !== previous[key]) changes[key] = draft[key];
         }
@@ -114,6 +115,13 @@ function reloadAppPermsMatrix() {
   emits("reload");
 }
 
+const reassigning = ref(false);
+function roleChanged() {
+  reassigning.value = false;
+  toaster.addSuccessMessage("Le rôle du type d’acteur a été modifié.");
+  emits("reload");
+}
+
 const isHistoryModalOpen = ref(false);
 
 const isCreateActorTypeModalOpen = ref(false);
@@ -136,6 +144,9 @@ function actorTypeCreated() {
     (Read/Write).
   </p>
   <div class="fr-mb-2w fr-text-right">
+    <DsfrButton secondary size="sm" class="fr-mr-1w" :disabled="isSaving" @click="reassigning = true"
+      >Modifier le rôle d’un type d’acteur</DsfrButton
+    >
     <DsfrButton
       secondary
       size="sm"
@@ -275,6 +286,8 @@ function actorTypeCreated() {
       Voir l'historique
     </DsfrButton>
   </div>
+
+  <ReassignActorRole v-if="reassigning" :actor-types="actorTypeStore.actorTypes" @close="reassigning = false" @saved="roleChanged" />
 
   <DsfrModal
     :opened="isHistoryModalOpen"

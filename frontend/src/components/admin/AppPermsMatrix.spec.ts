@@ -1,9 +1,14 @@
 import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { reactive } from "vue";
 import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrix from "./AppPermsMatrix.vue";
 
+const actorTypes = reactive([{ id: "moa", label: "Maîtrise d’ouvrage", roleTypeId: null as string | null }]);
+beforeEach(() => {
+  actorTypes[0].roleTypeId = null;
+});
 vi.mock("@/stores/actorTypeStore", () => ({
-  useActorTypeStore: () => ({ actorTypes: [{ id: "moa", label: "Maîtrise d’ouvrage" }], fetchAll: vi.fn() }),
+  useActorTypeStore: () => ({ actorTypes, fetchAll: vi.fn() }),
 }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: vi.fn(), addErrorMessage: vi.fn() }) }));
 vi.mock("@/api/index", () => ({ default: {} }));
@@ -118,4 +123,24 @@ it("garde aussi le brouillon lors d’une relecture indépendante après refus d
   await wrapper.setProps({ appPermsMatrix: [{ ...permissions, DataWrite: true }] });
   expect(link.attributes("data-state")).toBe("Write");
   expect(wrapper.get('[data-testid="app-perms-select-moa-Data"]').attributes("data-state")).toBe("Write");
+});
+
+it("ferme la réaffectation et recharge les droits confirmés même si la ligne historique avait un brouillon", async () => {
+  const wrapper = mount(AppPermsMatrix, {
+    props: { appPermsMatrix: [permissions] },
+    global: { stubs: { ReassignActorRole: true } },
+  });
+  const button = wrapper.findAll("button").find((b) => b.text() === "Modifier le rôle d’un type d’acteur")!;
+  await button.trigger("click");
+  wrapper.getComponent({ name: "ReassignActorRole" }).vm.$emit("close");
+  await wrapper.vm.$nextTick();
+  expect(wrapper.emitted("reload")).toBeUndefined();
+  await wrapper.get('[data-testid="app-perms-select-moa-Link"]').trigger("click");
+  await button.trigger("click");
+  wrapper.getComponent({ name: "ReassignActorRole" }).vm.$emit("saved");
+  await wrapper.vm.$nextTick();
+  expect(wrapper.emitted("reload")).toHaveLength(1);
+  actorTypes[0].roleTypeId = "role";
+  await wrapper.setProps({ appPermsMatrix: [{ ...permissions, LinkRead: false, LinkWrite: false }] });
+  expect(wrapper.get('[data-testid="inherited-Link"]').text()).toBe("-");
 });

@@ -92,11 +92,11 @@ function makeCheckPermissions({
     },
     actorType: {
       findMany: jest.fn().mockResolvedValue([{ appPermissions: [matrix] }]),
-    },
-    appPermissions: {
       findFirst: jest
         .fn()
-        .mockResolvedValue(actorSource === "default" ? matrix : null),
+        .mockResolvedValue(
+          actorSource === "default" ? { appPermissions: [matrix] } : null,
+        ),
     },
     businessDivision: {
       findFirst: jest.fn(
