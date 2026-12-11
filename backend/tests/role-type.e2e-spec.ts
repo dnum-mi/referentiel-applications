@@ -1,3 +1,6 @@
+import { ApplicationFaker } from "./fakers/application.faker";
+import type { AppPermsMatrixHistoryDto } from "src/actorType/dto/app-perms-matrix-history.dto";
+import { initialRolePermissions } from "src/roleType/initial-role-permissions";
 import { RoleTypeService } from "../src/roleType/role-type.service";
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { waitForActionLog } from "./wait-for-action-log";
@@ -261,6 +264,226 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         where: { roleTypeId: a.id },
       }),
     ).toMatchObject({ ComplianceWrite: false, AppWritePriority: true });
+  });
+
+  it("retrouve le cycle complet après suppression, avec l'auteur effectif et l'administrateur réel", async () => {
+    const server = request(app().getHttpServer());
+    const author = await UserFaker.create({ role: Roles.ADMIN });
+    const admin = {
+      Authorization: `Bearer ${GLOBAL_ADMIN_TOKEN}`,
+      "x-impersonate-user-id": author.id,
+    };
+    const visitorAuth = { Authorization: `Bearer ${VISITOR_TOKEN}` };
+    const code = `AUDIT_${suffix}`;
+    const { body: role } = await server
+      .post("/role-types")
+      .set(admin)
+      .send({ code, label: "Initial", description: "Mission" })
+      .expect(201);
+    createdRoleIds.push(role.id);
+    const path = `/role-types/${role.id}`;
+    for (let i = 0; i < 2; i++)
+      await server
+        .patch(path)
+        .set(admin)
+        .send({ label: "<b>Révisé</b>" })
+        .expect(200);
+    await server
+      .patch(path + "/permissions")
+      .set(visitorAuth)
+      .send({ MetadataRead: true })
+      .expect(403);
+    for (let i = 0; i < 2; i++)
+      await server
+        .patch(path + "/permissions")
+        .set(admin)
+        .send({ MetadataRead: true })
+        .expect(200);
+    const { body: type } = await server
+      .post("/actorTypes")
+      .set(admin)
+      .send({ label: "Pilote", roleTypeId: role.id })
+      .expect(201);
+    createdActorTypeIds.push(type.id);
+    await server.delete(path).set(admin).expect(409);
+    const replacement = await prisma.roleType.create({
+      data: { code: `NEXT_${suffix}`, label: "Suivant" },
+    });
+    createdRoleIds.push(replacement.id);
+    const assign = `/actorTypes/${type.id}/role`;
+    const target = { roleTypeId: replacement.id };
+    const { body: preview } = await server
+      .post(assign + "/preview")
+      .set(admin)
+      .send(target)
+      .expect(200);
+    await server
+      .patch(assign)
+      .set(admin)
+      .send({ ...target, revision: preview.revision })
+      .expect(204);
+    await server.delete(path).set(admin).expect(204);
+    await server.delete(path).set(admin).expect(404);
+    const historyPath = "/actorTypes/perms-matrix/history";
+    await server.get(historyPath).set(visitorAuth).expect(403);
+    const { body: history } = await server
+      .get(historyPath)
+      .set(admin)
+      .expect(200);
+    const events = (history as AppPermsMatrixHistoryDto[])
+      .filter((row) => row.changedByEmail === author.email)
+      .reverse();
+    expect(events.map((row) => row.details?.operation)).toEqual([
+      "roleCreated",
+      "roleUpdated",
+      "rolePermissions",
+      "roleAssigned",
+      "roleAssigned",
+      "roleDeleted",
+    ]);
+    for (const row of events) {
+      expect(row.impersonatorEmail).toBe(globalAdmin.email);
+      expect(Date.parse(String(row.createdAt))).toBeGreaterThanOrEqual(
+        suffix - 1000,
+      );
+    }
+    const [create, edit, perms, first, reassign, remove] = events.map(
+      (row) => row.details!.objects[0],
+    );
+    const snapshot = {
+      label: "Initial",
+      description: "Mission",
+      isSystem: false,
+      ...initialRolePermissions,
+    };
+    expect(create).toMatchObject({ id: role.id, code, label: "Initial" });
+    expect(remove).toMatchObject({ id: role.id, code, label: "<b>Révisé</b>" });
+    expect(
+      Object.fromEntries(create.changes.map((c) => [c.field, c.after])),
+    ).toEqual(snapshot);
+    expect(create.changes.every((c) => c.before === null)).toBe(true);
+    expect(
+      Object.fromEntries(remove.changes.map((c) => [c.field, c.before])),
+    ).toEqual({ ...snapshot, label: "<b>Révisé</b>", MetadataRead: true });
+    expect(remove.changes.every((c) => c.after === null)).toBe(true);
+    expect(edit).toMatchObject({
+      id: role.id,
+      code,
+      changes: [{ field: "label", before: "Initial", after: "<b>Révisé</b>" }],
+    });
+    expect(perms).toMatchObject({
+      id: role.id,
+      code,
+      changes: [{ field: "MetadataRead", before: false, after: true }],
+    });
+    expect(first).toMatchObject({
+      id: type.id,
+      label: type.label,
+      changes: [
+        { field: "roleId", before: null, after: role.id },
+        { field: "roleCode", before: null, after: code },
+        { field: "roleLabel", before: null, after: "<b>Révisé</b>" },
+      ],
+    });
+    expect(reassign).toMatchObject({
+      id: type.id,
+      label: type.label,
+      changes: [
+        { field: "roleId", before: role.id, after: replacement.id },
+        { field: "roleCode", before: code, after: replacement.code },
+        {
+          field: "roleLabel",
+          before: "<b>Révisé</b>",
+          after: replacement.label,
+        },
+      ],
+    });
+    const entry = events[0].id;
+    const metadataPath = `/metadatas/${entry}`;
+    await server.get(metadataPath).set(visitorAuth).expect(403);
+    await server
+      .patch(metadataPath)
+      .set(visitorAuth)
+      .send({ description: "Modification" })
+      .expect(404);
+    await server.delete(metadataPath).set(visitorAuth).expect(404);
+    await server.delete(metadataPath).set(admin).expect(404);
+    const application = await ApplicationFaker.create(globalAdmin);
+    const appPath = `/applications/${application.id}/metadatas`;
+    const scoped = await server.get(appPath).set(admin).expect(200);
+    expect(scoped.body.results.length).toBeGreaterThan(0);
+    expect(
+      scoped.body.results.every((row) => row.applicationId === application.id),
+    ).toBe(true);
+    await server
+      .get(appPath + "/" + entry)
+      .set(admin)
+      .expect(404);
+    expect(
+      await prisma.metadata.findUnique({ where: { id: entry } }),
+    ).toMatchObject({ createdById: author.id, impersonatorId: globalAdmin.id });
+  });
+
+  it("annule une création et une suppression si le journal refuse leur auteur", async () => {
+    const roles = app().get(RoleTypeService);
+    const data = { code: `ROLLBACK_${suffix}`, label: "Rôle libre" };
+    await expect(roles.create(data, "auteur-inconnu")).rejects.toMatchObject({
+      code: "P2003",
+    });
+    expect(await prisma.roleType.count({ where: { code: data.code } })).toBe(0);
+    const role = await prisma.roleType.create({ data });
+    createdRoleIds.push(role.id);
+    await expect(roles.remove(role.id, "auteur-inconnu")).rejects.toMatchObject(
+      { code: "P2003" },
+    );
+    expect(
+      await prisma.roleType.findUnique({ where: { id: role.id } }),
+    ).toEqual(role);
+  });
+
+  it("relit les anciennes descriptions globales et écarte les métadonnées applicatives", async () => {
+    const application = await ApplicationFaker.create(globalAdmin);
+    const old = {
+      entity: "RoleType",
+      id: "ancien",
+      code: "HIST",
+      before: { label: "A", description: null },
+      after: { label: "&lt;B&gt;", description: null },
+    };
+    const data = {
+      action: "update" as const,
+      createdById: globalAdmin.id,
+      description: JSON.stringify(old),
+    };
+    const legacy = await prisma.metadata.create({ data });
+    const scoped = await prisma.metadata.create({
+      data: { ...data, applicationId: application.id },
+    });
+    const matrix = await prisma.metadata.create({
+      data: {
+        ...data,
+        description: "Modification de la matrice des droits\n**Pilote**",
+      },
+    });
+    const response = await request(app().getHttpServer())
+      .get("/actorTypes/perms-matrix/history")
+      .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`)
+      .expect(200);
+    const entries = response.body as AppPermsMatrixHistoryDto[];
+    expect(entries.find((e) => e.id === legacy.id)?.details).toMatchObject({
+      operation: "roleUpdated",
+      objects: [
+        {
+          id: "ancien",
+          label: "<B>",
+          changes: [{ field: "label", before: "A", after: "<B>" }],
+        },
+      ],
+    });
+    expect(entries.find((e) => e.id === matrix.id)).toMatchObject({
+      description: "Modification de la matrice des droits\n<b>Pilote</b>",
+    });
+    expect(entries.some((e) => e.id === scoped.id)).toBe(false);
   });
 
   function removeRole(id: string) {

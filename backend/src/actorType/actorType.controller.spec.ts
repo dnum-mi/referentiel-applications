@@ -24,20 +24,27 @@ describe("Administration des types d'acteur", () => {
   function setup() {
     const actorType = {
       paginate: jest.fn(),
-      create: jest.fn().mockResolvedValue(row),
+      create: jest.fn().mockResolvedValue({
+        ...row,
+        roleType: { id: "role", code: "R", label: "Rôle" },
+      }),
       update: jest.fn().mockResolvedValue(row),
       findUnique: jest.fn().mockResolvedValue(row),
     };
-    const metadata = { findMany: jest.fn() };
+    const metadata = { findMany: jest.fn(), create: jest.fn() };
     const controller = new ActorTypeController(
-      new ActorTypeService({ actorType, metadata } as never),
+      new ActorTypeService({
+        actorType,
+        metadata,
+        $transaction: (work) => work({ actorType, metadata }),
+      } as never),
       {} as never,
     );
     return { controller, actorType, metadata };
   }
   it("crée le type rattaché à un rôle et permet de modifier son libellé", async () => {
     const { controller, actorType } = setup();
-    await expect(controller.create(row)).resolves.toEqual(row);
+    await expect(controller.create(row, "admin")).resolves.toEqual(row);
     expect(actorType.create.mock.calls[0][0].data).toMatchObject({
       roleType: { connect: { id: "role" } },
     });

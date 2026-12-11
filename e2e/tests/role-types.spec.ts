@@ -142,6 +142,13 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
         await expect(detailModal).toBeHidden();
         await admin.openPermsMatrixTab();
         await expect(firstCompliance).toHaveText("RO");
+        await page.getByTestId("app-perms-history-btn").click();
+        const audit = page
+          .getByTestId("app-perms-matrix-history-table")
+          .getByRole("row")
+          .filter({ hasText: sharedCode })
+          .filter({ hasText: "Modification des droits du rôle" });
+        await expect(audit).toContainText("Conformités - Écriture : Oui → Non");
         await page.reload();
         await admin.openPermsMatrixTab();
         for (const [id, value] of [

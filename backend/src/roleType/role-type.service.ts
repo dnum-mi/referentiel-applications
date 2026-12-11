@@ -1,5 +1,9 @@
 import {
+  auditObject,
   escapeHtml,
+  permissionLine,
+  roleChanges,
+  roleSnapshot,
   MATRIX_HISTORY_DESCRIPTION_PREFIX,
   permissionChanges,
 } from "./permission-history";
@@ -173,10 +177,14 @@ export class RoleTypeService {
         data: {
           createdById: userId,
           action: "update",
+          permissionAudit: {
+            operation: "rolePermissions",
+            objects: [auditObject(role, changes)],
+          },
           description: [
             MATRIX_HISTORY_DESCRIPTION_PREFIX,
             `<b>Type de rôle ${escapeHtml(role.label)} (${escapeHtml(role.code)}) :</b>`,
-            ...changes,
+            ...changes.map(permissionLine),
           ].join("\n"),
         },
       });
@@ -184,45 +192,45 @@ export class RoleTypeService {
     });
   }
 
-  public async remove(id: string): Promise<void> {
-    try {
-      const { count } = await this.prisma.roleType.deleteMany({
-        where: { id, isSystem: false, actorTypes: { none: {} } },
-      });
-      if (count) return;
-    } catch (error) {
-      // Un rattachement peut être validé après l'évaluation du filtre de suppression.
-      if (
-        !(
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2003"
-        )
-      ) {
-        throw error;
-      }
-    }
-
-    const role = await this.prisma.roleType.findUnique({
-      where: { id },
-      select: {
-        isSystem: true,
-        actorTypes: {
-          select: { id: true, code: true, label: true },
-          orderBy: ROLE_TYPE_DETAIL_INCLUDE.actorTypes.orderBy,
+  public async remove(id: string, userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // La clé étrangère empêche tout nouveau rattachement pendant ce verrou.
+      await tx.$queryRaw`SELECT id FROM "RoleType" WHERE id = ${id} FOR UPDATE`;
+      const role = await tx.roleType.findUnique({
+        where: { id },
+        include: {
+          permissions: { omit: { roleTypeId: true } },
+          actorTypes: {
+            select: { id: true, code: true, label: true },
+            orderBy: ROLE_TYPE_DETAIL_INCLUDE.actorTypes.orderBy,
+          },
         },
-      },
-    });
-    if (!role) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
-    if (role.isSystem) {
-      throw new ConflictException({
-        code: "ROLE_TYPE_SYSTEM",
-        message: "System role types cannot be deleted.",
       });
-    }
-    throw new ConflictException({
-      code: "ROLE_TYPE_IN_USE",
-      message: "Associated actor types prevented deletion.",
-      params: { actorTypes: role.actorTypes },
+      if (!role) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
+      if (role.isSystem)
+        throw new ConflictException({
+          code: "ROLE_TYPE_SYSTEM",
+          message: "System role types cannot be deleted.",
+        });
+      if (role.actorTypes.length)
+        throw new ConflictException({
+          code: "ROLE_TYPE_IN_USE",
+          message: "Associated actor types prevented deletion.",
+          params: { actorTypes: role.actorTypes },
+        });
+      await tx.roleType.delete({ where: { id } });
+      await tx.metadata.create({
+        data: {
+          action: "delete",
+          createdById: userId,
+          description: `Suppression du rôle ${escapeHtml(role.code)}`,
+          permissionAudit: roleSnapshot(
+            role,
+            role.permissions ?? initialRolePermissions,
+            "roleDeleted",
+          ),
+        },
+      });
     });
   }
 
@@ -232,6 +240,7 @@ export class RoleTypeService {
     requestorId: string,
   ): Promise<RoleTypeDetailDto> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "RoleType" WHERE id = ${id} FOR UPDATE`;
       const before = await tx.roleType.findUnique({ where: { id } });
       if (!before) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
 
@@ -246,29 +255,28 @@ export class RoleTypeService {
         },
         include: ROLE_TYPE_DETAIL_INCLUDE,
       });
-      if (
-        before.label !== updated.label ||
-        before.description !== updated.description
-      ) {
-        const description = JSON.stringify({
-          entity: "RoleType",
-          id,
-          code: before.code,
-          before: { label: before.label, description: before.description },
-          after: { label: updated.label, description: updated.description },
-        })
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;");
+      const changes = roleChanges(before, updated);
+      if (changes.length) {
         await tx.metadata.create({
-          data: { action: "update", createdById: requestorId, description },
+          data: {
+            action: "update",
+            createdById: requestorId,
+            description: `Modification du rôle ${escapeHtml(before.code)} (${id})`,
+            permissionAudit: {
+              operation: "roleUpdated",
+              objects: [auditObject(updated, changes)],
+            },
+          },
         });
       }
       return mapToRoleTypeDetailDto(updated);
     });
   }
 
-  public async create(dto: CreateRoleTypeDto): Promise<RoleTypeDetailDto> {
+  public async create(
+    dto: CreateRoleTypeDto,
+    userId: string,
+  ): Promise<RoleTypeDetailDto> {
     const existing = await this.prisma.roleType.findFirst({
       where: {
         code: {
@@ -286,19 +294,33 @@ export class RoleTypeService {
     const description = dto.description?.trim() || null;
 
     try {
-      const created = await this.prisma.roleType.create({
-        data: {
-          code: dto.code,
-          label: dto.label,
-          description,
-          permissions: {
-            create: initialRolePermissions,
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.roleType.create({
+          data: {
+            code: dto.code,
+            label: dto.label,
+            description,
+            permissions: {
+              create: initialRolePermissions,
+            },
           },
-        },
-        include: ROLE_TYPE_DETAIL_INCLUDE,
-      });
+          include: ROLE_TYPE_DETAIL_INCLUDE,
+        });
 
-      return mapToRoleTypeDetailDto(created);
+        await tx.metadata.create({
+          data: {
+            action: "add",
+            createdById: userId,
+            description: `Création du rôle ${escapeHtml(created.code)}`,
+            permissionAudit: roleSnapshot(
+              created,
+              initialRolePermissions,
+              "roleCreated",
+            ),
+          },
+        });
+        return mapToRoleTypeDetailDto(created);
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

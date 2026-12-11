@@ -14,15 +14,18 @@ describe("RoleTypeService & RoleTypeController", () => {
   const findUnique = jest.fn();
   const findFirst = jest.fn();
   const create = jest.fn();
-  const deleteMany = jest.fn();
+  const deleteRole = jest.fn();
 
   const prisma = {
+    $transaction: (work) => work(prisma),
+    $queryRaw: jest.fn(),
+    metadata: { create: jest.fn() },
     roleType: {
       findMany,
       findUnique,
       findFirst,
       create,
-      deleteMany,
+      delete: deleteRole,
     },
   } as unknown as PrismaService;
 
@@ -120,31 +123,11 @@ describe("RoleTypeService & RoleTypeController", () => {
     expect(fallbackDetail.permissions).toEqual(expectedMatrixPermissions);
   });
 
-  it("traduit un rattachement concurrent refusé par la clé étrangère", async () => {
-    deleteMany.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError("Foreign key constraint", {
-        code: "P2003",
-        clientVersion: "test",
-      }),
-    );
-    const actorTypes = [{ id: "at-1", code: null, label: "Pilote" }];
-    findUnique.mockResolvedValueOnce({ isSystem: false, actorTypes });
-    await expect(controller.remove("role-1")).rejects.toMatchObject({
-      response: { code: "ROLE_TYPE_IN_USE", params: { actorTypes } },
-    });
-  });
-
-  it.each([
-    new Error("Connexion interrompue"),
-    new Prisma.PrismaClientKnownRequestError("Transaction conflict", {
-      code: "P2034",
-      clientVersion: "test",
-    }),
-  ])("remove propage l'erreur de suppression %s", async (error) => {
-    deleteMany.mockRejectedValueOnce(error);
-
-    await expect(service.remove("role-1")).rejects.toBe(error);
-    expect(findUnique).not.toHaveBeenCalled();
+  it("remove propage une erreur de suppression", async () => {
+    const error = new Error("Connexion interrompue");
+    findUnique.mockResolvedValueOnce({ actorTypes: [], isSystem: false });
+    deleteRole.mockRejectedValueOnce(error);
+    await expect(controller.remove("role-1", "admin")).rejects.toBe(error);
   });
 
   it("findOne lève NotFoundException si le rôle n'existe pas", async () => {
@@ -168,11 +151,14 @@ describe("RoleTypeService & RoleTypeController", () => {
       _count: { actorTypes: 0 },
     });
 
-    const created = await controller.create({
-      code: "ARCHI",
-      label: "Architecture",
-      description: "   ",
-    });
+    const created = await controller.create(
+      {
+        code: "ARCHI",
+        label: "Architecture",
+        description: "   ",
+      },
+      "admin",
+    );
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -209,11 +195,14 @@ describe("RoleTypeService & RoleTypeController", () => {
       _count: { actorTypes: 0 },
     });
 
-    const created = await service.create({
-      code: "MOA",
-      label: "Maîtrise d'ouvrage",
-      description: "  Pilotage métier  ",
-    });
+    const created = await service.create(
+      {
+        code: "MOA",
+        label: "Maîtrise d'ouvrage",
+        description: "  Pilotage métier  ",
+      },
+      "admin",
+    );
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -226,7 +215,7 @@ describe("RoleTypeService & RoleTypeController", () => {
   it("create rejette un code déjà existant (insensible à la casse) ou un conflit concurrent P2002, et relance les autres erreurs", async () => {
     findFirst.mockResolvedValueOnce({ id: "existing-id" });
     await expect(
-      service.create({ code: "ssi", label: "Doublon" }),
+      service.create({ code: "ssi", label: "Doublon" }, "admin"),
     ).rejects.toThrow(ConflictException);
 
     findFirst.mockResolvedValueOnce(null);
@@ -237,14 +226,14 @@ describe("RoleTypeService & RoleTypeController", () => {
       }),
     );
     await expect(
-      service.create({ code: "SSI", label: "Conflit concurrent" }),
+      service.create({ code: "SSI", label: "Conflit concurrent" }, "admin"),
     ).rejects.toThrow(ConflictException);
 
     findFirst.mockResolvedValueOnce(null);
     const unexpectedError = new Error("DB down");
     create.mockRejectedValueOnce(unexpectedError);
     await expect(
-      service.create({ code: "ERR", label: "Erreur DB" }),
+      service.create({ code: "ERR", label: "Erreur DB" }, "admin"),
     ).rejects.toThrow(unexpectedError);
   });
 });
