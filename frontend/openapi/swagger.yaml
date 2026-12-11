@@ -5804,9 +5804,8 @@ paths:
       tags: *a43
   /api/v2/actorTypes/perms-matrix/history:
     get:
-      description: Retourne l'historique des modifications apportées à la matrice des
-        droits par type d'acteur, avec la date et l'email de l'auteur de chaque
-        modification.
+      description: Rôles, droits et rattachements, avec la date, l’auteur et les
+        valeurs avant et après chaque modification.
       operationId: ActorTypeController_getMatrixHistory
       parameters: []
       responses:
@@ -5819,7 +5818,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/AppPermsMatrixHistoryDto"
         default: *a42
-      summary: Récupérer l'historique des modifications de la matrice des permissions
+      summary: Consulter le journal des habilitations
       tags: *a43
   /api/v2/actorTypes/{id}/inherited-permissions:
     get:
@@ -11699,7 +11698,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: &a86
+          enum: &a87
             - 96
             - 72
             - 48
@@ -11730,7 +11729,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: &a87
+          enum: &a88
             - OK
             - KO
           type: string
@@ -11741,7 +11740,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: &a88
+          enum: &a89
             - 48
             - 24
             - 2
@@ -11761,7 +11760,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: &a89
+          enum: &a90
             - S3
             - LOCAL
             - EXTERNE
@@ -11772,7 +11771,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: &a90
+          enum: &a91
             - OK
             - KO
           type: string
@@ -11782,7 +11781,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: &a91
+          enum: &a92
             - homologuee
             - en_cours
             - dispensee
@@ -13272,6 +13271,63 @@ components:
         - ReportRead
         - ReportPost
         - ReportManage
+    PermissionAuditChangeDto:
+      type: object
+      properties:
+        field:
+          type: string
+        label:
+          type: string
+        before:
+          oneOf: &a86
+            - type: string
+              nullable: true
+            - type: boolean
+        after:
+          oneOf: *a86
+      required:
+        - field
+        - label
+        - before
+        - after
+    PermissionAuditObjectDto:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          nullable: true
+        label:
+          type: string
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionAuditChangeDto"
+      required:
+        - id
+        - code
+        - label
+        - changes
+    PermissionAuditDto:
+      type: object
+      properties:
+        operation:
+          enum:
+            - roleCreated
+            - roleUpdated
+            - roleDeleted
+            - rolePermissions
+            - actorPermissions
+            - roleAssigned
+          type: string
+        objects:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionAuditObjectDto"
+      required:
+        - operation
+        - objects
     AppPermsMatrixHistoryDto:
       type: object
       properties:
@@ -13291,6 +13347,11 @@ components:
           nullable: true
           description: Email de la personne ayant effectué la modification. Null si
             l'auteur a depuis été supprimé.
+        impersonatorEmail:
+          type: string
+          description: Administrateur à l’origine de l’impersonation
+        details:
+          $ref: "#/components/schemas/PermissionAuditDto"
       required:
         - id
         - createdAt
@@ -13672,7 +13733,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a86
+          enum: *a87
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -13696,7 +13757,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a87
+          enum: *a88
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -13705,7 +13766,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a88
+          enum: *a89
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -13721,7 +13782,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a89
+          enum: *a90
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -13729,7 +13790,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a90
+          enum: *a91
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -13737,7 +13798,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a91
+          enum: *a92
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -13773,7 +13834,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a86
+          enum: *a87
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -13797,7 +13858,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a87
+          enum: *a88
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -13806,7 +13867,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a88
+          enum: *a89
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -13822,7 +13883,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a89
+          enum: *a90
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -13830,7 +13891,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a90
+          enum: *a91
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -13838,7 +13899,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a91
+          enum: *a92
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -14858,7 +14919,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         eolStatus:
           nullable: true
-          enum: &a92
+          enum: &a93
             - eol
             - eol-soon
             - eoas-passed
@@ -15014,7 +15075,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         status:
           nullable: true
-          enum: *a92
+          enum: *a93
           type: string
           description: Statut calculé côté serveur, pour que la fiche et la vue transverse
             classent une technologie de la même façon. null si la technologie ne
@@ -15058,7 +15119,7 @@ components:
             $ref: "#/components/schemas/EndOfLifeTechnologyDto"
         worstStatus:
           nullable: true
-          enum: *a92
+          enum: *a93
           type: string
           description: Statut le plus grave parmi les technologies retenues — sert au tri
             et à la pastille de synthèse. null si aucune des technologies
@@ -15510,7 +15571,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: &a93
+          enum: &a94
             - OK
             - KO
           type: string
@@ -15532,7 +15593,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: *a93
+          enum: *a94
           type: string
           description: État de la connexion à la base de données
           example: OK
