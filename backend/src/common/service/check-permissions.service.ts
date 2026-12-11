@@ -117,7 +117,9 @@ export class CheckPermissions {
       this.getUserAppPermissions(applicationId, user),
       this.getUserRolePermissions(applicationId, user),
     ]);
-    const permissions = [...actorPermissions, ...userRolePermissions];
+    const permissions = [
+      ...new Set([...actorPermissions, ...userRolePermissions]),
+    ];
     // #1985 : la couche 3 ne dépend ni du rôle ni du périmètre (acteur par e-mail ou par
     // groupe, type par défaut) : elle survit à la réécriture du principal. Sous session
     // faible, un « utilisateur standard » ne conserve que les LECTURES sur ses applications —
