@@ -69,9 +69,15 @@ const makeService = ({
           Promise.resolve(where?.email ? emailActors : scopeActors),
         ),
     },
-    actorType: { findMany: jest.fn().mockResolvedValue(groupActorTypes) },
-    appPermissions: {
-      findFirst: jest.fn().mockResolvedValue(defaultActorTypePermissions),
+    actorType: {
+      findMany: jest.fn().mockResolvedValue(groupActorTypes),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          defaultActorTypePermissions
+            ? { appPermissions: [defaultActorTypePermissions] }
+            : null,
+        ),
     },
     businessDivision: {
       findFirst: jest.fn().mockResolvedValue(businessDivision),
@@ -104,7 +110,7 @@ it("autorise une opération sans permission requise sans consulter les acteurs",
   const { service, prisma } = makeService();
   await expect(service.can([], baseUser(), "app-1")).resolves.toBe(true);
   expect(prisma.actor.findMany).not.toHaveBeenCalled();
-  expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+  expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
 });
 
 describe("CheckPermissions.getUserAppPermissions", () => {
@@ -185,7 +191,7 @@ describe("CheckPermissions.getUserAppPermissions", () => {
       expect(
         await service.can([Permission.DeleteApplication], user, "app-1"),
       ).toBe(false);
-      expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+      expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
       expect(prisma.actorType.findMany).not.toHaveBeenCalled();
     },
   );
@@ -199,7 +205,7 @@ describe("CheckPermissions.getUserAppPermissions", () => {
 
     expect(await service.can([Permission.AppRead], user, "app-1")).toBe(true);
     expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
-    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+    expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
   });
 
   it("conserve les droits des groupes valides et exclut leurs identifiants de type nuls", async () => {
@@ -217,9 +223,12 @@ describe("CheckPermissions.getUserAppPermissions", () => {
     expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
     expect(prisma.actorType.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["at-1"] } },
-      include: { appPermissions: true },
+      include: {
+        appPermissions: true,
+        roleType: { select: { permissions: true } },
+      },
     });
-    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+    expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
   });
 
   it.each(["individuel", "groupe"])(

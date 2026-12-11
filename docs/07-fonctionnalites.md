@@ -509,4 +509,8 @@ Chaque échéance est notifiée au plus une fois, même après suppression de la
 
 Les rappels et leur journal sont enregistrés dans une même transaction. Un échec est journalisé puis retenté au passage suivant. Le backend doit fonctionner avant l’expiration ; le premier passage après déploiement traite aussi les jetons déjà dans la fenêtre de sept jours.
 
-La création d'un type d'acteur depuis la matrice des permissions demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions. L'application des droits hérités à l'exécution est couverte par #3482.
+## Rôle associé à un type d’acteur
+
+La création d'un type d'acteur depuis la matrice des permissions demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
+
+Pour changer le rôle d’un type existant (#3480), ouvrez **Modifier le rôle d’un type d’acteur** dans la matrice. Choisissez le type et son nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.

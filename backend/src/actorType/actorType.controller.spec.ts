@@ -5,9 +5,12 @@ import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 describe("Administration des types d'acteur", () => {
   it("transmet la matrice et l'auteur de sa modification au service", async () => {
     const updatePermsMatrix = jest.fn().mockResolvedValue([]);
-    const controller = new ActorTypeController({
-      updatePermsMatrix,
-    } as unknown as ActorTypeService);
+    const controller = new ActorTypeController(
+      {
+        updatePermsMatrix,
+      } as unknown as ActorTypeService,
+      {} as never,
+    );
     await expect(controller.updateMatrix([], "admin")).resolves.toEqual([]);
     expect(updatePermsMatrix).toHaveBeenCalledWith([], "admin");
   });
@@ -28,6 +31,7 @@ describe("Administration des types d'acteur", () => {
     const metadata = { findMany: jest.fn() };
     const controller = new ActorTypeController(
       new ActorTypeService({ actorType, metadata } as never),
+      {} as never,
     );
     return { controller, actorType, metadata };
   }

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Permission, UserType } from "@prisma/client";
+import { Permission, Prisma, UserType } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { Requestor } from "src/user/entities/user.entity";
 import {
@@ -22,6 +22,24 @@ import {
 
 /** Permissions applicatives conservées par une session rétrogradée (#1985) : lectures seules. */
 const STEP_DOWN_APP_PERMISSIONS: ReadonlySet<string> = READ_APP_PERMISSIONS;
+
+const actorPermissionsInclude = {
+  appPermissions: true,
+  roleType: { select: { permissions: true } },
+} as const;
+
+function actorPermissions(
+  type: Prisma.ActorTypeGetPayload<{
+    include: typeof actorPermissionsInclude;
+  }> | null,
+) {
+  if (!type) return [];
+  if (type.roleType)
+    return type.roleType.permissions
+      ? transformAppPermissionsObjectToArray(type.roleType.permissions)
+      : [];
+  return type.appPermissions.flatMap(transformAppPermissionsObjectToArray);
+}
 
 @Injectable()
 export class CheckPermissions {
@@ -142,7 +160,7 @@ export class CheckPermissions {
           email: emailEquals(user.email),
           isGroup: false,
         },
-        include: { actorType: { include: { appPermissions: true } } },
+        include: { actorType: { include: actorPermissionsInclude } },
         distinct: ["actorTypeId"],
       }),
       userOrganization === null
@@ -159,7 +177,7 @@ export class CheckPermissions {
       groupActorTypeIds.length > 0
         ? await this.prisma.actorType.findMany({
             where: { id: { in: groupActorTypeIds } },
-            include: { appPermissions: true },
+            include: actorPermissionsInclude,
           })
         : [];
 
@@ -172,26 +190,18 @@ export class CheckPermissions {
 
     // Un acteur historique sans type reste un acteur, mais n'accorde aucun droit de matrice.
     return [
-      ...emailActors.flatMap((actor) =>
-        (actor.actorType?.appPermissions ?? []).flatMap((perm) =>
-          transformAppPermissionsObjectToArray(perm),
-        ),
-      ),
-      ...groupActorTypes.flatMap((actorType) =>
-        actorType.appPermissions.flatMap((perm) =>
-          transformAppPermissionsObjectToArray(perm),
-        ),
-      ),
+      ...emailActors.flatMap((actor) => actorPermissions(actor.actorType)),
+      ...groupActorTypes.flatMap(actorPermissions),
     ];
   }
 
   private async getDefaultActorTypePermissions(): Promise<APP_PERMISSIONS[]> {
-    const defaultPermissions = await this.prisma.appPermissions.findFirst({
-      where: { actorType: { isDefault: true } },
-    });
-    return defaultPermissions
-      ? transformAppPermissionsObjectToArray(defaultPermissions)
-      : [];
+    return actorPermissions(
+      await this.prisma.actorType.findFirst({
+        where: { isDefault: true },
+        include: actorPermissionsInclude,
+      }),
+    );
   }
 
   private async getUserRolePermissions(
