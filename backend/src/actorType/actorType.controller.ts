@@ -44,6 +44,7 @@ import {
 } from "./dto/actorType.dto";
 import { AppPermsMatrixHistoryDto } from "./dto/app-perms-matrix-history.dto";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
+import { InheritedPermissionsDto } from "./dto/inherited-permissions.dto";
 
 /**
  * Controller la gestion des types d'acteur
@@ -136,6 +137,16 @@ Vous devez fournir les informations suivantes :
    * @returns Le type d'acteur correspondant à l'ID spécifié
    * @throws NotFoundException Si le type d'acteur n'est pas trouvée
    */
+  @Get(":id/inherited-permissions")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Consulter les droits hérités d'un type d'acteur" })
+  @ApiOkResponse({ type: InheritedPermissionsDto })
+  public async inheritedPermissions(
+    @Param("id") id: string,
+  ): Promise<InheritedPermissionsDto> {
+    return this.actorTypeService.getInheritedPermissions(id);
+  }
+
   @Get(":id")
   @ApiOkResponse({
     type: ActorTypeDto,

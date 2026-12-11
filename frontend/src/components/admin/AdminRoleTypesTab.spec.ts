@@ -1,5 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, KeepAlive, ref } from "vue";
+import { routeLocationKey } from "vue-router";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
@@ -152,7 +153,7 @@ const tableStub = {
   `,
 };
 
-function renderTab() {
+function renderTab(roleTypeId?: string) {
   const showTab = ref(true);
   const wrapper = mount(
     defineComponent({
@@ -161,6 +162,7 @@ function renderTab() {
     {
       attachTo: document.body,
       global: {
+        provide: { [routeLocationKey as symbol]: { query: { roleTypeId } } },
         stubs: {
           RefAppTable: tableStub,
         },
@@ -196,6 +198,13 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("ouvre le rôle exact depuis le lien de la fiche du type d'acteur (#3481)", async () => {
+    renderTab("role-ssi");
+    await flushPromises();
+    expect(findOneMock).toHaveBeenCalledWith({ path: { id: "role-ssi" } });
+    expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe("Sécurité des SI");
   });
 
   it("affiche le code, le libellé, la description et le nombre de types d'acteurs associés (0 et 2), puis ouvre le détail et ses permissions exactes", async () => {

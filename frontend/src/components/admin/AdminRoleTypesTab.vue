@@ -11,8 +11,10 @@ import { useToasterStore } from "@/stores/toasterStore";
 import { backendErrorMessage } from "@/utils/api-error";
 import type { TableColumn } from "@/types/table";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
+import { useRoute } from "vue-router";
 
 const toaster = useToasterStore();
+const route = useRoute();
 
 const titleEl = ref<HTMLElement | null>(null);
 const roleTypes = ref<RoleTypeSummaryDto[]>([]);
@@ -150,7 +152,7 @@ const detailModalTitle = computed(() => {
 
 let latestDetailRequest = 0;
 
-async function openDetailModal(summary: RoleTypeSummaryDto, event: MouseEvent, deleting = false) {
+async function openDetailModal(summary: RoleTypeSummaryDto, event?: MouseEvent, deleting = false) {
   cancelPermissions();
   deleteMode.value = deleting;
   deleteError.value = "";
@@ -361,9 +363,11 @@ function cancelPendingWork() {
   }
 }
 
-function activateTab() {
+async function activateTab() {
   isTabActive = true;
-  void fetchRoleTypes();
+  await fetchRoleTypes();
+  const requested = roleTypes.value.find((role) => role.id === route?.query.roleTypeId);
+  if (isTabActive && requested) await openDetailModal(requested);
 }
 
 onDeactivated(cancelPendingWork);
