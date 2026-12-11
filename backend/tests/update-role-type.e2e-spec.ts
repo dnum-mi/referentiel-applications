@@ -73,12 +73,22 @@ describe("Modification d'un type de rôle (#3476)", () => {
     });
     expect(log.action).toBe("update");
     expect(log.createdAt.getTime()).toBeGreaterThanOrEqual(started.getTime());
-    expect(JSON.parse(log.description!)).toEqual({
-      entity: "RoleType",
-      id,
-      code: before.code,
-      before: { label: "Ancien libellé", description: "Avant" },
-      after: { label: "Nouveau libellé", description: "Après" },
+    expect(log.permissionAudit).toMatchObject({
+      operation: "roleUpdated",
+      objects: [
+        {
+          id,
+          code: before.code,
+          changes: [
+            {
+              field: "label",
+              before: "Ancien libellé",
+              after: "Nouveau libellé",
+            },
+            { field: "description", before: "Avant", after: "Après" },
+          ],
+        },
+      ],
     });
   });
 

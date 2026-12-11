@@ -92,8 +92,11 @@ Vous devez fournir les informations suivantes :
     description: "type d’acteur créé avec succès",
     type: ActorTypeDto,
   })
-  public async create(@Body() CreateActorTypeDto: CreateActorTypeDto) {
-    return this.actorTypeService.create(CreateActorTypeDto);
+  public async create(
+    @Body() dto: CreateActorTypeDto,
+    @UserId() userId: string,
+  ) {
+    return this.actorTypeService.createWithRole(dto, userId);
   }
 
   @Get("/perms-matrix")
@@ -115,10 +118,9 @@ Vous devez fournir les informations suivantes :
   @Get("/perms-matrix/history")
   @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({
-    summary:
-      "Récupérer l'historique des modifications de la matrice des permissions",
+    summary: "Consulter le journal des habilitations",
     description:
-      "Retourne l'historique des modifications apportées à la matrice des droits par type d'acteur, avec la date et l'email de l'auteur de chaque modification.",
+      "Rôles, droits et rattachements, avec la date, l’auteur et les valeurs avant et après chaque modification.",
   })
   @ApiOkResponse({
     type: AppPermsMatrixHistoryDto,
