@@ -59,9 +59,7 @@ async function loadData() {
   }
 }
 
-onMounted(() => {
-  loadData();
-});
+onMounted(loadData);
 watch(isTableView, async (showTable) => {
   if (!showTable) {
     await nextTick();
@@ -74,8 +72,9 @@ onBeforeUnmount(() => chartInstance?.destroy());
 <template>
   <section aria-labelledby="applications-chart-title" data-testid="applications-chart">
     <h3 id="applications-chart-title">Nombre d'applications référencées</h3>
-    <p id="applications-chart-desc">
-      Évolution mensuelle du nombre d’applications référencées. Le bouton « Voir le tableau » donne accès aux mêmes mois et effectifs.
+    <p>
+      <span id="applications-chart-desc">Évolution mensuelle du nombre d’applications référencées.</span> Le bouton « Voir le tableau »
+      donne accès aux mêmes mois et effectifs.
     </p>
     <output v-if="isLoading" data-testid="applications-chart-loading" aria-live="polite"> Chargement... </output>
     <div v-else-if="errorMessage" data-testid="applications-chart-error" role="alert">
@@ -98,9 +97,9 @@ onBeforeUnmount(() => chartInstance?.destroy());
         }
       "
     />
-    <canvas
+    <div
       v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView"
-      ref="chartRef"
+      class="chart-container"
       id="applications-chart-canvas"
       role="img"
       aria-labelledby="applications-chart-title"
@@ -108,8 +107,11 @@ onBeforeUnmount(() => chartInstance?.destroy());
       aria-describedby="applications-chart-desc applications-chart-fallback"
       aria-details="applications-chart-data"
     >
-      <span id="applications-chart-fallback">Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».</span>
-    </canvas>
+      <canvas ref="chartRef"></canvas>
+      <span class="fr-sr-only" id="applications-chart-fallback"
+        >Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».</span
+      >
+    </div>
     <StatisticsChartTable
       v-show="!isLoading && !errorMessage && isTableView"
       id="applications-chart-data"
@@ -120,3 +122,9 @@ onBeforeUnmount(() => chartInstance?.destroy());
     />
   </section>
 </template>
+
+<style scoped>
+.chart-container {
+  position: relative;
+}
+</style>

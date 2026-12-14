@@ -200,3 +200,13 @@ describe("hostingOptionActions (#2688)", () => {
     expect(screen.getByTestId("hosting-option-delete-alert")).not.toHaveTextContent("utilisée par");
   });
 });
+
+it("adapte le message pour un seul hébergement et une ligne retirée pendant la confirmation", async () => {
+  const { rerender } = renderActions({ ...option, hostingsCount: 1 });
+  await fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+  expect(screen.getByTestId("hosting-option-delete-alert")).toHaveTextContent("1 hébergement d'application : il ne sera plus rattaché");
+  await rerender({ hostingOption: undefined });
+  expect(screen.getByTestId("hosting-option-delete-alert")).not.toHaveTextContent("utilisée par");
+  await fireEvent.click(screen.getByTestId("admin-delete-confirm-btn"));
+  expect(removeMock).not.toHaveBeenCalled();
+});

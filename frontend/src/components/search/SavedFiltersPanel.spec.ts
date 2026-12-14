@@ -1,3 +1,4 @@
+import { markApiErrorHandled } from "@/utils/api-error";
 import { createPinia } from "pinia";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { SavedFilterDto } from "@/client/types.gen";
@@ -358,4 +359,95 @@ describe("SavedFiltersPanel — confirmation de suppression", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledOnce();
   });
+});
+
+it("annonce la perte de connexion sans présenter un faux état vide", async () => {
+  findAll.mockRejectedValueOnce(new Error("réseau"));
+  const wrapper = await renderPanel();
+  expect(wrapper.get('[role="alert"]').text()).toContain("Erreur lors du chargement");
+  expect(wrapper.text()).not.toContain("Aucun filtre");
+});
+
+it("revient au filtre précédent puis au bouton de sauvegarde après suppression en fin de liste", async () => {
+  vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+  const wrapper = await renderPanel();
+  for (const id of ["filter-2", "filter-1"]) {
+    const button = wrapper.get<HTMLButtonElement>('[data-testid="saved-filter-delete-' + id + '"]');
+    button.element.focus();
+    await button.trigger("click");
+    await flushPromises();
+    expect(
+      wrapper.get(id === "filter-2" ? '[data-testid="saved-filter-delete-filter-1"]' : '[data-testid="save-filter-button"]').element,
+    ).toHaveFocus();
+  }
+});
+
+it("ignore les actions sur une ligne disparue avant le prochain rendu", async () => {
+  const wrapper = await renderPanel();
+  const confirm = vi.spyOn(globalThis, "confirm");
+  useSavedFilterStore().savedFilters = [];
+  for (const name of ["apply", "rename", "delete"]) {
+    wrapper.get<HTMLButtonElement>('[data-testid="saved-filter-' + name + '-filter-1"]').element.click();
+  }
+  await flushPromises();
+  expect(setFilter).not.toHaveBeenCalled();
+  expect(confirm).not.toHaveBeenCalled();
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("ignore un échec déjà annoncé et ne reprend pas le focus d’une ligne supprimée", async () => {
+  rename.mockResolvedValueOnce({ response: { ok: false }, error: markApiErrorHandled({ code: "PERMISSION_DENIED" }) });
+  const wrapper = await renderPanel();
+  await wrapper.get('[data-testid="saved-filter-rename-filter-1"]').trigger("click");
+  await wrapper.get('[data-testid="confirm-rename-filter-button"]').trigger("click");
+  await flushPromises();
+  expect(wrapper.find('[data-testid="rename-filter-error"]').exists()).toBe(false);
+  useSavedFilterStore().savedFilters = [];
+  await flushPromises();
+  await wrapper.get('[role="dialog"]').findAll("button")[0].trigger("click");
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("ne réaffiche pas un échec de renommage reçu après annulation", async () => {
+  const pending = Promise.withResolvers<never>();
+  rename.mockReturnValueOnce(pending.promise);
+  const wrapper = await renderPanel();
+  await wrapper.get('[data-testid="saved-filter-rename-filter-1"]').trigger("click");
+  await wrapper.get('[data-testid="confirm-rename-filter-button"]').trigger("click");
+  await wrapper.get('[role="dialog"]').findAll("button")[0].trigger("click");
+  await wrapper.get('[data-testid="saved-filter-rename-filter-2"]').trigger("click");
+  pending.reject(new Error("ancienne session"));
+  await flushPromises();
+  expect(wrapper.find('[data-testid="rename-filter-error"]').exists()).toBe(false);
+  expect(wrapper.get('[data-testid="rename-filter-name-input"]').element).toHaveValue("Mes abonnements");
+});
+
+it("ne sauvegarde pas un nom vide à la touche Entrée et supporte un refus sans cible native", async () => {
+  vi.spyOn(globalThis, "confirm").mockReturnValue(false);
+  const wrapper = await renderPanel();
+  await wrapper.get('[data-testid="save-filter-button"]').trigger("click");
+  const field = wrapper.get('[data-testid="save-filter-name-input"]');
+  await field.trigger("keyup", { key: "Enter" });
+  await field.setValue("Mes contacts");
+  wrapper
+    .findAllComponents({ name: "DsfrButton" })
+    .find((button) => button.attributes("data-testid") === "confirm-save-filter-button")!
+    .vm.$emit("click", new MouseEvent("click"));
+  await flushPromises();
+  expect(create).not.toHaveBeenCalled();
+  expect(field.element).toHaveValue("Mes contacts");
+});
+
+it("ne déplace pas le focus après démontage durant une suppression", async () => {
+  vi.spyOn(globalThis, "confirm").mockReturnValue(true);
+  const pending = Promise.withResolvers<{ response: { ok: boolean } }>();
+  remove.mockReturnValueOnce(pending.promise);
+  const wrapper = await renderPanel();
+  const store = useSavedFilterStore();
+  await wrapper.get('[data-testid="saved-filter-delete-filter-1"]').trigger("click");
+  wrapper.unmount();
+  pending.resolve({ response: { ok: true } });
+  await flushPromises();
+  expect(store.savedFilters.map((entry) => entry.id)).toEqual(["filter-2"]);
+  expect(document.body).toHaveFocus();
 });

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { useRecordActions } from "./useRecordActions";
 import { computed, reactive, ref } from "vue";
 import type { CreateHostingOptionDto, HostingOptionWithUsageDto } from "@/client/types.gen";
-import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
 const props = defineProps<{
   hostingOption?: HostingOptionWithUsageDto;
@@ -25,16 +23,24 @@ const fields: { key: keyof HostingOptionForm; label: string; required: boolean; 
   { key: "room", label: "Pièce", required: false, maxlength: 50, hint: "Exemple : IT2" },
 ];
 
-const toaster = useToasterStore();
-
 const isEditing = computed(() => !!props.hostingOption?.id);
+const { isSaving, isDeleting, isDeleteModalOpen, errorMessage, save, openDeleteModal, closeDeleteModal, deleteRecord } = useRecordActions({
+  id: () => props.hostingOption?.id,
+  remove: (id) => api.hostingOptionControllerRemove({ path: { id } }),
+  closeEditor: closeEditModal,
+  refresh: () => emit("fetchHostingOptions"),
+
+  messages: {
+    created: "Plateforme d'hébergement créée avec succès",
+    updated: "Plateforme d'hébergement mise à jour avec succès",
+    deleted: "Plateforme d'hébergement supprimée avec succès",
+    saveFailed: "Erreur lors de la sauvegarde de la plateforme d'hébergement.",
+    deleteFailed: "Erreur lors de la suppression de la plateforme d'hébergement",
+    byStatus: { "409": "Cette plateforme d'hébergement existe déjà.", "400": "Les valeurs saisies sont incorrectes." },
+  },
+});
+
 const isEditModalOpen = ref(false);
-const isDeleteModalOpen = ref(false);
-const isSaving = ref(false);
-useSubmissionFocus(isSaving);
-const isDeleting = ref(false);
-useSubmissionFocus(isDeleting);
-const errorMessage = ref("");
 const form = reactive<HostingOptionForm>({ provider: "", platform: "", site: "", building: "", room: "" });
 
 const isFormValid = computed(() => fields.every((field) => !field.required || form[field.key].trim()));
@@ -69,46 +75,11 @@ function closeEditModal() {
   errorMessage.value = "";
 }
 
-async function saveHostingOption() {
-  if (isSaving.value) return;
-  isSaving.value = true;
-  errorMessage.value = "";
+function saveHostingOption() {
+  // Les champs optionnels vidés sont transmis à l’API qui les convertit en null.
 
-  // Un bâtiment ou une pièce vidé est envoyé tel quel : l'API le convertit en null.
   const body = { ...form };
-  const response = props.hostingOption?.id
-    ? await api.hostingOptionControllerUpdate({ path: { id: props.hostingOption.id }, body })
-    : await api.hostingOptionControllerCreate({ body });
-
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage(
-      isEditing.value ? "Plateforme d'hébergement mise à jour avec succès" : "Plateforme d'hébergement créée avec succès",
-    );
-    closeEditModal();
-    emit("fetchHostingOptions");
-  } else if (response.response?.status === 409) {
-    errorMessage.value = "Cette plateforme d'hébergement existe déjà.";
-  } else if (response.response?.status === 400) {
-    errorMessage.value = "Les valeurs saisies sont incorrectes.";
-  } else {
-    errorMessage.value = "Erreur lors de la sauvegarde de la plateforme d'hébergement.";
-  }
-  isSaving.value = false;
-}
-
-async function deleteHostingOption() {
-  if (!props.hostingOption?.id || isDeleting.value) return;
-
-  isDeleting.value = true;
-  const response = await api.hostingOptionControllerRemove({ path: { id: props.hostingOption.id } });
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage("Plateforme d'hébergement supprimée avec succès");
-    isDeleteModalOpen.value = false;
-    emit("fetchHostingOptions");
-  } else {
-    toaster.addErrorMessage("Erreur lors de la suppression de la plateforme d'hébergement");
-  }
-  isDeleting.value = false;
+  return save((id) => (id ? api.hostingOptionControllerUpdate({ path: { id }, body }) : api.hostingOptionControllerCreate({ body })));
 }
 </script>
 
@@ -137,7 +108,7 @@ async function deleteHostingOption() {
       secondary
       data-testid="admin-hosting-option-delete-btn"
       :title="`Supprimer la plateforme d'hébergement ${optionLabel}`"
-      @click="isDeleteModalOpen = true"
+      @click="openDeleteModal"
     />
   </div>
 
@@ -190,7 +161,7 @@ async function deleteHostingOption() {
     :opened="isDeleteModalOpen"
     title="Supprimer la plateforme d'hébergement"
     data-testid="admin-delete-hosting-option-modal"
-    @close="isDeleteModalOpen = false"
+    @close="closeDeleteModal"
   >
     <DsfrAlert
       title="Cette action est irréversible"
@@ -206,7 +177,7 @@ async function deleteHostingOption() {
         secondary
         data-testid="admin-delete-cancel-btn"
         title="Annuler la suppression"
-        @click="isDeleteModalOpen = false"
+        @click="closeDeleteModal"
       />
       <DsfrButton
         label="Supprimer"
@@ -214,7 +185,7 @@ async function deleteHostingOption() {
         title="Confirmer la suppression"
         danger
         :disabled="isDeleting"
-        @click="deleteHostingOption"
+        @click="deleteRecord"
       />
     </template>
   </DsfrModal>

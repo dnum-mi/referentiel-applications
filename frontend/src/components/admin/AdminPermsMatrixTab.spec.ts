@@ -184,3 +184,22 @@ it("distingue l’enregistrement réussi de sa relecture refusée et propose un 
   expect(wrapper.get('[data-testid="app-perms-matrix-error"]').text()).toBe("");
   expect(wrapper.get('[data-testid="app-perms-select-moa-Link"]').attributes("data-state")).toBe("Write");
 });
+
+it("bloque une seconde demande durant le rechargement et signale aussi les erreurs sans corps", async () => {
+  const wrapper = await mountTab();
+  const matrix = wrapper.getComponent({ name: "AppPermsMatrix" });
+  const pending = Promise.withResolvers<{ response: { ok: false } }>();
+  getMatrix.mockReturnValueOnce(pending.promise);
+  matrix.vm.$emit("reload");
+  matrix.vm.$emit("reload");
+  matrix.vm.$emit("update:appPermsMatrix", [permissions]);
+  expect(getMatrix).toHaveBeenCalledTimes(2);
+  expect(updateMatrix).not.toHaveBeenCalled();
+  pending.resolve({ response: { ok: false } });
+  await flushPromises();
+  expect(wrapper.get('[role="alert"]').text()).toContain("Erreur lors du chargement");
+  updateMatrix.mockResolvedValueOnce({ response: { ok: false } });
+  matrix.vm.$emit("update:appPermsMatrix", [permissions]);
+  await flushPromises();
+  expect(wrapper.get('[role="alert"]').text()).toContain("Erreur lors de la mise à jour");
+});

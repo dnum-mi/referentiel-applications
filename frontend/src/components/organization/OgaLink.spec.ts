@@ -1,8 +1,11 @@
 import { enableAutoUnmount, mount } from "@vue/test-utils";
 import OgaLink from "./OgaLink.vue";
 
-const { organization } = vi.hoisted(() => ({ organization: { path: "Ministère / Direction", url: "https://example.test" } }));
-vi.mock("@/stores/organizationStore", () => ({ useOrganizationStore: () => ({ organizations: { "org-1": organization } }) }));
+const { organization, fetchById } = vi.hoisted(() => ({
+  fetchById: vi.fn(),
+  organization: { path: "Ministère / Direction", url: "https://example.test" },
+}));
+vi.mock("@/stores/organizationStore", () => ({ useOrganizationStore: () => ({ fetchById, organizations: { "org-1": organization } }) }));
 enableAutoUnmount(afterEach);
 
 it("annonce et sécurise la nouvelle fenêtre du lien d'organisation (#3027)", () => {
@@ -24,4 +27,11 @@ it("garde un texte simple pour une organisation sans URL", () => {
   } finally {
     organization.url = url;
   }
+});
+
+it("demande l’organisation absente du cache et n’invente aucun lien", () => {
+  const wrapper = mount(OgaLink, { props: { organizationId: "inconnue" } });
+  expect(fetchById).toHaveBeenCalledExactlyOnceWith("inconnue");
+  expect(wrapper.get("span").text()).toBe("");
+  expect(wrapper.find("a").exists()).toBe(false);
 });

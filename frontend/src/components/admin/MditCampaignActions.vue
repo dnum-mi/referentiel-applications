@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { useRecordActions } from "./useRecordActions";
 import { computed, nextTick, ref } from "vue";
 import type { MditCampaignDto } from "@/client/types.gen";
-import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
 const props = defineProps<{
   campaign?: MditCampaignDto;
@@ -14,18 +12,26 @@ const emit = defineEmits<{
   fetchCampaigns: [];
 }>();
 
-const toaster = useToasterStore();
+const { isSaving, isDeleting, isDeleteModalOpen, errorMessage, save, openDeleteModal, closeDeleteModal, deleteRecord } = useRecordActions({
+  id: () => props.campaign?.id,
+  remove: (id) => api.mditCampaignControllerRemove({ path: { id } }),
+  closeEditor: closeEditModal,
+  refresh: () => emit("fetchCampaigns"),
+
+  messages: {
+    created: "Campagne créée avec succès",
+    updated: "Campagne mise à jour avec succès",
+    deleted: "Campagne supprimée avec succès",
+    saveFailed: "Erreur lors de la sauvegarde de la campagne.",
+    deleteFailed: "Erreur lors de la suppression de la campagne",
+    byStatus: { "409": "Une campagne existe déjà pour ce millésime.", "400": "Les informations saisies sont incorrectes." },
+  },
+});
 
 const isEditModalOpen = ref(false);
-const isDeleteModalOpen = ref(false);
-const isSaving = ref(false);
-useSubmissionFocus(isSaving);
-const isDeleting = ref(false);
-useSubmissionFocus(isDeleting);
 const editingYear = ref<number | undefined>(undefined);
 const editingLabel = ref<string>("");
 const editingActive = ref<boolean>(true);
-const errorMessage = ref<string>("");
 const editFields = ref<HTMLDivElement | null>(null);
 const validationAttempted = ref(false);
 const yearError = computed(() => {
@@ -44,21 +50,12 @@ function openEditModal() {
   isEditModalOpen.value = true;
 }
 
-function openDeleteModal() {
-  isDeleteModalOpen.value = true;
-}
-
 function closeEditModal() {
   isEditModalOpen.value = false;
   errorMessage.value = "";
 }
 
-function closeDeleteModal() {
-  isDeleteModalOpen.value = false;
-}
-
 async function saveCampaign() {
-  if (isSaving.value) return;
   errorMessage.value = "";
   validationAttempted.value = true;
   if (yearError.value) {
@@ -67,47 +64,8 @@ async function saveCampaign() {
     return;
   }
 
-  const year = Number(editingYear.value);
-  isSaving.value = true;
-
-  const body = {
-    year,
-    label: editingLabel.value || undefined,
-    isActive: editingActive.value,
-  };
-
-  const response = props.campaign?.id
-    ? await api.mditCampaignControllerUpdate({ path: { id: props.campaign.id }, body })
-    : await api.mditCampaignControllerCreate({ body });
-
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage(props.campaign?.id ? "Campagne mise à jour avec succès" : "Campagne créée avec succès");
-    closeEditModal();
-    emit("fetchCampaigns");
-  } else if (response.response?.status === 409) {
-    errorMessage.value = "Une campagne existe déjà pour ce millésime.";
-  } else if (response.response?.status === 400) {
-    errorMessage.value = "Les informations saisies sont incorrectes.";
-  } else {
-    errorMessage.value = "Erreur lors de la sauvegarde de la campagne.";
-  }
-  isSaving.value = false;
-}
-
-async function deleteCampaign() {
-  if (!props.campaign?.id || isDeleting.value) return;
-
-  isDeleting.value = true;
-
-  const response = await api.mditCampaignControllerRemove({ path: { id: props.campaign.id } });
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage("Campagne supprimée avec succès");
-    closeDeleteModal();
-    emit("fetchCampaigns");
-  } else {
-    toaster.addErrorMessage("Erreur lors de la suppression de la campagne");
-  }
-  isDeleting.value = false;
+  const body = { year: Number(editingYear.value), label: editingLabel.value || undefined, isActive: editingActive.value };
+  return save((id) => (id ? api.mditCampaignControllerUpdate({ path: { id }, body }) : api.mditCampaignControllerCreate({ body })));
 }
 </script>
 
@@ -255,7 +213,7 @@ async function deleteCampaign() {
             aria-label="Supprimer la campagne"
             danger
             :disabled="isDeleting"
-            @click="deleteCampaign"
+            @click="deleteRecord"
           />
         </li>
       </DsfrButtonGroup>
