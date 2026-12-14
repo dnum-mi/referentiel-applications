@@ -30,12 +30,12 @@ it("laisse la validation refuser des noms numériques sans les convertir en text
     provider: "P",
     platform: "P",
   });
-  expect(option.site).toBe(42);
+  expect(option).toMatchObject({ site: 42 });
   expect((await validate(option)).map((error) => error.property)).toContain(
     "site",
   );
   const tag = plainToInstance(CreateTagDto, { name: 42 });
-  expect(tag.name).toBe(42);
+  expect(tag).toMatchObject({ name: 42 });
   expect((await validate(tag)).map((error) => error.property)).toContain(
     "name",
   );

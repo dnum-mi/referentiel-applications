@@ -18,9 +18,9 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  buildHeaderIndex,
+  requiredHeaderIndex,
   insufficientRightsMessage,
-  makeCellReader,
+  processSheetRows,
   validateImportDto,
 } from "../utils/excel.utils";
 
@@ -61,20 +61,22 @@ export class HostingsSheetProcessor {
     requestor: Requestor,
     report: ImportReportDto,
   ): Promise<void> {
-    const headerIndex = buildHeaderIndex(worksheet);
-    const missing = REQUIRED_HEADERS.filter((h) => !(h in headerIndex));
-    if (missing.length > 0) {
-      const message = `Onglet « ${this.sheetName} » non traité : colonnes manquantes (${missing.join(", ")}).`;
-      report.logs.push(message);
-      this.logger.warn(message);
-      return;
-    }
+    const headerIndex = requiredHeaderIndex(
+      worksheet,
+      REQUIRED_HEADERS,
+      this.sheetName,
+      report.logs,
+      this.logger,
+    );
+    if (!headerIndex) return;
 
-    report.summary.processedSheets.push(this.sheetName);
-
-    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
-      const getCell = makeCellReader(headerIndex, worksheet.getRow(rowNumber));
-      const data = {
+    return processSheetRows({
+      worksheet,
+      headerIndex,
+      sheetName: this.sheetName,
+      report,
+      logger: this.logger,
+      readRow: (getCell) => ({
         id: getCell(HEADERS.id),
         applicationId: getCell(HEADERS.applicationId),
         label: getCell(HEADERS.label),
@@ -83,31 +85,10 @@ export class HostingsSheetProcessor {
         platform: getCell(HEADERS.platform),
         building: getCell(HEADERS.building),
         room: getCell(HEADERS.room),
-      };
-
-      // Ligne entièrement vide : ignorée silencieusement.
-      if (Object.values(data).every((v) => v === "")) continue;
-
-      try {
-        const entry = await this.processRow(rowNumber, data, requestor);
-        report.entries.push(entry);
-        if (entry.status === "created") report.summary.created++;
-        else report.summary.updated++;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        report.entries.push({
-          sheet: this.sheetName,
-          row: rowNumber,
-          status: "error",
-          identifier: this.identifierOf(data),
-          message,
-        });
-        report.summary.errors++;
-        this.logger.warn(
-          `Ligne ${rowNumber} (${this.sheetName}) en erreur : ${message}`,
-        );
-      }
-    }
+      }),
+      save: (row, data) => this.processRow(row, data, requestor),
+      identify: (data) => this.identifierOf(data),
+    });
   }
 
   private async processRow(

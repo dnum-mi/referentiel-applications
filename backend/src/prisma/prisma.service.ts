@@ -35,7 +35,7 @@ export class PrismaService
 {
   constructor(
     @Inject(databaseConfig.KEY)
-    private readonly config: ConfigType<typeof databaseConfig>,
+    config: ConfigType<typeof databaseConfig>,
     private readonly logger: LoggerService,
   ) {
     super({
@@ -55,8 +55,7 @@ export class PrismaService
   }
 
   async onModuleInit() {
-    const safetoDisplayUrl = this.config.url.replace(/\/\/.*@/, "//****:****@");
-    this.logger.debug(`Connecting to database at ${safetoDisplayUrl}`);
+    this.logger.debug("Connexion à la base de données");
     await this.$connect();
   }
 

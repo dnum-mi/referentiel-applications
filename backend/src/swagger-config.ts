@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "./common/utils/path.utils";
 // src/main.ts
 import type { INestApplication } from "@nestjs/common";
 import type { AppConfig } from "./config/configs/app.config";
@@ -19,17 +20,16 @@ const API_PREFIX = "/api/v2";
 const SWAGGER_PATH = "/swagger";
 
 function getRealmUrl(configUrl: string) {
-  return configUrl
-    .trim()
-    .replace(/\/\.well-known\/openid-configuration\/?$/, "")
-    .replace(/\/+$/, "");
+  return trimTrailingSlashes(
+    configUrl.trim().replace(/\/\.well-known\/openid-configuration\/?$/, ""),
+  );
 }
 
 function getSwaggerPublicUrl(
   options: Pick<AppConfig, "host" | "port" | "swaggerPublicUrl">,
 ) {
   if (options.swaggerPublicUrl) {
-    return options.swaggerPublicUrl.trim().replace(/\/+$/, "");
+    return trimTrailingSlashes(options.swaggerPublicUrl.trim());
   }
 
   const host = options.host === "0.0.0.0" ? "localhost" : options.host;

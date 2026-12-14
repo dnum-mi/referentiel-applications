@@ -1,9 +1,5 @@
-import {
-  INVALID_AUTH_SCOPE,
-  TECHNOLOGY_ROLE_REQUIRED,
-} from "src/common/http/error-responses";
 import { ForbiddenException, Injectable } from "@nestjs/common";
-import { Permission, Prisma, Roles } from "@prisma/client";
+import { Permission, Prisma } from "@prisma/client";
 import type { RelationType } from "@prisma/client";
 import { RelationTypeFilter } from "../relationship/application/dto/relation-type.dto";
 import { ApplicationSearchFilters } from "src/applications/infrastructure/repository/application.repository.interface";
@@ -14,7 +10,7 @@ import {
   dimaFilledWhereClause,
   pdmaFilledWhereClause,
 } from "src/common/utils/compliance-presence.utils";
-import { organizationWithinScope } from "src/common/utils/organization-scope.utils";
+import { technologyScopeWhere } from "src/technology/technology-scope";
 import { globalPermissions } from "src/permissions/delegated-auth";
 import { homologationWhere } from "./homologation-filter";
 import { eolStatusWhere } from "src/technology/utils/eol-status";
@@ -564,33 +560,7 @@ export class PrismaQueryBuilder {
           "The TechnologyList permission is required to filter technologies.",
       });
     }
-    if (
-      requestor.role !== Roles.READER &&
-      requestor.role !== Roles.CONTRIBUTOR &&
-      requestor.role !== Roles.ADMIN
-    ) {
-      throw new ForbiddenException(TECHNOLOGY_ROLE_REQUIRED);
-    }
-
-    // Même périmètre que la vue transverse ; AuthMiddleware fournit déjà le
-    // principal effectif (intersection utilisateur/service en délégation).
-    const scope = requestor.scopeOrganization?.path;
-    if (requestor.scopeOrganizationId && !scope) {
-      throw new ForbiddenException(INVALID_AUTH_SCOPE);
-    }
-    if (!scope) return undefined;
-
-    const organization = organizationWithinScope(scope);
-    return {
-      OR: [
-        { actors: { some: { organization } } },
-        {
-          businessDivisions: {
-            some: { organizations: { some: organization } },
-          },
-        },
-      ],
-    };
+    return technologyScopeWhere(requestor);
   }
 
   private buildRelationsQuery(

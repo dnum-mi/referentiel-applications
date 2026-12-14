@@ -48,12 +48,16 @@ export class RequestLoggingInterceptor implements NestInterceptor {
         );
 
         // Envoie les données à notre service de logging métier
-        this.loggingService.logRequest({
-          ...logContext,
-          duration,
-          statusCode,
-          result,
-        });
+        this.loggingService
+          .logRequest({
+            ...logContext,
+            duration,
+            statusCode,
+            result,
+          })
+          .catch(() => {
+            this.logger.warn("Échec de la journalisation de la requête.");
+          });
       }),
     );
   }

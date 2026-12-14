@@ -12063,20 +12063,6 @@ components:
           items:
             type: string
             format: uuid
-    DataSensibilityDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        color:
-          type: string
-      required:
-        - id
-        - label
-        - color
     OpenDataStatus:
       type: string
       enum:
@@ -12093,6 +12079,20 @@ components:
         - ON_DEMAND
         - NEVER
         - QUARTERLY
+    DataSensibilityDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        color:
+          type: string
+      required:
+        - id
+        - label
+        - color
     DataExposureDto:
       type: object
       properties:
@@ -12116,21 +12116,6 @@ components:
     DataApplicationDto:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        applicationId:
-          type: string
-          format: uuid
-        dataDescriptionId:
-          type: string
-          format: uuid
-        dataDescription:
-          format: uuid
-          allOf:
-            - $ref: "#/components/schemas/DataDescriptionDto"
-        sensibility:
-          $ref: "#/components/schemas/DataSensibilityDto"
         example:
           type: string
         openDataStatus:
@@ -12157,6 +12142,21 @@ components:
         conservation:
           type: string
           maxLength: 255
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        dataDescriptionId:
+          type: string
+          format: uuid
+        dataDescription:
+          format: uuid
+          allOf:
+            - $ref: "#/components/schemas/DataDescriptionDto"
+        sensibility:
+          $ref: "#/components/schemas/DataSensibilityDto"
         exposures:
           type: array
           items:
@@ -12184,12 +12184,6 @@ components:
     CreateDataApplicationDto:
       type: object
       properties:
-        dataDescriptionId:
-          type: string
-          format: uuid
-        sensibilityId:
-          type: string
-          format: uuid
         example:
           type: string
         openDataStatus:
@@ -12216,17 +12210,17 @@ components:
         conservation:
           type: string
           maxLength: 255
+        dataDescriptionId:
+          type: string
+          format: uuid
+        sensibilityId:
+          type: string
+          format: uuid
       required:
         - dataDescriptionId
     UpdateDataApplicationDto:
       type: object
       properties:
-        dataDescriptionId:
-          type: string
-          format: uuid
-        sensibilityId:
-          type: string
-          format: uuid
         example:
           type: string
         openDataStatus:
@@ -12253,6 +12247,12 @@ components:
         conservation:
           type: string
           maxLength: 255
+        dataDescriptionId:
+          type: string
+          format: uuid
+        sensibilityId:
+          type: string
+          format: uuid
     CreateDataExposureDto:
       type: object
       properties:

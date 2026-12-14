@@ -788,6 +788,9 @@ export function describeBlockingDependency(
   if (typeof raw !== "string" || raw === "") {
     return "dépendance inconnue";
   }
-  const match = /^(\w+?)_(\w+)_fkey/.exec(raw);
-  return match ? `${match[1]}.${match[2]}` : raw;
+  const name = /^(\w+)_fkey/.exec(raw)?.[1];
+  if (!name) return raw;
+  const separator = name.indexOf("_", 1);
+  if (separator < 0 || separator === name.length - 1) return raw;
+  return name.slice(0, separator) + "." + name.slice(separator + 1);
 }

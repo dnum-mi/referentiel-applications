@@ -1,3 +1,8 @@
+import type {
+  ImportReportDto,
+  ImportReportEntryDto,
+} from "../dto/import-report.dto";
+import type { Logger } from "@nestjs/common";
 import type { Permission } from "@prisma/client";
 import { PERMISSIONS_LABELS } from "src/permissions/permission-labels";
 import { validate } from "class-validator";
@@ -45,6 +50,23 @@ export function buildHeaderIndex(
     if (label) index[label] = colNumber;
   });
   return index;
+}
+
+/** Vérifie les colonnes indispensables avant de commencer l’import d’un onglet. */
+export function requiredHeaderIndex(
+  worksheet: ExcelJS.Worksheet,
+  required: readonly string[],
+  sheetName: string,
+  logs: string[],
+  logger: Pick<Logger, "warn">,
+) {
+  const index = buildHeaderIndex(worksheet);
+  const missing = required.filter((label) => !(label in index));
+  if (!missing.length) return index;
+  const message = `Onglet « ${sheetName} » non traité : colonnes manquantes (${missing.join(", ")}).`;
+  logs.push(message);
+  logger.warn(message);
+  return null;
 }
 
 /** Lecteur de cellule par libellé de colonne pour une ligne donnée. */
@@ -118,5 +140,53 @@ export async function validateImportDto(dto: object): Promise<void> {
       .filter(Boolean)
       .join(" ; ");
     throw new Error(`Validation échouée : ${details}`);
+  }
+}
+
+interface SheetRows<T extends Record<string, string>> {
+  worksheet: ExcelJS.Worksheet;
+  headerIndex: Record<string, number>;
+  sheetName: string;
+  report: ImportReportDto;
+  logger: Pick<Logger, "warn">;
+  readRow: (getCell: ReturnType<typeof makeCellReader>) => T;
+  save: (
+    row: number,
+    data: T,
+  ) => Promise<ImportReportEntryDto & { status: "created" | "updated" }>;
+  identify: (data: T) => string | undefined;
+}
+
+/** Parcourt les lignes non vides dans l’ordre du classeur. Une ligne en erreur n’interrompt pas la suite de l’import. */
+export async function processSheetRows<T extends Record<string, string>>({
+  worksheet,
+  headerIndex,
+  sheetName,
+  report,
+  logger,
+  readRow,
+  save,
+  identify,
+}: SheetRows<T>): Promise<void> {
+  report.summary.processedSheets.push(sheetName);
+  for (let row = 2; row <= worksheet.rowCount; row++) {
+    const data = readRow(makeCellReader(headerIndex, worksheet.getRow(row)));
+    if (Object.values(data).every((value) => value === "")) continue;
+    try {
+      const entry = await save(row, data);
+      report.entries.push(entry);
+      report.summary[entry.status]++;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      report.entries.push({
+        sheet: sheetName,
+        row,
+        status: "error",
+        identifier: identify(data),
+        message,
+      });
+      report.summary.errors++;
+      logger.warn(`Ligne ${row} (${sheetName}) en erreur : ${message}`);
+    }
   }
 }
