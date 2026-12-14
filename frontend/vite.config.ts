@@ -14,7 +14,7 @@ const parserRuntime = "\0mermaid-parser-runtime";
 // préassemblé. Rollup ne sait découper qu’entre modules. On rétablit cette frontière
 // à la première déclaration de grammaire, sans dépendre d’un hash ni des commentaires.
 function splitMermaidParser(): Plugin {
-  let runtime: string;
+  let runtime: { source: string; code: string } | undefined;
   return {
     name: "mermaid-parser-runtime",
     apply: "build",
@@ -22,7 +22,7 @@ function splitMermaidParser(): Plugin {
       if (id === parserRuntime) return id;
     },
     load(id) {
-      if (id === parserRuntime) return runtime;
+      if (id === parserRuntime) return runtime?.code;
     },
     transform(code, id) {
       if (!id.includes("/node_modules/@mermaid-js/parser/") || !code.includes("MermaidGeneratedSharedModule")) return;
@@ -33,6 +33,9 @@ function splitMermaidParser(): Plugin {
           node.declarations.some(({ id, init }) => !init && id.type === "Identifier" && id.name.endsWith("Grammar")),
       );
       if (boundary < 0) return;
+      if (runtime && runtime.source !== id) {
+        this.error("Plusieurs modules Mermaid définissent le moteur de grammaire. Vérifier la version du parseur et son découpage.");
+      }
       const offset = (body[boundary] as Rollup.AstNode).start;
       const grammar = code.slice(offset);
       const names = body.slice(0, boundary).flatMap((node) => {
@@ -42,7 +45,7 @@ function splitMermaidParser(): Plugin {
       });
       // Les imports inutilisés sont ensuite éliminés par Rollup.
       const bindings = [...new Set(names)].join(", ");
-      runtime = code.slice(0, offset) + "\nexport { " + bindings + " };";
+      runtime = { source: id, code: code.slice(0, offset) + "\nexport { " + bindings + " };" };
       return { code: "import { " + bindings + " } from " + JSON.stringify(parserRuntime) + ";\n" + grammar, map: null };
     },
   };
