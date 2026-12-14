@@ -7,5 +7,6 @@
     "lib": [],
     "types": ["node", "jsdom", "@testing-library/jest-dom"]
   },
+  "files": ["vite/chunks.ts"],
   "exclude": []
 }
