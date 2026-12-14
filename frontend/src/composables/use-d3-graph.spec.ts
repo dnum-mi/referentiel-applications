@@ -14,7 +14,7 @@ const links: GraphEdgeDto[] = [
 ];
 const open = vi.fn();
 
-function render(custom = false) {
+function render(custom = false, graphNodes = nodes) {
   const container = document.createElement("div");
   document.body.append(container);
   if (custom) {
@@ -22,7 +22,15 @@ function render(custom = false) {
     Object.defineProperties(container, { clientHeight: { value: 450 }, clientWidth: { value: 1024 } });
   }
   const accessible = { title: "Relations", descriptionId: "aide", detailsId: "transcription", nodeHref: (id: string) => "/fiche/" + id };
-  const graph = useD3Graph().createInteractiveGraph(container, nodes, links, "racine", open, undefined, custom ? accessible : undefined);
+  const graph = useD3Graph().createInteractiveGraph(
+    container,
+    graphNodes,
+    links,
+    "racine",
+    open,
+    undefined,
+    custom ? accessible : undefined,
+  );
   const svg = container.querySelector("svg")!;
   const [root, target, third] = Array.from(svg.querySelectorAll<SVGAElement>("a"));
   return { container, graph, svg, root, target, third };
@@ -39,7 +47,10 @@ it("conserve le nom complet et la direction des relations malgré la troncature 
   expect(svg.getAttribute("aria-labelledby")).toBe("relations-graph-title");
   expect(svg.querySelector("title")?.textContent).toContain("Graphe des relations");
   expect(svg.querySelector("desc")?.textContent).toContain("relation réciproque");
-  expect(root.getAttribute("aria-label")).toContain(longLabel + " — application racine");
+  const rootName = root.getAttribute("aria-label")!;
+  expect(rootName.startsWith(longLabel + " — ")).toBe(true);
+  expect(new Set(rootName.split(" — "))).toEqual(new Set([longLabel, "En production", "application racine"]));
+  expect(svg.querySelector("desc")?.textContent).toContain("nouveau statut");
   expect(root.getAttribute("href")).toBe("/applications/racine");
   expect(root.querySelectorAll("tspan")).toHaveLength(3);
   expect(root.querySelectorAll("tspan")[2].textContent).toMatch(/…$/);
@@ -172,4 +183,14 @@ it("exporte un SVG autonome avec liens absolus, fond du thème et description lo
   graph.cleanup();
   graph.exportSVG();
   expect(click).toHaveBeenCalledOnce();
+});
+
+it.each([3, 4])("ne signale une troncature que si le libellé dépasse trois lignes (%i lignes)", (count) => {
+  const words = ["Administration", "Communication", "Exploitation", "Administration"];
+  const label = words.slice(0, count).join(" ");
+  const { root, graph } = render(false, [{ ...nodes[0], label }, ...nodes.slice(1)]);
+  const lines = [...root.querySelectorAll("tspan")].map((span) => span.textContent?.trim());
+  expect(lines).toEqual([words[0], words[1], count === 4 ? "Exploitation…" : "Exploitation"]);
+  expect(root.getAttribute("aria-label")).toContain(label);
+  graph.cleanup();
 });

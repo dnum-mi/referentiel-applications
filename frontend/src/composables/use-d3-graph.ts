@@ -45,10 +45,10 @@ function labelLines(label: string): string[] {
       line = line ? `${line} ${word}` : word;
     }
   }
-  return [...lines, line]
-    .filter(Boolean)
+  const allLines = [...lines, line].filter(Boolean);
+  return allLines
     .slice(0, 3)
-    .map((value, index) => (value.length > 21 || (index === 2 && lines.length > 3) ? `${value.slice(0, 20)}…` : value));
+    .map((value, index) => (value.length > 21 || (index === 2 && allLines.length > 3) ? `${value.slice(0, 20)}…` : value));
 }
 
 export function useD3Graph() {
