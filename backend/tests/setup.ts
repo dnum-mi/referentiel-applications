@@ -44,15 +44,17 @@ export function setupTestSuite() {
 
   beforeAll(async () => {
     app = await setupApp();
+    // Une seule écoute par suite. SuperTest peut alors réutiliser le même
+    // serveur sans ouvrir et fermer un port à chaque requête.
+    await app.listen(0, "127.0.0.1");
     prisma = getPrismaClient();
   });
 
   afterAll(async () => {
-    if (prisma) {
-      await prisma.$disconnect();
-    }
-    if (app) {
-      await app.close();
+    try {
+      if (prisma) await prisma.$disconnect();
+    } finally {
+      if (app) await app.close();
     }
   });
 
