@@ -1,109 +1,85 @@
 <script setup lang="ts">
-import { backendErrorMessage } from "@/utils/api-error";
-import { onBeforeUnmount, onMounted, ref, computed, watch } from "vue";
-import { useHostingStore } from "@/stores/hostingStore";
-import { useStatisticsStore } from "@/stores/statisticsStore";
-import { useUserStore } from "@/stores/userStore";
+import { computed, ref, watch } from "vue";
 import api from "@/api/index";
 import { isApiSuccess } from "@/api/api-result";
+import { useSearchAccessContext } from "@/composables/use-search-access-context";
+import { useUserStore } from "@/stores/userStore";
 
-const actorsNb = ref(0);
-const compliancesNb = ref(0);
-const hostingsNb = ref(0);
-const endOfLifeAppsNb = ref<number | null>(null);
-const endOfLifeError = ref(false);
-const isLoading = ref(false);
-const errorMessage = ref("");
-
-const statisticStore = useStatisticsStore();
-const hostingStore = useHostingStore();
 const userStore = useUserStore();
-let endOfLifeRequestSequence = 0;
-
-const datasGroup = computed(() => [
-  // Ce total couvre désormais toutes les fiches, quel que soit leur statut : c'est
-  // le dénominateur de « X application(s) trouvée(s) sur Y » du catalogue, qui doit
-  // rester supérieur au nombre de résultats même quand l'utilisateur coche
-  // « Supprimée » dans les filtres.
-  `Nombre d'applications : ${statisticStore.totalApplications}`,
-  `Nombre d'acteurs : ${actorsNb.value}`,
-  `Nombre de conformités : ${compliancesNb.value}`,
-  `Nombre d'hébergements : ${hostingsNb.value}`,
+const date = ref(new Date());
+const formatter = new Intl.NumberFormat("fr-FR");
+const indicators = computed(() => [
+  {
+    label: "Nombre d’applications",
+    // Comme dans le catalogue, inclure aussi les fiches sans IQ.
+    load: () => api.applicationControllerSearch({ query: { pageSize: 1, iq__isNull: true } }),
+  },
+  { label: "Nombre d’acteurs", load: () => api.actorControllerCountAllActors() },
+  { label: "Nombre de conformités", load: () => api.complianceControllerCountAllCompliances() },
+  { label: "Nombre d’hébergements", load: () => api.hostingsControllerCountAllHostings() },
   ...(userStore.canListTechnologies
     ? [
-        `Applications concernées par une fin de vie dans votre périmètre : ${endOfLifeAppsNb.value ?? (endOfLifeError.value ? "indisponible" : "chargement…")}`,
+        {
+          label: "Applications concernées par une fin de vie dans votre périmètre",
+          load: () => api.endOfLifeControllerFindEndOfLifeApplications({ query: { page: 0, pageSize: 1 } }),
+        },
       ]
     : []),
 ]);
 
-async function loadStats() {
-  isLoading.value = true;
-  try {
-    // La page de statistiques veut un chiffre à jour : on force le rechargement.
-    await statisticStore.countApplications(true);
-    const actorsResponse = await api.actorControllerCountAllActors();
-    actorsNb.value = actorsResponse.data ?? 0;
-    compliancesNb.value = await statisticStore.countCompliances();
-    hostingsNb.value = await hostingStore.countHostings();
-  } catch (error) {
-    errorMessage.value = backendErrorMessage(error, "Erreur lors du chargement des données.");
-  } finally {
-    isLoading.value = false;
-  }
-}
-
-async function loadEndOfLifeStats() {
-  const request = ++endOfLifeRequestSequence;
-  endOfLifeAppsNb.value = null;
-  endOfLifeError.value = false;
-  if (!userStore.canListTechnologies) return;
-
-  const isCurrentRequest = () => request === endOfLifeRequestSequence && userStore.canListTechnologies;
-  try {
-    // Le total couvre les fins de vie du périmètre autorisé. L'absence de statut
-    // conserve ce filtre API historique ; `all` compterait aussi les technologies saines.
-    const response = await api.endOfLifeControllerFindEndOfLifeApplications({ query: { page: 0, pageSize: 1 } });
-    if (!isCurrentRequest()) return;
-    if (!isApiSuccess(response) || !response.data) {
-      endOfLifeError.value = true;
-      return;
-    }
-    endOfLifeAppsNb.value = response.data.total;
-  } catch {
-    if (isCurrentRequest()) endOfLifeError.value = true;
-  }
-}
-
+// Une valeur absente pendant le chargement, puis un total ou null en cas d'erreur.
+// Chaque profil a son propre tableau pour isoler les réponses qui arrivent en retard.
+const counts = ref<(number | null | undefined)[]>([]);
 watch(
-  () => [
-    userStore.canListTechnologies,
-    userStore.user?.id,
-    userStore.user?.role,
-    userStore.user?.scopeOrganizationId,
-    userStore.user?.scopeOrganization?.path,
-  ],
-  loadEndOfLifeStats,
+  [useSearchAccessContext(), () => userStore.canListTechnologies],
+  () => {
+    date.value = new Date();
+    counts.value = [];
+    const current = counts.value;
+    indicators.value.forEach(async ({ load }, index) => {
+      try {
+        const response = await load();
+        // Les compteurs scalaires peuvent arriver sous forme de texte HTTP.
+        const raw: unknown = typeof response.data === "object" ? response.data?.total : response.data;
+        const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+        current[index] = isApiSuccess(response) && typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+      } catch {
+        current[index] = null;
+      }
+    });
+  },
   { immediate: true, flush: "sync" },
 );
-
-onBeforeUnmount(() => endOfLifeRequestSequence++);
-
-onMounted(() => {
-  loadStats();
-});
 </script>
 
 <template>
-  <div class="cell alerts-cell">
-    <div v-if="isLoading" data-testid="global-stats-loading">Chargement...</div>
-    <div v-else-if="errorMessage" data-testid="global-stats-error">
-      {{ errorMessage }}
-    </div>
-    <div v-else data-testid="global-stats-data">
-      <h3>Informations au : {{ new Date().toLocaleDateString("fr-FR") }}</h3>
-      <DsfrHighlight v-for="(description, index) in datasGroup" :key="index" :small="true" :data-testid="`global-stats-item-${index}`">
-        {{ description }}
-      </DsfrHighlight>
-    </div>
-  </div>
+  <section aria-labelledby="global-stats-title">
+    <h2 id="global-stats-title" class="fr-h4">
+      Informations au <time :datetime="date.toISOString()">{{ date.toLocaleDateString("fr-FR") }}</time>
+    </h2>
+    <dl class="indicators" data-testid="global-stats-data">
+      <div v-for="({ label }, index) in indicators" :key="label" class="fr-card fr-card--sm" :data-testid="`global-stats-item-${index}`">
+        <dt class="fr-text--bold fr-mb-1w">{{ label }}</dt>
+        <dd class="fr-m-0" aria-live="polite">
+          <span v-if="counts[index] === undefined" data-testid="global-stats-loading">Chargement…</span>
+          <span v-else-if="counts[index] === null">Indisponible</span>
+          <span v-else class="fr-h3 fr-text-title--blue-france">{{ formatter.format(counts[index]) }}</span>
+        </dd>
+      </div>
+    </dl>
+  </section>
 </template>
+
+<style scoped>
+.indicators {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.indicators .fr-card {
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  justify-content: space-between;
+}
+</style>

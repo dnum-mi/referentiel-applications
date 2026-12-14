@@ -14,7 +14,6 @@ export class QualityPage extends BasePage {
 
   // Statistiques globales (pas de bascule)
   private globalStatsData = () => this.byTestId("global-stats-data");
-  private firstGlobalStat = () => this.byTestId("global-stats-item-0");
 
   // Widget « Répartition des applications par IQ »
   private iqRepartToggle = () =>
@@ -51,10 +50,14 @@ export class QualityPage extends BasePage {
     await expect(this.trendToggle()).toBeVisible();
   }
 
-  /** Le bloc de statistiques globales affiche au moins un indicateur. */
+  /** Les quatre compteurs communs doivent rester lisibles, y compris à zéro. */
   async expectGlobalStatsVisible(): Promise<void> {
     await expect(this.globalStatsData()).toBeVisible();
-    await expect(this.firstGlobalStat()).toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      const card = this.byTestId(`global-stats-item-${i}`);
+      await expect(card.getByRole("term")).toBeVisible();
+      await expect(card.getByRole("definition")).toHaveText(/^[\d\s]+$/);
+    }
   }
 
   /**

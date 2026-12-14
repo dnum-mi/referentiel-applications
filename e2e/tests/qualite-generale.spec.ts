@@ -23,7 +23,10 @@ test.describe("Qualité générale", () => {
     void data;
     const quality = new QualityPage(page);
     await quality.open();
-    await quality.expectGlobalStatsVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await quality.expectGlobalStatsVisible();
+    }
   });
 
   test("QAL-03 - répartition par IQ : bascule graphique / tableau", async ({

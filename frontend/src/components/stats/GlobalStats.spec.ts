@@ -1,6 +1,6 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/vue";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
-import { reactive } from "vue";
+import { reactive, nextTick } from "vue";
 import { Roles } from "@/client/types.gen";
 import GlobalStats from "./GlobalStats.vue";
 
@@ -23,12 +23,17 @@ const userStore = reactive({
 });
 
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
-vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ totalApplications: 50, countApplications, countCompliances }) }));
-vi.mock("@/stores/hostingStore", () => ({ useHostingStore: () => ({ countHostings }) }));
 vi.mock("@/api/index", () => ({
-  default: { actorControllerCountAllActors: countActors, endOfLifeControllerFindEndOfLifeApplications: findEndOfLife },
+  default: {
+    applicationControllerSearch: countApplications,
+    complianceControllerCountAllCompliances: countCompliances,
+    hostingsControllerCountAllHostings: countHostings,
+    actorControllerCountAllActors: countActors,
+    endOfLifeControllerFindEndOfLifeApplications: findEndOfLife,
+  },
 }));
 
+const count = (data: number) => ({ response: { ok: true }, data });
 const response = (total: number) => ({ response: { ok: true }, data: { total } });
 
 function deferred<T>() {
@@ -40,7 +45,7 @@ function deferred<T>() {
 }
 
 function renderStats() {
-  return render(GlobalStats, { global: { stubs: { DsfrHighlight: { template: "<p><slot /></p>" } } } });
+  return render(GlobalStats);
 }
 
 describe("GlobalStats — compteur des fins de vie", () => {
@@ -48,22 +53,27 @@ describe("GlobalStats — compteur des fins de vie", () => {
     vi.clearAllMocks();
     userStore.canListTechnologies = false;
     userStore.user = { id: "user-1", role: Roles.READER, scopeOrganizationId: null, scopeOrganization: null };
-    countApplications.mockResolvedValue(undefined);
-    countCompliances.mockResolvedValue(7);
-    countHostings.mockResolvedValue(8);
-    countActors.mockResolvedValue({ data: 9 });
+    countApplications.mockResolvedValue(response(50));
+    countCompliances.mockResolvedValue(count(7));
+    countHostings.mockResolvedValue(count(8));
+    countActors.mockResolvedValue(count(9));
     findEndOfLife.mockReset().mockResolvedValue(response(3));
   });
   afterEach(cleanup);
 
   it("conserve les autres statistiques sans appeler ni afficher les technologies non autorisées", async () => {
     renderStats();
-    await screen.findByText("Nombre d'hébergements : 8");
+    await screen.findByText("8");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(new Date().toLocaleDateString("fr-FR"));
+    expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Nombre d’applications",
+      "Nombre d’acteurs",
+      "Nombre de conformités",
+      "Nombre d’hébergements",
+    ]);
+    expect(screen.getAllByRole("definition").map((value) => value.textContent)).toEqual(["50", "9", "7", "8"]);
+    expect(countApplications).toHaveBeenCalledWith({ query: { pageSize: 1, iq__isNull: true } });
     const stats = screen.getByTestId("global-stats-data");
-    expect(stats).toHaveTextContent("Nombre d'applications : 50");
-    expect(stats).toHaveTextContent("Nombre d'acteurs : 9");
-    expect(stats).toHaveTextContent("Nombre de conformités : 7");
-    expect(stats).toHaveTextContent("Nombre d'hébergements : 8");
     expect(stats).not.toHaveTextContent("fin de vie");
     expect(findEndOfLife).not.toHaveBeenCalled();
   });
@@ -71,7 +81,7 @@ describe("GlobalStats — compteur des fins de vie", () => {
   it("compte les fins de vie avec le filtre API historique pour un utilisateur autorisé", async () => {
     userStore.canListTechnologies = true;
     renderStats();
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 3")).toBeInTheDocument();
+    expect(await within(await screen.findByTestId("global-stats-item-4")).findByText("3")).toBeInTheDocument();
     expect(findEndOfLife).toHaveBeenCalledExactlyOnceWith({ query: { page: 0, pageSize: 1 } });
   });
 
@@ -89,7 +99,7 @@ describe("GlobalStats — compteur des fins de vie", () => {
 
     findEndOfLife.mockResolvedValueOnce(response(2));
     userStore.canListTechnologies = true;
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 2")).toBeInTheDocument();
+    expect(await within(await screen.findByTestId("global-stats-item-4")).findByText("2")).toBeInTheDocument();
     expect(findEndOfLife).toHaveBeenCalledTimes(2);
   });
 
@@ -99,7 +109,7 @@ describe("GlobalStats — compteur des fins de vie", () => {
     findEndOfLife.mockResolvedValueOnce(response(3)).mockReturnValueOnce(stale.promise).mockReturnValueOnce(current.promise);
     userStore.canListTechnologies = true;
     renderStats();
-    await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 3");
+    await within(await screen.findByTestId("global-stats-item-4")).findByText("3");
 
     userStore.user.id = "intermediate-user";
     if (change === "identité") userStore.user.id = "user-2";
@@ -108,13 +118,13 @@ describe("GlobalStats — compteur des fins de vie", () => {
       userStore.user = { ...userStore.user, scopeOrganizationId: "org-2", scopeOrganization: { path: "MI/DNUM" } };
     }
 
-    await waitFor(() => expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("périmètre : 3"));
+    await waitFor(() => expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("Chargement…"));
     current.resolve(response(2));
-    await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 2");
+    await within(await screen.findByTestId("global-stats-item-4")).findByText("2");
     stale.resolve(response(99));
     await flushPromises();
-    expect(screen.getByText("Applications concernées par une fin de vie dans votre périmètre : 2")).toBeInTheDocument();
-    expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("99");
+    expect(within(screen.getByTestId("global-stats-item-4")).getByText("2")).toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-item-4")).not.toHaveTextContent("99");
   });
 
   it.each([
@@ -130,8 +140,37 @@ describe("GlobalStats — compteur des fins de vie", () => {
     failRequest();
     renderStats();
 
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : indisponible")).toBeInTheDocument();
-    expect(screen.getByTestId("global-stats-data")).toHaveTextContent("Nombre d'applications : 50");
+    expect(await within(await screen.findByTestId("global-stats-item-4")).findByText("Indisponible")).toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-data")).toHaveTextContent("50");
     expect(screen.queryByTestId("global-stats-error")).not.toBeInTheDocument();
+  });
+
+  it("distingue zéro, grand nombre, absence de réponse et échec sans masquer les autres cartes", async () => {
+    countActors.mockResolvedValueOnce({ response: { ok: true }, data: "0" });
+    countApplications.mockResolvedValueOnce(response(1234567));
+    countCompliances.mockRejectedValueOnce(new Error());
+    countHostings.mockResolvedValueOnce({ response: { ok: true } });
+    renderStats();
+    await flushPromises();
+    expect(screen.getAllByRole("definition").map((value) => value.textContent)).toEqual([
+      new Intl.NumberFormat("fr-FR").format(1234567),
+      "0",
+      "Indisponible",
+      "Indisponible",
+    ]);
+  });
+
+  it("efface aussi les quatre totaux lors du changement de profil et ignore les réponses tardives", async () => {
+    const stale = deferred<ReturnType<typeof count>>();
+    countActors.mockReturnValueOnce(stale.promise);
+    renderStats();
+    await screen.findByText("50");
+    userStore.user.id = "user-2";
+    await nextTick();
+    expect(screen.getAllByText("Chargement…")).toHaveLength(4);
+    await screen.findByText("9");
+    stale.resolve(count(123));
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-item-1")).toHaveTextContent("9");
   });
 });

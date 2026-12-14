@@ -73,7 +73,8 @@ test.describe("QualityPage e2e", () => {
     for (let i = 0; i < 4; i++) {
       const item = page.getByTestId(`global-stats-item-${i}`);
       await expect(item).toBeVisible();
-      await expect(item).toContainText(/\d+/);
+      await expect(item.getByRole("term")).toBeVisible();
+      await expect(item.getByRole("definition")).toContainText(/\d+/);
     }
   });
 
@@ -82,7 +83,7 @@ test.describe("QualityPage e2e", () => {
     await page.reload();
 
     const possibleLoaders = [
-      page.getByTestId("global-stats-loading"),
+      page.getByTestId("global-stats-loading").first(),
       page.getByTestId("applications-chart-loading"),
       page.getByTestId("applications-iq-chart-loading"),
       page.getByTestId("iq-chart-loading"),
