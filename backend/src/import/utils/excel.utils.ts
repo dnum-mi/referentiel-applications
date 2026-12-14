@@ -185,6 +185,12 @@ type SheetRows<K extends string> = {
   | { headerIndex: Record<string, number> }
 );
 
+function importFailureMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "Échec de l’enregistrement de la ligne.";
+}
+
 /** Parcourt les lignes non vides dans l’ordre du classeur. Une ligne en erreur n’interrompt pas la suite de l’import. */
 export async function processSheetRows<K extends string>(
   options: SheetRows<K>,
@@ -205,27 +211,42 @@ export async function processSheetRows<K extends string>(
   if (!headerIndex) return;
   report.summary.processedSheets.push(sheetName);
   const fields = Object.keys(columns) as K[];
-  for (let row = 2; row <= worksheet.rowCount; row++) {
-    const getCell = makeCellReader(headerIndex, worksheet.getRow(row));
-    const data = Object.fromEntries(
-      fields.map((field) => [field, getCell(columns[field])]),
-    ) as Record<K, string>;
-    if (Object.values(data).every((value) => value === "")) continue;
+
+  async function saveEntry(
+    row: number,
+    data: Record<K, string>,
+  ): Promise<ImportReportEntryDto> {
     try {
-      const entry = await save(row, data);
-      report.entries.push(entry);
-      report.summary[entry.status]++;
+      return await save(row, data);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      report.entries.push({
+      const message = importFailureMessage(error);
+      logger.warn(`Ligne ${row} (${sheetName}) en erreur : ${message}`);
+      return {
         sheet: sheetName,
         row,
         status: "error",
         identifier: identify(data),
         message,
-      });
-      report.summary.errors++;
-      logger.warn(`Ligne ${row} (${sheetName}) en erreur : ${message}`);
+      };
     }
+  }
+
+  // Le générateur démarre une seule écriture à la fois. Une ligne peut
+  // dépendre de l’écriture précédente, y compris après un rejet.
+  function* entries(index: Record<string, number>) {
+    for (let row = 2; row <= worksheet.rowCount; row++) {
+      const getCell = makeCellReader(index, worksheet.getRow(row));
+      const data = Object.fromEntries(
+        fields.map((field) => [field, getCell(columns[field])]),
+      ) as Record<K, string>;
+      if (Object.values(data).some((value) => value !== "")) {
+        yield saveEntry(row, data);
+      }
+    }
+  }
+
+  for await (const entry of entries(headerIndex)) {
+    report.entries.push(entry);
+    report.summary[entry.status === "error" ? "errors" : entry.status]++;
   }
 }
