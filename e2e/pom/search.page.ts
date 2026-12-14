@@ -112,7 +112,11 @@ export class SearchPage extends BasePage {
 
   async resetFilters(): Promise<void> {
     await expect(this.resetButton()).toBeVisible();
-    await this.resetButton().click();
+    await this.resetButton().press("Enter");
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(
+      this.sidebar().getByRole("heading", { name: "Filtres", exact: true }),
+    ).toBeFocused();
     await waitForSearchParams(this.page, (params) => params.toString() === "");
   }
 
@@ -343,7 +347,11 @@ export class SearchPage extends BasePage {
         ? "Alt+"
         : "";
     await toggle.press(`${tabModifier}Tab`);
-    await expect(this.byTestId("sidebar-reset-filters-button")).toBeFocused();
+    const firstFilter = filters.getByRole("button", {
+      name: "Filtres sauvegardés",
+    });
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(firstFilter).toBeFocused();
     await this.page.keyboard.press(`${tabModifier}Shift+Tab`);
     await expect(toggle).toBeFocused();
     await toggle.press("Space");
@@ -352,14 +360,14 @@ export class SearchPage extends BasePage {
 
     await toggle.click();
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await toggle.click();
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();
 
     await this.page.setViewportSize({ width: 1280, height: 900 });
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await this.page.setViewportSize({ width: 375, height: 900 });
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();

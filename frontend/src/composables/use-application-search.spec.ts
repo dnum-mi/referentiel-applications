@@ -67,6 +67,29 @@ describe("useApplicationSearch — debounce partagé", () => {
     vi.useRealTimers();
   });
 
+  it("ignore pagination et tri mais conserve la sélection vide et la recherche après rechargement", () => {
+    routeMock.query = { page: "2", pageSize: "30", order: "desc", sortBy: "label", search: "Atlas" };
+    const search = scope.run(() => useApplicationSearch())!;
+    expect(search.hasActiveFilters()).toBe(true);
+    search.setFilter({ search: "" });
+    expect(search.hasActiveFilters()).toBe(false);
+    search.setFilter({ currentStatus__in: [] });
+    expect(search.hasActiveFilters()).toBe(true);
+    search.resetFilters();
+    expect(search.hasActiveFilters()).toBe(false);
+  });
+
+  it("conserve le millésime par défaut et le périmètre imposé de Time", () => {
+    const search = scope.run(() => useApplicationSearch())!;
+    search.setFilter({ millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(search.hasActiveFilters(2025, true)).toBe(true);
+    expect(search.hasActiveFilters(2026, false)).toBe(true);
+    search.resetFilters({ ...search.TIME_DEFAULT_FILTERS, millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { myApplications: "true" } });
+  });
+
   it("restaure, partage et réinitialise les filtres d’homologation", () => {
     routeMock.query = {
       homologationStatus: "dispensee",

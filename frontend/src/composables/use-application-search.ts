@@ -342,9 +342,22 @@ export function useApplicationSearch() {
     setFilter({ order: ascending ? "asc" : "desc" });
   }
 
+  function hasActiveFilters(latestYear?: number, lockedMyApplications = false) {
+    // Réutiliser la normalisation de l’URL, notamment pour les tableaux et
+    // la sélection explicite d’aucun statut.
+    const query = filtersToQuery(filters.value);
+    delete query.page;
+    delete query.pageSize;
+    delete query.sortBy;
+    delete query.order;
+    if (lockedMyApplications) delete query.myApplications;
+    if (latestYear != null && filters.value.millesime === latestYear) delete query.millesime;
+    return Object.keys(query).length > 0;
+  }
+
   function resetFilters(defaults: Filters = DEFAULT_FILTERS) {
     filters.value = { ...defaults };
-    router.replace({ query: {} });
+    router.replace({ query: defaults.myApplications ? { myApplications: "true" } : {} });
     // Annule une éventuelle recherche débouncée en attente avant de relancer.
     scheduleSearch(true);
   }
@@ -453,6 +466,7 @@ export function useApplicationSearch() {
     fetchTechnicalDebtPoints,
     setFilter,
     setOrder,
+    hasActiveFilters,
     resetFilters,
   };
 }

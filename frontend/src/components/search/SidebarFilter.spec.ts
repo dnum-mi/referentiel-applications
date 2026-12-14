@@ -9,7 +9,13 @@ beforeEach(() => {
 
 vi.mock("@/composables/use-application-search", () => ({
   DEFAULT_FILTERS: {},
-  useApplicationSearch: () => ({ filters: ref({}), total: ref(45), resetFilters: vi.fn(), setFilter: vi.fn() }),
+  useApplicationSearch: () => ({
+    filters: ref({}),
+    hasActiveFilters: () => false,
+    total: ref(45),
+    resetFilters: vi.fn(),
+    setFilter: vi.fn(),
+  }),
 }));
 vi.mock("@/composables/use-mdit-campaigns", () => ({ useMditCampaigns: () => ({ latestYear: ref(2026) }) }));
 vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ totalApplications: 45, technicalDebtPointTotal: 0 }) }));
