@@ -233,7 +233,7 @@ export async function processSheetRows<K extends string>(
 
   // Le générateur démarre une seule écriture à la fois. Une ligne peut
   // dépendre de l’écriture précédente, y compris après un rejet.
-  function* entries(index: Record<string, number>) {
+  async function* entries(index: Record<string, number>) {
     for (let row = 2; row <= worksheet.rowCount; row++) {
       const getCell = makeCellReader(index, worksheet.getRow(row));
       const data = Object.fromEntries(

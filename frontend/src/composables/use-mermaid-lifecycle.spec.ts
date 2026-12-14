@@ -2,7 +2,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { useMermaid, vUseMermaid } from "./use-mermaid";
 
 const { initialize, render } = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }));
-vi.mock("mermaid", () => ({ default: { initialize, render, mermaidAPI: { getConfig: () => ({}) } } }));
+vi.mock("mermaid", () => ({ default: { initialize, render } }));
 
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
