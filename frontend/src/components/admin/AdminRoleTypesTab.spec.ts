@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { defineComponent, h, KeepAlive, ref } from "vue";
+import { defineComponent, h, KeepAlive, nextTick, ref } from "vue";
 import { routeLocationKey } from "vue-router";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
@@ -792,25 +792,39 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
   it.each(["création", "suppression"])("ne reprend pas le focus en quittant l’onglet à la fermeture de la modale de %s", async (action) => {
     const { wrapper, showTab } = renderTab();
     await flushPromises();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const destination = document.createElement("button");
     document.body.append(destination);
     try {
+      let cancel: HTMLButtonElement;
       if (action === "création") {
         const form = await openCreate(wrapper);
-        form.get<HTMLButtonElement>('button[type="button"]').element.click();
+        cancel = form.get<HTMLButtonElement>('button[type="button"]').element;
       } else {
         await openRole(wrapper, "delete");
-        modalButton("delete-cancel-btn").click();
+        cancel = modalButton("delete-cancel-btn");
       }
+      const trigger = action === "création" ? "admin-role-type-create-btn" : "admin-role-type-delete-btn-ARCHI";
+      const returnFocus = vi.spyOn(wrapper.get<HTMLButtonElement>(`[data-testid="${trigger}"]`).element, "focus");
+
+      // Le DSFR place le focus dans la modale avec un temporisateur.
+      await vi.runOnlyPendingTimersAsync();
+      expect(document.activeElement?.closest("dialog[open]")).toBeInstanceOf(HTMLDialogElement);
+      cancel.click();
       showTab.value = false;
+      // Le confinement du focus prend fin au démontage de la modale par Vue.
+      await nextTick();
       destination.focus();
+      await vi.runOnlyPendingTimersAsync();
       await flushPromises();
+      expect(returnFocus).not.toHaveBeenCalled();
       expect(destination).toHaveFocus();
       expect(document.querySelector("dialog[open]")).toBeNull();
       expect(createMock).not.toHaveBeenCalled();
       expect(removeMock).not.toHaveBeenCalled();
     } finally {
       destination.remove();
+      vi.useRealTimers();
     }
   });
 });
