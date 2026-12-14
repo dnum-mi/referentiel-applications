@@ -221,6 +221,14 @@ export class CheckPermissions {
     return [];
   }
 
+  /** Projection du rôle du compte, réutilisée pour expliquer une décision sans la recalculer ailleurs. */
+  public projectedRolePermissions(
+    applicationId: string,
+    user: Requestor,
+  ): Promise<APP_PERMISSIONS[]> {
+    return this.getUserRolePermissions(applicationId, user);
+  }
+
   private async hasBusinessDivisionScope(
     applicationId: string,
     scopedPermissions: string,

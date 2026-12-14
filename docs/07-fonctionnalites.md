@@ -459,6 +459,14 @@ Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé e
 
 **Suppression d'une application.** C'est un effacement définitif porté par les cascades du schéma Prisma (`onDelete: Cascade` sur toutes les relations vers `Application`, y compris `Report → ReportHistory` depuis #2542) : la fiche, ses métadonnées d'historique, ses signalements et leurs historiques disparaissent ensemble. Si une contrainte bloque malgré tout la cascade (relation sans règle `onDelete`), l'API répond `409 Conflict` en nommant la dépendance (`ApplicationService.mapDeleteError`) et le front relaie ce message, au lieu d'une erreur 500 opaque. Une suppression logique (conservation de l'historique, restauration) reste une évolution ouverte dans #2542.
 
+### Diagnostic des droits effectifs (#3486)
+
+Dans **Administration → Utilisateurs & droits → Diagnostic des droits**, un administrateur global recherche un utilisateur et une application, puis consulte leurs droits sans les modifier. Le résultat présente les affectations individuelles et de groupe, les rôles fonctionnels hérités et les décisions de lecture/écriture. Chaque droit est accompagné de toutes ses sources ; les droits applicatifs et les autres droits globaux sont présentés séparément.
+
+Choisir une autre application retire les sources propres à la précédente. Le résultat est effacé dès qu'un champ de sélection est retapé et à chaque changement d'onglet. Une erreur laisse les sélections disponibles pour réessayer. Les comptes bloqués sont signalés et tous leurs accès sont indiqués refusés.
+
+Ce diagnostic daté décrit les habilitations du compte enregistré. Les restrictions d'une session particulière, d'un jeton ou d'une impersonation ne sont pas simulées. Relancer la consultation après une modification des droits. L'onglet et son API exigent `GlobalAdminManage` ; les administrateurs de périmètre n'y ont pas accès. Voir [Permissions et sécurité](./06-permissions-et-securite.md#76-diagnostic-des-droits-dun-compte-3486).
+
 ## 10. Niveau d'authentification : carte agent ou double authentification
 
 Le SSO admet plusieurs modes de connexion. Lorsque le contrôle est activé (`AUTH_LEVEL_MODE=enforce`, #1985), une session sans authentification forte reconnue **ne peut consulter aucune donnée du référentiel**. Cela inclut les recherches, fiches, signalements, statistiques, profil, notifications et jetons. Les droits du compte restent enregistrés et redeviennent disponibles après une authentification forte. Voir [Permissions et sécurité](./06-permissions-et-securite.md) et [Qualification IAP](./13-integration-iap.md).

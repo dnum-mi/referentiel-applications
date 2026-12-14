@@ -20,6 +20,7 @@ vi.mock("@/components/admin/AdminOrganizationsTab.vue", () => ({ default: stubTa
 vi.mock("@/components/admin/AdminActorsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminBusinessDivisionsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminRoleTypesTab.vue", () => ({ default: stubTab }));
+vi.mock("@/components/admin/PermissionDiagnosticTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminPermsMatrixTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminMditCampaignsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminQualityCampaignsTab.vue", () => ({ default: stubTab }));
@@ -46,6 +47,7 @@ describe("adminPage (#2419, regroupement en tuiles thématiques)", () => {
     const tabs = screen.getByTestId("admin-tabs");
     expect(within(tabs).getByRole("tab", { name: "Gestion des utilisateurs" })).toBeInTheDocument();
     expect(within(tabs).getByRole("tab", { name: "Matrice des permissions" })).toBeInTheDocument();
+    expect(within(tabs).getByRole("tab", { name: "Diagnostic des droits" })).toBeInTheDocument();
     // Les onglets des autres thèmes ne sont pas mélangés dans la même barre.
     expect(within(tabs).queryByRole("tab", { name: /campagnes dette/i })).not.toBeInTheDocument();
     expect(screen.getByTestId("panel-users")).toBeInTheDocument();
@@ -94,6 +96,7 @@ describe("adminPage (#2419, regroupement en tuiles thématiques)", () => {
     expect(within(tabs).getByRole("tab", { name: "Gestion des utilisateurs" })).toBeInTheDocument();
     expect(within(tabs).getByRole("tab", { name: "Gestion des acteurs" })).toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
+    expect(within(tabs).queryByRole("tab", { name: "Diagnostic des droits" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Matrice des permissions" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Gestion des organisations" })).not.toBeInTheDocument();
     expect(within(tabs).queryByRole("tab", { name: "Directions métier" })).not.toBeInTheDocument();
