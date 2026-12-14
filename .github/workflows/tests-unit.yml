@@ -183,8 +183,20 @@ jobs:
         if: inputs.frontend_coverage_artifact == ''
         working-directory: frontend
         run: pnpm test:unit:coverage
-      - name: Verify frontend coverage report
-        run: test -s frontend/coverage/lcov.info
+      - name: Normalize and verify coverage paths from repository root
+        run: |
+          # Jest écrit des chemins relatifs à backend/, Vitest à la racine du dépôt.
+          sed -Ei 's|^SF:(backend/)?|SF:backend/|' coverage/backend/lcov.info
+          for report in coverage/backend/lcov.info frontend/coverage/lcov.info; do
+            grep -Eq '^LF:[1-9]' "$report"
+            # Les déclarations .d.ts générées par Vite ne contiennent aucune ligne exécutable.
+            while IFS= read -r source; do
+              if [[ ! -f "$source" ]]; then
+                echo "::error::Fichier LCOV introuvable dans le dépôt ($report) $source"
+                exit 1
+              fi
+            done < <(awk '/^SF:/ { source=substr($0,4) } /^LF:[1-9]/ { print source }' "$report")
+          done
 
       - name: Set sonarqube args
         id: sonar-args
@@ -205,9 +217,11 @@ jobs:
             -Dsonar.javascript.lcov.reportPaths=coverage/backend/lcov.info,frontend/coverage/lcov.info
             -Dsonar.javascript.node.maxspace=4096
             -Dsonar.sources=backend,frontend
-            -Dsonar.exclusions=backend/tests/**,**/coverage/**,**/patches/deepmerge/**
+            -Dsonar.exclusions=**/coverage/**,**/patches/deepmerge/**,backend/tests/**,backend/**/*.spec.ts,frontend/tests/**,frontend/src/**/*.spec.ts,frontend/cypress/**,frontend/vitest-setup.ts
             -Dsonar.coverage.exclusions=**/tests/**,**/*.spec.ts,frontend/src/client/**
-            -Dsonar.tests=backend/tests
+            -Dsonar.tests=backend,frontend
+            -Dsonar.test.inclusions=backend/tests/**,backend/**/*.spec.ts,frontend/tests/**,frontend/src/**/*.spec.ts,frontend/cypress/**,frontend/vitest-setup.ts
+            -Dsonar.test.exclusions=**/node_modules/**,**/coverage/**
             -Dsonar.scm.provider=git
             -Dsonar.issue.ignore.multicriteria=e2699,emailWidth,emailLayout,emailRole
             -Dsonar.issue.ignore.multicriteria.e2699.ruleKey=typescript:S2699
