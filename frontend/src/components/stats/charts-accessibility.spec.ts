@@ -97,34 +97,48 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
   it.each([
     {
       component: ApplicationsIqChart,
+      id: "applications-iq-chart",
       name: "Répartition des applications par IQ",
       description: /^Répartition par tranches de 5 points/,
       fallback: "Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: ApplicationsChart,
+      id: "applications-chart",
       name: "Nombre d'applications référencées",
       description: /^Évolution mensuelle du nombre d’applications référencées/,
       fallback: "Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: IqChart,
+      id: "iq-chart",
       name: /^Évolution de l’IQ moyen du/,
       description: /^Évolution de l’IQ moyen du/,
       fallback: "Les valeurs sont disponibles en activant le bouton « Voir le tableau ».",
     },
-  ])("inclut le contenu alternatif du canvas $name dans sa description accessible", async ({ component, name, description, fallback }) => {
+  ])("relie le graphique $name à son titre, sa description et son tableau", async ({ component, id, name, description, fallback }) => {
     render(component, { global });
     await flushPromises();
-    const canvas = screen.getByRole("img", { name });
+    const canvas = screen.getByTestId(`${id}-canvas`);
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(canvas).toBe(renderChart.mock.calls.at(-1)![0].value);
+    expect(canvas).toBeVisible();
+    expect(canvas).toHaveAccessibleName(name);
+    expect(canvas).toHaveAttribute("aria-details", `${id}-data`);
     const fallbackDescription = new RegExp(`${fallback.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-    expect(canvas).toHaveTextContent(fallback);
+    expect(screen.getByText(fallback)).toBeVisible();
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
+    expect(canvas).not.toHaveAccessibleDescription(/Voir le tableau.*Voir le tableau/);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
-    expect(screen.getByRole("table")).toBeVisible();
+    expect(canvas).not.toBeVisible();
+    const table = screen.getByRole("table");
+    expect(table).toBeVisible();
+    expect(table.closest("section")).toHaveAttribute("id", canvas.getAttribute("aria-details"));
     await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
-    expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
+    expect(canvas).toBeVisible();
+    expect(canvas).toHaveAccessibleName(name);
+    expect(canvas).toHaveAccessibleDescription(fallbackDescription);
   });
 
   it("affiche exactement les mêmes 21 tranches et effectifs dans le graphique IQ et le tableau", async () => {
@@ -233,7 +247,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(figure).toHaveAttribute("role", "figure");
     expect(figure).toHaveAttribute("aria-label", caption);
     expect(figure).toHaveAccessibleName(/Évolution de l’IQ moyen du.*IQ moyen en pourcentage/);
-    expect(within(figure).getByRole("img")).toBe(screen.getByTestId("iq-chart-canvas"));
+    expect(within(figure).getByTestId("iq-chart-canvas")).toBeInstanceOf(HTMLCanvasElement);
   });
 
   it("ignore la réponse IQ d'une ancienne période reçue après la période courante", async () => {
@@ -287,5 +301,62 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
       "2026-01-05",
       "2026-01-12",
     ]);
+  });
+
+  it.each([
+    { component: ApplicationsChart, api: countByMonth },
+    { component: ApplicationsIqChart, api: countByIq },
+  ])("n’affiche aucun graphique en cas de réponse API invalide", async ({ component, api }) => {
+    api.mockResolvedValueOnce({ response: { ok: false } });
+    render(component, { global });
+    await flushPromises();
+    expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors du chargement des données");
+    expect(renderChart).not.toHaveBeenCalled();
+    expect(screen.getByTestId(/-chart-canvas$/)).not.toBeVisible();
+  });
+
+  it("détruit le graphique quand la période ne contient plus de données", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    fetchIq.mockResolvedValueOnce({ response: { ok: true }, data: [] });
+    await fireEvent.update(screen.getByLabelText("Du"), "2025-02-01");
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-no-data")).toHaveTextContent("Aucune donnée");
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("iq-chart-canvas")).not.toBeVisible();
+  });
+
+  it("trie les libellés de mois du tableau et réajuste le graphique au retour", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    const table = screen.getByRole("table");
+    const sort = within(table).getAllByRole("button")[0];
+    await fireEvent.click(sort);
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "ascending");
+    await fireEvent.click(screen.getByRole("button", { name: /Voir le graphique/ }));
+    await flushPromises();
+    expect(resize).toHaveBeenCalledOnce();
+  });
+
+  it("ignore une erreur reçue après démontage", async () => {
+    const pending = Promise.withResolvers<never>();
+    fetchIq.mockReturnValueOnce(pending.promise);
+    const { unmount } = render(IqChart, { global });
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-loading")).toBeInTheDocument();
+    unmount();
+    pending.reject(new Error("annulée"));
+    await flushPromises();
+    expect(renderChart).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("conserve l’année exacte d’une date à plus de quatre chiffres", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.update(screen.getByLabelText("Au"), "10000-10-10");
+    await flushPromises();
+    expect(screen.getByRole("heading")).toHaveTextContent("10000-10-10");
   });
 });

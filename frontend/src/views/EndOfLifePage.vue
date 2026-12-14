@@ -111,7 +111,7 @@ async function exportToExcel() {
 // n'en compte plus qu'une afficherait une liste vide sans explication.
 function onFilterChange() {
   currentPage.value = 0;
-  fetchApplications();
+  return fetchApplications();
 }
 
 // UN SEUL watcher débouncé sur les trois filtres, et non un par filtre : « Effacer »
@@ -125,18 +125,18 @@ function onSort(event: TableSortEvent) {
   sortField.value = event.sortField ?? "Application";
   sortOrder.value = event.sortOrder === -1 ? -1 : 1;
   currentPage.value = 0;
-  fetchApplications();
+  return fetchApplications();
 }
 
 function handlePageChange(page: number) {
   currentPage.value = page;
-  fetchApplications();
+  return fetchApplications();
 }
 
 function handlePageSizeChange(limit: number) {
   pageSize.value = limit;
   currentPage.value = 0;
-  fetchApplications();
+  return fetchApplications();
 }
 
 /** La remise à zéro suffit : le watcher débouncé déclenche l'unique rechargement. */

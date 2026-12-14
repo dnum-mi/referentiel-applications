@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import MetadataPage from "./MetadataPage.vue";
 
@@ -15,7 +15,16 @@ const { fetchMetadatas, state } = vi.hoisted(() => ({
         createdBy: { email: "fictif@example.invalid", organization: null },
         impersonator: null,
       },
-    ],
+    ] as Array<{
+      id: string;
+      applicationId: string | null;
+      application?: { label: string };
+      createdAt: string;
+      action: string;
+      description: string | null;
+      createdBy: { email: string; organization: { path: string } | null } | null;
+      impersonator: { email: string } | null;
+    }>,
     total: 1,
   },
 }));
@@ -57,7 +66,15 @@ async function renderPage() {
     global: {
       plugins: [router],
       stubs: {
-        RefAppTable: { template: "<table><caption>Modifications</caption></table>" },
+        RouterLink: RouterLinkStub,
+        RefAppTable: {
+          name: "RefAppTable",
+          props: ["items"],
+          emits: ["sort"],
+          template: `<table><caption>Modifications</caption><tbody>
+          <tr v-for="row in items" :key="row.id"><td><slot name="body-Application" :data="row"/></td><td><slot name="body-Type" :data="row"/></td><td><slot name="body-Actions" :data="row"/></td></tr>
+        </tbody></table>`,
+        },
         PaginationFooter: { name: "PaginationFooter", template: "<div />", emits: ["update:page", "update:limit"] },
       },
     },
@@ -221,4 +238,51 @@ it("recherche une seule fois en revenant à la première page après filtrage", 
   await flushPromises();
   expect(fetchMetadatas).toHaveBeenCalledTimes(3);
   expect(fetchMetadatas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0 }));
+});
+
+it("rend les liens vers l'historique et les applications ainsi que les auteurs manquants ou délégués", async () => {
+  const base = state.metadatas[0];
+  state.metadatas = [
+    { ...base, id: "absente", createdBy: null, description: null },
+    {
+      ...base,
+      id: "connue",
+      applicationId: "fiche",
+      application: { label: "Paie" },
+      createdBy: { email: "editeur@example.org", organization: { path: "/MI" } },
+      impersonator: { email: "admin@example.org" },
+      description: "Titre\nDétail",
+    },
+    { ...base, id: "inconnue", applicationId: "autre", createdBy: null, impersonator: { email: "autre@example.org" } },
+  ];
+  state.total = 3;
+  const wrapper = await renderPage();
+  const items = wrapper.getComponent({ name: "RefAppTable" }).props("items");
+  expect(items[0]).toMatchObject({ Auteur: "Inconnu", Organisation: "-", Titre: "" });
+  expect(items[1]).toMatchObject({ Auteur: "editeur@example.org (via admin@example.org)", Organisation: "/MI", Titre: "Titre" });
+  expect(items[2].Auteur).toBe("Inconnu (via autre@example.org)");
+  expect(wrapper.get('[data-testid="history-row-absente-application"]').text()).toBe("-");
+  expect(wrapper.get('[data-testid="history-row-connue-application"]').text()).toBe("Paie");
+  expect(wrapper.get('[data-testid="history-row-inconnue-application"]').text()).toBe("Application inconnue");
+  const targets = wrapper.findAllComponents(RouterLinkStub).map((link) => link.props("to"));
+  expect(targets).toContainEqual({ name: "application", params: { id: "fiche" } });
+  expect(targets).toContainEqual({ name: "metadata-detail", params: { id: "connue" }, query: { from: "/historique" } });
+});
+
+it("réinitialise la page en changeant la taille ou le tri", async () => {
+  const wrapper = await renderPage();
+  const page = wrapper.getComponent({ name: "PaginationFooter" });
+  page.vm.$emit("update:page", 3);
+  await flushPromises();
+  expect(fetchMetadatas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 3 }));
+  page.vm.$emit("update:limit", 25);
+  await flushPromises();
+  expect(fetchMetadatas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, pageSize: 25 }));
+  const table = wrapper.getComponent({ name: "RefAppTable" });
+  table.vm.$emit("sort", { sortField: "Auteur", sortOrder: 1 });
+  await flushPromises();
+  expect(fetchMetadatas).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, sortBy: "createdBy.email", order: "asc" }));
+  table.vm.$emit("sort", { sortField: "", sortOrder: -1 });
+  await flushPromises();
+  expect(fetchMetadatas).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: "createdAt", order: "desc" }));
 });

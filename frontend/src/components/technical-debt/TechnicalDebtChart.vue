@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vScrollable } from "@/directives/scrollable";
 import type { TechnicalDebtPoint } from "@/composables/use-application-search";
 import { useTechnicalDebtChart } from "@/composables/use-technical-debt-chart";
 import { getTimeQuadrant, TimeQuadrantWording, TRESHOLD_TIME_MATURITY } from "@/utils/get-time-quadrant";
@@ -59,7 +60,7 @@ const transcriptionRows = computed(() =>
         <a class="fr-link fr-mb-2w" :href="`#${id}-table`" @click="transcriptionRef && (transcriptionRef.open = true)"
           >Consulter le tableau complet du diagramme TIME</a
         >
-        <section class="td-diagram-scroller" aria-label="Diagramme TIME, zone défilante" tabindex="0">
+        <section class="td-diagram-scroller" aria-label="Diagramme TIME, zone défilante" v-scrollable>
           <svg
             :id="`${id}-svg`"
             ref="svgRef"
@@ -78,7 +79,7 @@ const transcriptionRows = computed(() =>
         <section
           class="fr-table fr-table--bordered fr-mt-1w td-table"
           aria-label="Tableau complet du diagramme TIME, zone défilante"
-          tabindex="0"
+          v-scrollable
         >
           <table :id="`${id}-table`" tabindex="-1">
             <caption>

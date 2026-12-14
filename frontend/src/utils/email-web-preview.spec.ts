@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify";
 import { readFileSync, readdirSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
 import { createEmailWebPreview } from "./email-web-preview";
@@ -92,4 +93,44 @@ describe("createEmailWebPreview", () => {
     expect(document.querySelector("main")?.textContent).toBe("مرحبا 123");
     expect(document.querySelector('base,[onload],[onclick],meta[http-equiv="refresh"],[bgcolor]')).toBeNull();
   });
+});
+
+it("convertit les anciennes balises de présentation en styles lisibles", () => {
+  const preview = parse(
+    createEmailWebPreview(
+      "<center><big>Urgent</big> <strike>Ancien</strike> <tt>Version</tt></center><table><tr><td nowrap>Identifiant</td></tr></table>",
+    ),
+  );
+  const centered = preview.querySelector<HTMLElement>("main div");
+  expect(centered?.style.textAlign).toBe("center");
+  const spans = Array.from(preview.querySelectorAll("span"));
+  expect(spans[0].style.fontSize).toBe("larger");
+  expect(spans[1].style.textDecoration).toBe("line-through");
+  expect(spans[2].style.fontFamily).toBe("monospace");
+  expect(preview.querySelector("td")?.style.whiteSpace).toBe("nowrap");
+  expect(preview.querySelector("center,big,strike,tt,[nowrap]")).toBeNull();
+});
+
+it("évite de dupliquer les régions déjà présentes dans le modèle à trois lignes", () => {
+  const html =
+    '<table role="presentation"><tr><td><header>Référentiel des Applications</header></td></tr><tr><td><main>Message</main></td></tr><tr><td><footer>Cet e-mail a été envoyé automatiquement.</footer></td></tr></table>';
+  const preview = parse(createEmailWebPreview(html));
+  expect(preview.querySelectorAll("header,main,footer")).toHaveLength(3);
+  expect(preview.querySelector("main")?.textContent).toBe("Message");
+});
+
+it("laisse l'en-tête et le pied de page hors de la région principale", () => {
+  const preview = parse(createEmailWebPreview("<header>Objet</header>Bonjour<footer>Signature</footer>"));
+  expect(preview.body.children).toHaveLength(3);
+  expect(preview.querySelector("main")?.textContent).toBe("Bonjour");
+});
+
+it("produit une région principale vide en l'absence de fragment exploitable", () => {
+  const sanitize = vi.spyOn(DOMPurify, "sanitize").mockReturnValueOnce("");
+  try {
+    const preview = parse(createEmailWebPreview("Message sans contenu"));
+    expect(preview.querySelector("main")?.textContent).toBe("");
+  } finally {
+    sanitize.mockRestore();
+  }
 });

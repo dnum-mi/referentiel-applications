@@ -35,7 +35,7 @@ onMounted(async () => {
     console.error("Erreur lors du chargement des campagnes de dette technique :", error);
     toaster.addErrorMessage("Erreur lors du chargement des campagnes.");
   }
-  loadTechnicalDebtPoints();
+  await loadTechnicalDebtPoints();
 });
 
 async function loadTechnicalDebtPoints() {
@@ -58,13 +58,7 @@ async function loadTechnicalDebtPoints() {
   }
 }
 
-watchDebounced(
-  () => filters.value,
-  () => {
-    loadTechnicalDebtPoints();
-  },
-  { deep: true, debounce: 300 },
-);
+watchDebounced(() => filters.value, loadTechnicalDebtPoints, { deep: true, debounce: 300 });
 onBeforeUnmount(() => {
   disposed = true;
   latestRequest++;

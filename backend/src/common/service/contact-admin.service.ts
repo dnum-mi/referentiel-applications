@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../utils/path.utils";
 import { Injectable } from "@nestjs/common";
 import { Roles, UserType } from "@prisma/client";
 import { ContactAdminDto } from "src/applications/dto/contact-admin.dto";
@@ -11,7 +12,8 @@ const SUPPORT_FALLBACK_EMAIL =
 
 // Les paths d'organisation n'ont pas une forme unique en base (`/MI/DNUM`, `MI/DNUM`, `TOTO/`) :
 // on compare sans séparateurs de bord pour que `/TOTO` et `TOTO/` désignent la même organisation.
-const normalizePath = (path: string) => path.replace(/^\/+|\/+$/g, "");
+const normalizePath = (path: string) =>
+  trimTrailingSlashes(path.replace(/^\/+/, ""));
 
 const depthOf = (path: string) => path.split("/").filter(Boolean).length;
 

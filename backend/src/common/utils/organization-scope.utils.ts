@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "./path.utils";
 import { Prisma } from "@prisma/client";
 
 /**
@@ -17,7 +18,7 @@ import { Prisma } from "@prisma/client";
 export function organizationWithinScope(
   scope: string,
 ): Prisma.OrganizationWhereInput {
-  const normalizedScope = scope.replace(/\/+$/, "");
+  const normalizedScope = trimTrailingSlashes(scope);
   if (!normalizedScope) return { id: { in: [] } };
 
   return {
@@ -40,8 +41,8 @@ export function isPathWithinScope(
   scope: string,
 ): boolean {
   if (!targetPath) return false;
-  const normalizedTarget = targetPath.replace(/\/+$/, "").toLowerCase();
-  const normalizedScope = scope.replace(/\/+$/, "").toLowerCase();
+  const normalizedTarget = trimTrailingSlashes(targetPath).toLowerCase();
+  const normalizedScope = trimTrailingSlashes(scope).toLowerCase();
   if (!normalizedScope) return false;
   return (
     normalizedTarget === normalizedScope ||

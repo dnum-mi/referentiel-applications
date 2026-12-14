@@ -2,6 +2,7 @@ import {
   consumeLogoutReauthPending,
   consumeReauthAttempt,
   consumeStepDownNotice,
+  isStrongAuthRequiredResponse,
   isStepDownResponse,
   markLogoutReauthPending,
   markReauthAttempt,
@@ -162,4 +163,25 @@ describe("use-auth-level (#1985)", () => {
       );
     });
   });
+});
+
+it("ignore les confirmations si le stockage local est indisponible", () => {
+  const read = vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
+    throw new Error("stockage indisponible");
+  });
+  try {
+    expect(consumeReauthAttempt()).toBeUndefined();
+  } finally {
+    read.mockRestore();
+  }
+});
+
+it.each([
+  { level: "unknown", reason: "claim-missing", expected: true },
+  { level: "unknown", reason: "untrusted-idp", expected: true },
+  { level: "weak", reason: "weak-method", expected: true },
+  { level: "weak", reason: "inconnu", expected: false },
+  { level: "strong", reason: "weak-method", expected: false },
+])("reconnaît la réponse du service pour $level / $reason", ({ level, reason, expected }) => {
+  expect(isStrongAuthRequiredResponse({ strongAuthRequired: true, authLevel: { level, reason, downgraded: true } })).toBe(expected);
 });

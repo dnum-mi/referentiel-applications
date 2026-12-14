@@ -311,3 +311,127 @@ describe("RefAppTable", () => {
     wrapper.unmount();
   });
 });
+
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    callback(performance.now());
+    return 1;
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const named = { field: "label", header: "Titre", sortable: true };
+const state = { field: "status", header: "État" };
+function renderTable(columns = [named, state], lazy = false) {
+  return mount(RefAppTable, {
+    props: { items: [{ label: "B", status: "Ancien" }], columns, lazy },
+    global: { plugins: [[PrimeVue, { unstyled: true }]] },
+  });
+}
+
+it("synchronise le tri serveur, attend 120 ms et rétablit les lignes à la réception", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("scrollY", 130);
+  const w = renderTable(undefined, true);
+  const viewer = w.getComponent(DataTable);
+  try {
+    await w.setProps({ sortField: "label", sortOrder: 1 });
+    await w.get(".ref-table-sort-button").trigger("click");
+    expect(w.emitted("sort")?.at(-1)).toEqual([{ sortField: "label", sortOrder: -1 }]);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 130);
+    await vi.advanceTimersByTimeAsync(80);
+    viewer.vm.$emit("sort", { sortField: "label", sortOrder: 1 });
+    await vi.advanceTimersByTimeAsync(119);
+    expect(w.get("tbody").text()).toContain("Ancien");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(w.findAll('[aria-label="Chargement en cours"]')).toHaveLength(2);
+    await w.setProps({ items: [{ label: "A", status: "Actuel" }] });
+    expect(w.get("tbody").text()).toContain("Actuel");
+    viewer.vm.$emit("sort", {});
+    expect(w.emitted("sort")?.at(-1)).toEqual([{ sortField: "", sortOrder: 1 }]);
+    await w.setProps({ items: [{ label: "B", status: "Dernier" }] });
+    await vi.advanceTimersByTimeAsync(121);
+    expect(w.get("tbody").text()).toContain("Dernier");
+  } finally {
+    w.unmount();
+  }
+});
+it("ignore les largeurs invalides et tient compte de la sélection et des colonnes remplacées", async () => {
+  const w = renderTable();
+  await w.setProps({
+    selectable: true,
+    columns: [
+      { ...named, width: "150px" },
+      { ...state, width: "200px" },
+    ],
+  });
+  const form = w.get("form");
+  for (const bad of ["59", "100.5", "2001"]) {
+    await form.get("input").setValue(bad);
+    await form.trigger("submit");
+  }
+  expect(w.emitted("columnResize")).toBeUndefined();
+  expect(w.get("table").element.style.width).toBe("398px");
+  await form.get("input").setValue("350");
+  await form.trigger("submit");
+  expect(w.get("table").element.style.width).toBe("598px");
+  await w.setProps({
+    columns: [
+      { ...named, width: "150px" },
+      { ...state, width: "210px" },
+    ],
+  });
+  expect(w.get("table").element.style.width).toBe("608px");
+  await w.setProps({ columns: [{ ...state, width: "210px" }] });
+  expect(w.get("form input").element).toHaveValue(210);
+  await w.setProps({ columns: [named, { ...state, width: "210px" }] });
+  expect(w.get("table").element.style.width).toBe("458px");
+  w.unmount();
+});
+it.each([0, 1])("mémorise le rendu du premier glissement sur la colonne %i puis borne la dernière", async (index) => {
+  const w = renderTable();
+  await w.setProps({ columns: [{ ...named, width: "45%" }, state] });
+  const headers = w.findAll<HTMLElement>("thead th");
+  expect(headers[0].element.style.width).toBe("45%");
+  const table = w.getComponent(DataTable);
+  for (const field of ["", "absente"]) {
+    const element = document.createElement("th");
+    element.dataset.columnField = field;
+    table.vm.$emit("column-resize-end", { element, delta: 65 });
+  }
+  expect(w.emitted("columnResize")).toBeUndefined();
+  table.vm.$emit("column-resize-end", { element: headers[index].element, delta: 65 });
+  await flushPromises();
+  expect(w.emitted("columnResize")).toHaveLength(2 - index);
+  table.vm.$emit("column-resize-end", { element: headers[1].element, delta: 2500 });
+  await flushPromises();
+  expect(w.emitted("columnResize")?.at(-1)).toEqual([{ field: "status", width: "2000px" }]);
+  w.unmount();
+});
+it("conserve un en-tête non triable personnalisé et une pagination sans total", () => {
+  const w = mount(RefAppTable, {
+    props: { items: [], columns: [state], paginator: true },
+    slots: { "header-status": "Mon en-tête" },
+    global: {
+      plugins: [[PrimeVue, { unstyled: true }]],
+      stubs: {
+        DataTable: { template: '<div><slot name="paginatorcontainer" :page="0" :rows="5" /></div>' },
+        PaginationFooter: { props: ["totalFiltered"], template: "<span>{{totalFiltered}}</span>" },
+      },
+    },
+  });
+  expect(w.get("span").text()).toBe("0");
+  w.unmount();
+  const table = mount(RefAppTable, {
+    props: { items: [], columns: [state] },
+    slots: { "header-status": "Mon en-tête" },
+    global: { plugins: [[PrimeVue, { unstyled: true }]] },
+  });
+  expect(table.get("th").text()).toContain("Mon en-tête");
+  expect(table.find(".ref-table-sort-button").exists()).toBe(false);
+  table.unmount();
+});

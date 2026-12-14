@@ -58,6 +58,15 @@ describe("Relations — navigation et alternative du réseau", () => {
   });
   afterEach(cleanup);
 
+  it("annonce le nom et le statut avant la mention de racine dans le graphe et sa transcription", async () => {
+    const { container } = await renderGraph();
+    const expected = "Application racine — En production — application racine";
+    const transcription = screen.getByTestId("relations-graph-transcription");
+    const link = within(within(transcription).getByRole("list")).getByRole("link", { name: "Application racine" });
+    expect(link.closest("li")).toHaveTextContent(expected);
+    expect(container.querySelector('svg a[data-node-id="root"]')).toHaveAccessibleName(expected);
+  });
+
   it("présente le graphe avant une aide fermée et garde la transcription directement accessible", async () => {
     const { container } = await renderGraph();
     const graph = screen.getByRole("region", { name: "Graphe des relations, zone défilante" });
@@ -207,5 +216,122 @@ describe("Relations — navigation et alternative du réseau", () => {
     await flushPromises();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("relations-graph-status")).toHaveTextContent("3 applications et 2 relations");
+  });
+});
+
+describe("Détail du réseau et repli sur la liste", () => {
+  beforeEach(() => {
+    fetchGraph.mockReset().mockResolvedValue({ response: { ok: true }, data: shallowGraph });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  it("signale un refus puis affiche un réseau vide sans créer de SVG", async () => {
+    fetchGraph
+      .mockResolvedValueOnce({ response: { ok: false } })
+      .mockResolvedValueOnce({ response: { ok: true }, data: { rootId: "root", nodes: [], edges: [] } });
+    const { container } = await renderGraph();
+    expect(screen.getByRole("alert")).toHaveTextContent("Impossible de charger");
+    await fireEvent.click(screen.getByRole("button", { name: /Réessayer/ }));
+    await flushPromises();
+    expect(screen.getByTestId("relations-graph-status")).toHaveTextContent("0 applications et 0 relations");
+    expect(container.querySelector(".graph-container svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Zoomer" })).toBeDisabled();
+  });
+  it("revient à la profondeur minimale quand le nombre est effacé et ignore le rejet dépassé", async () => {
+    const pending = Promise.withResolvers<never>();
+    fetchGraph.mockReturnValueOnce(pending.promise);
+    const { rerender } = await renderGraph();
+    await rerender({ isMobile: true });
+    await fireEvent.update(screen.getByRole("spinbutton"), "");
+    await fireEvent.change(screen.getByRole("spinbutton"));
+    await flushPromises();
+    pending.reject(new Error("requête remplacée"));
+    await flushPromises();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("spinbutton")).toHaveValue(1);
+    expect(screen.getByRole("heading", { level: 4, name: "Réseau de relations" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 5, name: /Liste complète/ })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 6, name: /Applications du réseau/ })).toBeVisible();
+    const box = screen.getAllByRole("checkbox")[0];
+    await fireEvent.click(box);
+    await fireEvent.click(box);
+    await flushPromises();
+    expect(box).toBeChecked();
+    const slider = screen.getByRole("slider");
+    await fireEvent.update(slider, "4");
+    await fireEvent.change(slider);
+    await flushPromises();
+    expect(fetchGraph).toHaveBeenLastCalledWith({ path: { applicationId: "root" }, query: { depth: 4 } });
+  });
+  it("conserve la liste en cas de panne du rendu et utilise les identifiants si les libellés manquent", async () => {
+    fetchGraph.mockResolvedValueOnce({
+      response: { ok: true },
+      data: {
+        rootId: "root",
+        nodes: [
+          { id: "root", label: "" },
+          { id: "a", label: "Alpha" },
+        ],
+        edges: [{ ...shallowGraph.edges[0], sourceLabel: "", targetLabel: "" }],
+      },
+    });
+    const { router, rerender, container } = await renderGraph();
+    expect(screen.getByRole("group", { name: "Relations de root, profondeur 1" })).toBeInTheDocument();
+    const list = screen.getByTestId("relations-graph-transcription");
+    expect(within(list).getAllByRole("link", { name: "root" })).toHaveLength(2);
+    expect(within(list).getByRole("link", { name: "a" })).toBeVisible();
+    const link = container.querySelector('svg a[data-node-id="a"]')!;
+    vi.spyOn(router, "push").mockRejectedValueOnce(new Error("Navigation annulée"));
+    await fireEvent.click(link);
+    await flushPromises();
+    expect(screen.getByRole("alert")).toHaveTextContent("Impossible d’ouvrir");
+    const create = document.createElementNS.bind(document);
+    const failing = vi.spyOn(document, "createElementNS").mockImplementation((namespace: string | null, tag: string) => {
+      if (tag === "svg") throw new Error("SVG indisponible");
+      return create(namespace, tag);
+    });
+    await rerender({ refreshKey: 1 });
+    await flushPromises();
+    failing.mockRestore();
+    expect(screen.getByRole("alert")).toHaveTextContent("liste complète");
+    expect(screen.getByTestId("relations-graph-transcription")).toHaveTextContent("Alpha");
+  });
+  it("centre la racine en cas de débordement et transmet les actions de vue, de déplacement et d’export", async () => {
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(800);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(200);
+    vi.spyOn(SVGElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(320, 10, 40, 40));
+    const { container } = await renderGraph();
+    expect(container.querySelector(".graph-container")!.scrollLeft).toBe(240);
+    await openNavigationHelp(container);
+    const viewport = container.querySelector(".graph-container svg g")!;
+    const root = container.querySelector('svg a[data-node-id="root"]')!;
+    for (const [element, label] of [
+      [viewport, "Dézoomer"],
+      [viewport, "Déplacer la vue à droite"],
+      [viewport, "Déplacer la vue vers le haut"],
+      [viewport, "Déplacer la vue vers le bas"],
+      [root, "Déplacer le nœud à gauche"],
+      [root, "Déplacer le nœud vers le haut"],
+      [root, "Déplacer le nœud vers le bas"],
+    ] as const) {
+      const initial = element.getAttribute("transform");
+      await fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(element.getAttribute("transform")).not.toBe(initial);
+    }
+    const revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static createObjectURL = () => "blob:reseau";
+        static revokeObjectURL = revokeObjectURL;
+      },
+    );
+    await fireEvent.click(screen.getByRole("button", { name: "Exporter en SVG" }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:reseau");
   });
 });

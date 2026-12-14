@@ -81,7 +81,7 @@ jobs:
           pnpm test:unit
           pnpm type-check
       - name: Vérifier le résumé et les verdicts de campagne
-        run: node --test qa/scripts/report-summary.test.mjs qa/scripts/sync-issue.test.mjs .github/scripts/resolve-release-ref.test.mjs .github/scripts/install-playwright-browsers.test.mjs
+        run: node --test qa/scripts/report-summary.test.mjs qa/scripts/sync-issue.test.mjs .github/scripts/resolve-release-ref.test.mjs .github/scripts/install-playwright-browsers.test.mjs .github/scripts/normalize-coverage.test.mjs
 
   test-frontend-unit:
     name: Frontend Unit Tests & Type Check
@@ -235,6 +235,10 @@ jobs:
     with:
       backend_image_tag: ${{ needs.build-backend.outputs.image_tag }}
       frontend_coverage_artifact: frontend-unit-tests-coverage
+      # Les PR externes et Dependabot ne reçoivent pas les secrets du dépôt.
+      enable_sonar: >-
+        ${{ github.event_name != 'pull_request' ||
+            (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}

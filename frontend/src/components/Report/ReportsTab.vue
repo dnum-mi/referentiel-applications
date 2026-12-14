@@ -102,8 +102,9 @@ async function fetchAllReportsDirect() {
 watchDebounced(
   searchReport,
   async () => {
-    currentPage.value = 0;
-    await fetchAllReportsDirect();
+    // Le changement de page déclenche déjà la recherche via le watcher de pagination.
+    if (currentPage.value !== 0) currentPage.value = 0;
+    else await fetchAllReportsDirect();
   },
   { debounce: 300 },
 );

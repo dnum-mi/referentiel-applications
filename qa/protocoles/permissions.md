@@ -54,8 +54,10 @@
 
 ### PRM-07 — Modifier et enregistrer la matrice ✅
 
-- **Action** : modifier un sélecteur `app-perms-select-*` → `app-perms-save-btn`.
-- **Résultat attendu** : toast de succès ; la valeur persiste après rechargement.
+Le groupe de test `QA_GROUP` possède sa propre matrice. Modifier la cellule App de cette
+ligne, enregistrer puis recharger. Vérifier la confirmation et la nouvelle valeur. Inverser le choix
+et vérifier à nouveau la valeur après rechargement. Les lignes rattachées à un rôle restent en
+lecture seule.
 
 ### PRM-08 — Droits contextuels via type d'acteur (`my-perms`) ✅
 
@@ -85,12 +87,10 @@
 
 ### PRM-12 — Modifier la matrice des droits génère une entrée dans l'historique ✅
 
-- **Datafeature** : matrice des permissions existante (sinon skip).
-- **Action** : modifier un sélecteur `app-perms-select-*` → `app-perms-save-btn` → naviguer vers
-  `/historique`.
-- **Résultat attendu** : la première entrée de l'historique contient « Modification de la matrice des
-  droits » ; le détail mentionne le type d'acteur modifié et les permissions changées. La matrice est
-  restaurée via l'API en `finally`.
+Modifier le droit App de `QA_GROUP` et enregistrer. Vérifier la valeur après rechargement, puis
+ouvrir `/historique`. La première entrée indique « Modification de la matrice des droits ». Le détail
+mentionne le libellé du groupe et les permissions modifiées. Rétablir uniquement la ligne du groupe
+via l’API dans `finally`.
 
 ### PRM-13 — Légende de la matrice des permissions visible ✅
 

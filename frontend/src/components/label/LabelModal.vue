@@ -80,27 +80,16 @@ async function handleSubmit() {
 
   isSubmitting.value = true;
   try {
-    if (props.initialLabel) {
-      const response = await api.labelsControllerUpdate({
-        path: { applicationId: props.applicationId, id: props.initialLabel.id },
-        body: labelForm.value,
-      });
-      if (!isApiSuccess(response)) {
-        throw response.error ?? new Error("Erreur lors de la mise à jour du nom alternatif.");
-      }
-      toaster.addSuccessMessage("Nom alternatif mis à jour avec succès");
-      emit("labelUpdated");
-    } else {
-      const response = await api.labelsControllerCreate({
-        path: { applicationId: props.applicationId },
-        body: labelForm.value,
-      });
-      if (!isApiSuccess(response)) {
-        throw response.error ?? new Error("Erreur lors de la création du nom alternatif.");
-      }
-      toaster.addSuccessMessage("Nom alternatif créé avec succès");
-      emit("labelCreated");
+    const { initialLabel, applicationId } = props;
+    const body = labelForm.value;
+    const response = initialLabel
+      ? await api.labelsControllerUpdate({ path: { applicationId, id: initialLabel.id }, body })
+      : await api.labelsControllerCreate({ path: { applicationId }, body });
+    if (!isApiSuccess(response)) {
+      throw new Error("Échec de l'enregistrement du nom alternatif.");
     }
+    toaster.addSuccessMessage(initialLabel ? "Nom alternatif mis à jour avec succès" : "Nom alternatif créé avec succès");
+    emit(initialLabel ? "labelUpdated" : "labelCreated");
     emit("close");
   } catch {
     submissionError.value = "Une erreur est survenue lors de l'enregistrement du nom alternatif. Votre saisie est conservée.";

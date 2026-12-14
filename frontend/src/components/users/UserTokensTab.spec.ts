@@ -12,10 +12,12 @@ vi.mock("@/api", () => ({
     tokenControllerDeletePersonal: revokeToken,
   },
 }));
-vi.mock("@/stores/userStore", () => ({ useUserStore: () => ({ isAuthDowngraded: false }) }));
+const user = { isAuthDowngraded: false };
+vi.mock("@/stores/userStore", () => ({ useUserStore: () => user }));
 enableAutoUnmount(afterEach);
 
 beforeEach(() => {
+  user.isAuthDowngraded = false;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-08T14:00:00.000Z"));
   createToken.mockReset().mockResolvedValue({ error: "refus simulé" });
@@ -166,4 +168,95 @@ describe("Création de token — erreurs et date", () => {
       expect(within(wrapper.get("div").element).getByRole("status")).toBeEmptyDOMElement();
     }
   });
+});
+
+async function submitToken(wrapper: Awaited<ReturnType<typeof renderTokens>>) {
+  await wrapper.get("#token-name").setValue("Consultation");
+  await wrapper.get("#token-description").setValue("Consultation du référentiel");
+  await wrapper.get("#token-expiresAt").setValue("2026-10-09");
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+}
+
+it("annonce les erreurs de lecture et les créations sans contenu puis permet de fermer les retours", async () => {
+  findTokens.mockResolvedValueOnce({ error: {} });
+  createToken.mockResolvedValueOnce({}).mockResolvedValueOnce({ data: { password: "valeur-fictive" } });
+  const wrapper = await renderTokens();
+  expect(wrapper.text()).toContain("Erreur lors du chargement des tokens");
+  wrapper.getComponent({ name: "DsfrAlert" }).vm.$emit("close");
+  await submitToken(wrapper);
+  expect(wrapper.text()).toContain("Erreur lors de la création du token");
+  await submitToken(wrapper);
+  expect(wrapper.get("code").text()).toBe("valeur-fictive");
+  wrapper.getComponent({ name: "DsfrAlert" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.find("code").exists()).toBe(false);
+  wrapper.getComponent({ name: "DsfrAlert" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.findComponent({ name: "DsfrAlert" }).exists()).toBe(false);
+});
+
+it("conserve l’accès aux tokens expirés et révoqués lorsque la création est indisponible", async () => {
+  user.isAuthDowngraded = true;
+  findTokens.mockResolvedValueOnce({
+    data: ["expired", "revoked", "active", "active", "active"].map((status, i) => ({
+      id: String(i),
+      name: "Exemple " + i,
+      status,
+      kind: "personal",
+      expiresAt: i === 0 ? "date absente" : "2026-03-05",
+    })),
+  });
+  const wrapper = mount(UserTokensTab);
+  await flushPromises();
+  expect(wrapper.get('[data-testid="token-create-btn"]').element).toBeDisabled();
+  for (const text of [
+    "Expiré",
+    "Révoqué",
+    "Actif",
+    "05 mars 2026",
+    "date absente",
+    "Limite de 5 tokens atteinte",
+    "Authentification forte requise",
+  ])
+    expect(wrapper.text()).toContain(text);
+});
+
+it("annule une création et une révocation, puis confirme la révocation", async () => {
+  findTokens.mockResolvedValueOnce({ data: [{ id: "1", name: "Exemple", kind: "personal", status: "active" }] }).mockResolvedValueOnce({});
+  revokeToken.mockResolvedValueOnce({});
+  const wrapper = await renderTokens();
+  await wrapper
+    .findAll("form button")
+    .find((button) => button.text() === "Annuler")!
+    .trigger("click");
+  expect(wrapper.get('[data-testid="token-create-btn"]').element).toHaveFocus();
+  const revoke = wrapper.get('button[aria-label="Révoquer le token Exemple"]');
+  await revoke.trigger("click");
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === "Annuler")!
+    .trigger("click");
+  expect(revokeToken).not.toHaveBeenCalled();
+  await revoke.trigger("click");
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === "Révoquer" && !button.attributes("aria-label"))!
+    .trigger("click");
+  await flushPromises();
+  expect(revokeToken).toHaveBeenCalledExactlyOnceWith({ path: { id: "1" } });
+  expect(wrapper.text()).toContain("Token révoqué avec succès");
+  expect(wrapper.find('button[aria-label="Révoquer le token Exemple"]').exists()).toBe(false);
+});
+
+it("termine une opération sans reprendre le focus après démontage", async () => {
+  const pending = Promise.withResolvers<object>();
+  createToken.mockReturnValueOnce(pending.promise);
+  const wrapper = await renderTokens();
+  await submitToken(wrapper);
+  wrapper.unmount();
+  pending.resolve({});
+  await flushPromises();
+  expect(document.body).toHaveFocus();
+  expect(createToken).toHaveBeenCalledOnce();
 });

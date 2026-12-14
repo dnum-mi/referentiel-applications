@@ -93,7 +93,8 @@ export const useOrganizationStore = defineStore("organizationStore", () => {
       }
       resolvers.set(id, [resolve]);
       pendingIds.add(id);
-      debouncedFetch();
+      // Le traitement du lot résout lui-même tous les abonnés, y compris en cas d’échec.
+      void debouncedFetch();
     });
   }
 

@@ -21,3 +21,28 @@ it("associe chaque largeur à un libellé et actualise la préférence partagée
   wrapper.unmount();
   useColumnPreferences().resetToDefaults();
 });
+it("rejette une largeur hors limites, sélectionne les colonnes et ferme le dialogue", async () => {
+  const prefs = useColumnPreferences();
+  prefs.resetToDefaults();
+  const w = mount(ColumnCustomization, {
+    global: {
+      stubs: {
+        DsfrModal: { name: "DsfrModal", props: ["opened"], template: "<div><slot/><slot name='footer'/></div>" },
+        DsfrCheckboxSet: true,
+      },
+    },
+  });
+  await w.get('[data-testid="customize-columns-button"]').trigger("click");
+  const input = w.get<HTMLInputElement>('input[id$="-label"]');
+  const invalid = vi.spyOn(input.element, "reportValidity");
+  await input.setValue("-1");
+  expect(invalid).toHaveBeenCalled();
+  expect(prefs.getColumnWidth("label")).toBe(300);
+  w.getComponent({ name: "DsfrCheckboxSet" }).vm.$emit("update:modelValue", ["label"]);
+  await w.vm.$nextTick();
+  expect(prefs.visibleColumnFields.value).toEqual(["label"]);
+  await w.get('[data-testid="close-dialog-button"]').trigger("click");
+  expect(w.getComponent({ name: "DsfrModal" }).props("opened")).toBe(false);
+  w.unmount();
+  prefs.resetToDefaults();
+});

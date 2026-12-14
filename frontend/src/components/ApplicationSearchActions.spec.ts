@@ -48,7 +48,11 @@ async function renderWith(permissions: Permission[]) {
   const rendered = render(ApplicationSearchActions, {
     global: {
       stubs: {
-        ReportModal: true,
+        ReportModal: {
+          props: ["opened"],
+          emits: ["busy", "status", "close"],
+          template: `<div v-if="opened"><button @click="$emit('busy',true)">Publier</button><button @click="$emit('busy',false)">Annuler l’envoi</button><button @click="$emit('status','Envoyé')">Terminer</button><button @click="$emit('close')">Fermer le signalement</button></div>`,
+        },
         CreateQualityCampaignModal: true,
         ColumnCustomization: true,
         RouterLink: { props: ["to"], template: '<a role="link"><slot /></a>' },
@@ -555,4 +559,40 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
     expect(screen.getByTestId("application-export-btn")).toBeEnabled();
     expect(screen.getByTestId("applications-export-html-btn")).toBeEnabled();
   });
+});
+it("n'exporte rien si la seule colonne de la vue n'est plus autorisée après revalidation", async () => {
+  total.value = 1;
+  useColumnPreferences().setVisibleColumns(["moa"]);
+  await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES, Permission.COLUMN_READ]);
+  fetchUser.mockImplementationOnce(async () => {
+    grantedPermissions.value = [Permission.DATA_EXPORT, Permission.BETA_FEATURES];
+    return true;
+  });
+  const button = screen.getByTestId("application-export-view-btn");
+  expect(button).toHaveAccessibleName(/1 application\)/);
+  await fireEvent.click(button);
+  await flushPromises();
+  expect(fetchUser).toHaveBeenCalled();
+  expect(downloadExcel).not.toHaveBeenCalled();
+});
+it("désactive la synchronisation quand la liste des documents manque", async () => {
+  Object.assign(user, { gristDocIds: undefined });
+  await renderWith([Permission.BETA_FEATURES]);
+  expect(screen.getByTestId("grist-sync-btn")).toBeDisabled();
+});
+it("annonce les changements de statut du signalement global", async () => {
+  await renderWith([Permission.CREATE_GLOBAL_REPORT]);
+  const opener = screen.getByTestId("report-missing-app");
+  opener.focus();
+  await fireEvent.click(opener);
+  for (const [name, message] of [
+    ["Publier", "En cours..."],
+    ["Annuler l’envoi", ""],
+    ["Terminer", "Envoyé"],
+  ]) {
+    await fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getAllByRole("status")[0].textContent).toBe(message);
+  }
+  await fireEvent.click(screen.getByText("Fermer le signalement"));
+  expect(opener).toHaveFocus();
 });

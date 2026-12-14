@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { backendErrorMessage } from "@/utils/api-error";
-import { isApiSuccess } from "@/api/api-result";
+import { useRecordActions } from "./useRecordActions";
 import { ref, nextTick } from "vue";
 import type { TagDto } from "@/client/types.gen";
-import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
 const props = defineProps<{
   tag?: TagDto;
@@ -15,33 +13,37 @@ const emit = defineEmits<{
   fetchTags: [];
 }>();
 
-const toaster = useToasterStore();
+const { isSaving, isDeleting, isDeleteModalOpen, errorMessage, save, openDeleteModal, closeDeleteModal, deleteRecord } = useRecordActions({
+  id: () => props.tag?.id,
+  remove: (id) => api.tagsControllerDelete({ path: { id } }),
+  closeEditor: closeEditModal,
+  refresh: () => emit("fetchTags"),
+  describeError: backendErrorMessage,
+  messages: {
+    created: "Tag créé avec succès",
+    updated: "Tag mis à jour avec succès",
+    deleted: "Tag supprimé avec succès",
+    saveFailed: "Erreur lors de la sauvegarde du tag",
+    deleteFailed: "Erreur lors de la suppression du tag",
+  },
+});
 
 const isEditModalOpen = ref(false);
-const isDeleteModalOpen = ref(false);
-const isSaving = ref(false);
-useSubmissionFocus(isSaving);
-const isDeleting = ref(false);
 const editingName = ref<string>("");
-const errorMessage = ref<string>("");
 const tagInput = ref<{ $el?: HTMLElement } | null>(null);
 
 function focusTagField(origin: Element | null) {
-  nextTick(() => {
+  return nextTick(() => {
     if (document.activeElement === document.body || document.activeElement === origin) {
       tagInput.value?.$el?.querySelector?.("input")?.focus();
     }
   });
 }
 
-async function openEditModal() {
+function openEditModal() {
   editingName.value = props.tag?.name || "";
   errorMessage.value = "";
   isEditModalOpen.value = true;
-}
-
-async function openDeleteModal() {
-  isDeleteModalOpen.value = true;
 }
 
 function closeEditModal() {
@@ -50,55 +52,12 @@ function closeEditModal() {
   errorMessage.value = "";
 }
 
-function closeDeleteModal() {
-  isDeleteModalOpen.value = false;
-}
-
 async function saveTag() {
   const focusOrigin = document.activeElement;
-  isSaving.value = true;
-  errorMessage.value = "";
 
-  const response = props.tag?.id
-    ? await api.tagsControllerUpdate({
-        path: { id: props.tag.id },
-        body: {
-          name: editingName.value,
-        },
-      })
-    : await api.tagsControllerCreate({
-        body: {
-          name: editingName.value,
-        },
-      });
-
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage(props.tag?.id ? "Tag mis à jour avec succès" : "Tag créé avec succès");
-
-    closeEditModal();
-    emit("fetchTags");
-  } else {
-    errorMessage.value = backendErrorMessage(response.error, "Erreur lors de la sauvegarde du tag");
-    // 12.8 : porter le focus sur le champ en erreur après l'activation d'« Enregistrer ».
-    focusTagField(focusOrigin);
-  }
-  isSaving.value = false;
-}
-
-async function deleteTag() {
-  if (!props.tag?.id) return;
-
-  isDeleting.value = true;
-
-  const response = await api.tagsControllerDelete({ path: { id: props.tag.id } });
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage("Tag supprimé avec succès");
-    closeDeleteModal();
-    emit("fetchTags");
-  } else {
-    toaster.addErrorMessage("Erreur lors de la suppression du tag");
-  }
-  isDeleting.value = false;
+  const body = { name: editingName.value };
+  const saved = await save((id) => (id ? api.tagsControllerUpdate({ path: { id }, body }) : api.tagsControllerCreate({ body })));
+  if (saved === false) await focusTagField(focusOrigin);
 }
 </script>
 
@@ -199,7 +158,7 @@ async function deleteTag() {
         aria-label="Supprimer le tag"
         danger
         :disabled="isDeleting"
-        @click="deleteTag"
+        @click="deleteRecord"
       />
     </template>
   </DsfrModal>

@@ -85,3 +85,22 @@ describe("ApplicationMainStep", () => {
     }
   });
 });
+
+it("conserve les choix de statut, type, logo et directions lors des changements de champ", async () => {
+  const { wrapper, model } = renderMain();
+  await wrapper.get('[data-testid="application-status"]').setValue("in_production");
+  await wrapper.get('[data-testid="application-type"]').setValue("data_hub");
+  await wrapper.setProps({ isCreateMode: false });
+  const logo = wrapper.get<HTMLInputElement>('[data-testid="application-logo"]');
+  await logo.setValue(" https://example.fr/logo.svg ");
+  wrapper.getComponent({ name: "BusinessDivisionSearch" }).vm.$emit("update:businessDivisionIds", ["dir"]);
+  logo.element.focus();
+  await wrapper.vm.focusField("moa.email");
+  expect(logo.element).toHaveFocus();
+  expect(model).toMatchObject({
+    status: { status: "in_production" },
+    type: "data_hub",
+    businessDivisionIds: ["dir"],
+    logo: "https://example.fr/logo.svg",
+  });
+});

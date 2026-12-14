@@ -106,9 +106,12 @@ onBeforeUnmount(() => {
         <div class="fr-col-12">
           <header>
             <h3 id="iq-chart-title">Évolution de l’IQ moyen {{ periodLabel }}</h3>
-            <p id="iq-chart-desc">
-              Évolution de l’IQ moyen {{ periodLabel }}. L’axe horizontal représente la date, l’axe vertical l’IQ moyen en pourcentage. Le
-              bouton « Voir le tableau » donne accès aux mêmes périodes et valeurs.
+            <p>
+              <span id="iq-chart-desc"
+                >Évolution de l’IQ moyen {{ periodLabel }}. L’axe horizontal représente la date, l’axe vertical l’IQ moyen en
+                pourcentage.</span
+              >
+              <span id="iq-chart-fallback">Les valeurs sont disponibles en activant le bouton « Voir le tableau ».</span>
             </p>
           </header>
         </div>
@@ -183,16 +186,15 @@ onBeforeUnmount(() => {
             <figcaption class="fr-sr-only">
               {{ figureCaption }}
             </figcaption>
-            <canvas
-              ref="chartRef"
-              role="img"
-              aria-labelledby="iq-chart-title"
-              data-testid="iq-chart-canvas"
-              aria-describedby="iq-chart-desc iq-chart-fallback"
-              aria-details="iq-chart-data"
-            >
-              <span id="iq-chart-fallback">Les valeurs sont disponibles en activant le bouton « Voir le tableau ».</span>
-            </canvas>
+            <div class="chart-container">
+              <canvas
+                ref="chartRef"
+                aria-labelledby="iq-chart-title"
+                data-testid="iq-chart-canvas"
+                aria-describedby="iq-chart-desc iq-chart-fallback"
+                aria-details="iq-chart-data"
+              ></canvas>
+            </div>
           </figure>
           <div v-show="!isLoading && !error && isTableView && !!iqStats.length" data-testid="iq-chart-table">
             <StatisticsChartTable
@@ -208,3 +210,9 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.chart-container {
+  position: relative;
+}
+</style>

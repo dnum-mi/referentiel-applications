@@ -157,3 +157,17 @@ describe("technologyForm — accessibilité des messages", () => {
     expect(screen.getByTestId("technology-product-input")).toHaveAttribute("aria-describedby", "technology-product-unknown-hint");
   });
 });
+
+it("trie le catalogue par libellé ou nom et transmet l’URL de documentation épurée", async () => {
+  const { emitted } = renderForm({ initialData: makeTechnology(), eolProducts: [...catalog, { name: "Apache", aliases: [] }, catalog[0]] });
+  const options = Array.from(document.querySelectorAll<HTMLOptionElement>("#technology-product-options option"), (item) => item.value);
+  expect(options).toEqual(["Apache", "PostgreSQL"]);
+  await fireEvent.update(screen.getByTestId("technology-docurl-input"), " https://example.fr/doc ");
+  expect(await submit(emitted)).toMatchObject({ docUrl: "https://example.fr/doc" });
+});
+
+it.each([null, new Date(Number.NaN)])("conserve un champ manuel vide pour une date absente ou inexploitable", async (eolDate) => {
+  const { emitted } = renderForm({ initialData: makeTechnology({ eolSource: "manual", eolDate }) });
+  expect(manualInput()).toHaveValue("");
+  expect(await submit(emitted)).toMatchObject({ manualEolDate: null });
+});

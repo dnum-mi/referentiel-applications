@@ -156,7 +156,7 @@ function openTechnologyForm(technology?: TechnologyDto) {
 }
 
 function rememberTrigger(event: Event) {
-  lastTrigger.value = (event.currentTarget as HTMLElement) ?? null;
+  lastTrigger.value = event.currentTarget as HTMLElement | null;
 }
 
 async function restoreTechnologyFocus(technologyId?: string) {

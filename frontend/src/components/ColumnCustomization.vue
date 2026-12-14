@@ -43,8 +43,7 @@ const handleColumnChange = (value: string[]) => {
 const widthColumns = computed(() => availableColumns.value.filter((column) => selectedColumns.value.includes(column.field)));
 
 function handleWidthChange(field: string, header: string, event: Event) {
-  const input = event.target;
-  if (!(input instanceof HTMLInputElement)) return;
+  const input = event.currentTarget as HTMLInputElement;
   if (!input.checkValidity()) {
     input.reportValidity();
     return;

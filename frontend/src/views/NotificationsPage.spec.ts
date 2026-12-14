@@ -2,7 +2,7 @@ import { DsfrSelect } from "@gouvminint/vue-dsfr";
 import Aura from "@primevue/themes/aura";
 import PrimeVue from "primevue/config";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { flushPromises } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { NotificationType, type NotificationDto } from "@/client/types.gen";
@@ -15,6 +15,8 @@ const { mocks } = vi.hoisted(() => ({
     unreadCount: 0,
     isLoading: false,
     fetchNotifications: vi.fn(),
+    markAsRead: vi.fn(),
+    openEmailPreview: vi.fn(),
     markAllAsRead: vi.fn(),
     deleteNotification: vi.fn(),
     deleteNotifications: vi.fn(),
@@ -25,7 +27,7 @@ vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => store
 
 function renderPage() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div/>" } }] });
-  return render(NotificationsPage, {
+  const result = render(NotificationsPage, {
     global: {
       components: { DsfrSelect },
       plugins: [router, [PrimeVue, { theme: { preset: Aura } }]],
@@ -34,9 +36,12 @@ function renderPage() {
       },
     },
   });
+  return { ...result, router };
 }
 
 beforeEach(() => {
+  store.markAsRead.mockReset();
+  store.openEmailPreview.mockReset();
   store.notifications = ["alpha", "beta"].map((id) => ({
     id,
     type: NotificationType.REPORT_CREATED,
@@ -281,4 +286,90 @@ it("conserve le type pendant la pagination et le tri, puis revient en première 
   await fireEvent.click(screen.getByRole("button", { name: "Page suivante (page 2 sur 3)" }));
   await fireEvent.update(select, NotificationType.REPORT_CREATED);
   expect(store.fetchNotifications).toHaveBeenLastCalledWith(0, 15, "asc", NotificationType.REPORT_CREATED);
+});
+
+it.each([true, false])("ouvre le lien ou l'e-mail et marque seulement une notification non lue (lue=%s)", async (isRead) => {
+  store.notifications[0] = { ...store.notifications[0], link: "/?fiche=alpha", emailLogId: "mail", isRead };
+  const { router } = renderPage();
+  const link = screen.getAllByTestId("notification-row-message")[0];
+  expect(link.tagName).toBe("BUTTON");
+  expect(screen.getByText("E-mail disponible")).toBeInTheDocument();
+  await fireEvent.click(link);
+  await flushPromises();
+  expect(router.currentRoute.value.fullPath).toBe("/?fiche=alpha");
+  expect(store.markAsRead).toHaveBeenCalledTimes(isRead ? 0 : 1);
+  store.markAsRead.mockClear();
+  await fireEvent.click(screen.getByTestId("notification-row-view"));
+  await flushPromises();
+  expect(store.markAsRead).toHaveBeenCalledTimes(isRead ? 0 : 1);
+  expect(store.openEmailPreview).toHaveBeenCalledWith("alpha");
+});
+
+it("marque une seule ligne et ne confirme pas un échec du marquage global", async () => {
+  store.markAllAsRead.mockResolvedValueOnce(false);
+  store.notifications[1].isRead = true;
+  renderPage();
+  await fireEvent.click(screen.getByTestId("notification-row-mark-read"));
+  expect(store.markAsRead).toHaveBeenCalledExactlyOnceWith("alpha");
+  await fireEvent.click(screen.getByTestId("notifications-page-mark-all-read"));
+  expect(screen.getByTestId("notifications-operation-status")).toBeEmptyDOMElement();
+});
+
+it("annule une demande puis reporte le focus sur la ligne précédente après suppression de la dernière", async () => {
+  store.deleteNotification.mockImplementationOnce(async () => {
+    store.notifications = store.notifications.slice(0, 1);
+    return true;
+  });
+  renderPage();
+  const remove = screen.getAllByTestId("notification-row-delete")[1];
+  await fireEvent.click(remove);
+  await fireEvent.click(screen.getByTestId("delete-cancel-btn"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(store.deleteNotification).not.toHaveBeenCalled();
+  await fireEvent.click(remove);
+  const confirm = screen.getByTestId("delete-confirm-btn");
+  confirm.focus();
+  await fireEvent.click(confirm);
+  await waitFor(() => expect(screen.getByTestId("notification-row-delete")).toHaveFocus());
+  expect(store.deleteNotification).toHaveBeenCalledExactlyOnceWith("beta");
+});
+
+it("maintient la sélection soumise pendant la suppression et permet les deux ordres de tri", async () => {
+  let finish!: (value: boolean) => void;
+  store.deleteNotifications.mockImplementationOnce(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  renderPage();
+  const date = screen.getByRole("button", { name: "Date" });
+  await fireEvent.click(date);
+  await fireEvent.click(date);
+  expect(store.fetchNotifications).toHaveBeenLastCalledWith(0, 15, "desc", undefined);
+  await fireEvent.click(screen.getByRole("checkbox", { name: "Tout sélectionner" }));
+  const selected = screen.getByTestId("notifications-page-delete-selection");
+  await fireEvent.click(selected);
+  await fireEvent.click(screen.getByTestId("delete-confirm-btn"));
+  await fireEvent.click(screen.getAllByTestId("notification-row-delete")[0]);
+  await fireEvent.click(selected);
+  expect(screen.getByRole("dialog")).toHaveTextContent("les 2 notifications sélectionnées");
+  finish(false);
+  await flushPromises();
+  expect(store.deleteNotifications).toHaveBeenCalledExactlyOnceWith(["alpha", "beta"]);
+});
+
+it("ignore une confirmation sans sélection ou après annulation", async () => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: "/", component: { template: "<div/>" } }] });
+  const wrapper = mount(NotificationsPage, {
+    global: { plugins: [router], stubs: { RefAppTable: true, DsfrSelect: true, DeleteConfirmationModal: true } },
+  });
+  try {
+    wrapper.getComponent({ name: "DeleteConfirmationModal" }).vm.$emit("confirm");
+    await flushPromises();
+    expect(store.deleteNotification).not.toHaveBeenCalled();
+    expect(store.deleteNotifications).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+  }
 });

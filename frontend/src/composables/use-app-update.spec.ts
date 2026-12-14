@@ -1,6 +1,6 @@
 import { useRegisterSW } from "virtual:pwa-register/vue";
 import { effectScope, ref } from "vue";
-import { checkForUpdate, useAppUpdate } from "./use-app-update";
+import { checkForUpdate, useAppUpdate, UPDATE_CHECK_INTERVAL_MS } from "./use-app-update";
 
 vi.mock("virtual:pwa-register/vue", () => ({
   useRegisterSW: vi.fn(() => ({
@@ -108,6 +108,45 @@ describe("useAppUpdate — activation demandée par l'utilisateur", () => {
       },
     };
   }
+
+  it("ignore les inscriptions tardives et remplace l'intervalle lors d'une réinscription", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ status: 200 }));
+    const { state, options } = start();
+    const update = vi.fn().mockRejectedValueOnce(new Error("indisponible")).mockResolvedValue(undefined);
+    options?.onRegisteredSW?.("/sw.js", makeRegistration({ update }));
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS * 2);
+    expect(update).toHaveBeenCalledTimes(2);
+    scope.stop();
+    options?.onRegisteredSW?.("/sw.js", makeRegistration());
+    await state.updateServiceWorker();
+    expect(activate).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("peut demander la mise à jour sans recharger avant l'inscription du worker", async () => {
+    const state = scope.run(useAppUpdate);
+    if (!state) throw new Error("Installation attendue");
+    await state.updateServiceWorker(false);
+    expect(activate).toHaveBeenCalledExactlyOnceWith(false);
+    expect(reload).not.toHaveBeenCalled();
+    scope.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("conserve l'activation comme résultat si le plugin rejette son envoi trop tard", async () => {
+    const waiting = worker();
+    const { state } = start(waiting.value);
+    activate.mockRejectedValueOnce("interrompu");
+    const pending = state.updateServiceWorker();
+    waiting.change("activated");
+    await pending;
+    expect(reload).toHaveBeenCalledOnce();
+  });
+  it("convertit un refus non typé du plugin en erreur descriptive", async () => {
+    const { state } = start(worker().value);
+    activate.mockRejectedValueOnce("interrompu");
+    await expect(state.updateServiceWorker()).rejects.toMatchObject({ message: "Service worker update failed", cause: "interrompu" });
+    expect(reload).not.toHaveBeenCalled();
+  });
 
   it("recharge au clic lorsque la nouvelle version est déjà active sans worker en attente", async () => {
     const { state } = start();

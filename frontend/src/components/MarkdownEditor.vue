@@ -45,7 +45,7 @@ function wrapSelection(before: string, after: string) {
   const newText = before + selected + after;
   localValue.value = localValue.value.slice(0, start) + newText + localValue.value.slice(end);
   emitChange();
-  nextTick(() => {
+  return nextTick(() => {
     textarea.focus();
     textarea.setSelectionRange(start + before.length, end + before.length);
   });
@@ -60,7 +60,7 @@ function insertAtStart(prefix: string) {
   const newText = lines.map((line) => prefix + line).join("\n");
   localValue.value = localValue.value.slice(0, start) + newText + localValue.value.slice(end);
   emitChange();
-  nextTick(() => {
+  return nextTick(() => {
     textarea.focus();
     textarea.setSelectionRange(start, start + newText.length);
   });
@@ -72,54 +72,50 @@ function insertAtCursor(text: string) {
   const start = textarea.selectionStart;
   localValue.value = localValue.value.slice(0, start) + text + localValue.value.slice(start);
   emitChange();
-  nextTick(() => {
+  return nextTick(() => {
     textarea.focus();
     textarea.setSelectionRange(start + text.length, start + text.length);
   });
 }
 
 function insertLink() {
-  wrapSelection("[texte du lien]", "(https://example.com)");
+  return wrapSelection("[texte du lien]", "(https://example.com)");
 }
 
 function insertTable() {
   const table = "\n| Colonne 1 | Colonne 2 |\n|-----------|-----------|\n| Valeur 1  | Valeur 2  |\n";
-  insertAtCursor(table);
+  return insertAtCursor(table);
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  const textarea = textareaRef.value;
-  if (!textarea) return;
-  const start = textarea.selectionStart;
+  const start = (event.currentTarget as HTMLTextAreaElement).selectionStart;
 
   // Tab et Maj+Tab conservent toujours la navigation native, même avec une sélection.
   if (event.key === "Tab") return;
 
   if (event.key === "Enter") {
     const before = localValue.value.slice(0, start);
-    const lastLine = before.split("\n").at(-1) ?? "";
+    const lastLine = before.slice(before.lastIndexOf("\n") + 1);
 
     if (/^(?:\s*[-*+]|\d+\.\s?)$/.test(lastLine)) {
       event.preventDefault();
-      const indent = /^(\s*)/.exec(lastLine)?.[1] ?? "";
-      insertAtCursor(`\n${indent}`);
-      return;
+      const indent = lastLine.slice(0, lastLine.length - lastLine.trimStart().length);
+      return insertAtCursor(`\n${indent}`);
     }
 
     const bulletMatch = /^(\s*)[-*+]\s/.exec(lastLine);
     if (bulletMatch) {
       event.preventDefault();
-      const indent = bulletMatch[1] || "";
-      insertAtCursor(`\n${indent}- `);
-      return;
+      const indent = bulletMatch[1];
+      return insertAtCursor(`\n${indent}- `);
     }
 
     const numberMatch = /^(\s*)(\d+)\.\s/.exec(lastLine);
     if (numberMatch) {
       event.preventDefault();
-      const indent = numberMatch[1] || "";
+      const indent = numberMatch[1];
       const nextNumber = Number(numberMatch[2]) + 1;
-      insertAtCursor(`\n${indent}${nextNumber}. `);
+      return insertAtCursor(`\n${indent}${nextNumber}. `);
     }
   }
 }

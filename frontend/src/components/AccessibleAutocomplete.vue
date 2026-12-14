@@ -63,7 +63,7 @@ watchDebounced(
   inputValue,
   (newLabel) => {
     emit("onInputValueChange", newLabel);
-    onQuery(newLabel);
+    return onQuery(newLabel);
   },
   { debounce: 300 },
 );
@@ -76,7 +76,7 @@ function select(item: T) {
   highlightedIndex.value = -1;
   props.onChange?.(item);
   emit("onChange", item);
-  nextTick(() => inputEl.value?.focus());
+  return nextTick(() => inputEl.value?.focus());
 }
 
 async function scrollHighlightedIntoView() {
@@ -97,22 +97,22 @@ function onKeydown(e: KeyboardEvent) {
     return;
   }
   const count = results.value.length;
-  const current = Number.isInteger(highlightedIndex.value) ? highlightedIndex.value : -1;
+  const current = highlightedIndex.value;
   if (e.key === "ArrowDown") {
     e.preventDefault();
     if (!count) return;
     showList.value = true;
     highlightedIndex.value = (current + 1) % count;
-    scrollHighlightedIntoView();
+    return scrollHighlightedIntoView();
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     if (!count) return;
     showList.value = true;
     highlightedIndex.value = current < 0 ? count - 1 : (current - 1 + count) % count;
-    scrollHighlightedIntoView();
+    return scrollHighlightedIntoView();
   } else if (e.key === "Enter" && isListRendered.value && current >= 0 && current < count) {
     e.preventDefault();
-    select(results.value[current]);
+    return select(results.value[current]);
   }
 }
 
@@ -229,7 +229,7 @@ onClickOutside(containerEl, () => {
     <div v-else-if="isPopupRendered" class="autocomplete-list">
       <p v-if="loading" class="autocomplete-status">Recherche en cours…</p>
       <p v-else-if="showEmpty" class="no-result">Aucun résultat</p>
-      <p v-else-if="error" class="no-result">{{ error }}</p>
+      <p v-else class="no-result">{{ error }}</p>
     </div>
 
     <output class="visually-hidden" aria-atomic="true" aria-live="polite">{{ liveRegionText }}</output>

@@ -1,10 +1,18 @@
 import { createPinia, setActivePinia } from "pinia";
 import { useStatisticsStore } from "./statisticsStore";
 
-const { searchMock } = vi.hoisted(() => ({ searchMock: vi.fn() }));
+const { searchMock, api } = vi.hoisted(() => ({
+  searchMock: vi.fn(),
+  api: {
+    applicationControllerCountByMonth: vi.fn(),
+    applicationControllerCountByIq: vi.fn(),
+    statsControllerGetIqAvgGrouped: vi.fn(),
+    complianceControllerCountAllCompliances: vi.fn(),
+  },
+}));
 
 vi.mock("@/api/index", () => ({
-  default: { applicationControllerSearch: searchMock },
+  default: { ...api, applicationControllerSearch: searchMock },
 }));
 
 describe("statisticsStore — total des applications", () => {
@@ -69,5 +77,64 @@ describe("statisticsStore — total des applications", () => {
     await store.countApplications();
 
     expect(store.totalApplications).toBe(0);
+  });
+});
+
+describe("Agrégations des statistiques", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+  });
+  const response = { ok: true };
+  const failed = { response: { ok: false, status: 500 } };
+  const data = [{ count: 17 }];
+
+  it.each([
+    { name: "mois", apiCall: api.applicationControllerCountByMonth, read: () => useStatisticsStore().countApplicationsByMonth() },
+    { name: "IQ", apiCall: api.applicationControllerCountByIq, read: () => useStatisticsStore().countApplicationsByIq() },
+  ])("accepte uniquement le comptage complet par $name", async ({ name, apiCall, read }) => {
+    apiCall.mockResolvedValueOnce(failed).mockResolvedValueOnce({ response }).mockResolvedValueOnce({ response, data });
+    await expect(read()).rejects.toThrow(name);
+    await expect(read()).rejects.toThrow(name);
+    await expect(read()).resolves.toEqual(data);
+  });
+
+  it("distingue les compteurs d'obsolescence et de conformité", async () => {
+    api.complianceControllerCountAllCompliances
+      .mockResolvedValueOnce({ response, data: 15 })
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce({ response });
+    const store = useStatisticsStore();
+    store.countTechnicalDebtPoints(7);
+    await expect(store.countCompliances()).resolves.toBe(15);
+    await expect(store.countCompliances()).rejects.toThrow("conformités");
+    expect(store.totalCompliances).toBe(15);
+    await expect(store.countCompliances()).resolves.toBe(0);
+    expect(store.technicalDebtPointTotal).toBe(7);
+  });
+
+  it.each([failed, { response }, { response, data: {} }])("retire l'erreur IQ au rechargement réussi (%j)", async (result) => {
+    api.statsControllerGetIqAvgGrouped.mockResolvedValueOnce(result).mockResolvedValueOnce({ response, data });
+    const store = useStatisticsStore();
+    await expect(store.fetchIqStats()).rejects.toThrow(/stats IQ/);
+    expect(store.error).toContain("statistiques IQ");
+    expect(store.isLoading).toBe(false);
+    await store.fetchIqStats("2026-01-01", "2026-01-10", "day");
+    expect(api.statsControllerGetIqAvgGrouped).toHaveBeenLastCalledWith({
+      query: { from: "2026-01-01", to: "2026-01-10", groupBy: "day" },
+    });
+    expect(store.error).toBeNull();
+    expect(store.iqStats).toEqual(data);
+  });
+
+  it("ignore les réponses et erreurs d'une ancienne plage de dates", async () => {
+    const store = useStatisticsStore();
+    api.statsControllerGetIqAvgGrouped
+      .mockRejectedValueOnce(new Error("ancienne période"))
+      .mockResolvedValueOnce({ response, data: [] })
+      .mockResolvedValueOnce({ response, data });
+    await Promise.all([store.fetchIqStats("2025-01-01"), store.fetchIqStats("2025-12-01"), store.fetchIqStats("2026-01-01")]);
+    expect(store.error).toBeNull();
+    expect(store.iqStats).toEqual(data);
   });
 });

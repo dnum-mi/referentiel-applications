@@ -134,4 +134,30 @@ describe("GlobalStats — compteur des fins de vie", () => {
     expect(screen.getByTestId("global-stats-data")).toHaveTextContent("Nombre d'applications : 50");
     expect(screen.queryByTestId("global-stats-error")).not.toBeInTheDocument();
   });
+
+  it("indique l’échec du chargement et termine l’attente", async () => {
+    countApplications.mockRejectedValueOnce(new Error("Service indisponible"));
+    renderStats();
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-error")).toHaveTextContent("Erreur lors du chargement des données.");
+    expect(screen.queryByTestId("global-stats-loading")).not.toBeInTheDocument();
+  });
+  it("actualise les autres statistiques sans effectif d’acteurs", async () => {
+    countActors.mockResolvedValueOnce({});
+    renderStats();
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-data")).toHaveTextContent("Nombre d'acteurs : 0");
+  });
+  it("ne traite pas un échec tardif après changement de droits", async () => {
+    const pending = Promise.withResolvers<never>();
+    userStore.canListTechnologies = true;
+    findEndOfLife.mockReturnValueOnce(pending.promise);
+    renderStats();
+    await flushPromises();
+    userStore.canListTechnologies = false;
+    await flushPromises();
+    pending.reject(new Error("Ancienne requête"));
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("indisponible");
+  });
 });

@@ -1,0 +1,150 @@
+import { defineComponent, nextTick, ref } from "vue";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import SearchHeader from "./SearchHeader.vue";
+
+const mobile = ref(false);
+const access = ref("lecteur");
+const push = vi.fn();
+const searchApplications = vi.fn();
+vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/composables/use-application-search", () => ({ useApplicationSearch: () => ({ searchApplications }) }));
+vi.mock("@/composables/use-search-access-context", () => ({ useSearchAccessContext: () => access }));
+vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import("@vueuse/core")>()), useMediaQuery: () => mobile }));
+
+const clear = vi.fn();
+const Autocomplete = defineComponent({
+  props: {
+    id: String,
+    displayLabel: { type: Function, required: true },
+    onChange: { type: Function, required: true },
+    search: { type: Function, required: true },
+  },
+  methods: {
+    clear,
+    focus() {
+      (this.$refs.entry as HTMLElement).focus();
+    },
+  },
+  template: '<div><input id="app-search" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
+});
+
+function openSearch(isMobile = false) {
+  mobile.value = isMobile;
+  return mount(SearchHeader, { attachTo: document.body, global: { stubs: { AccessibleAutocomplete: Autocomplete } } });
+}
+
+enableAutoUnmount(afterEach);
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
+
+it("ouvre le dialogue mobile, boucle le focus et le rend à la loupe avec Échap", async () => {
+  const wrapper = openSearch(true);
+  const loupe = wrapper.get("[data-testid=open-search-btn]");
+  await loupe.trigger("click");
+  await nextTick();
+  const dialog = wrapper.get("dialog");
+  const input = wrapper.get("input");
+  const close = wrapper.get("[data-testid=close-search-btn]");
+  expect(dialog.element.open).toBe(true);
+  expect(input.element).toHaveFocus();
+  await input.trigger("keydown", { key: "a" });
+  await input.trigger("keydown", { key: "Tab" });
+  expect(input.element).toHaveFocus();
+  await input.trigger("keydown", { key: "Tab", shiftKey: true });
+  expect(close.element).toHaveFocus();
+  await close.trigger("keydown", { key: "Tab", shiftKey: true });
+  await close.trigger("keydown", { key: "Tab" });
+  expect(input.element).toHaveFocus();
+  input.element.remove();
+  await close.trigger("keydown", { key: "Tab" });
+  await close.trigger("keydown", { key: "Escape" });
+  await nextTick();
+  expect(wrapper.find("dialog").exists()).toBe(false);
+  expect(loupe.element).toHaveFocus();
+});
+
+it("gère le raccourci de recherche, le redimensionnement et la fermeture native", async () => {
+  const wrapper = openSearch();
+  await wrapper.trigger("focus");
+  expect(wrapper.get("input").element).toHaveFocus();
+  await wrapper.get("input").trigger("keydown", { key: "Escape" });
+  mobile.value = true;
+  await nextTick();
+  expect(wrapper.find("input").exists()).toBe(false);
+  await wrapper.trigger("focus");
+  await flushPromises();
+  const dialog = wrapper.get("dialog");
+  expect(dialog.element.open).toBe(true);
+  mobile.value = false;
+  await flushPromises();
+  expect(dialog.element.open).toBe(false);
+  expect(wrapper.find("input").exists()).toBe(true);
+  mobile.value = true;
+  await nextTick();
+  await wrapper.get("button").trigger("click");
+  await nextTick();
+  wrapper.get("dialog").element.close();
+  await wrapper.get("dialog").trigger("cancel");
+  expect(wrapper.find("dialog").exists()).toBe(false);
+});
+
+it("ignore une ouverture annulée avant le rendu", async () => {
+  const wrapper = openSearch(true);
+  const opening = wrapper.get("button").trigger("click");
+  wrapper.unmount();
+  await opening;
+  await flushPromises();
+  expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("recherche le préfixe et distingue les applications sans sigle, les absences de saisie et les échecs", async () => {
+  const wrapper = openSearch();
+  const { displayLabel, search, onChange } = wrapper.getComponent(Autocomplete).props();
+  expect(wrapper.text()).toContain("Nom long (Sigle)");
+  expect(displayLabel(null)).toBe("");
+  expect(displayLabel({})).toBe("");
+  expect(displayLabel({ shortName: "Sigle" })).toBe("Sigle");
+  expect(displayLabel({ label: "Libellé", shortName: "ABC" })).toBe("Libellé");
+  await onChange(null);
+  await onChange({ label: "Sans id" });
+  expect(push).not.toHaveBeenCalled();
+  expect(await search("  ")).toEqual([]);
+  expect(searchApplications).not.toHaveBeenCalled();
+  await expect(search(" test ")).rejects.toThrow("momentanément indisponible");
+  expect(searchApplications).toHaveBeenLastCalledWith({ qPrefix: "test", sortBy: "relevance", page: 0, pageSize: 8 }, false, false);
+  searchApplications.mockResolvedValueOnce({ results: [{ id: 2, label: "Exemple", shortName: "EX" }] });
+  expect(await search("Ex")).toEqual([{ id: 2, label: "Exemple", shortName: "EX" }]);
+  access.value = "autre";
+  await nextTick();
+  expect(clear).toHaveBeenCalledOnce();
+});
+
+it.each([true, false])("conserve la saisie après erreur puis ouvre la sélection (mobile %s)", async (isMobile) => {
+  const wrapper = openSearch(isMobile);
+  if (isMobile) await wrapper.get("button").trigger("click");
+  await flushPromises();
+  const { onChange } = wrapper.getComponent(Autocomplete).props();
+  push.mockRejectedValueOnce(new Error("route"));
+  await onChange({ id: 42 });
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible d’ouvrir");
+  expect(clear).not.toHaveBeenCalled();
+  await onChange({ id: 42 });
+  await flushPromises();
+  expect(push).toHaveBeenLastCalledWith({ name: "application", params: { id: 42 } });
+  expect(clear).toHaveBeenCalledOnce();
+  expect(wrapper.find("dialog").exists()).toBe(false);
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+});
