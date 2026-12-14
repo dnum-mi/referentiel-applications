@@ -568,7 +568,7 @@ export class ChromePage extends BasePage {
 
   /**
    * RGA-04 (RGAA 7.1) : le texte du `page-title-announcer` doit contenir le titre de page attendu
-   * (ex. `"Recherche d'applications"`), repris de `document.title` une fois la vue montée.
+   * (ex. `"Applications"`), repris de `document.title` une fois la vue montée.
    */
   async expectAnnouncerText(text: string | RegExp): Promise<void> {
     await expect(this.byTestId("page-title-announcer")).toContainText(text);

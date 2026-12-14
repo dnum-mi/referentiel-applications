@@ -49,7 +49,7 @@ const averageIqDisplay = computed(() => {
     <SidebarFilters data-testid="application-filters" />
 
     <section class="main-content" data-testid="main-content">
-      <h1 class="fr-h1" data-testid="application-search-title">Recherche d'applications</h1>
+      <h1 class="fr-h1" data-testid="application-search-title">Applications</h1>
 
       <div v-if="isLoading" class="loader" data-testid="application-loader" aria-hidden="true">
         <AppLoader />
@@ -68,7 +68,14 @@ const averageIqDisplay = computed(() => {
         <span class="average-iq__value">{{ averageIqDisplay }}</span>
       </p>
 
-      <section id="application-results" class="application-results" :aria-busy="isLoading" tabindex="-1">
+      <section
+        id="application-results"
+        class="application-results"
+        aria-labelledby="application-results-title"
+        :aria-busy="isLoading"
+        tabindex="-1"
+      >
+        <h2 id="application-results-title" class="fr-h4">Liste des applications</h2>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
         <ApplicationTableView data-testid="application-table-view" />
       </section>
