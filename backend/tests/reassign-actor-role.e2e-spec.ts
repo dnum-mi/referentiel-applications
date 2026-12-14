@@ -129,6 +129,28 @@ describe("Réaffectation du rôle d’un type d’acteur (#3480)", () => {
     );
   });
 
+  it("prévisualise et confirme la réaffectation à un rôle migré (#3484)", async () => {
+    const role = await prisma.roleType.findFirstOrThrow({
+      where: { isSystem: false, id: { startsWith: "legacy-3484-" } },
+    });
+    const type = await prisma.actorType.create({
+      data: { label: "Réaffectation après migration", roleTypeId: compliance },
+    });
+    try {
+      const read = await preview(type.id, role.id).expect(200);
+      expect(read.body.nextRole).toContain(role.code);
+      await confirm(type.id, {
+        roleTypeId: role.id,
+        revision: read.body.revision,
+      }).expect(204);
+      expect(
+        await prisma.actorType.findUniqueOrThrow({ where: { id: type.id } }),
+      ).toMatchObject({ roleTypeId: role.id });
+    } finally {
+      await prisma.actorType.delete({ where: { id: type.id } });
+    }
+  });
+
   it("exige un aperçu à jour et refuse les entrées invalides sans écrire", async () => {
     const type = await prisma.actorType.create({
       data: { label: "Historique" },
@@ -137,6 +159,8 @@ describe("Réaffectation du rôle d’un type d’acteur (#3480)", () => {
     await preview(randomUUID(), tech).expect(404);
     await preview(type.id, randomUUID()).expect(404);
     await preview(type.id, "invalide").expect(400);
+    await preview(type.id, "legacy-3484-").expect(400);
+    await preview(type.id, "legacy-3484-inconnu").expect(404);
     await confirm(type.id, { roleTypeId: tech }).expect(400);
     const read = await preview(type.id, tech).expect(200);
     expect(read.body).toMatchObject({

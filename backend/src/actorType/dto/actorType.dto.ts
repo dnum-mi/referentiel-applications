@@ -1,11 +1,6 @@
 import { ApiProperty, PartialType } from "@nestjs/swagger";
-import {
-  IsBoolean,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-} from "class-validator";
+import { IsBoolean, IsOptional, IsString } from "class-validator";
+import { RoleTypeId } from "./role-type-id";
 
 class ActorTypeFieldsDto {
   @ApiProperty({
@@ -37,13 +32,7 @@ class ActorTypeFieldsDto {
 }
 
 export class CreateActorTypeDto extends ActorTypeFieldsDto {
-  @ApiProperty({
-    description:
-      "Identifiant du type de rôle dont les permissions sont héritées",
-    format: "uuid",
-  })
-  @IsUUID()
-  @IsNotEmpty()
+  @RoleTypeId()
   roleTypeId: string;
 }
 

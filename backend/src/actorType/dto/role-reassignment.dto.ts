@@ -1,9 +1,9 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsHash, IsUUID } from "class-validator";
+import { IsHash } from "class-validator";
+import { RoleTypeId } from "./role-type-id";
 
 export class PreviewRoleDto {
-  @ApiProperty({ format: "uuid" })
-  @IsUUID()
+  @RoleTypeId()
   roleTypeId: string;
 }
 

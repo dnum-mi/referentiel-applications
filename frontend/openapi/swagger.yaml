@@ -11979,7 +11979,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: &a87
+          enum: &a88
             - 96
             - 72
             - 48
@@ -12010,7 +12010,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: &a88
+          enum: &a89
             - OK
             - KO
           type: string
@@ -12021,7 +12021,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: &a89
+          enum: &a90
             - 48
             - 24
             - 2
@@ -12041,7 +12041,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: &a90
+          enum: &a91
             - S3
             - LOCAL
             - EXTERNE
@@ -12052,7 +12052,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: &a91
+          enum: &a92
             - OK
             - KO
           type: string
@@ -12062,7 +12062,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: &a92
+          enum: &a93
             - homologuee
             - en_cours
             - dispensee
@@ -13497,9 +13497,12 @@ components:
             veille à ce que les objectifs métiers soient atteints.
           description: description du type d'acteur
         roleTypeId:
-          type: string
-          format: uuid
-          description: Identifiant du type de rôle dont les permissions sont héritées
+          description: Identifiant du rôle existant, créé ou issu de la migration
+          oneOf:
+            - type: string
+              format: uuid
+            - type: string
+              pattern: ^legacy-3484-[A-Za-z0-9_-]+$
       required:
         - code
         - label
@@ -13793,8 +13796,12 @@ components:
       type: object
       properties:
         roleTypeId:
-          type: string
-          format: uuid
+          description: Identifiant du rôle existant, créé ou issu de la migration
+          oneOf: &a87
+            - type: string
+              format: uuid
+            - type: string
+              pattern: ^legacy-3484-[A-Za-z0-9_-]+$
       required:
         - roleTypeId
     AffectedApplicationDto:
@@ -13842,8 +13849,8 @@ components:
       type: object
       properties:
         roleTypeId:
-          type: string
-          format: uuid
+          description: Identifiant du rôle existant, créé ou issu de la migration
+          oneOf: *a87
         revision:
           type: string
           description: Empreinte de la prévisualisation confirmée
@@ -14033,7 +14040,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a87
+          enum: *a88
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -14057,7 +14064,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a88
+          enum: *a89
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -14066,7 +14073,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a89
+          enum: *a90
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -14082,7 +14089,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a90
+          enum: *a91
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -14090,7 +14097,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a91
+          enum: *a92
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -14098,7 +14105,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a92
+          enum: *a93
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -14134,7 +14141,7 @@ components:
       properties:
         dima_duration_hours:
           type: number
-          enum: *a87
+          enum: *a88
           example: 4
           description: DIMA en heures (96, 72, 48, 24, 4, 1 ou 0)
         dima_is_hno:
@@ -14158,7 +14165,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de reprise (DIMA)
         dima_test_result:
-          enum: *a88
+          enum: *a89
           type: string
           description: Résultat du test de reprise (DIMA)
         dima_recovery_manager:
@@ -14167,7 +14174,7 @@ components:
           description: Responsable de la reprise (DIMA)
         pdma_duration_hours:
           type: number
-          enum: *a89
+          enum: *a90
           example: 24
           description: PDMA en heures (48, 24, 2 ou 0)
         pdma_data_types:
@@ -14183,7 +14190,7 @@ components:
           example: Snapshot, backup incrémental
           description: Méthode de sauvegarde (PDMA)
         pdma_backup_storage:
-          enum: *a90
+          enum: *a91
           type: string
           description: Stockage des sauvegardes (PDMA)
         pdma_last_test_date:
@@ -14191,7 +14198,7 @@ components:
           example: 2023-01-01
           description: Date du dernier test de restauration (PDMA)
         pdma_test_result:
-          enum: *a91
+          enum: *a92
           type: string
           description: Résultat du test de restauration (PDMA)
         pdma_restoration_manager:
@@ -14199,7 +14206,7 @@ components:
           example: Marie Martin
           description: Responsable de la restauration (PDMA)
         homologation_status:
-          enum: *a92
+          enum: *a93
           type: string
           description: Statut d’homologation
         homologation_date_end:
@@ -15219,7 +15226,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         eolStatus:
           nullable: true
-          enum: &a93
+          enum: &a94
             - eol
             - eol-soon
             - eoas-passed
@@ -15375,7 +15382,7 @@ components:
             - $ref: "#/components/schemas/TechnologyEolSource"
         status:
           nullable: true
-          enum: *a93
+          enum: *a94
           type: string
           description: Statut calculé côté serveur, pour que la fiche et la vue transverse
             classent une technologie de la même façon. null si la technologie ne
@@ -15419,7 +15426,7 @@ components:
             $ref: "#/components/schemas/EndOfLifeTechnologyDto"
         worstStatus:
           nullable: true
-          enum: *a93
+          enum: *a94
           type: string
           description: Statut le plus grave parmi les technologies retenues — sert au tri
             et à la pastille de synthèse. null si aucune des technologies
@@ -15871,7 +15878,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: &a94
+          enum: &a95
             - OK
             - KO
           type: string
@@ -15893,7 +15900,7 @@ components:
           description: Version du backend
           example: v1.86.0
         etat:
-          enum: *a94
+          enum: *a95
           type: string
           description: État de la connexion à la base de données
           example: OK
