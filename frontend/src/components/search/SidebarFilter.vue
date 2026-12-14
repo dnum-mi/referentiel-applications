@@ -226,6 +226,12 @@ const total = computed(() => {
   transition: all 0.3s ease;
 }
 
+/* Chaque panneau conserve son trait inférieur. Le panneau précédent
+   fournit déjà la séparation haute de son voisin. */
+.filters-wrapper :deep(.fr-accordion + .fr-accordion::before) {
+  box-shadow: 0 1px 0 0 var(--border-default-grey);
+}
+
 .sidebar-toggle {
   position: fixed;
   top: 50%;
