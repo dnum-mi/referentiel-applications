@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
+import { onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { PermissionDiagnosticDto } from "@/client/types.gen";
 import AccessibleAutocomplete from "@/components/AccessibleAutocomplete.vue";
+import { vScrollable } from "@/directives/scrollable";
 import { RolesWording } from "@/utils/roles-utils";
 import { formatDateFR } from "@/composables/use-date";
 
@@ -16,8 +17,13 @@ const loading = ref(false);
 const error = ref("");
 let active = true;
 let requestId = 0;
-const applicationRights = computed(() => diagnostic.value?.permissions.filter((row) => row.scope === "application") ?? []);
-const globalRights = computed(() => diagnostic.value?.permissions.filter((row) => row.scope === "global") ?? []);
+
+function groupPermissions(permissions: PermissionDiagnosticDto["permissions"]) {
+  return [
+    { title: "Droits applicatifs", rows: permissions.filter((row) => row.scope === "application") },
+    { title: "Autres droits globaux", rows: permissions.filter((row) => row.scope === "global") },
+  ];
+}
 
 async function searchUsers(search: string): Promise<UserChoice[]> {
   const response = await api.userControllerFindAll({ query: { search, pageSize: 20, type: ["human", "bot"] } });
@@ -153,7 +159,7 @@ onBeforeUnmount(() => {
       </p>
       <h4>Affectations applicables</h4>
       <div v-if="diagnostic.assignments.length" class="fr-table fr-table--bordered">
-        <table tabindex="0">
+        <table v-scrollable>
           <caption class="fr-sr-only">
             Affectations de l’utilisateur sur l’application sélectionnée
           </caption>
@@ -188,16 +194,10 @@ onBeforeUnmount(() => {
           — rôle {{ diagnostic.defaultActorType.role.label }} ({{ diagnostic.defaultActorType.role.code }})</template
         >.
       </p>
-      <template
-        v-for="group in [
-          { title: 'Droits applicatifs', rows: applicationRights },
-          { title: 'Autres droits globaux', rows: globalRights },
-        ]"
-        :key="group.title"
-      >
+      <template v-for="group in groupPermissions(diagnostic.permissions)" :key="group.title">
         <h4>{{ group.title }}</h4>
         <div class="fr-table fr-table--bordered">
-          <table tabindex="0">
+          <table v-scrollable>
             <caption class="fr-sr-only">
               {{
                 group.title

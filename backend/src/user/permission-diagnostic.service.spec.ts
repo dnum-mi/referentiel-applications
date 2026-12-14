@@ -68,6 +68,18 @@ describe("PermissionDiagnosticService", () => {
       (row) => row.permission === Permission.ComplianceRead,
     )!.sources;
 
+  it("renvoie chaque permission une fois dans l’ordre des codes, sensible à la casse", async () => {
+    const { permissions } = await service.inspect("user", "app");
+    const codes = permissions.map(({ permission }) => permission);
+    expect(new Set(codes)).toEqual(new Set(Object.values(Permission)));
+    for (let index = 1; index < codes.length; index++) {
+      expect(codes[index - 1] < codes[index]).toBe(true);
+    }
+    expect(codes.indexOf(Permission.MDITList)).toBeLessThan(
+      codes.indexOf(Permission.MditCampaignManage),
+    );
+  });
+
   it("décrit l'absence de type par défaut sans inventer de source", async () => {
     expect(await sources()).toEqual([]);
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
