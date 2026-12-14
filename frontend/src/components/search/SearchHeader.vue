@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, nextTick, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, ref, nextTick, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { routeNames } from "@/router/route-names";
 import AccessibleAutocomplete from "../AccessibleAutocomplete.vue";
 import { useApplicationSearch } from "@/composables/use-application-search";
@@ -14,8 +14,11 @@ interface ApplicationOption {
 }
 
 const router = useRouter();
-const { searchApplications } = useApplicationSearch();
-const searchRef = ref<{ clear?: () => void; focus?: () => void } | null>(null);
+const route = useRoute();
+const { searchApplications, filters, filtersToQuery } = useApplicationSearch();
+const onCatalogue = computed(() => route.name === routeNames.SEARCHAPP);
+const appliedQuery = computed(() => (onCatalogue.value ? filters.value.q : undefined));
+const searchRef = ref<{ clear?: (value?: string) => void; focus?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
@@ -25,7 +28,7 @@ const accessContext = useSearchAccessContext();
 
 // clear() retire les suggestions et invalide aussi une réponse encore en vol.
 // Une revalidation de session avec les mêmes droits conserve la saisie.
-watch(accessContext, () => searchRef.value?.clear?.(), { flush: "sync" });
+watch(accessContext, () => searchRef.value?.clear?.(appliedQuery.value), { flush: "sync" });
 
 // Bascule desktop⇄mobile : ne pas laisser surgir l'overlay plein écran sur un
 // simple redimensionnement (il ne doit s'ouvrir que sur action explicite).
@@ -84,7 +87,7 @@ async function fetchSuggestions(searchQuery: string): Promise<ApplicationOption[
   const trimmed = searchQuery.trim();
   if (!trimmed) return [];
 
-  // La recherche du bandeau est indépendante des filtres de la page.
+  // Les suggestions par préfixe restent indépendantes des filtres du tableau.
   // L'autocomplete distingue une erreur d'une réponse sans résultat.
   const response = await searchApplications({ qPrefix: trimmed, page: 0, pageSize: 8, sortBy: "relevance" }, false, false);
   if (!response) throw new Error("La recherche est momentanément indisponible.");
@@ -99,10 +102,19 @@ function displayLabel(application: ApplicationOption | null) {
 function submitSearch(event: SubmitEvent) {
   const form = event.currentTarget as HTMLFormElement;
   const q = new FormData(form).get("q")?.toString().trim();
-  if (!q || Array.from(q).length > 200) return;
-  router.push({ name: routeNames.SEARCHAPP, query: { q } });
+  if ((!q && !appliedQuery.value) || (q && Array.from(q).length > 200)) {
+    searchRef.value?.focus?.();
+    return;
+  }
+  if (onCatalogue.value && q === appliedQuery.value && filters.value.page === 0) {
+    // Une nouvelle tentative après erreur ne change pas l’URL.
+    searchApplications().catch(() => {});
+  } else {
+    const query = filtersToQuery({ ...(onCatalogue.value ? filters.value : {}), q: q || undefined, page: 0 });
+    router.push({ name: routeNames.SEARCHAPP, query });
+  }
   if (isMobile.value) closeSearch();
-  else searchRef.value?.clear?.();
+  else searchRef.value?.clear?.(onCatalogue.value ? q : undefined);
 }
 
 function onConfirm(selection: ApplicationOption | null) {
@@ -121,11 +133,12 @@ function onConfirm(selection: ApplicationOption | null) {
       @click="onLoupeClick"
       type="button"
       class="fr-btn fr-btn--tertiary loupe-button"
-      aria-label="Ouvrir la recherche"
       data-testid="open-search-btn"
     >
       <span class="fr-icon-search-line" aria-hidden="true" />
-      <span>Ouvrir la recherche</span>
+      <span
+        >Ouvrir la recherche<span v-if="appliedQuery"> · {{ appliedQuery }}</span></span
+      >
     </button>
 
     <!-- Desktop : champ inline ; Mobile : overlay plein écran (boîte de dialogue) ouvert via la loupe. -->
@@ -138,12 +151,14 @@ function onConfirm(selection: ApplicationOption | null) {
       @cancel.prevent="closeSearch"
       @keydown="onDialogKeydown"
     >
+      <span id="app-search-mode" class="fr-hint-text">Recherche en texte intégral par mots entiers. Une suggestion ouvre la fiche.</span>
       <form role="search" :class="{ 'overlay-header': isMobile && showInput }" @submit.prevent="submitSearch">
         <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
           name="q"
+          :submitted-value="appliedQuery"
           description-id="app-search-mode"
           :max-length="200"
           title="Rechercher une application"
@@ -154,7 +169,6 @@ function onConfirm(selection: ApplicationOption | null) {
           :display-no-result="true"
           placeholder="Rechercher une application…"
         >
-          <template #hint><span id="app-search-mode"> · Entrée pour les mots entiers</span></template>
           <template #suggestion="{ item }">
             <div class="suggestion">
               <strong>{{ item.label }}</strong>
@@ -163,6 +177,13 @@ function onConfirm(selection: ApplicationOption | null) {
           </template>
         </AccessibleAutocomplete>
 
+        <button
+          v-if="isMobile"
+          type="submit"
+          @mousedown.prevent
+          class="fr-btn fr-icon-search-line mobile-submit"
+          aria-label="Rechercher par mots entiers"
+        />
         <button
           v-if="isMobile && showInput"
           ref="closeBtnRef"
@@ -260,14 +281,36 @@ function onConfirm(selection: ApplicationOption | null) {
 }
 
 .overlay-header {
+  position: relative;
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-end;
 }
 
-.close-overlay {
-  margin-left: 0.5rem;
+.overlay-header :deep(.autocomplete) {
+  position: static;
+  min-width: 0;
+}
+
+.overlay-header :deep(#app-search) {
+  margin-bottom: 0;
+}
+
+.search-header :deep(.autocomplete-list) {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+#app-search-mode {
+  max-width: 34rem;
+}
+
+.overlay-header .mobile-submit,
+.overlay-header .close-overlay {
+  flex-shrink: 0;
+}
+.loupe-button span {
+  overflow-wrap: anywhere;
 }
 
 @keyframes fadeIn {

@@ -1,5 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { effectScope, nextTick } from "vue";
+import { useApplicationSearch } from "@/composables/use-application-search";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
 import SearchHeader from "./SearchHeader.vue";
 
@@ -13,7 +14,8 @@ vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 vi.mock("@/stores/statisticsStore", () => ({
   useStatisticsStore: () => ({ countApplications: vi.fn().mockResolvedValue(0), countTechnicalDebtPoints: vi.fn() }),
 }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: pushMock }) }));
+const route = vi.hoisted(() => ({ query: {}, name: undefined as string | undefined }));
+vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: pushMock }) }));
 
 function response(label = "Application liée à la technologie privée") {
   return {
@@ -70,6 +72,32 @@ it.each(["  ", "a".repeat(201)])("ne soumet pas une recherche vide ou trop longu
   await wrapper.get("input").setValue(value);
   await wrapper.get("form").trigger("submit");
   expect(pushMock).not.toHaveBeenCalled();
+});
+
+it("conserve le critère appliqué après un changement de droits et permet de le relancer", async () => {
+  wrapper.unmount();
+  const scope = effectScope();
+  route.name = "recherche-application";
+  const { filters } = scope.run(() => useApplicationSearch())!;
+  try {
+    filters.value.q = "navettes";
+    wrapper = mount(SearchHeader);
+    await search("privée");
+    userStore.user!.permissions = [Permission.APP_READ];
+    await nextTick();
+    expect(wrapper.get("input").element.value).toBe("navettes");
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+    searchMock.mockClear();
+    await wrapper.get("form").trigger("submit");
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(searchMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ query: expect.objectContaining({ q: "navettes", page: 0 }) }),
+    );
+  } finally {
+    filters.value.q = undefined;
+    scope.stop();
+    route.name = undefined;
+  }
 });
 
 it("annonce la limite de 200 caractères, bloque la requête trop longue puis reprend après correction", async () => {

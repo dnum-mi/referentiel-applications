@@ -97,7 +97,6 @@ let sharedFilters: Ref<Filters> | undefined;
 // ne pas interroger l'API à chaque frappe. Les autres filtres (cases à cocher,
 // tri, pagination) déclenchent une recherche immédiate, sans latence perçue.
 const DEBOUNCED_FILTER_KEYS = new Set<string>([
-  "q",
   "search",
   "label",
   "link",
@@ -354,7 +353,7 @@ export function useApplicationSearch() {
   }
 
   // `mergeCurrentFilters = false` : recherche indépendante des filtres de la page
-  // courante (utilisée par la recherche globale du header, qui ne doit hériter ni
+  // courante (utilisée pour les suggestions, qui ne doivent hériter ni
   // des filtres ni du tri de la page de recherche).
   async function searchApplications(customFilters?: Partial<Filters>, store = true, mergeCurrentFilters = true) {
     invalidateSearchAccess(accessContext.value);
@@ -366,8 +365,8 @@ export function useApplicationSearch() {
 
     if (store) {
       isLoading.value = true;
+      error.value = null;
     }
-    error.value = null;
 
     try {
       const currentFilters = { ...(mergeCurrentFilters ? filters.value : DEFAULT_FILTERS), ...customFilters };
@@ -400,7 +399,7 @@ export function useApplicationSearch() {
 
       return response.data;
     } catch (err: unknown) {
-      if (isCurrent()) {
+      if (store && isCurrent()) {
         error.value = backendErrorMessage(err, "Erreur inconnue");
       }
       throw err;
@@ -421,7 +420,7 @@ export function useApplicationSearch() {
   // Auto-search when filters change
   watch(
     () => [route.name, route.query] as const,
-    ([name, q], [previousName]) => {
+    ([name, q], previous) => {
       const nextFilters = queryToFilters(q);
       const currentQuery = filtersToQuery(filters.value);
       const nextQuery = filtersToQuery(nextFilters);
@@ -436,9 +435,9 @@ export function useApplicationSearch() {
       }
 
       filters.value = nextFilters;
-      // Sur le catalogue déjà monté, une soumission du bandeau ou un retour
+      // Sur le catalogue déjà monté, une soumission du formulaire ou un retour
       // historique ne passe ni par setFilter, ni par onMounted.
-      if (name === routeNames.SEARCHAPP && previousName === name) scheduleSearch(true);
+      if (name === routeNames.SEARCHAPP && previous?.[0] === name) scheduleSearch(true);
     },
   );
 

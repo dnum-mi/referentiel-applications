@@ -304,6 +304,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
+  it("isole les erreurs des suggestions de celles du tableau", async () => {
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    searchMock.mockRejectedValueOnce(new Error("Indisponible"));
+    await expect(catalogue.searchApplications()).rejects.toThrow("Indisponible");
+    const tableError = catalogue.error.value;
+    expect(tableError).toBeTruthy();
+    const stale = deferred<ReturnType<typeof searchResponse>>();
+    searchMock.mockReturnValueOnce(stale.promise);
+    const suggestions = catalogue.searchApplications({ qPrefix: "nav" }, false, false);
+    expect(catalogue.error.value).toBe(tableError);
+    await catalogue.searchApplications({ q: "navettes" });
+    stale.resolve({ ...searchResponse(), response: { ok: false } });
+    await expect(suggestions).rejects.toThrow("Erreur lors de la recherche d'applications");
+    expect(catalogue.error.value).toBeNull();
+  });
+
   it.each([true, false])("rejette la réponse de l'ancien contexte, recherche stockée = %s", async (store) => {
     const search = scope.run(() => useApplicationSearch())!;
     const stale = deferred<ReturnType<typeof searchResponse>>();

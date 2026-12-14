@@ -85,7 +85,7 @@ export class SearchPage extends BasePage {
   }
 
   // --- Actions de filtrage ---
-  async submitHeaderSearch(text: string, expectedSuggestions?: number) {
+  async submitFullTextSearch(text: string, expectedSuggestions?: number) {
     const input = this.page.locator("#app-search");
     await input.fill(text);
     if (expectedSuggestions !== undefined) {
@@ -97,11 +97,11 @@ export class SearchPage extends BasePage {
     }
     await input.press("Enter");
     await waitForSearchParams(this.page, (params) => params.get("q") === text);
-    const field = this.page.getByRole("searchbox", {
-      name: "Recherche en texte intégral",
-    });
-    await expect(field).toHaveValue(text);
-    await expect(field).toHaveAccessibleDescription(/mots entiers/);
+    await expect(input).toHaveValue(text);
+    await expect(input).toHaveAccessibleDescription(
+      /texte intégral par mots entiers/,
+    );
+    await expect(input).toHaveAttribute("aria-expanded", "false");
   }
 
   async saveSelection(name: string) {

@@ -6,8 +6,6 @@ import ApplicationSearchPage from "./ApplicationSearchPage.vue";
 const state = await vi.hoisted(async () => {
   const { ref, reactive } = await import("vue");
   return {
-    filters: ref<{ q?: string }>({}),
-    setFilter: vi.fn(),
     isLoading: ref(false),
     total: ref(45),
     page: ref(0),
@@ -28,8 +26,6 @@ enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
-  state.filters.value = {};
-  state.setFilter.mockClear();
   state.searchApplications.mockClear();
   state.userStore.hasApplicationAccess = true;
   state.userStore.user = {
@@ -44,18 +40,6 @@ beforeEach(() => {
 function mountPage() {
   return mount(ApplicationSearchPage, { global: { stubs: { AppLoader: true, SidebarFilters: true } } });
 }
-
-it("explique les mots entiers et permet de compléter ou de retirer la recherche sans toucher au nom", async () => {
-  state.filters.value = { q: "navet" };
-  const wrapper = mountPage();
-  const field = wrapper.get<HTMLInputElement>("#catalogue-full-text");
-  expect(field.element.value).toBe("navet");
-  expect(wrapper.get(`#${field.attributes("aria-describedby")}`).text()).toMatch(/mots entiers.*Nom de l’application/s);
-  await field.setValue("navettes");
-  expect(state.setFilter).toHaveBeenLastCalledWith({ q: "navettes", page: 0 });
-  await field.setValue("");
-  expect(state.setFilter).toHaveBeenLastCalledWith({ q: undefined, page: 0 });
-});
 
 it("relance une seule recherche après changement des droits sur la page déjà montée", async () => {
   const wrapper = mountPage();

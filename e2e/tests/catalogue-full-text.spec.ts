@@ -2,7 +2,7 @@ import { ApiClient } from "../fixtures/api-client";
 import { expect, test } from "../fixtures/test";
 import { SearchPage } from "../pom";
 
-test("la recherche du bandeau couvre toutes les descriptions et se partage avec les filtres", async ({
+test("la recherche du catalogue couvre toutes les descriptions et se partage avec les filtres", async ({
   page,
   data,
 }) => {
@@ -36,7 +36,8 @@ test("la recherche du bandeau couvre toutes les descriptions et se partage avec 
         timeout: 15000,
       })
       .toBe(12);
-    await catalogue.submitHeaderSearch(word, 8);
+    await catalogue.open();
+    await catalogue.submitFullTextSearch(word, 8);
     await expect.poll(() => catalogue.totalCount()).toBe(12);
     await expect(page.getByTestId("application-table")).toContainText(
       "Transport par " + word,
@@ -50,15 +51,28 @@ test("la recherche du bandeau couvre toutes les descriptions et se partage avec 
     await expect(page).toHaveURL(new RegExp("[?&]q=" + word + "(&|$)"));
     await catalogue.reload();
     await expect.poll(() => catalogue.totalCount()).toBe(6);
+    await expect(page.locator("#app-search")).toHaveValue(word);
     await catalogue.saveSelection(name);
     saved = true;
     // Le préfixe conserve les suggestions mais ne correspond à aucun mot entier.
-    await catalogue.submitHeaderSearch(word.slice(0, -4), 8);
+    await catalogue.submitFullTextSearch(word.slice(0, -4), 8);
     await expect.poll(() => catalogue.totalCount()).toBe(0);
+    await catalogue.expectSearchApplied(name + "-Nord");
     await catalogue.restoreSelection(name);
+    await expect(page.locator("#app-search")).toHaveValue(word);
     await expect.poll(() => catalogue.totalCount()).toBe(6);
     await catalogue.expectSearchApplied(name + "-Nord");
     await expect(page).toHaveURL(new RegExp("[?&]q=" + word + "(&|$)"));
+    const input = page.locator("#app-search");
+    await input.fill("");
+    await input.press("Enter");
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(input).toHaveAttribute("aria-expanded", "false");
+    await catalogue.expectSearchApplied(name + "-Nord");
+    await expect.poll(() => catalogue.totalCount()).toBe(6);
+    await page.goBack();
+    await expect(input).toHaveValue(word);
+    await expect(input).toHaveAttribute("aria-expanded", "false");
   } finally {
     try {
       if (saved) await catalogue.removeSelection(name);

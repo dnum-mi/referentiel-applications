@@ -10,7 +10,7 @@ import { useUserStore } from "@/stores/userStore";
 import { computed, onMounted, watch } from "vue";
 
 const statsStore = useStatisticsStore();
-const { filters, setFilter, isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch();
+const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch();
 const userStore = useUserStore();
 const accessContext = useSearchAccessContext();
 
@@ -28,11 +28,6 @@ watch(
   },
   { flush: "post" },
 );
-
-const textQuery = computed({
-  get: () => filters.value.q ?? "",
-  set: (value: string) => setFilter({ q: value.trim() ? value : undefined, page: 0 }),
-});
 
 const resultsStatus = computed(() => {
   if (isLoading.value) return "Chargement des résultats…";
@@ -63,22 +58,6 @@ const averageIqDisplay = computed(() => {
       <output class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="application-results-status">
         {{ resultsStatus }}
       </output>
-
-      <div class="fr-input-group">
-        <label class="fr-label" for="catalogue-full-text">Recherche en texte intégral</label>
-        <span id="catalogue-full-text-hint" class="fr-hint-text">
-          Saisissez des mots entiers pour rechercher dans les fiches, y compris les descriptions. Pour limiter la recherche au nom, utilisez
-          le filtre « Nom de l’application ».
-        </span>
-        <input
-          id="catalogue-full-text"
-          v-model="textQuery"
-          class="fr-input"
-          type="search"
-          maxlength="200"
-          aria-describedby="catalogue-full-text-hint"
-        />
-      </div>
 
       <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
         <ApplicationSearchActions />
