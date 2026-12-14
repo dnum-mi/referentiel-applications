@@ -74,7 +74,7 @@ onBeforeUnmount(() => chartInstance?.destroy());
       <span id="applications-iq-desc"
         >Répartition par tranches de 5 points de l’Indice de Qualité (IQ), arrondi à l’entier le plus proche.</span
       >
-      Le tableau présente les mêmes tranches et effectifs que le graphique.
+      <span id="applications-iq-fallback">Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».</span>
     </p>
     <dsfr-button
       v-if="!chartErrorMessage"
@@ -90,20 +90,15 @@ onBeforeUnmount(() => chartInstance?.destroy());
         }
       "
     />
-    <div
-      v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView"
-      class="chart-container"
-      id="applications-iq-chart-canvas"
-      role="img"
-      aria-labelledby="applications-iq-title"
-      data-testid="applications-iq-chart-canvas"
-      aria-describedby="applications-iq-desc applications-iq-fallback"
-      aria-details="applications-iq-chart-data"
-    >
-      <canvas ref="chartRef"></canvas>
-      <span class="fr-sr-only" id="applications-iq-fallback">
-        Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».
-      </span>
+    <div class="chart-container" v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView">
+      <canvas
+        ref="chartRef"
+        id="applications-iq-chart-canvas"
+        aria-labelledby="applications-iq-title"
+        data-testid="applications-iq-chart-canvas"
+        aria-describedby="applications-iq-desc applications-iq-fallback"
+        aria-details="applications-iq-chart-data"
+      ></canvas>
     </div>
     <StatisticsChartTable
       v-show="!isLoading && !errorMessage && isTableView"

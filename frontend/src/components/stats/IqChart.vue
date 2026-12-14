@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
                 >Évolution de l’IQ moyen {{ periodLabel }}. L’axe horizontal représente la date, l’axe vertical l’IQ moyen en
                 pourcentage.</span
               >
-              Le bouton « Voir le tableau » donne accès aux mêmes périodes et valeurs.
+              <span id="iq-chart-fallback">Les valeurs sont disponibles en activant le bouton « Voir le tableau ».</span>
             </p>
           </header>
         </div>
@@ -186,16 +186,14 @@ onBeforeUnmount(() => {
             <figcaption class="fr-sr-only">
               {{ figureCaption }}
             </figcaption>
-            <div
-              class="chart-container"
-              role="img"
-              aria-labelledby="iq-chart-title"
-              data-testid="iq-chart-canvas"
-              aria-describedby="iq-chart-desc iq-chart-fallback"
-              aria-details="iq-chart-data"
-            >
-              <canvas ref="chartRef"></canvas>
-              <span class="fr-sr-only" id="iq-chart-fallback">Les valeurs sont disponibles en activant le bouton « Voir le tableau ».</span>
+            <div class="chart-container">
+              <canvas
+                ref="chartRef"
+                aria-labelledby="iq-chart-title"
+                data-testid="iq-chart-canvas"
+                aria-describedby="iq-chart-desc iq-chart-fallback"
+                aria-details="iq-chart-data"
+              ></canvas>
             </div>
           </figure>
           <div v-show="!isLoading && !error && isTableView && !!iqStats.length" data-testid="iq-chart-table">
