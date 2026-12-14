@@ -200,15 +200,15 @@ Le tableau ci-dessous restitue les **permissions globales** attribuées à chaqu
 | `CreateGlobalReport` |         |        |      ✓      |   ✓   |
 | `ReportManage`       |         |        |      ✓      |   ✓   |
 | `OrganizationManage` |         |        |             |  ✓\*  |
-| `ActorTypeManage`    |         |        |      ✓      |   ✓   |
-| `ActorTypeDelete`    |         |        |      ✓      |   ✓   |
+| `ActorTypeManage`    |         |        |             |  ✓\*  |
+| `ActorTypeDelete`    |         |        |             |  ✓\*  |
 | `AdminPanelManage`   |         |        |             |   ✓   |
 | `GlobalAdminManage`  |         |        |             |  ✓\*  |
 | `DataExport`         |         |        |             |   ✓   |
 | `DeleteApplication`  |         |        |             |   ✓   |
-| `ActorTypePost`      |         |        |             |   ✓   |
+| `ActorTypePost`      |         |        |             |  ✓\*  |
 
-\* `GlobalAdminManage` et `OrganizationManage` ne sont accordées qu'à un administrateur
+\* `ActorTypePost`, `ActorTypeManage`, `ActorTypeDelete`, `GlobalAdminManage` et `OrganizationManage` ne sont accordées qu'à un administrateur
 **sans périmètre organisationnel** (#2446, #2800, `SCOPED_ADMIN_EXCLUDED_PERMISSIONS`). Un administrateur
 de périmètre garde `AdminPanelManage`, qui ne lui ouvre plus que l'administration des utilisateurs
 et des acteurs de son périmètre (cf. [section 6.4](#64-effet-sur-les-onglets-dadministration)).
@@ -339,11 +339,21 @@ Cette première version ne prend pas en charge la vue pour les utilisateurs stan
 
 La matrice `AppPermissions` (`backend/prisma/schema/permissions.prisma:5-52`) est en relation **1:1** avec `ActorType` (champ `actorTypeId @unique`, `onDelete: Cascade`). Chaque type d'acteur (MOA, MOE, RSSI, Architecte applicatif/technique, TMA, Exploitation, RSIMM, CPD, ProductOwner, ProductManager, Hébergement, Autre…) porte ainsi son propre jeu de booléens : `AppRead`, `AppWrite`, `ActorRead`/`ActorWrite`, `ComplianceRead`/`ComplianceWrite`, `HostingRead`/`HostingWrite`, `MetadataRead`, `RelationRead`/`RelationWrite`, `LinkRead`/`LinkWrite`, `ReportRead`/`ReportPost`/`ReportManage`.
 
+Le catalogue des types d’acteur est partagé entre toutes les organisations. Ses opérations d’administration ne sont pas délégables.
+
+| Profil                            | Créer | Renommer | Supprimer | Modifier la matrice |
+| --------------------------------- | ----- | -------- | --------- | ------------------- |
+| Visiteur, lecteur ou contributeur | Non   | Non      | Non       | Non                 |
+| Administrateur de périmètre       | Non   | Non      | Non       | Non                 |
+| Administrateur global             | Oui   | Oui      | Oui       | Oui                 |
+
+Les routes d’écriture exigent `GlobalAdminManage` et renvoient `403 Forbidden` aux autres profils. À la création, le type hérite des droits du rôle choisi. Renommer le type conserve ces droits.
+
 La suppression d'un type d'acteur encore utilisé est refusée avec `409 Conflict`, même pour
 un acteur de groupe ou sans application. Il faut d'abord réaffecter ou retirer les acteurs
 concernés. La clé étrangère `Actor.actorTypeId` est restrictive pour empêcher également un
 détachement lors d'un rattachement concurrent. Le refus conserve les acteurs et la matrice
-de permissions du type. Un type inutilisé reste supprimable avec `ActorTypeDelete` et sa
+de permissions du type. Un administrateur global peut supprimer un type inutilisé et sa
 ligne `AppPermissions` est supprimée en cascade ; le type système `isDefault` reste protégé.
 
 Ces permissions ne s'appliquent **qu'à l'application** dont l'utilisateur est acteur, via les deux canaux décrits en [couche 3](#couche-3--permissions-par-type-dacteur-sur-une-application) :

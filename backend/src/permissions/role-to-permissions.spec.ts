@@ -127,24 +127,21 @@ describe("roleToPermissions — administrateur de périmètre", () => {
   });
 });
 
-describe("roleToPermissions — gestion des organisations (#2800)", () => {
-  it("réserve OrganizationManage à l'administrateur global", () => {
-    expect(roleToPermissions(Roles.ADMIN)).toContain(
-      Permission.OrganizationManage,
+describe("roleToPermissions — administration des catalogues partagés", () => {
+  it.each([
+    Permission.OrganizationManage,
+    Permission.ActorTypePost,
+    Permission.ActorTypeManage,
+    Permission.ActorTypeDelete,
+  ])("réserve %s à l'administrateur global", (permission) => {
+    expect(roleToPermissions(Roles.ADMIN)).toContain(permission);
+    expect(roleToPermissions(Roles.ADMIN, { scoped: true })).not.toContain(
+      permission,
     );
-    expect(
-      principalToPermissions({
-        role: Roles.ADMIN,
-        scopeOrganizationId: "org-1",
-      }),
-    ).not.toContain(Permission.OrganizationManage);
-
     for (const role of [Roles.CONTRIBUTOR, Roles.READER, Roles.VISITOR]) {
-      expect(roleToPermissions(role)).not.toContain(
-        Permission.OrganizationManage,
-      );
+      expect(roleToPermissions(role)).not.toContain(permission);
     }
-    expect(DELEGABLE_PERMISSIONS).not.toContain(Permission.OrganizationManage);
+    expect(DELEGABLE_PERMISSIONS).not.toContain(permission);
   });
 });
 

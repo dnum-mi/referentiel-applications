@@ -1,4 +1,4 @@
-import { Roles } from "@prisma/client";
+import { Permission, Roles } from "@prisma/client";
 import request from "supertest";
 import { getPrismaClient } from "./fakers/prisma";
 import { UserFaker } from "./fakers/user.faker";
@@ -66,6 +66,14 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
       detail.body.actorTypes.map((type: { id: string }) => type.id),
     ).toContain(response.body.id);
     expect(detail.body.permissions.ComplianceWrite).toBe(true);
+    await request(app().getHttpServer())
+      .patch(`/actorTypes/${response.body.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ label: "Responsable sécurité" })
+      .expect(200);
+    expect(
+      await prisma.rolePermissions.findUniqueOrThrow({ where: { roleTypeId } }),
+    ).toEqual(before);
     // La réaffectation doit passer par le parcours de confirmation dédié, pas le PATCH générique.
     await request(app().getHttpServer())
       .patch(`/actorTypes/${response.body.id}`)
@@ -108,10 +116,38 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
     expect(await prisma.actorType.count({ where: { label } })).toBe(count);
   });
 
-  it("refuse la création à un utilisateur non habilité", async () => {
-    const visitorToken = await getToken(
-      await UserFaker.create({ role: Roles.VISITOR }),
-    );
-    await create({ label: "Interdit", roleTypeId }, visitorToken).expect(403);
-  });
+  it.each([Roles.VISITOR, Roles.READER, Roles.CONTRIBUTOR, Roles.ADMIN])(
+    "refuse la création et le renommage au profil %s sans administration globale",
+    async (role) => {
+      const user = await UserFaker.create({
+        role,
+        // Une ancienne attribution individuelle ne doit pas rouvrir le catalogue.
+        additionalPermissions:
+          role === Roles.CONTRIBUTOR
+            ? [Permission.ActorTypePost, Permission.ActorTypeManage]
+            : [],
+      });
+      if (role === Roles.ADMIN) {
+        const organization = await prisma.organization.create({
+          data: { path: `scope-actor-types/${roleTypeId}` },
+        });
+        await user.update({
+          scopeOrganization: { connect: { id: organization.id } },
+        });
+      }
+      const auth = getToken(user);
+      const body = { code: `TEST_${role}`, label: role, roleTypeId };
+      await create(body, auth).expect(403);
+      const { body: target } = await create(body).expect(201);
+      ids.push(target.id);
+      await request(app().getHttpServer())
+        .patch(`/actorTypes/${target.id}`)
+        .set("Authorization", `Bearer ${auth}`)
+        .send({ label: "Interdit" })
+        .expect(403);
+      expect(
+        await prisma.actorType.findUniqueOrThrow({ where: { id: target.id } }),
+      ).toMatchObject({ label: role, roleTypeId });
+    },
+  );
 });

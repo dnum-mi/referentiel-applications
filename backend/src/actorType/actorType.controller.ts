@@ -69,7 +69,7 @@ export class ActorTypeController {
    * @throws BadRequestException Si le token est invalide ou l'identifiant utilisateur est manquant
    */
   @Post()
-  @RequiredPermissions([Permission.ActorTypePost])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiBody({ type: CreateActorTypeDto })
   @ApiOperation({
     summary: "Créer un nouveau type d’acteur",
@@ -218,7 +218,7 @@ Vous devez fournir les informations suivantes :
    * @returns Le type d'acteur mis à jour
    */
   @Patch(":id")
-  @RequiredPermissions([Permission.ActorTypeManage])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({
     summary: "Mettre à jour un type d’acteur",
     description: `
@@ -245,7 +245,7 @@ Les données de mise à jour doivent correspondre aux champs
   }
 
   @Delete(":id")
-  @RequiredPermissions([Permission.ActorTypeDelete])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({ summary: "Supprimer un type d’acteur" })
   @HttpCode(204)
   @ApiNoContentResponse({

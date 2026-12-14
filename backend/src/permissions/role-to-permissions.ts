@@ -21,8 +21,6 @@ const WRITE_PERMISSIONS = new Set([
   Permission.CreateApplication,
   Permission.CreateGlobalReport,
   Permission.ReportManage,
-  Permission.ActorTypeDelete,
-  Permission.ActorTypeManage,
   // Gère le catalogue de données partagé (data descriptions, familles, sensibilités) :
   // ces entités ne sont rattachées à aucune application, donc DataWrite doit être résolu ici en
   // tant que permission globale (les routes /data-catalog/descriptions|families|sensibilities
@@ -37,6 +35,8 @@ const ADMIN_PERMISSIONS = new Set([
   Permission.DataExport,
   Permission.DeleteApplication,
   Permission.ActorTypePost,
+  Permission.ActorTypeManage,
+  Permission.ActorTypeDelete,
   // #2801 : le rôle administrateur ouvre la vue, toujours filtrée par son périmètre.
   Permission.TechnologyList,
   // QualityCampaignManage et MditCampaignManage ne sont PAS incluses ici (#2608) : contrairement
@@ -62,6 +62,9 @@ const ADMIN_PERMISSIONS = new Set([
  */
 const SCOPED_ADMIN_EXCLUDED_PERMISSIONS: ReadonlySet<Permission> = new Set([
   Permission.GlobalAdminManage,
+  Permission.ActorTypePost,
+  Permission.ActorTypeManage,
+  Permission.ActorTypeDelete,
   // #2800 : les organisations définissent les périmètres de droits. Les modifier
   // ou les supprimer ne peut donc pas relever d'un administrateur de périmètre.
   Permission.OrganizationManage,
