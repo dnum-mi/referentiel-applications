@@ -81,7 +81,10 @@ for (const role of ["READER", "CONTRIBUTOR"]) {
     await expect(page.getByTestId("main-navigation")).toBeVisible();
     await expect(page.getByTestId("main-navigation").getByRole("link", { name: "Technologies", exact: true })).toHaveCount(0);
     await expect(page.getByTestId("end-of-life-page-title")).toHaveCount(0);
-    await page.goto("/plan-du-site");
+    await expect(page.getByTestId("home-title")).toBeVisible();
+    await page.getByRole("link", { name: "Plan du site", exact: true }).click();
+    await expect(page).toHaveURL(/\/plan-du-site$/);
+    await expect(page.getByTestId("sitemap-protected-links")).toBeVisible();
     await expect(page.getByRole("link", { name: "Technologies", exact: true })).toHaveCount(0);
     expect(requests).toEqual([]);
   });

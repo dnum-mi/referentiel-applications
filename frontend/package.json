@@ -44,7 +44,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@faker-js/faker": "^10.6.0",
     "@hey-api/openapi-ts": "0.99.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/vue": "^8.1.0",
     "@tsconfig/node20": "^20.1.11",
