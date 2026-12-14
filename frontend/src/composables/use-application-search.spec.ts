@@ -86,6 +86,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(replaceMock).toHaveBeenLastCalledWith({ query: {} });
   });
 
+  it("restaure une recherche complète, la combine au nom et garde la sélection paginée dans le lien", async () => {
+    routeMock.query = { q: "navettes bleues", page: "2", pageSize: "5" };
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    expect(catalogue.filters.value).toMatchObject({ q: "navettes bleues", page: 2, pageSize: 5 });
+    catalogue.setFilter({ search: "portail", page: 0 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(searchMock).toHaveBeenCalledOnce();
+    expect(searchMock.mock.calls[0][0].query).toMatchObject({ q: "navettes bleues", search: "portail", page: 0, pageSize: 5 });
+    expect(searchMock.mock.calls[0][0].query).not.toHaveProperty("qPrefix");
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { q: "navettes bleues", search: "portail", pageSize: "5" } });
+    catalogue.setFilter({ q: undefined });
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { search: "portail", pageSize: "5" } });
+    catalogue.resetFilters();
+    expect(catalogue.filters.value.q).toBeUndefined();
+  });
+
   it("regroupe la saisie de deux composants pendant 300 ms", async () => {
     const [first, second] = scope.run(() => [useApplicationSearch(), useApplicationSearch()])!;
     const response = deferred<ReturnType<typeof searchResponse>>();

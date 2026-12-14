@@ -85,6 +85,63 @@ export class SearchPage extends BasePage {
   }
 
   // --- Actions de filtrage ---
+  async submitHeaderSearch(text: string, expectedSuggestions?: number) {
+    const input = this.page.locator("#app-search");
+    await input.fill(text);
+    if (expectedSuggestions !== undefined) {
+      await expect(
+        this.page
+          .getByRole("listbox", { name: "Applications proposées" })
+          .getByRole("option"),
+      ).toHaveCount(expectedSuggestions);
+    }
+    await input.press("Enter");
+    await waitForSearchParams(this.page, (params) => params.get("q") === text);
+    const field = this.page.getByRole("searchbox", {
+      name: "Recherche en texte intégral",
+    });
+    await expect(field).toHaveValue(text);
+    await expect(field).toHaveAccessibleDescription(/mots entiers/);
+  }
+
+  async saveSelection(name: string) {
+    const button = this.byTestId("save-filter-button");
+    await this.openAccordion("sidebar-accordion-saved-filters", button);
+    await button.click();
+    await this.page.getByRole("textbox", { name: /^Nom du filtre/ }).fill(name);
+    await this.byTestId("confirm-save-filter-button").click();
+    await expect(
+      this.byTestId("saved-filters-list").getByRole("button", {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  async restoreSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    await this.byTestId("saved-filters-list")
+      .getByRole("button", { name, exact: true })
+      .click();
+  }
+
+  async removeSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    const remove = this.page.getByRole("button", {
+      name: "Supprimer le filtre " + name,
+      exact: true,
+    });
+    this.page.once("dialog", (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  }
+
   async searchByLabel(value: string): Promise<void> {
     await this.openAccordion("sidebar-accordion-general", this.searchInput());
     await this.searchInput().fill(value);

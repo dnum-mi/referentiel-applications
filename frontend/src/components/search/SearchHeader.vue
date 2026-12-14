@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick, watch } from "vue";
 import { useRouter } from "vue-router";
+import { routeNames } from "@/router/route-names";
 import AccessibleAutocomplete from "../AccessibleAutocomplete.vue";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { useSearchAccessContext } from "@/composables/use-search-access-context";
@@ -94,6 +95,16 @@ function displayLabel(application: ApplicationOption | null) {
   return application ? (application.label ?? application.shortName ?? "") : "";
 }
 
+// Entrée sur une suggestion est déjà interceptée par l’autocomplétion.
+function submitSearch(event: SubmitEvent) {
+  const form = event.currentTarget as HTMLFormElement;
+  const q = new FormData(form).get("q")?.toString().trim();
+  if (!q || Array.from(q).length > 200) return;
+  router.push({ name: routeNames.SEARCHAPP, query: { q } });
+  if (isMobile.value) closeSearch();
+  else searchRef.value?.clear?.();
+}
+
 function onConfirm(selection: ApplicationOption | null) {
   if (!selection || selection.id == null) return;
   router.push({ name: "application", params: { id: selection.id } });
@@ -127,11 +138,13 @@ function onConfirm(selection: ApplicationOption | null) {
       @cancel.prevent="closeSearch"
       @keydown="onDialogKeydown"
     >
-      <div :class="{ 'overlay-header': isMobile && showInput }">
+      <form role="search" :class="{ 'overlay-header': isMobile && showInput }" @submit.prevent="submitSearch">
         <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
+          name="q"
+          description-id="app-search-mode"
           :max-length="200"
           title="Rechercher une application"
           list-label="Applications proposées"
@@ -141,6 +154,7 @@ function onConfirm(selection: ApplicationOption | null) {
           :display-no-result="true"
           placeholder="Rechercher une application…"
         >
+          <template #hint><span id="app-search-mode"> · Entrée pour les mots entiers</span></template>
           <template #suggestion="{ item }">
             <div class="suggestion">
               <strong>{{ item.label }}</strong>
@@ -160,7 +174,7 @@ function onConfirm(selection: ApplicationOption | null) {
         >
           <span class="fr-icon-close-line" aria-hidden="true" />
         </button>
-      </div>
+      </form>
     </component>
   </div>
 </template>

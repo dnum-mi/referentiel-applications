@@ -5,6 +5,7 @@ import { useAsyncSearch } from "@/composables/use-async-search";
 
 export interface Props<T> {
   id?: string;
+  name?: string;
   search: (query: string) => Promise<T[]>;
   displayLabel: (item: T) => string;
   placeholder?: string;
@@ -183,9 +184,12 @@ onClickOutside(containerEl, () => {
 <template>
   <div ref="containerEl" class="autocomplete" @keydown="onKeydown">
     <span v-if="minLength > 1" :id="hintId" class="fr-hint-text">Saisissez au moins {{ minLength }} caractères</span>
-    <span v-if="maxLength !== undefined" :id="maxLengthHintId" class="fr-hint-text">{{ maxLength }} caractères maximum</span>
+    <span v-if="maxLength !== undefined" class="fr-hint-text">
+      <span :id="maxLengthHintId">{{ maxLength }} caractères maximum</span><slot name="hint" />
+    </span>
     <input
       :id="optionIdPrefix"
+      :name="name"
       ref="inputEl"
       type="text"
       class="fr-input"

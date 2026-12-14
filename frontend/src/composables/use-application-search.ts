@@ -10,6 +10,7 @@ import type { Ref } from "vue";
 import { computed, ref, shallowRef, watch } from "vue";
 import { watchDebounced } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
+import { routeNames } from "@/router/route-names";
 import api from "@/api/index.js";
 import { APPLICATION_STATUSES } from "@/constants/dictionary";
 import { NEUTRAL_RELATION_FILTERS } from "@/types/relation-type-filter";
@@ -53,6 +54,7 @@ export const DEFAULT_FILTERS: Filters = {
   iqGte: 0,
   iqLte: 100,
   iq__isNull: true,
+  q: undefined,
   search: undefined,
   missingMoa: undefined,
   missingMoe: undefined,
@@ -95,6 +97,7 @@ let sharedFilters: Ref<Filters> | undefined;
 // ne pas interroger l'API à chaque frappe. Les autres filtres (cases à cocher,
 // tri, pagination) déclenchent une recherche immédiate, sans latence perçue.
 const DEBOUNCED_FILTER_KEYS = new Set<string>([
+  "q",
   "search",
   "label",
   "link",
@@ -259,6 +262,7 @@ function queryToFilters(query: Record<string, LocationQueryValue | LocationQuery
     iqGte: parseQueryParamNumber(query.iqGte) ?? 0,
     iqLte: parseQueryParamNumber(query.iqLte) ?? 100,
     iq__isNull: parseQueryParamBoolean(query.iq__isNull) ?? DEFAULT_FILTERS.iq__isNull,
+    q: parseQueryParam(query.q),
     search: parseQueryParam(query.search),
     missingMoa: parseQueryParamBoolean(query.missingMoa),
     missingMoe: parseQueryParamBoolean(query.missingMoe),
@@ -416,8 +420,8 @@ export function useApplicationSearch() {
 
   // Auto-search when filters change
   watch(
-    () => route.query,
-    (q) => {
+    () => [route.name, route.query] as const,
+    ([name, q], [previousName]) => {
       const nextFilters = queryToFilters(q);
       const currentQuery = filtersToQuery(filters.value);
       const nextQuery = filtersToQuery(nextFilters);
@@ -432,6 +436,9 @@ export function useApplicationSearch() {
       }
 
       filters.value = nextFilters;
+      // Sur le catalogue déjà monté, une soumission du bandeau ou un retour
+      // historique ne passe ni par setFilter, ni par onMounted.
+      if (name === routeNames.SEARCHAPP && previousName === name) scheduleSearch(true);
     },
   );
 

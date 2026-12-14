@@ -57,6 +57,21 @@ async function search(query = "technologie") {
   await flushPromises();
 }
 
+it("soumet les mots entiers au catalogue même avant la première réponse des suggestions", async () => {
+  await wrapper.get("input").setValue("  navettes  ");
+  await wrapper.get("form").trigger("submit");
+  expect(pushMock).toHaveBeenCalledExactlyOnceWith({ name: "recherche-application", query: { q: "navettes" } });
+  expect(wrapper.get("input").element.value).toBe("");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(searchMock).not.toHaveBeenCalled();
+});
+
+it.each(["  ", "a".repeat(201)])("ne soumet pas une recherche vide ou trop longue", async (value) => {
+  await wrapper.get("input").setValue(value);
+  await wrapper.get("form").trigger("submit");
+  expect(pushMock).not.toHaveBeenCalled();
+});
+
 it("annonce la limite de 200 caractères, bloque la requête trop longue puis reprend après correction", async () => {
   const hint = wrapper.get("#app-search-maxlength-hint");
   expect(hint.text()).toBe("200 caractères maximum");

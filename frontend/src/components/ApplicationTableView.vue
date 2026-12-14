@@ -141,6 +141,9 @@ function onColumnResize(event: { field: string; width: string }) {
       <router-link :to="{ name: 'application', params: { id: data.id } }">
         {{ data.label }}
       </router-link>
+      <div v-if="filters.q && data.description" class="fr-text--sm fr-mb-0">
+        {{ data.description.length > 150 ? data.description.slice(0, 150) + "…" : data.description }}
+      </div>
     </template>
 
     <template #body-priorityRestart="{ data }">
