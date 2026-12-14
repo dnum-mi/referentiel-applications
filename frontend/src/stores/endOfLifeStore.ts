@@ -10,6 +10,8 @@ import { downloadBlob } from "@/utils/download-blob";
 
 export type EndOfLifeQuery = NonNullable<EndOfLifeControllerFindEndOfLifeApplicationsData["query"]>;
 
+const defaultQuery: EndOfLifeQuery = { status: "all" };
+
 /** Vue transverse des fins de vie (#2236). */
 export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
   const applications = ref<EndOfLifeApplicationDto[]>([]);
@@ -51,7 +53,7 @@ export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
     { flush: "sync" },
   );
 
-  async function fetchApplications(query: EndOfLifeQuery = { status: "all" }) {
+  async function fetchApplications(query: EndOfLifeQuery = defaultQuery) {
     resetApplications();
     if (!userStore.canListTechnologies) return;
 
@@ -77,7 +79,7 @@ export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
     }
   }
 
-  async function downloadExcel(query: EndOfLifeQuery = { status: "all" }) {
+  async function downloadExcel(query: EndOfLifeQuery = defaultQuery) {
     if (!canExport.value || isExporting.value) return;
     const request = ++exportSequence;
     const isCurrentRequest = () => request === exportSequence && canExport.value;

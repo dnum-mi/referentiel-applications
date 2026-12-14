@@ -1,5 +1,5 @@
 import * as d3 from "d3";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { TechnicalDebtPoint } from "@/composables/use-application-search";
 import { TimeChartBuilder, type ChartScales } from "@/chart/time-chart.builder";
 
@@ -55,14 +55,7 @@ export function useTechnicalDebtChart(props: { data: TechnicalDebtPoint[]; heigh
       radius: d3.scaleLinear().domain([1, 5]).range([4, 12]),
     };
 
-    const plottedData = props.data.filter(
-      (point) =>
-        typeof point.technicalDebtInfo?.technicalMaturity === "number" &&
-        Number.isFinite(point.technicalDebtInfo.technicalMaturity) &&
-        typeof point.technicalDebtInfo?.businessMaturity === "number" &&
-        Number.isFinite(point.technicalDebtInfo.businessMaturity),
-    );
-    builder = new TimeChartBuilder(g, svg, root, scales, { plotWidth, plotHeight, margin }, plottedData);
+    builder = new TimeChartBuilder(g, svg, root, scales, { plotWidth, plotHeight, margin }, props.data);
     builder.drawTitle().drawAxes().drawQuadrants().drawAxisLegends().drawBubbles().drawColorLegend();
     if (focusedPointId) {
       const replacement = Array.from(svgEl.querySelectorAll<SVGAElement>("a[data-application-id]")).find(
@@ -73,14 +66,12 @@ export function useTechnicalDebtChart(props: { data: TechnicalDebtPoint[]; heigh
     }
   }
 
-  const handleResize = () => nextTick(drawChart);
-
   onMounted(() => {
-    nextTick(drawChart);
-    resizeObserver.value = new ResizeObserver(handleResize);
+    resizeObserver.value = new ResizeObserver(drawChart);
     if (containerRef.value) {
       resizeObserver.value.observe(containerRef.value);
     }
+    drawChart();
   });
 
   onBeforeUnmount(() => {
@@ -88,13 +79,8 @@ export function useTechnicalDebtChart(props: { data: TechnicalDebtPoint[]; heigh
     destroyChart();
   });
 
-  watch(
-    () => props.data,
-    () => {
-      nextTick(drawChart);
-    },
-    { deep: true },
-  );
+  // Le SVG dépend des données. Attendre la mise à jour du DOM avant de le reconstruire.
+  watch([() => props.data, chartHeight], drawChart, { deep: true, flush: "post" });
 
   return { containerRef, svgRef };
 }

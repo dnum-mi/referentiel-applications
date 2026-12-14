@@ -4,6 +4,13 @@ import { useApplicationStore } from "./applicationStore";
 import { useStatisticsStore } from "./statisticsStore";
 import * as downloadUtils from "@/utils/download-blob";
 
+const appApi = vi.hoisted(() => ({
+  applicationControllerFindOne: vi.fn(),
+  applicationControllerGetMyPerms: vi.fn(),
+  applicationControllerUpdate: vi.fn(),
+  applicationControllerGetContactAdmin: vi.fn(),
+  applicationControllerUpdateAllApplicationsQuality: vi.fn(),
+}));
 const {
   removeMock,
   exportPowerpointMock,
@@ -34,6 +41,7 @@ vi.mock("@/api/fetch-with-timeout", () => ({ fetchWithTimeout: fetchWithTimeoutM
 
 vi.mock("@/api/index", () => ({
   default: {
+    ...appApi,
     applicationControllerRemove: removeMock,
     applicationControllerExportProductPowerpoint: exportPowerpointMock,
     applicationControllerExportExcel: exportExcelMock,
@@ -292,5 +300,139 @@ describe("applicationStore.downloadExcel — sélection exportée", () => {
       expect.any(Blob),
       expect.stringMatching(/^applications_export_.*\.xlsx$/),
     );
+  });
+});
+
+describe("Chargement et mise à jour des fiches", () => {
+  const current = { id: "app-1", label: "Portail" };
+  const related = { id: "app-2", label: "Répertoire" };
+  const success = { ok: true };
+  const admin = { email: "contact@example.org" };
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.resetAllMocks();
+    appApi.applicationControllerFindOne.mockResolvedValue({ response: success, data: current });
+    appApi.applicationControllerGetMyPerms.mockResolvedValue({ data: ["read", "read"] });
+  });
+
+  it("charge les permissions par fiche sans perdre la sélection lors d'un préchargement", async () => {
+    const store = useApplicationStore();
+    expect(store.application).toBeUndefined();
+    const pending = store.fetchApplication(current.id);
+    expect(store.isLoading).toBe(true);
+    await pending;
+    expect(store.isLoading).toBe(false);
+    appApi.applicationControllerFindOne.mockResolvedValueOnce({ response: success, data: related });
+    const second = await store.fetchApplication(related.id, false);
+    expect(appApi.applicationControllerGetMyPerms).toHaveBeenLastCalledWith({ path: { applicationId: related.id } });
+    expect(second).toEqual({ ...related, myPerms: new Set(["read"]) });
+    expect(store.application).toMatchObject(current);
+    expect(store.applicationsById[related.id]).toEqual(second);
+  });
+
+  it.each([{ response: success }, { response: { ok: false }, data: current }])(
+    "refuse la fiche incomplète ou invalide ($response.ok)",
+    async (result) => {
+      const store = useApplicationStore();
+      appApi.applicationControllerFindOne.mockResolvedValueOnce(result);
+      await expect(store.fetchApplication(current.id)).rejects.toThrow("récupération de l'application");
+      expect(store.isLoading).toBe(false);
+      expect(store.application).toBeUndefined();
+      expect(appApi.applicationControllerGetMyPerms).not.toHaveBeenCalled();
+    },
+  );
+
+  it("associe le contact uniquement aux fiches déjà en mémoire", async () => {
+    const store = useApplicationStore();
+    appApi.applicationControllerGetContactAdmin.mockResolvedValue({ data: admin });
+    await expect(store.getContactAdmin(related.id)).resolves.toEqual(admin);
+    expect(store.applicationsById).toEqual({});
+    await store.fetchApplication(current.id);
+    await store.getContactAdmin(current.id);
+    expect(store.application).toMatchObject({ ...current, contactAdmin: admin });
+    appApi.applicationControllerGetContactAdmin.mockResolvedValueOnce({});
+    await expect(store.getContactAdmin(current.id)).rejects.toThrow("administrateur à contacter");
+    expect(store.application?.contactAdmin).toEqual(admin);
+  });
+
+  it("transmet les directions et réutilise les permissions de la fiche en mémoire", async () => {
+    const store = useApplicationStore();
+    await store.fetchApplication(current.id);
+    const changes = { shortName: "PORT", businessDivisionIds: ["division"] };
+    appApi.applicationControllerUpdate.mockResolvedValue({ response: success, data: { ...current, ...changes } });
+    const updated = await store.patchApplication({ ...current, ...changes });
+    expect(appApi.applicationControllerUpdate).toHaveBeenCalledWith({
+      path: { applicationId: current.id },
+      body: expect.objectContaining(changes),
+    });
+    expect(updated).toEqual({ ...current, ...changes, myPerms: new Set(["read"]) });
+    expect(appApi.applicationControllerGetMyPerms).toHaveBeenCalledTimes(1);
+    appApi.applicationControllerUpdate.mockResolvedValueOnce({ response: success, data: related });
+    await store.patchApplication(related);
+    expect(appApi.applicationControllerUpdate).toHaveBeenLastCalledWith({
+      path: { applicationId: related.id },
+      body: expect.objectContaining({ shortName: undefined, businessDivisionIds: [] }),
+    });
+    expect(appApi.applicationControllerGetMyPerms).toHaveBeenLastCalledWith({ path: { applicationId: related.id } });
+  });
+
+  it.each([
+    { response: { ok: false }, error: { message: "refus" } },
+    { response: success, error: undefined },
+  ])("propage une mise à jour inutilisable ($response.ok)", async (result) => {
+    appApi.applicationControllerUpdate.mockResolvedValueOnce(result);
+    const pending = useApplicationStore().patchApplication(current);
+    if (result.error) await expect(pending).rejects.toBe(result.error);
+    else await expect(pending).rejects.toThrow("Aucune fiche reçue");
+    expect(appApi.applicationControllerGetMyPerms).not.toHaveBeenCalled();
+  });
+
+  it("notifie l'échec du recalcul des indices et restitue le bilan en cas de réussite", async () => {
+    appApi.applicationControllerUpdateAllApplicationsQuality.mockResolvedValueOnce({}).mockResolvedValueOnce({ data: "42 indices" });
+    const store = useApplicationStore();
+    await expect(store.patchApplicationsQuality()).rejects.toThrow("indices de qualité");
+    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("indices de qualité"));
+    await expect(store.patchApplicationsQuality()).resolves.toBe("42 indices");
+  });
+
+  it("distingue la suppression effective de l'échec de navigation", async () => {
+    removeMock.mockResolvedValue({ response: success });
+    push.mockRejectedValue(new Error("route inaccessible"));
+    await useApplicationStore().deleteApplication(current.id);
+    expect(addSuccessMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("supprimée"));
+    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("catalogue"));
+  });
+});
+
+describe("Contenu des exports de fiche", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+  afterEach(() => vi.restoreAllMocks());
+  it("propose un téléchargement HTML et PowerPoint avec les noms et types de la fiche", async () => {
+    const download = vi.spyOn(downloadUtils, "downloadBlob").mockImplementation(() => {});
+    const result = { response: { ok: true }, data: "contenu" };
+    exportPowerpointMock.mockResolvedValueOnce(result);
+    exportProductHtmlMock.mockResolvedValueOnce(result);
+    const store = useApplicationStore();
+    await store.downloadProductPowerpoint("id");
+    await store.downloadProductHtml("id");
+    expect(download).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }),
+      "fiche-produit-id.pptx",
+    );
+    expect(download).toHaveBeenCalledWith(expect.objectContaining({ type: "text/html;charset=utf-8" }), "fiche-produit-id.html");
+  });
+  it.each([true, false])("interdit un téléchargement sans contenu (HTTP ok=%s)", async (ok) => {
+    const download = vi.spyOn(downloadUtils, "downloadBlob").mockImplementation(() => {});
+    const result = { response: { ok } };
+    exportHtmlMock.mockResolvedValueOnce(result);
+    exportPowerpointMock.mockResolvedValueOnce(result);
+    exportProductHtmlMock.mockResolvedValueOnce(result);
+    const store = useApplicationStore();
+    await expect(store.downloadProductPowerpoint("id")).rejects.toThrow("PowerPoint");
+    await expect(store.downloadProductHtml("id")).rejects.toThrow("HTML");
+    await expect(store.downloadHtml({})).rejects.toThrow("HTML");
+    expect(download).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,11 @@
-import { isMaintenanceResponse, maintenanceModeState, refreshMaintenanceMode, setMaintenanceMode } from "./use-maintenance-mode";
+import { mount } from "@vue/test-utils";
+import {
+  useMaintenanceMode,
+  isMaintenanceResponse,
+  maintenanceModeState,
+  refreshMaintenanceMode,
+  setMaintenanceMode,
+} from "./use-maintenance-mode";
 
 describe("useMaintenanceMode", () => {
   afterEach(() => {
@@ -37,5 +44,44 @@ describe("useMaintenanceMode", () => {
     expect(isMaintenanceResponse({ maintenance: false })).toBe(true);
     expect(isMaintenanceResponse({ maintenance: "false" })).toBe(false);
     expect(isMaintenanceResponse(null)).toBe(false);
+  });
+});
+
+describe("Actualisation périodique de la maintenance", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    setMaintenanceMode(false);
+  });
+
+  it("partage une seule interrogation et conserve la dernière valeur fiable", async () => {
+    vi.useFakeTimers();
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ maintenance: true }) })
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ maintenance: "absent" }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ maintenance: false }) });
+    vi.stubGlobal("fetch", check);
+    const render = () =>
+      mount({
+        setup() {
+          useMaintenanceMode();
+          return () => null;
+        },
+      });
+    const first = render();
+    const second = render();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(check).toHaveBeenCalledExactlyOnceWith("/api/v2/health-check", expect.objectContaining({ cache: "no-store" }));
+    expect(maintenanceModeState.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(maintenanceModeState.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(maintenanceModeState.value).toBe(false);
+    first.unmount();
+    second.unmount();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(check).toHaveBeenCalledTimes(4);
   });
 });

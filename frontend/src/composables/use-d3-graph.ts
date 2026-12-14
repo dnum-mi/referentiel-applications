@@ -23,9 +23,13 @@ interface GraphAccessibility {
   nodeHref: (id: string) => string;
 }
 
+function statusLabel(status?: string) {
+  if (!status) return "";
+  return statusApplicationDictionary[status as keyof typeof statusApplicationDictionary] || status;
+}
+
 function nodeName(node: D3Node) {
-  const status = node.status && statusApplicationDictionary[node.status as keyof typeof statusApplicationDictionary];
-  return [node.label, node.isRoot ? "application racine" : "", status || node.status].filter(Boolean).join(" — ");
+  return [node.label, node.isRoot ? "application racine" : "", statusLabel(node.status)].filter(Boolean).join(" — ");
 }
 
 /** Le nom complet est conservé dans le lien, son titre et la transcription HTML. */
@@ -41,8 +45,8 @@ function labelLines(label: string): string[] {
       line = line ? `${line} ${word}` : word;
     }
   }
-  if (line) lines.push(line);
-  return lines
+  return [...lines, line]
+    .filter(Boolean)
     .slice(0, 3)
     .map((value, index) => (value.length > 21 || (index === 2 && lines.length > 3) ? `${value.slice(0, 20)}…` : value));
 }
@@ -89,7 +93,7 @@ export function useD3Graph() {
           nodes
             .map((n) => {
               const rootDescription = n.id === rootId ? " (application racine)" : "";
-              const statusDescription = n.status ? `, ${statusApplicationDictionary[n.status]}` : "";
+              const statusDescription = n.status ? `, ${statusLabel(n.status)}` : "";
               return `${n.label}${rootDescription}${statusDescription}`;
             })
             .join(" ; ") +
@@ -238,7 +242,7 @@ export function useD3Graph() {
       .attr("font-size", "13px")
       .attr("fill", styles.node.text)
       .attr("pointer-events", "none")
-      .text((d) => statusApplicationDictionary[d.status as keyof typeof statusApplicationDictionary] || d.status || "");
+      .text((d) => statusLabel(d.status));
 
     node
       .on("click", (event: MouseEvent, d) => {
@@ -301,9 +305,9 @@ export function useD3Graph() {
       moveNode,
       exportSVG: () => {
         const element = svg.node();
-        if (!element) return;
+        if (!element?.parentNode) return;
         const clone = element.cloneNode(true) as SVGSVGElement;
-        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        // XMLSerializer ajoute déjà le namespace du SVG. Un second attribut xmlns invalide le XML.
         clone.setAttribute("aria-describedby", `${prefix}-description`);
         clone.removeAttribute("aria-details");
         // Résoudre les couleurs du thème pour un SVG utilisable hors de l'application.

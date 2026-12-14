@@ -2,7 +2,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { NotificationType, type NotificationDto } from "@/client/types.gen";
 import { useNotificationStore } from "./notificationStore";
 
-const { markAll, deleteOne, deleteMany, findAll, markOne, errorToast } = vi.hoisted(() => ({
+const { countUnread, findEmail, markAll, deleteOne, deleteMany, findAll, markOne, errorToast } = vi.hoisted(() => ({
+  countUnread: vi.fn(),
+  findEmail: vi.fn(),
   findAll: vi.fn(),
   markOne: vi.fn(),
   markAll: vi.fn(),
@@ -12,6 +14,8 @@ const { markAll, deleteOne, deleteMany, findAll, markOne, errorToast } = vi.hois
 }));
 vi.mock("@/api/index", () => ({
   default: {
+    notificationControllerCountUnread: countUnread,
+    notificationControllerFindEmail: findEmail,
     notificationControllerFindAll: findAll,
     notificationControllerMarkAsRead: markOne,
     notificationControllerMarkAllAsRead: markAll,
@@ -181,4 +185,40 @@ describe("Filtrage des notifications", () => {
     await store.deleteNotification("alpha");
     expect(store.bellNotifications.map((n) => n.id)).toEqual(["beta", "gamma"]);
   });
+});
+
+it("conserve l'état de la cloche et du compteur en l'absence de nouvelles données", async () => {
+  const store = useNotificationStore();
+  countUnread.mockResolvedValueOnce({ data: { count: 9 } }).mockResolvedValueOnce({});
+  findAll.mockResolvedValueOnce({});
+  await store.fetchUnreadCount();
+  await store.fetchUnreadCount();
+  await store.fetchBellNotifications();
+  expect(store.unreadCount).toBe(9);
+  expect(store.bellNotifications).toEqual(notifications);
+});
+
+it("ignore un élément lu de la cloche et conserve son compteur en cas de refus", async () => {
+  const store = useNotificationStore();
+  store.notifications = [];
+  await store.markAsRead("gamma");
+  expect(markOne).not.toHaveBeenCalled();
+  markOne.mockResolvedValueOnce({ response: { ok: false } });
+  await store.markAsRead("alpha");
+  expect(errorToast).toHaveBeenCalledWith(expect.stringContaining("marquage"));
+  expect(store.unreadCount).toBe(2);
+  expect(store.bellNotifications[0].isRead).toBe(false);
+});
+
+it("ouvre et ferme le contenu du courriel et signale son absence", async () => {
+  const store = useNotificationStore();
+  const data = { subject: "Signalement", body: "Nouvelle demande" };
+  findEmail.mockResolvedValueOnce({ data }).mockResolvedValueOnce({});
+  await store.openEmailPreview("alpha");
+  expect(findEmail).toHaveBeenCalledWith({ path: { id: "alpha" } });
+  expect(store.emailPreview).toEqual(data);
+  store.closeEmailPreview();
+  expect(store.emailPreview).toBeNull();
+  await store.openEmailPreview("beta");
+  expect(errorToast).toHaveBeenCalledWith(expect.stringContaining("Aucun e-mail"));
 });

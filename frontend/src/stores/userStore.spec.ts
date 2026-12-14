@@ -4,9 +4,11 @@ import { flushPromises } from "@vue/test-utils";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
 import { reauthLoopState, setReauthLoop } from "@/composables/use-auth-level";
 import { useToasterStore } from "./toasterStore";
+import { getImpersonatedUserId } from "@/services/impersonation";
 import { useUserStore } from "./userStore";
 
-const { findMeMock, updateMeMock, subscribeMock, unsubscribeMock, impersonateMock, getUserMock, oidcEvents } = vi.hoisted(() => ({
+const { stopMock, findMeMock, updateMeMock, subscribeMock, unsubscribeMock, impersonateMock, getUserMock, oidcEvents } = vi.hoisted(() => ({
+  stopMock: vi.fn(),
   findMeMock: vi.fn(),
   updateMeMock: vi.fn(),
   subscribeMock: vi.fn(),
@@ -21,6 +23,7 @@ vi.mock("@/api/index", () => ({
     userControllerUpdateMe: (...args: unknown[]) => updateMeMock(...args),
     userControllerSubscribe: (...args: unknown[]) => subscribeMock(...args),
     userControllerUnsubscribe: (...args: unknown[]) => unsubscribeMock(...args),
+    userControllerStopImpersonation: stopMock,
     userControllerImpersonate: (...args: unknown[]) => impersonateMock(...args),
   },
 }));
@@ -749,6 +752,22 @@ describe("userStore — niveau d'authentification (#1985)", () => {
     expect(store.user?.id).toBe("u-1");
   });
 
+  it.each(mutations)("n'applique pas une réponse %s destinée à un autre profil", async (mutation) => {
+    const data = {
+      ...me(undefined),
+      id: "autre",
+      emailNotificationsEnabled: true,
+      followedApplications: [{ id: "suivie", label: "Portail" }],
+    };
+    for (const mock of [updateMeMock, subscribeMock, unsubscribeMock]) mock.mockResolvedValue(okResponse(data));
+    const store = useUserStore();
+    await startMutation(store, mutation);
+    expect(store.user).toBeUndefined();
+    store.user = me(undefined);
+    await startMutation(store, mutation);
+    expect(store.user).toEqual(me(undefined));
+  });
+
   it.each(mutations)("ignore le refus de %s provenant d'une session terminée", async (mutation) => {
     const pending = deferred<{ response: { ok: boolean; status: number } }>();
     updateMeMock.mockReturnValue(pending.promise);
@@ -844,5 +863,115 @@ describe("userStore — niveau d'authentification (#1985)", () => {
     await store.fetchUser();
 
     expect(reauthLoopState.value).toBe("prompt");
+  });
+});
+
+describe("Démarrage et modifications du profil", () => {
+  const admin = { ...userWithScope(null), email: "admin@example.org" };
+  const target = { ...admin, id: "other", email: "other@example.org" };
+  const response = { ok: true };
+  const assign = vi.fn();
+
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    localStorage.clear();
+    vi.clearAllMocks();
+    getUserMock.mockReset().mockResolvedValue(null);
+    vi.stubGlobal("location", { ...globalThis.location, assign });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("sort du démarrage avec un profil visiteur en cas d'erreur locale", async () => {
+    getUserMock.mockRejectedValueOnce(new Error("profil local indisponible"));
+    const store = useUserStore();
+    await flushPromises();
+    expect(store.sessionInitialized).toBe(true);
+    expect(store.accessRefreshFailed).toBe(true);
+    expect(store.userRole).toBe(Roles.VISITOR);
+    expect(store.getBusinessDivisionId()).toBeNull();
+    expect(store.isSubscribed("app")).toBe(false);
+    expect(store.hasPermissions([])).toBe(true);
+    expect(store.hasPermissions([Permission.TECHNOLOGY_LIST])).toBe(false);
+    await store.startImpersonation(target);
+    expect(impersonateMock).not.toHaveBeenCalled();
+  });
+  it("ignore l'erreur initiale après le chargement d'un profil plus récent", async () => {
+    getUserMock.mockRejectedValueOnce(new Error("profil local indisponible"));
+    findMeMock.mockResolvedValueOnce({ response, data: admin });
+    const store = useUserStore();
+    oidcEvents.loaded(oidcSession());
+    await flushPromises();
+    expect(store.userRole).toBe(Roles.ADMIN);
+    expect(store.accessRefreshFailed).toBe(false);
+  });
+  it("expose la direction métier et les seuls abonnements du profil", () => {
+    const store = useUserStore();
+    store.user = {
+      ...admin,
+      organization: { id: "org", path: "org", url: null, sigle: null, parentId: null, businessDivisionId: "direction" },
+      followedApplications: [{ id: "suivie", label: "Portail" }],
+    };
+    expect(store.getBusinessDivisionId()).toBe("direction");
+    expect(store.isSubscribed("suivie")).toBe(true);
+    expect(store.isSubscribed("autre")).toBe(false);
+  });
+  it("ne conserve que les réglages Grist confirmés par la dernière modification du profil", async () => {
+    const store = useUserStore();
+    store.user = admin;
+    const final = { gristDocIds: ["courant"], gristUrl: null, hasGristApiKey: false };
+    updateMeMock
+      .mockResolvedValueOnce({ response: { ok: false } })
+      .mockResolvedValueOnce({ response, data: { ...admin, gristDocIds: ["ancien"] } })
+      .mockResolvedValueOnce({ response, data: { ...admin, ...final } })
+      .mockResolvedValueOnce({ response, data: target });
+    await expect(store.updateGristSettings({ gristDocIds: [] })).rejects.toThrow("Grist");
+    await Promise.all([
+      store.updateGristSettings({ gristDocIds: ["ancien"] }),
+      store.updateGristSettings({ gristDocIds: ["courant"], gristUrl: null }),
+    ]);
+    expect(updateMeMock).toHaveBeenLastCalledWith({ body: { gristDocIds: ["courant"], gristUrl: null } });
+    expect(store.user).toMatchObject(final);
+    await store.updateGristSettings({ gristDocIds: [] });
+    expect(store.user).toMatchObject(final);
+  });
+  it("n'applique pas les réglages à une fiche utilisateur absente ou déchargée", async () => {
+    const store = useUserStore();
+    updateMeMock.mockResolvedValue({ response, data: admin });
+    await store.updateGristSettings({});
+    expect(store.user).toBeUndefined();
+    store.user = admin;
+    const save = store.updateGristSettings({});
+    oidcEvents.unloaded();
+    await save;
+    expect(store.user).toBeUndefined();
+  });
+
+  it("restaure l'accueil après chaque changement de profil, y compris si la clôture échoue", async () => {
+    impersonateMock.mockResolvedValueOnce({ response, data: target });
+    stopMock.mockRejectedValueOnce(new Error("clôture indisponible"));
+    const store = useUserStore();
+    store.user = admin;
+    await store.startImpersonation(target);
+    expect(store.isImpersonating).toBe(true);
+    expect(getImpersonatedUserId()).toBe(target.id);
+    expect(store.impersonation).toEqual({ userId: target.id, userEmail: target.email, adminEmail: admin.email });
+    expect(assign).toHaveBeenCalledWith("/");
+    await expect(store.stopImpersonation()).rejects.toThrow("clôture indisponible");
+    expect(store.isImpersonating).toBe(false);
+    expect(assign).toHaveBeenCalledTimes(2);
+  });
+  it("écarte les retours de changement de profil après déconnexion", async () => {
+    impersonateMock.mockResolvedValueOnce({ response, data: target });
+    stopMock.mockResolvedValueOnce({ response });
+    const store = useUserStore();
+    store.user = admin;
+    const pending = Promise.all([store.startImpersonation(target), store.stopImpersonation()]);
+    oidcEvents.unloaded();
+    await pending;
+    expect(store.isImpersonating).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
   });
 });

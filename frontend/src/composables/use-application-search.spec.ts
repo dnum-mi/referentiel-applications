@@ -1,20 +1,24 @@
 import { effectScope, nextTick } from "vue";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
 
-const { searchMock, replaceMock, routeMock, countTechnicalDebtPoints } = vi.hoisted(() => ({
+const { countApplications, debtPoints, searchMock, replaceMock, routeMock, countTechnicalDebtPoints } = vi.hoisted(() => ({
+  countApplications: vi.fn().mockResolvedValue(0),
+  debtPoints: vi.fn(),
   searchMock: vi.fn(),
   replaceMock: vi.fn(),
-  routeMock: { query: {} as Record<string, string> },
+  routeMock: { query: {} as Record<string, string | (string | null)[]> },
   countTechnicalDebtPoints: vi.fn(),
 }));
 const userStore = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return reactive({ hasApplicationAccess: true, user: undefined as Partial<UserWithPermissions> | undefined });
 });
-vi.mock("@/api/index.js", () => ({ default: { applicationControllerSearch: searchMock } }));
+vi.mock("@/api/index.js", () => ({
+  default: { applicationControllerSearch: searchMock, technicalDebtControllerGetTechnicalDebtPoints: debtPoints },
+}));
 vi.mock("vue-router", () => ({ useRoute: () => routeMock, useRouter: () => ({ replace: replaceMock }) }));
 vi.mock("@/stores/statisticsStore", () => ({
-  useStatisticsStore: () => ({ countApplications: vi.fn().mockResolvedValue(0), countTechnicalDebtPoints }),
+  useStatisticsStore: () => ({ countApplications, countTechnicalDebtPoints }),
 }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 
@@ -65,6 +69,102 @@ describe("useApplicationSearch — debounce partagé", () => {
     scope.stop();
     vi.clearAllTimers();
     vi.useRealTimers();
+  });
+
+  it("interprète un lien contenant plusieurs valeurs, des filtres vides et une page invalide", () => {
+    routeMock.query = {
+      label: ["premier", "second"],
+      link: [null],
+      tag: [" ", null, ","],
+      page: "sans-numéro",
+      subscribersEmail: "true",
+      myApplications: "false",
+    };
+    const search = scope.run(useApplicationSearch)!;
+    expect(search.filters.value).toMatchObject({
+      label: "premier",
+      link: undefined,
+      tag: [],
+      page: 0,
+      subscribersEmail: true,
+      myApplications: false,
+    });
+  });
+
+  it("permet le tri et la pagination même si l'URL ne peut pas être synchronisée", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      replaceMock.mockRejectedValueOnce(new Error("route en cours de changement"));
+      const search = scope.run(useApplicationSearch)!;
+      search.pageSize.value = 30;
+      search.page.value = 2;
+      search.setOrder(false);
+      expect(search.page.value).toBe(2);
+      expect(search.pageSize.value).toBe(30);
+      expect(search.filters.value.order).toBe("desc");
+      await vi.advanceTimersByTimeAsync(310);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("synchroniser"));
+      expect(searchMock).toHaveBeenLastCalledWith({ query: expect.objectContaining({ page: 2, pageSize: 30, order: "desc" }) });
+      search.setOrder(true);
+      expect(search.filters.value.order).toBe("asc");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("conserve les fiches si le total secondaire échoue et neutralise les indicateurs absents", async () => {
+    countApplications.mockRejectedValueOnce(new Error("compteur indisponible"));
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { results: [{ id: "fiche" }], total: 1, averageIq: NaN } });
+    await search.searchApplications();
+    expect(search.results.value).toEqual([{ id: "fiche" }]);
+    expect(search.technicalDebtPoints.value).toEqual([]);
+    expect(search.averageIq.value).toBe(0);
+    expect(countTechnicalDebtPoints).toHaveBeenCalledWith(0);
+  });
+
+  it.each([true, false])("publie une erreur de recherche différée sans données (HTTP ok=%s)", async (ok) => {
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce({ response: { ok } });
+    search.setFilter({ label: "aucune" });
+    await vi.advanceTimersByTimeAsync(350);
+    expect(search.error.value).toBe("Erreur inconnue");
+    expect(search.isLoading.value).toBe(false);
+  });
+
+  it("charge tous les points de dette indépendamment de la page courante", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    const data = [{ id: "point" }];
+    debtPoints.mockResolvedValueOnce({ data }).mockResolvedValueOnce({});
+    await expect(search.fetchTechnicalDebtPoints({ page: 3, pageSize: 15, label: "Paie" })).resolves.toEqual(data);
+    const options = debtPoints.mock.calls[0][0];
+    expect(options.query).toMatchObject({ label: "Paie" });
+    expect(options.query).not.toHaveProperty("page");
+    expect(options.query).not.toHaveProperty("pageSize");
+    expect(options.throwOnError).toBe(true);
+    await expect(search.fetchTechnicalDebtPoints()).resolves.toEqual([]);
+  });
+
+  it("ne remplace pas les résultats par les suggestions du bandeau", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce(searchResponse("catalogue")).mockResolvedValueOnce(searchResponse("suggestion"));
+    await search.searchApplications();
+    const suggestions = await search.searchApplications({ label: "mot" }, false, false);
+    expect(suggestions.results[0].id).toBe("suggestion");
+    expect(search.results.value[0].id).toBe("catalogue");
+  });
+
+  it("écarte un succès tardif pour un ancien filtre", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    countTechnicalDebtPoints.mockClear();
+    const pending = deferred<ReturnType<typeof searchResponse>>();
+    searchMock.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(searchResponse("courant"));
+    const first = search.searchApplications();
+    await search.searchApplications();
+    pending.resolve(searchResponse("ancienne"));
+    await first;
+    expect(search.results.value[0].id).toBe("courant");
+    expect(countTechnicalDebtPoints).toHaveBeenCalledOnce();
   });
 
   it("restaure, partage et réinitialise les filtres d’homologation", () => {
