@@ -109,6 +109,82 @@ describe("useRelationManager — libellé de la corrélation (#2287)", () => {
   });
 });
 
+describe("useRelationManager — suppression de relations (#2383)", () => {
+  it.each([403, 409, 500])("garde la confirmation et la sélection après un refus HTTP %i", async (status) => {
+    const { manager } = createManager();
+    manager.rows.value[0].Actions.delete();
+    deleteRelation.mockResolvedValueOnce({ response: { ok: false, status } });
+    await manager.confirmDelete();
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+    expect(storeMock.fetchRelationsByApplication).not.toHaveBeenCalled();
+    expect(manager.showDeleteConfirmation.value).toBe(true);
+    expect(manager.selectedRelationIds.value).toEqual(["rel-1"]);
+    expect(manager.deleteError.value).toContain("réessayer");
+    expect(addErrorMessage).toHaveBeenCalledWith(manager.deleteError.value);
+    manager.cancelDelete();
+    manager.removeSelectedRelations();
+    expect(manager.deleteError.value).toBe("");
+  });
+
+  it("attend tout le lot et ne rejoue que les échecs HTTP et réseau", async () => {
+    const { manager } = createManager();
+    manager.selectedRelationIds.value = ["rel-1", "rel-2", "rel-3"];
+    manager.removeSelectedRelations();
+    const pending = deferred<{ response: { ok: boolean } }>();
+    deleteRelation
+      .mockRejectedValueOnce(new Error("Réseau"))
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce({ response: { ok: false, status: 409 }, error: {} });
+    const operation = manager.confirmDelete();
+    await manager.confirmDelete();
+    expect(deleteRelation).toHaveBeenCalledTimes(3);
+    expect(manager.isDeleting.value).toBe(true);
+    expect(storeMock.fetchRelationsByApplication).not.toHaveBeenCalled();
+    pending.resolve({ response: { ok: true } });
+    await operation;
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+    expect(storeMock.fetchRelationsByApplication).toHaveBeenCalledExactlyOnceWith("app-a");
+    expect(manager.selectedRelationIds.value).toEqual(["rel-1", "rel-3"]);
+    expect(manager.showDeleteConfirmation.value).toBe(true);
+    expect(manager.deleteError.value).toContain("1 relation supprimée sur 3");
+    expect(manager.isDeleting.value).toBe(false);
+
+    deleteRelation.mockClear();
+    await manager.confirmDelete();
+    expect(deleteRelation.mock.calls.map(([{ path }]) => path.id)).toEqual(["rel-1", "rel-3"]);
+    expect(manager.selectedRelationIds.value).toEqual([]);
+    expect(manager.showDeleteConfirmation.value).toBe(false);
+    expect(manager.deleteError.value).toBe("");
+    expect(addSuccessMessage).toHaveBeenCalledOnce();
+  });
+
+  it("ne propose pas de supprimer à nouveau après un échec de relecture", async () => {
+    const { manager } = createManager();
+    manager.rows.value[0].Actions.delete();
+    storeMock.fetchRelationsByApplication.mockRejectedValueOnce(new RelationReadError());
+    await manager.confirmDelete();
+    expect(manager.showDeleteConfirmation.value).toBe(false);
+    expect(manager.selectedRelationIds.value).toEqual([]);
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+    expect(addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("actualisée"));
+    await manager.confirmDelete();
+    expect(deleteRelation).toHaveBeenCalledOnce();
+  });
+
+  it("conserve uniquement les échecs si la relecture du lot partiel échoue", async () => {
+    const { manager } = createManager();
+    manager.selectedRelationIds.value = ["rel-1", "rel-2"];
+    manager.removeSelectedRelations();
+    deleteRelation.mockResolvedValueOnce({ response: { ok: true }, error: new Error("Décodage") });
+    storeMock.fetchRelationsByApplication.mockRejectedValueOnce(new RelationReadError());
+    await manager.confirmDelete();
+    expect(manager.selectedRelationIds.value).toEqual(["rel-1"]);
+    expect(manager.deleteError.value).toContain("1 relation supprimée sur 2");
+    expect(manager.deleteError.value).toContain("actualisée");
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe("useRelationManager — contexte de fiche (#2951)", () => {
   it("ne présente pas les relations d'une autre application", () => {
     const { manager, applicationId } = createManager();
