@@ -14,7 +14,7 @@ export default mergeConfig(
       setupFiles: [fileURLToPath(new URL("./vitest-setup.ts", import.meta.url))],
       coverage: {
         provider: "v8",
-        include: ["src/**/*.{ts,tsx,vue}", "public/sw-force-reload.js"],
+        include: ["src/**/*.{ts,tsx,vue}", "public/sw-force-reload.js", "vite/**/*.ts"],
         exclude: [...coverageConfigDefaults.exclude, "src/client/**"],
         thresholds: { lines: 100, statements: 100, branches: 100, functions: 100 },
         reporter: [
