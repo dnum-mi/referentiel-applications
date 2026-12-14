@@ -8,7 +8,7 @@
     "gen": "npm run api:generate",
     "build-only": "vite --mode=production build",
     "dev": "vite",
-    "build": "run-p type-check \"build-only {@}\" --",
+    "build": "run-s \"build-only {@}\" type-check --",
     "preview": "vite preview",
     "api:generate": "openapi-ts",
     "test": "run-s test:unit test:e2e",
