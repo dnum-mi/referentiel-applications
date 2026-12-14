@@ -23,6 +23,7 @@ import {
 } from "../dto/import-report.dto";
 import {
   requiredHeaderIndex,
+  assertApplicationAccess,
   insufficientRightsMessage,
   processSheetRows,
   validateImportDto,
@@ -161,24 +162,14 @@ export class ApplicationsSheetProcessor {
     });
 
     if (data.id) {
-      const existing = await this.prisma.application.findUnique({
-        where: { id: data.id },
-        select: { id: true },
-      });
-      if (!existing) {
-        throw new Error(`Application introuvable (id=${data.id}).`);
-      }
-
-      // Droits applicatifs (portée incluse) sur CETTE application, comme l'API `PATCH`.
-      // La protection des champs (ex. priorité de redémarrage) est faite par `update`.
-      const allowed = await this.checkPermissions.can(
-        [Permission.AppWrite],
+      // Les droits propres aux champs restent contrôlés par update.
+      await assertApplicationAccess(
+        this.prisma,
+        this.checkPermissions,
         requestor,
         data.id,
+        Permission.AppWrite,
       );
-      if (!allowed) {
-        throw new Error(insufficientRightsMessage("AppWrite", data.id));
-      }
 
       const dto = plainToInstance(PatchApplicationDto, baseFields);
       await validateImportDto(dto);

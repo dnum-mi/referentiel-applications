@@ -14,7 +14,7 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  insufficientRightsMessage,
+  assertApplicationAccess,
   processSheetRows,
   validateImportDto,
 } from "../utils/excel.utils";
@@ -66,29 +66,13 @@ export class ActorsSheetProcessor {
     data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
-    if (!data.applicationId) {
-      throw new Error("Colonne « ID Application » vide.");
-    }
-
-    const application = await this.prisma.application.findUnique({
-      where: { id: data.applicationId },
-      select: { id: true },
-    });
-    if (!application) {
-      throw new Error(`Application introuvable (id=${data.applicationId}).`);
-    }
-
-    // Droits applicatifs (portée incluse) sur CETTE application, comme l'API acteurs.
-    const allowed = await this.checkPermissions.can(
-      [Permission.ActorWrite],
+    await assertApplicationAccess(
+      this.prisma,
+      this.checkPermissions,
       requestor,
       data.applicationId,
+      Permission.ActorWrite,
     );
-    if (!allowed) {
-      throw new Error(
-        insufficientRightsMessage("ActorWrite", data.applicationId),
-      );
-    }
 
     const actorTypeId = await this.resolveActorTypeId(data.role, data.type);
     if (!actorTypeId) {

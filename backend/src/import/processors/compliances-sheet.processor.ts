@@ -20,7 +20,7 @@ import {
   coerceDate,
   coerceNumber,
   coerceOuiNon,
-  insufficientRightsMessage,
+  assertApplicationAccess,
   makeCellReader,
   validateImportDto,
 } from "../utils/excel.utils";
@@ -155,29 +155,13 @@ export class CompliancesSheetProcessor {
     values: Record<string, string | number | boolean>,
     requestor: Requestor,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
-    if (!applicationId) {
-      throw new Error("Colonne « ID Application » vide.");
-    }
-
-    const application = await this.prisma.application.findUnique({
-      where: { id: applicationId },
-      select: { id: true },
-    });
-    if (!application) {
-      throw new Error(`Application introuvable (id=${applicationId}).`);
-    }
-
-    // Droits applicatifs (portée incluse) sur CETTE application, comme l'API conformités.
-    const allowed = await this.checkPermissions.can(
-      [Permission.ComplianceWrite],
+    await assertApplicationAccess(
+      this.prisma,
+      this.checkPermissions,
       requestor,
       applicationId,
+      Permission.ComplianceWrite,
     );
-    if (!allowed) {
-      throw new Error(
-        insufficientRightsMessage("ComplianceWrite", applicationId),
-      );
-    }
 
     const dto = plainToInstance(CreateComplianceDto, values);
     await validateImportDto(dto);

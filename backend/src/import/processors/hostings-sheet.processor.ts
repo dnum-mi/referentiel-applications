@@ -18,7 +18,7 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  insufficientRightsMessage,
+  assertApplicationAccess,
   processSheetRows,
   validateImportDto,
 } from "../utils/excel.utils";
@@ -77,29 +77,13 @@ export class HostingsSheetProcessor {
     data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
-    if (!data.applicationId) {
-      throw new Error("Colonne « ID Application » vide.");
-    }
-
-    const application = await this.prisma.application.findUnique({
-      where: { id: data.applicationId },
-      select: { id: true },
-    });
-    if (!application) {
-      throw new Error(`Application introuvable (id=${data.applicationId}).`);
-    }
-
-    // Droits applicatifs (portée incluse) sur CETTE application, comme l'API hébergements.
-    const allowed = await this.checkPermissions.can(
-      [Permission.HostingWrite],
+    await assertApplicationAccess(
+      this.prisma,
+      this.checkPermissions,
       requestor,
       data.applicationId,
+      Permission.HostingWrite,
     );
-    if (!allowed) {
-      throw new Error(
-        insufficientRightsMessage("HostingWrite", data.applicationId),
-      );
-    }
 
     const hostingOptionId = await this.resolveHostingOptionId(data);
     const identifier = this.identifierOf(data);

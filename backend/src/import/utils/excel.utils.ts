@@ -4,6 +4,9 @@ import type {
 } from "../dto/import-report.dto";
 import type { Logger } from "@nestjs/common";
 import type { Permission } from "@prisma/client";
+import type { CheckPermissions } from "src/common/service/check-permissions.service";
+import type { PrismaService } from "src/prisma/prisma.service";
+import type { Requestor } from "src/user/entities/user.entity";
 import { PERMISSIONS_LABELS } from "src/permissions/permission-labels";
 import { validate } from "class-validator";
 import * as ExcelJS from "exceljs";
@@ -122,6 +125,29 @@ export function insufficientRightsMessage(
 ): string {
   const scope = applicationId ? ` sur l'application ${applicationId}` : "";
   return `Droits insuffisants : permission « ${PERMISSIONS_LABELS[permission]} » requise${scope}.`;
+}
+
+/** Vérifie la cible et les droits du demandeur sur l’application de cette ligne avant toute écriture. */
+export async function assertApplicationAccess(
+  prisma: PrismaService,
+  checkPermissions: CheckPermissions,
+  requestor: Requestor,
+  applicationId: string,
+  permission: Permission,
+): Promise<void> {
+  if (!applicationId) throw new Error("Colonne « ID Application » vide.");
+
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: { id: true },
+  });
+  if (!application) {
+    throw new Error(`Application introuvable (id=${applicationId}).`);
+  }
+
+  if (!(await checkPermissions.can([permission], requestor, applicationId))) {
+    throw new Error(insufficientRightsMessage(permission, applicationId));
+  }
 }
 
 /**
