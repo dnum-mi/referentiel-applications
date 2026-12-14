@@ -288,8 +288,8 @@ watch(filteredGraph, renderGraph);
 }
 .relation-graph-wrapper {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem);
-  grid-template-areas: "content sidebar" "transcription sidebar";
+  grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+  grid-template-areas: "sidebar content" "sidebar transcription";
   gap: 1.5rem;
   align-items: start;
 }
