@@ -84,6 +84,17 @@ onMounted(() => {
   };
 });
 
+function getFormatErrors(formNode: HTMLFormElement) {
+  const errors: Record<string, string> = {};
+  for (const input of formNode.querySelectorAll<HTMLInputElement>('input[type="url"], input[type="date"]')) {
+    if (input.willValidate && !input.validity.valid) {
+      const label = input.labels?.[0]?.textContent?.trim();
+      errors[input.name] = `Veuillez saisir ${input.type === "url" ? "une URL" : "une date"} valide dans le champ : ${label}`;
+    }
+  }
+  return errors;
+}
+
 async function save(event: SubmitEvent) {
   if (submitting.value) return;
   formError.value = "";
@@ -92,14 +103,8 @@ async function save(event: SubmitEvent) {
       form.value.dima_duration_hours == null ? "Veuillez compléter le champ : Durée d'interruption maximale" : undefined;
   }
 
-  formatErrors.value = {};
   const formNode = event.currentTarget as HTMLFormElement;
-  for (const input of formNode.querySelectorAll<HTMLInputElement>('input[type="url"], input[type="date"]')) {
-    if (input.willValidate && !input.validity.valid) {
-      const label = input.labels?.[0]?.textContent?.trim();
-      formatErrors.value[input.name] = `Veuillez saisir ${input.type === "url" ? "une URL" : "une date"} valide dans le champ : ${label}`;
-    }
-  }
+  formatErrors.value = getFormatErrors(formNode);
   if (dimaDurationError.value || Object.keys(formatErrors.value).length) {
     await nextTick();
     formNode.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
