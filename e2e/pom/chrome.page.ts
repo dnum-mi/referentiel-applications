@@ -16,6 +16,36 @@ export class ChromePage extends BasePage {
   private quickSearch = () => this.header().getByRole("combobox");
   private footer = () => this.page.getByRole("contentinfo");
 
+  async expectHeaderLayout(width: number): Promise<void> {
+    await this.page.setViewportSize({ width, height: 900 });
+    const search =
+      width <= 768 ? this.byTestId("open-search-btn") : this.quickSearch();
+    await expect(search).toBeVisible();
+    await this.page.evaluate(() => document.fonts.ready);
+    const body = this.header().locator(".fr-header__body");
+    const logo = body.locator(".fr-logo");
+    await expect(logo).toBeVisible();
+    const bounds = await body.boundingBox();
+    const searchBox = await search.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(searchBox).not.toBeNull();
+    expect(searchBox!.x).toBeGreaterThanOrEqual(0);
+    expect(searchBox!.x + searchBox!.width).toBeLessThanOrEqual(width);
+    expect(searchBox!.y + searchBox!.height).toBeLessThanOrEqual(
+      bounds!.y + bounds!.height + 1,
+    );
+    if (width === 1440) {
+      // Marge pour les variations de métriques entre moteurs de rendu.
+      expect(bounds!.height).toBeLessThanOrEqual(144);
+      const links = await body.locator(".fr-header__tools-links").boundingBox();
+      expect(links).not.toBeNull();
+      expect(links!.y + links!.height).toBeLessThanOrEqual(searchBox!.y);
+      expect(
+        (await logo.boundingBox())!.x + (await logo.boundingBox())!.width,
+      ).toBeLessThan(searchBox!.x);
+    }
+  }
+
   /** Ouvre la page d'accueil (porteuse du chrome global). */
   async open(): Promise<void> {
     await this.goto("/");
