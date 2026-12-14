@@ -39,6 +39,20 @@ describe("QueryBuilderGroupActor — requêtes paramétrées (#2366)", () => {
     assertNoInterpolation(sql, INJECTION);
   });
 
+  it("le diagnostic résout les identifiants avec le même périmètre paramétré que le moteur", () => {
+    const sql = builder.buildActorIdsByApplication("app-1", userIn(INJECTION));
+    const engine = builder.buildByApplication("app-1", userIn(INJECTION));
+    assertNoInterpolation(sql, INJECTION);
+    expect(sql.values).toEqual(engine.values);
+    expect(sql.strings.join("").split("FROM")[1].trim()).toEqual(
+      engine.strings.join("").split("FROM")[1].trim(),
+    );
+    expect(sql.strings.join("")).toContain("SELECT a.id");
+    expect(
+      builder.buildActorIdsByApplication("app-1", userIn(null)).values,
+    ).toContain(null);
+  });
+
   it("buildApplicationIds lie le path d'organisation comme paramètre", () => {
     const sql = builder.buildApplicationIds(userIn(INJECTION));
     assertNoInterpolation(sql, INJECTION);
