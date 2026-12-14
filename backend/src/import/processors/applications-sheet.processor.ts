@@ -116,27 +116,16 @@ export class ApplicationsSheetProcessor {
       sheetName: this.sheetName,
       report,
       logger: this.logger,
-      readRow: (getCell) => ({
-        id: getCell(HEADERS.id),
-        label: getCell(HEADERS.label),
-        shortName: getCell(HEADERS.shortName),
-        logo: getCell(HEADERS.logo),
-        description: getCell(HEADERS.description),
-        tags: getCell(
-          jsonLists.tags ? jsonListHeader(HEADERS.tags) : HEADERS.tags,
-        ),
-        purposes: getCell(
-          jsonLists.purposes
-            ? jsonListHeader(HEADERS.purposes)
-            : HEADERS.purposes,
-        ),
-        targetPopulations: getCell(
-          jsonLists.targetPopulations
-            ? jsonListHeader(HEADERS.targetPopulations)
-            : HEADERS.targetPopulations,
-        ),
-        priorityRestart: getCell(HEADERS.priorityRestart),
-      }),
+      columns: {
+        ...HEADERS,
+        tags: jsonLists.tags ? jsonListHeader(HEADERS.tags) : HEADERS.tags,
+        purposes: jsonLists.purposes
+          ? jsonListHeader(HEADERS.purposes)
+          : HEADERS.purposes,
+        targetPopulations: jsonLists.targetPopulations
+          ? jsonListHeader(HEADERS.targetPopulations)
+          : HEADERS.targetPopulations,
+      },
       save: (row, data) => this.processRow(row, data, requestor, jsonLists),
       identify: (data) => data.label || data.id || undefined,
     });
@@ -144,17 +133,7 @@ export class ApplicationsSheetProcessor {
 
   private async processRow(
     row: number,
-    data: {
-      id: string;
-      label: string;
-      shortName: string;
-      logo: string;
-      description: string;
-      tags: string;
-      purposes: string;
-      targetPopulations: string;
-      priorityRestart: string;
-    },
+    data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
     jsonLists: Record<"tags" | "purposes" | "targetPopulations", boolean>,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {

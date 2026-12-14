@@ -143,34 +143,47 @@ export async function validateImportDto(dto: object): Promise<void> {
   }
 }
 
-interface SheetRows<T extends Record<string, string>> {
+type SheetRows<K extends string> = {
   worksheet: ExcelJS.Worksheet;
-  headerIndex: Record<string, number>;
+  columns: Record<K, string>;
   sheetName: string;
   report: ImportReportDto;
   logger: Pick<Logger, "warn">;
-  readRow: (getCell: ReturnType<typeof makeCellReader>) => T;
   save: (
     row: number,
-    data: T,
+    data: Record<K, string>,
   ) => Promise<ImportReportEntryDto & { status: "created" | "updated" }>;
-  identify: (data: T) => string | undefined;
-}
+  identify: (data: Record<K, string>) => string | undefined;
+} & (
+  | { requiredHeaders: readonly string[] }
+  | { headerIndex: Record<string, number> }
+);
 
 /** Parcourt les lignes non vides dans l’ordre du classeur. Une ligne en erreur n’interrompt pas la suite de l’import. */
-export async function processSheetRows<T extends Record<string, string>>({
-  worksheet,
-  headerIndex,
-  sheetName,
-  report,
-  logger,
-  readRow,
-  save,
-  identify,
-}: SheetRows<T>): Promise<void> {
+export async function processSheetRows<K extends string>(
+  options: SheetRows<K>,
+): Promise<void> {
+  const { worksheet, columns, sheetName, report, logger, save, identify } =
+    options;
+  // Les applications ont déjà vérifié leurs colonnes de listes historiques ou JSON.
+  const headerIndex =
+    "headerIndex" in options
+      ? options.headerIndex
+      : requiredHeaderIndex(
+          worksheet,
+          options.requiredHeaders,
+          sheetName,
+          report.logs,
+          logger,
+        );
+  if (!headerIndex) return;
   report.summary.processedSheets.push(sheetName);
+  const fields = Object.keys(columns) as K[];
   for (let row = 2; row <= worksheet.rowCount; row++) {
-    const data = readRow(makeCellReader(headerIndex, worksheet.getRow(row)));
+    const getCell = makeCellReader(headerIndex, worksheet.getRow(row));
+    const data = Object.fromEntries(
+      fields.map((field) => [field, getCell(columns[field])]),
+    ) as Record<K, string>;
     if (Object.values(data).every((value) => value === "")) continue;
     try {
       const entry = await save(row, data);

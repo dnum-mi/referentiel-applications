@@ -18,7 +18,6 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  requiredHeaderIndex,
   insufficientRightsMessage,
   processSheetRows,
   validateImportDto,
@@ -61,31 +60,13 @@ export class HostingsSheetProcessor {
     requestor: Requestor,
     report: ImportReportDto,
   ): Promise<void> {
-    const headerIndex = requiredHeaderIndex(
-      worksheet,
-      REQUIRED_HEADERS,
-      this.sheetName,
-      report.logs,
-      this.logger,
-    );
-    if (!headerIndex) return;
-
     return processSheetRows({
       worksheet,
-      headerIndex,
+      requiredHeaders: REQUIRED_HEADERS,
       sheetName: this.sheetName,
       report,
       logger: this.logger,
-      readRow: (getCell) => ({
-        id: getCell(HEADERS.id),
-        applicationId: getCell(HEADERS.applicationId),
-        label: getCell(HEADERS.label),
-        provider: getCell(HEADERS.provider),
-        site: getCell(HEADERS.site),
-        platform: getCell(HEADERS.platform),
-        building: getCell(HEADERS.building),
-        room: getCell(HEADERS.room),
-      }),
+      columns: HEADERS,
       save: (row, data) => this.processRow(row, data, requestor),
       identify: (data) => this.identifierOf(data),
     });
@@ -93,16 +74,7 @@ export class HostingsSheetProcessor {
 
   private async processRow(
     row: number,
-    data: {
-      id: string;
-      applicationId: string;
-      label: string;
-      provider: string;
-      site: string;
-      platform: string;
-      building: string;
-      room: string;
-    },
+    data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
     if (!data.applicationId) {
