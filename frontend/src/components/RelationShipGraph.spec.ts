@@ -58,6 +58,15 @@ describe("Relations — navigation et alternative du réseau", () => {
   });
   afterEach(cleanup);
 
+  it("annonce le nom et le statut avant la mention de racine dans le graphe et sa transcription", async () => {
+    const { container } = await renderGraph();
+    const expected = "Application racine — En production — application racine";
+    const transcription = screen.getByTestId("relations-graph-transcription");
+    const link = within(within(transcription).getByRole("list")).getByRole("link", { name: "Application racine" });
+    expect(link.closest("li")).toHaveTextContent(expected);
+    expect(container.querySelector('svg a[data-node-id="root"]')).toHaveAccessibleName(expected);
+  });
+
   it("présente le graphe avant une aide fermée et garde la transcription directement accessible", async () => {
     const { container } = await renderGraph();
     const graph = screen.getByRole("region", { name: "Graphe des relations, zone défilante" });

@@ -90,7 +90,7 @@ export function useD3Graph() {
             .map((n) => {
               const rootDescription = n.id === rootId ? " (application racine)" : "";
               const statusDescription = n.status ? `, ${statusApplicationDictionary[n.status]}` : "";
-              return `${n.label}${rootDescription}${statusDescription}`;
+              return `${n.label}${statusDescription}${rootDescription}`;
             })
             .join(" ; ") +
           ". " +

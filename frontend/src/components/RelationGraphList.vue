@@ -19,8 +19,8 @@ defineProps<{ graph: RelationGraphDto; depth: number; id: string; isMobile?: boo
     <ul>
       <li v-for="node in graph.nodes" :key="node.id">
         <RouterLink :to="{ name: 'application', params: { id: node.id } }">{{ node.label || node.id }}</RouterLink>
-        <span v-if="node.id === graph.rootId"> — application racine</span>
         <span v-if="node.status"> — {{ statusApplicationDictionary[node.status] || node.status }}</span>
+        <span v-if="node.id === graph.rootId"> — application racine</span>
       </li>
     </ul>
     <section v-if="graph.edges.length" class="fr-table graph-table" :aria-label="`Relations du réseau, profondeur ${depth}`" tabindex="0">
