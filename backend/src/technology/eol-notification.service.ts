@@ -155,46 +155,68 @@ export class EolNotificationService {
     let newlyConcerned = 0;
     let applications = 0;
     for (const [applicationId, entries] of byApplication) {
-      const userIds =
-        await this.notificationService.findUsersToNotifyForTechnology(
-          applicationId,
-        );
-      if (userIds.length > 0) {
-        try {
-          await this.notificationService.createForUsers(
-            userIds,
-            NotificationType.technology_end_of_life,
-            this.buildMessage(entries),
-            {
+      try {
+        const userIds =
+          await this.notificationService.findUsersToNotifyForTechnology(
+            applicationId,
+          );
+        const saved = await this.prisma.$transaction(async (tx) => {
+          // Deux réplicas peuvent avoir fait le même préfiltrage. Sérialiser leur
+          // décision par application, puis relire le journal après la prise du verrou.
+          await tx.$queryRaw`SELECT "id" FROM "Application" WHERE "id" = ${applicationId} FOR UPDATE`;
+          const logs = await tx.notificationLog.findMany({
+            where: {
               applicationId,
-              link: `/applications/${applicationId}/tab-technologies`,
+              type: {
+                in: entries.flatMap(({ row, status }) => [
+                  this.logKey(row, status),
+                  this.legacyLogKey(row.id, status),
+                ]),
+              },
             },
+            select: { type: true },
+          });
+          const sent = new Set(logs.map(({ type }) => type));
+          const pending = entries.filter(
+            ({ row, status }) =>
+              !sent.has(this.logKey(row, status)) &&
+              !sent.has(this.legacyLogKey(row.id, status)),
           );
-        } catch (error) {
-          // #2518 : pas de journal sans notification — la ligne sera retentée à la
-          // prochaine exécution au lieu d'être tenue pour annoncée.
-          this.logger.error(
-            `Échec de la création des notifications de fin de vie pour l'application ${applicationId} : réexaminée à la prochaine exécution`,
-            error instanceof Error ? error.stack : String(error),
-          );
-          continue;
-        }
-        notified += userIds.length;
-      }
+          if (!pending.length) return null;
 
-      // Journalisé APRÈS le succès, et même sans destinataire : sans cela, une
-      // application sans acteur porteur de `TechnologyWrite` serait réexaminée à
-      // chaque exécution, et deviendrait bruyante le jour où un acteur lui est
-      // enfin rattaché.
-      await this.prisma.notificationLog.createMany({
-        data: entries.map((entry) => ({
-          applicationId,
-          type: this.logKey(entry.row, entry.status),
-        })),
-        skipDuplicates: true,
-      });
-      newlyConcerned += entries.length;
-      applications += 1;
+          const count = userIds.length
+            ? await this.notificationService.persistForUsers(
+                userIds,
+                NotificationType.technology_end_of_life,
+                this.buildMessage(pending),
+                {
+                  applicationId,
+                  link: `/applications/${applicationId}/tab-technologies`,
+                },
+                tx,
+              )
+            : 0;
+          // Sans destinataire, conserver le comportement historique : ne pas
+          // envoyer d'anciennes alertes à un futur gestionnaire.
+          await tx.notificationLog.createMany({
+            data: pending.map(({ row, status }) => ({
+              applicationId,
+              type: this.logKey(row, status),
+            })),
+          });
+          return { count, technologies: pending.length };
+        });
+        if (saved) {
+          notified += saved.count;
+          newlyConcerned += saved.technologies;
+          applications++;
+        }
+      } catch (error) {
+        this.logger.error(
+          `Échec des alertes de fin de vie pour l'application ${applicationId}, nouvel essai à la prochaine exécution`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     }
 
     const result = { newlyConcerned, applications, notified };
