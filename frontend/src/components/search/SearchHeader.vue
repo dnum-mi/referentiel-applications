@@ -14,7 +14,7 @@ interface ApplicationOption {
 
 const router = useRouter();
 const { searchApplications } = useApplicationSearch();
-const searchRef = ref<{ clear?: () => void; focus?: () => void; openSuggestions?: () => void } | null>(null);
+const searchRef = ref<{ clear?: () => void; focus?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
@@ -139,6 +139,7 @@ function onConfirm(selection: ApplicationOption | null) {
           :display-label="displayLabel"
           :on-change="onConfirm"
           :display-no-result="true"
+          reopen-on-focus
           placeholder="Rechercher une application…"
         >
           <template #suggestion="{ item }">
@@ -154,7 +155,7 @@ function onConfirm(selection: ApplicationOption | null) {
           class="fr-btn fr-icon-search-line desktop-search-button"
           aria-label="Rechercher une application"
           title="Rechercher une application"
-          @click="searchRef?.openSuggestions?.()"
+          @click="searchRef?.focus?.()"
         />
 
         <button
@@ -182,10 +183,9 @@ function onConfirm(selection: ApplicationOption | null) {
   align-items: center;
 }
 
-/* Largeur du champ d'autocomplétion : assez large pour ne pas tronquer le
-   placeholder, responsive, sans toucher au composant partagé AccessibleAutocomplete. */
+/* Le champ doit pouvoir rétrécir à côté de la loupe et des filtres. */
 .search-header :deep(.autocomplete) {
-  width: clamp(20rem, 30vw, 28rem);
+  width: clamp(20rem, 38vw, 34rem);
   max-width: 100%;
   min-width: 0;
 }
@@ -202,6 +202,11 @@ function onConfirm(selection: ApplicationOption | null) {
 }
 .close-overlay {
   flex-shrink: 0;
+}
+
+.search-field {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .search-field > :not(.overlay-header) {

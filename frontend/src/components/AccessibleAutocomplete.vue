@@ -12,6 +12,7 @@ export interface Props<T> {
   maxLength?: number;
   descriptionId?: string;
   displayNoResult?: boolean;
+  reopenOnFocus?: boolean;
   /** Étiquette visible du champ (rendue en `title` — RGAA 11.1). */
   title?: string;
   /** Nom accessible de la liste de suggestions (`aria-label` du listbox — RGAA 7.1). */
@@ -125,13 +126,9 @@ function clear() {
 
 function focus() {
   inputEl.value?.focus();
+  if (props.reopenOnFocus && inputValue.value.trim()) showList.value = true;
 }
-function openSuggestions() {
-  focus();
-  if (inputValue.value.trim()) showList.value = true;
-}
-
-defineExpose({ clear, focus, openSuggestions });
+defineExpose({ clear, focus });
 
 const hasResults = computed(() => results.value.length > 0);
 // « Aucun résultat » uniquement après une recherche aboutie, hors chargement.
