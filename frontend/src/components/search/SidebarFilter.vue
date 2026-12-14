@@ -156,7 +156,7 @@ const total = computed(() => {
           @update:model-value="toggleSubscribedAppsFilter"
         />
 
-        <DsfrAccordion title="Portefeuille" data-testid="sidebar-accordion-portfolio" class="portfolio-accordion">
+        <DsfrAccordion title="Portefeuille" data-testid="sidebar-accordion-portfolio">
           <BusinessDivisionSearch
             label="Direction métier"
             tooltip-content="Recherche les applications rattachées à au moins une des directions de métier sélectionnées."
@@ -267,8 +267,21 @@ const total = computed(() => {
   align-self: flex-end;
 }
 
-.portfolio-accordion {
-  margin-bottom: 1rem;
+.filters-wrapper :deep(.fr-collapse > .filter-section),
+.filters-wrapper :deep(.fr-collapse > .filter-with-help) {
+  margin-bottom: 0;
+}
+
+.filters-wrapper :deep(.fr-collapse > * + :is(.filter-with-help, .filter-checkbox-set, .campaign-filter)) {
+  margin-top: 1rem;
+}
+
+.filters-wrapper :deep(:is(.filter-section, .hosting-filters, .relation-filters)) {
+  gap: 1rem;
+}
+
+.filters-wrapper :deep(.fr-label) {
+  overflow-wrap: anywhere;
 }
 
 .sidebar-header {

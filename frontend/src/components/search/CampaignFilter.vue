@@ -49,9 +49,3 @@ onMounted(loadActiveCampaigns);
     </FilterWithHelp>
   </div>
 </template>
-
-<style scoped>
-.campaign-filter {
-  margin-bottom: 0.5rem;
-}
-</style>
