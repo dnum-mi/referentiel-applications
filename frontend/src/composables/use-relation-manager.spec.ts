@@ -158,6 +158,59 @@ describe("useRelationManager — suppression de relations (#2383)", () => {
     expect(addSuccessMessage).toHaveBeenCalledOnce();
   });
 
+  it("ignore les demandes de suppression concurrentes sans remplacer la sélection en cours", async () => {
+    storeMock.relations = [makeRelation(), makeRelation({ id: "rel-2" })];
+    const { manager } = createManager();
+    const pending = deferred<{ response: { ok: boolean } }>();
+    deleteRelation.mockReturnValueOnce(pending.promise);
+    manager.rows.value[0].Actions.delete();
+    const operation = manager.confirmDelete();
+    manager.cancelDelete();
+    manager.rows.value[1].Actions.delete();
+    manager.removeSelectedRelations();
+    expect(manager.showDeleteConfirmation.value).toBe(false);
+    expect(manager.selectedRelationIds.value).toEqual(["rel-1"]);
+    expect(deleteRelation).toHaveBeenCalledExactlyOnceWith({ path: { applicationId: "app-a", id: "rel-1" } });
+    pending.resolve({ response: { ok: true } });
+    await operation;
+    expect(manager.isDeleting.value).toBe(false);
+    expect(manager.selectedRelationIds.value).toEqual([]);
+  });
+
+  it("annonce les deux suppressions confirmées et propose de réessayer la troisième", async () => {
+    const { manager } = createManager();
+    manager.selectedRelationIds.value = ["rel-1", "rel-2", "rel-3"];
+    manager.removeSelectedRelations();
+    deleteRelation.mockResolvedValueOnce({ response: { ok: false, status: 409 } });
+    await manager.confirmDelete();
+    expect(manager.deleteError.value).toContain("2 relations supprimées sur 3.");
+    expect(manager.selectedRelationIds.value).toEqual(["rel-1"]);
+    expect(manager.showDeleteConfirmation.value).toBe(true);
+    expect(addErrorMessage).toHaveBeenCalledWith(manager.deleteError.value);
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+  });
+
+  it("ignore le bilan si la fiche change entre la relecture et la notification", async () => {
+    const { manager, applicationId } = createManager();
+    const started = deferred<void>();
+    const refresh = deferred<boolean>();
+    storeMock.fetchRelationsByApplication.mockImplementationOnce(() => {
+      started.resolve();
+      return refresh.promise;
+    });
+    manager.rows.value[0].Actions.delete();
+    const operation = manager.confirmDelete();
+    await started.promise;
+    refresh.resolve(true);
+    switchApplication(applicationId, "app-b");
+    manager.rows.value[0].Actions.delete();
+    await operation;
+    expect(manager.selectedRelationIds.value).toEqual(["rel-app-b"]);
+    expect(manager.showDeleteConfirmation.value).toBe(true);
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+    expect(addErrorMessage).not.toHaveBeenCalled();
+  });
+
   it("ne propose pas de supprimer à nouveau après un échec de relecture", async () => {
     const { manager } = createManager();
     manager.rows.value[0].Actions.delete();
