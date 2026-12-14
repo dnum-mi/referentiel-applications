@@ -351,10 +351,10 @@ const hasQualityCampaignPermissions = computed(() => {
   line-height: 1.2;
 }
 
-.action-btn.icon-left ::v-deep(.fr-btn__icon),
-.action-btn.icon-left ::v-deep(.fr-icon),
-.action-btn.icon-left ::v-deep("[class*='ri-']"),
-.action-btn.icon-left ::v-deep("[class*='icon-']") {
+.action-btn.icon-left :deep(.fr-btn__icon),
+.action-btn.icon-left :deep(.fr-icon),
+.action-btn.icon-left :deep([class*="ri-"]),
+.action-btn.icon-left :deep([class*="icon-"]) {
   order: -1;
   display: inline-flex;
   align-items: center;
