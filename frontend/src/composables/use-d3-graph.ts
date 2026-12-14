@@ -25,7 +25,7 @@ interface GraphAccessibility {
 
 function nodeName(node: D3Node) {
   const status = node.status && statusApplicationDictionary[node.status as keyof typeof statusApplicationDictionary];
-  return [node.label, node.isRoot ? "application racine" : "", status || node.status].filter(Boolean).join(" — ");
+  return [node.label, status || node.status, node.isRoot ? "application racine" : ""].filter(Boolean).join(" — ");
 }
 
 /** Le nom complet est conservé dans le lien, son titre et la transcription HTML. */
@@ -220,13 +220,14 @@ export function useD3Graph() {
       .attr("pointer-events", "none")
       .attr("font-weight", (d) => (d.isRoot ? "bold" : "normal"))
       .each(function (d) {
+        // Le texte SVG est concaténé sans séparateur entre les lignes et le statut.
         labelLines(d.label).forEach((line, i) =>
           d3
             .select(this)
             .append("tspan")
             .attr("x", 0)
             .attr("y", -20 + i * 16)
-            .text(line),
+            .text(i === 0 ? line : ` ${line}`),
         );
       });
     node
@@ -238,7 +239,7 @@ export function useD3Graph() {
       .attr("font-size", "13px")
       .attr("fill", styles.node.text)
       .attr("pointer-events", "none")
-      .text((d) => statusApplicationDictionary[d.status as keyof typeof statusApplicationDictionary] || d.status || "");
+      .text((d) => ` ${statusApplicationDictionary[d.status as keyof typeof statusApplicationDictionary] || d.status || ""}`);
 
     node
       .on("click", (event: MouseEvent, d) => {

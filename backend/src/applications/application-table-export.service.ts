@@ -114,8 +114,8 @@ export class ApplicationTableExportService {
     requestor: Requestor,
     origin?: string,
   ): Promise<Buffer> {
-    const columns = selection.columns.map(
-      (field) => GRIST_COLUMNS.find((column) => column.field === field)!,
+    const columns = selection.columns.map((field) =>
+      GRIST_COLUMNS.find((column) => column.field === field)!,
     );
     if (
       columns.some((column) => column.restricted) &&

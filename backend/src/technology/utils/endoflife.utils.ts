@@ -278,9 +278,7 @@ export function parseEolInfo(
 }
 
 type FetchResult =
-  | { kind: "ok"; data: unknown }
-  | { kind: "not-found" }
-  | { kind: "error" };
+  { kind: "ok"; data: unknown } | { kind: "not-found" } | { kind: "error" };
 
 const shouldWarn = createWarnThrottle(FAILURE_WARN_WINDOW_MS);
 
