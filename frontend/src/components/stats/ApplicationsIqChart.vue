@@ -70,9 +70,11 @@ onBeforeUnmount(() => chartInstance?.destroy());
     <div v-else-if="chartErrorMessage" role="alert" data-testid="applications-iq-chart-render-error">
       {{ chartErrorMessage }}
     </div>
-    <p id="applications-iq-desc">
-      Répartition par tranches de 5 points de l’Indice de Qualité (IQ), arrondi à l’entier le plus proche. Le tableau présente les mêmes
-      tranches et effectifs que le graphique.
+    <p>
+      <span id="applications-iq-desc"
+        >Répartition par tranches de 5 points de l’Indice de Qualité (IQ), arrondi à l’entier le plus proche.</span
+      >
+      Le tableau présente les mêmes tranches et effectifs que le graphique.
     </p>
     <dsfr-button
       v-if="!chartErrorMessage"
@@ -88,9 +90,9 @@ onBeforeUnmount(() => chartInstance?.destroy());
         }
       "
     />
-    <canvas
+    <div
       v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView"
-      ref="chartRef"
+      class="chart-container"
       id="applications-iq-chart-canvas"
       role="img"
       aria-labelledby="applications-iq-title"
@@ -98,10 +100,11 @@ onBeforeUnmount(() => chartInstance?.destroy());
       aria-describedby="applications-iq-desc applications-iq-fallback"
       aria-details="applications-iq-chart-data"
     >
-      <span id="applications-iq-fallback">
+      <canvas ref="chartRef"></canvas>
+      <span class="fr-sr-only" id="applications-iq-fallback">
         Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».
       </span>
-    </canvas>
+    </div>
     <StatisticsChartTable
       v-show="!isLoading && !errorMessage && isTableView"
       id="applications-iq-chart-data"
@@ -112,3 +115,9 @@ onBeforeUnmount(() => chartInstance?.destroy());
     />
   </section>
 </template>
+
+<style scoped>
+.chart-container {
+  position: relative;
+}
+</style>

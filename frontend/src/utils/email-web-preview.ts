@@ -67,7 +67,7 @@ function convertPresentationAttributes(element: HTMLElement) {
     }
   }
   for (const attribute of PRESENTATION_ATTRIBUTES) {
-    if (attribute !== "size" || element.tagName !== "SELECT") element.removeAttribute(attribute);
+    element.removeAttribute(attribute);
   }
 }
 
@@ -88,7 +88,7 @@ function structureEmailRegions(document: Document) {
       rows.length === 3 &&
       rows.every((row) => row.cells.length === 1) &&
       rows[0].textContent?.includes("Référentiel des Applications") &&
-      /Cet e-?mail a été envoyé automatiquement/i.test(rows[2].textContent ?? "")
+      /Cet e-?mail a été envoyé automatiquement/i.test(String(rows[2].textContent))
     );
   });
   if (layout) {
@@ -97,7 +97,7 @@ function structureEmailRegions(document: Document) {
     if (!body.querySelector("main")) wrapContents(document, contentRow.cells[0], "main");
     const footer = body.querySelector("footer") ?? wrapContents(document, footerRow.cells[0], "footer");
     const copyright = Array.from(body.querySelectorAll<HTMLTableElement>('table[role="presentation"]')).find((table) =>
-      /^©\s*Référentiel des Applications\s*-\s*Tous droits réservés\s*$/.test(table.textContent?.trim() ?? ""),
+      /^©\s*Référentiel des Applications\s*-\s*Tous droits réservés\s*$/.test(String(table.textContent).trim()),
     );
     if (copyright && !footer.contains(copyright)) footer.append(document.createTextNode("\n"), copyright);
   }

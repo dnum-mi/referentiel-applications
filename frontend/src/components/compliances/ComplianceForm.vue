@@ -35,12 +35,12 @@ const form = ref<Partial<ComplianceDto>>({});
 const submitting = ref(false);
 useSubmissionFocus(submitting);
 const formError = ref("");
-const formElement = ref<HTMLFormElement | null>(null);
 const formatErrors = ref<Record<string, string>>({});
 const dimaDurationError = ref<string | undefined>(undefined);
 
-const isHomologationHomologuee = computed(() => form.value.homologation_status === "homologuee");
-const showHomologationDateEnd = computed(() => isHomologationHomologuee.value || Boolean(form.value.homologation_date_end));
+const showHomologationDateEnd = computed(
+  () => form.value.homologation_status === "homologuee" || Boolean(form.value.homologation_date_end),
+);
 
 const showEcoIndexUrlWarning = computed(
   () => Boolean(props.initialData?.eco_index_target_url) && form.value.eco_index_target_url !== props.initialData?.eco_index_target_url,
@@ -84,7 +84,7 @@ onMounted(() => {
   };
 });
 
-async function save() {
+async function save(event: SubmitEvent) {
   if (submitting.value) return;
   formError.value = "";
   if (props.type === "dima") {
@@ -93,7 +93,8 @@ async function save() {
   }
 
   formatErrors.value = {};
-  for (const input of formElement.value?.querySelectorAll<HTMLInputElement>('input[type="url"], input[type="date"]') ?? []) {
+  const formNode = event.currentTarget as HTMLFormElement;
+  for (const input of formNode.querySelectorAll<HTMLInputElement>('input[type="url"], input[type="date"]')) {
     if (input.willValidate && !input.validity.valid) {
       const label = input.labels?.[0]?.textContent?.trim();
       formatErrors.value[input.name] = `Veuillez saisir ${input.type === "url" ? "une URL" : "une date"} valide dans le champ : ${label}`;
@@ -101,7 +102,7 @@ async function save() {
   }
   if (dimaDurationError.value || Object.keys(formatErrors.value).length) {
     await nextTick();
-    formElement.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    formNode.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
     return;
   }
 
@@ -139,9 +140,7 @@ async function save() {
         : await api.applicationCompliancesControllerCreate({ path: { applicationId: props.applicationId }, body: payload });
 
     if (!isApiSuccess(response) || !response.data) {
-      throw new Error(
-        props.mode === "edit" ? "Erreur lors de la mise à jour de la conformité." : "Erreur lors de la création de la conformité.",
-      );
+      throw new Error("Échec de l'enregistrement de la conformité.");
     }
 
     toaster.addSuccessMessage(props.mode === "edit" ? "Conformité mise à jour avec succès !" : "Conformité créée avec succès !");
@@ -157,7 +156,7 @@ async function save() {
 </script>
 
 <template>
-  <form ref="formElement" novalidate data-testid="compliance-form" @submit.prevent="save">
+  <form novalidate data-testid="compliance-form" @submit.prevent="save">
     <p v-if="type === 'dima'" class="fr-text--sm fr-mb-3w" data-testid="required-fields-hint">* = champs obligatoires</p>
     <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="compliance-form-error">
       <p v-if="formError" class="fr-error-text">{{ formError }}</p>
@@ -319,7 +318,7 @@ async function save() {
           data-testid="compliance-homologation-status"
         />
         <DsfrInputGroup
-          v-if="showHomologationDateEnd || isHomologationHomologuee"
+          v-if="showHomologationDateEnd"
           v-model="form.homologation_date_end"
           name="homologation_date_end"
           :error-message="formatErrors.homologation_date_end"

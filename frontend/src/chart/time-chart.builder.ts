@@ -5,6 +5,15 @@ import * as d3 from "d3";
 type GSelection = d3.Selection<SVGGElement, unknown, null, undefined>;
 type SvgSelection = d3.Selection<SVGSVGElement, unknown, null, undefined>;
 
+type PlottedPoint = TechnicalDebtPoint & {
+  technicalDebtInfo: { technicalMaturity: number; businessMaturity: number };
+};
+
+function hasCoordinates(point: TechnicalDebtPoint): point is PlottedPoint {
+  const info = point.technicalDebtInfo;
+  return Number.isFinite(info?.technicalMaturity) && Number.isFinite(info?.businessMaturity);
+}
+
 export interface ChartScales {
   x: d3.ScaleLinear<number, number>;
   y: d3.ScaleLinear<number, number>;
@@ -195,7 +204,7 @@ export class TimeChartBuilder {
 
   /**
    * Bulles du scatter plot :
-   * - cx / cy : position selon maturité technique (x) et métier (y)
+   * - cx / cy : position selon maturité métier (x) et technique (y)
    * - r       : taille selon maîtrise des coûts MCO
    * - fill    : couleur selon maîtrise des coûts MCO (jaune → rouge)
    * Crée aussi le tooltip HTML affiché au survol.
@@ -225,9 +234,9 @@ export class TimeChartBuilder {
     const tooltip = this.tooltip;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
     let activePoint: SVGAElement | null = null;
-    let hoveredPoint: { element: SVGAElement; data: TechnicalDebtPoint } | null = null;
+    let hoveredPoint: { element: SVGAElement; data: PlottedPoint } | null = null;
     let pointerOnTooltip = false;
-    let focusedPoint: { element: SVGAElement; data: TechnicalDebtPoint } | null = null;
+    let focusedPoint: { element: SVGAElement; data: PlottedPoint } | null = null;
     let dismissed = false;
     const shouldKeep = () =>
       Boolean(activePoint && (pointerOnTooltip || hoveredPoint?.element === activePoint || focusedPoint?.element === activePoint));
@@ -242,22 +251,21 @@ export class TimeChartBuilder {
     const hideLater = () => {
       cancelHide();
       if (!shouldKeep()) {
-        // Permet de traverser l'espace entre la bulle et son infobulle.
+        // Entrer sur la bulle ou son infobulle annule ce délai de traversée.
         hideTimer = setTimeout(() => {
-          if (shouldKeep()) return;
           const remainingTrigger = focusedPoint || hoveredPoint;
           if (remainingTrigger && !dismissed) show(remainingTrigger.element, remainingTrigger.data);
           else hide();
         }, 200);
       }
     };
-    const values = (d: TechnicalDebtPoint) =>
-      `Maturité technique : ${d.technicalDebtInfo?.technicalMaturity ?? "non renseignée"}. Maturité métier : ${d.technicalDebtInfo?.businessMaturity ?? "non renseignée"}. Maîtrise des coûts MCO : ${d.technicalDebtInfo?.costContainment ?? "non renseignée"}.`;
-    const costValue = (d: TechnicalDebtPoint) => {
-      const cost = d.technicalDebtInfo?.costContainment;
+    const costValue = (d: PlottedPoint) => {
+      const cost = d.technicalDebtInfo.costContainment;
       return typeof cost === "number" && Number.isFinite(cost) ? cost : null;
     };
-    const show = (point: SVGAElement, d: TechnicalDebtPoint) => {
+    const values = (d: PlottedPoint) =>
+      `Maturité technique : ${d.technicalDebtInfo.technicalMaturity}. Maturité métier : ${d.technicalDebtInfo.businessMaturity}. Maîtrise des coûts MCO : ${costValue(d) ?? "non renseignée"}.`;
+    const show = (point: SVGAElement, d: PlottedPoint) => {
       dismissed = false;
       cancelHide();
       if (activePoint !== point) activePoint?.removeAttribute("aria-describedby");
@@ -301,8 +309,8 @@ export class TimeChartBuilder {
 
     const points = this.g
       .append("g")
-      .selectAll<SVGAElement, TechnicalDebtPoint>("a")
-      .data(this.data)
+      .selectAll<SVGAElement, PlottedPoint>("a")
+      .data(this.data.filter(hasCoordinates))
       .join<SVGAElement>("a")
       .attr("href", (d) => `${import.meta.env.BASE_URL.replace(/\/$/, "")}/applications/${encodeURIComponent(d.id)}`)
       .attr("tabindex", 0)
@@ -332,8 +340,8 @@ export class TimeChartBuilder {
     points
       .append("circle")
       .attr("aria-hidden", "true")
-      .attr("cx", (d) => x(d.technicalDebtInfo?.businessMaturity ?? 0))
-      .attr("cy", (d) => y(d.technicalDebtInfo?.technicalMaturity ?? 0))
+      .attr("cx", (d) => x(d.technicalDebtInfo.businessMaturity))
+      .attr("cy", (d) => y(d.technicalDebtInfo.technicalMaturity))
       .attr("r", (d) => {
         const cost = costValue(d);
         return cost === null ? 8 : radius(cost);

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { useRecordActions } from "./useRecordActions";
 import { ref } from "vue";
 import type { LabelSourceDto } from "@/client/types.gen";
-import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
 const props = defineProps<{
   labelSource?: LabelSourceDto;
@@ -14,25 +12,29 @@ const emit = defineEmits<{
   fetchLabelSources: [];
 }>();
 
-const toaster = useToasterStore();
+const { isSaving, isDeleting, isDeleteModalOpen, errorMessage, save, openDeleteModal, closeDeleteModal, deleteRecord } = useRecordActions({
+  id: () => props.labelSource?.id,
+  remove: (id) => api.labelSourceControllerRemove({ path: { id } }),
+  closeEditor: closeEditModal,
+  refresh: () => emit("fetchLabelSources"),
+
+  messages: {
+    created: "Source créée avec succès",
+    updated: "Source mise à jour avec succès",
+    deleted: "Source supprimée avec succès",
+    saveFailed: "Erreur lors de la sauvegarde de la source",
+    deleteFailed: "Erreur lors de la suppression de la source",
+    byStatus: { "400": "La valeur est incorrecte." },
+  },
+});
 
 const isEditModalOpen = ref(false);
-const isDeleteModalOpen = ref(false);
-const isSaving = ref(false);
-useSubmissionFocus(isSaving);
-const isDeleting = ref(false);
-useSubmissionFocus(isDeleting);
 const editingSource = ref<string>("");
-const errorMessage = ref<string>("");
 
-async function openEditModal() {
+function openEditModal() {
   editingSource.value = props.labelSource?.source || "";
   errorMessage.value = "";
   isEditModalOpen.value = true;
-}
-
-async function openDeleteModal() {
-  isDeleteModalOpen.value = true;
 }
 
 function closeEditModal() {
@@ -41,55 +43,9 @@ function closeEditModal() {
   errorMessage.value = "";
 }
 
-function closeDeleteModal() {
-  isDeleteModalOpen.value = false;
-}
-
-async function saveLabelSource() {
-  if (isSaving.value) return;
-  isSaving.value = true;
-  errorMessage.value = "";
-
-  const response = props.labelSource?.id
-    ? await api.labelSourceControllerUpdate({
-        path: { id: props.labelSource.id },
-        body: {
-          source: editingSource.value,
-        },
-      })
-    : await api.labelSourceControllerCreate({
-        body: {
-          source: editingSource.value,
-        },
-      });
-
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage(props.labelSource?.id ? "Source mise à jour avec succès" : "Source créée avec succès");
-
-    closeEditModal();
-    emit("fetchLabelSources");
-  } else if (response.response?.status === 400) {
-    errorMessage.value = "La valeur est incorrecte.";
-  } else {
-    errorMessage.value = "Erreur lors de la sauvegarde de la source";
-  }
-  isSaving.value = false;
-}
-
-async function deleteLabelSource() {
-  if (!props.labelSource?.id || isDeleting.value) return;
-
-  isDeleting.value = true;
-
-  const response = await api.labelSourceControllerRemove({ path: { id: props.labelSource.id } });
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage("Source supprimée avec succès");
-    closeDeleteModal();
-    emit("fetchLabelSources");
-  } else {
-    toaster.addErrorMessage("Erreur lors de la suppression de la source");
-  }
-  isDeleting.value = false;
+function saveLabelSource() {
+  const body = { source: editingSource.value };
+  return save((id) => (id ? api.labelSourceControllerUpdate({ path: { id }, body }) : api.labelSourceControllerCreate({ body })));
 }
 </script>
 
@@ -194,7 +150,7 @@ async function deleteLabelSource() {
         aria-label="Supprimer la source"
         danger
         :disabled="isDeleting"
-        @click="deleteLabelSource"
+        @click="deleteRecord"
       />
     </template>
   </DsfrModal>

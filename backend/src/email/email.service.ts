@@ -16,6 +16,12 @@ import {
   formatPermissionList,
 } from "src/permissions/permission-labels";
 
+interface UserAccessNotification {
+  to: string;
+  userEmail: string;
+  changedByEmail: string | null;
+}
+
 @Injectable()
 export class EmailService {
   private readonly transporter: Transporter;
@@ -426,83 +432,49 @@ export class EmailService {
     }
   }
 
-  async sendUserBlockedNotification({
-    to,
-    userEmail,
-    changedByEmail,
-  }: {
-    to: string;
-    userEmail: string;
-    changedByEmail: string | null;
-  }): Promise<EmailLog | null> {
-    if (!to) {
-      this.logger.warn(
-        "Cannot send block notification: recipient address is empty",
-      );
-      return null;
-    }
-
-    const subject = "Votre accès a été bloqué";
-
-    const html = this.templateService.render("user-blocked", {
-      title: subject,
-      headerTitle: "Référentiel des Applications",
-      userEmail,
-      changedByEmail: changedByEmail ?? "un administrateur",
-      changeDate: new Date().toLocaleString("fr-FR"),
-    });
-
-    const text = this.templateService.htmlToText(html);
-
-    try {
-      const emailLog = await this.deliver({ to, subject, text, html });
-      this.logger.log(`Block notification sent successfully to ${to}`);
-      return emailLog;
-    } catch (error) {
-      this.logger.error(`Failed to send block notification to ${to}:`, error);
-      this.logger.warn(
-        `Email delivery failed for ${to} but was ignored due to configuration.`,
-      );
-      return null;
-    }
+  sendUserBlockedNotification(recipient: UserAccessNotification) {
+    return this.sendAccessNotification(
+      recipient,
+      "user-blocked",
+      "Votre accès a été bloqué",
+    );
   }
 
-  async sendUserUnblockedNotification({
-    to,
-    userEmail,
-    changedByEmail,
-  }: {
-    to: string;
-    userEmail: string;
-    changedByEmail: string | null;
-  }): Promise<EmailLog | null> {
+  sendUserUnblockedNotification(recipient: UserAccessNotification) {
+    return this.sendAccessNotification(
+      recipient,
+      "user-unblocked",
+      "Votre accès a été rétabli",
+    );
+  }
+
+  private async sendAccessNotification(
+    { to, userEmail, changedByEmail }: UserAccessNotification,
+    template: "user-blocked" | "user-unblocked",
+    subject: string,
+  ): Promise<EmailLog | null> {
     if (!to) {
       this.logger.warn(
-        "Cannot send unblock notification: recipient address is empty",
+        "Cannot send access notification: recipient address is empty",
       );
       return null;
     }
-
-    const subject = "Votre accès a été rétabli";
-
-    const html = this.templateService.render("user-unblocked", {
+    const html = this.templateService.render(template, {
       title: subject,
       headerTitle: "Référentiel des Applications",
       userEmail,
       changedByEmail: changedByEmail ?? "un administrateur",
       changeDate: new Date().toLocaleString("fr-FR"),
     });
-
     const text = this.templateService.htmlToText(html);
-
     try {
-      const emailLog = await this.deliver({ to, subject, text, html });
-      this.logger.log(`Unblock notification sent successfully to ${to}`);
-      return emailLog;
+      const entry = await this.deliver({ to, subject, text, html });
+      this.logger.log("Access notification sent: " + template);
+      return entry;
     } catch (error) {
-      this.logger.error(`Failed to send unblock notification to ${to}:`, error);
-      this.logger.warn(
-        `Email delivery failed for ${to} but was ignored due to configuration.`,
+      this.logger.error(
+        "Failed to send access notification: " + template,
+        error,
       );
       return null;
     }

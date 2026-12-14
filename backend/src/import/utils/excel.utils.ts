@@ -1,4 +1,12 @@
+import type {
+  ImportReportDto,
+  ImportReportEntryDto,
+} from "../dto/import-report.dto";
+import type { Logger } from "@nestjs/common";
 import type { Permission } from "@prisma/client";
+import type { CheckPermissions } from "src/common/service/check-permissions.service";
+import type { PrismaService } from "src/prisma/prisma.service";
+import type { Requestor } from "src/user/entities/user.entity";
 import { PERMISSIONS_LABELS } from "src/permissions/permission-labels";
 import { validate } from "class-validator";
 import * as ExcelJS from "exceljs";
@@ -45,6 +53,23 @@ export function buildHeaderIndex(
     if (label) index[label] = colNumber;
   });
   return index;
+}
+
+/** Vérifie les colonnes indispensables avant de commencer l’import d’un onglet. */
+export function requiredHeaderIndex(
+  worksheet: ExcelJS.Worksheet,
+  required: readonly string[],
+  sheetName: string,
+  logs: string[],
+  logger: Pick<Logger, "warn">,
+) {
+  const index = buildHeaderIndex(worksheet);
+  const missing = required.filter((label) => !(label in index));
+  if (!missing.length) return index;
+  const message = `Onglet « ${sheetName} » non traité : colonnes manquantes (${missing.join(", ")}).`;
+  logs.push(message);
+  logger.warn(message);
+  return null;
 }
 
 /** Lecteur de cellule par libellé de colonne pour une ligne donnée. */
@@ -102,6 +127,29 @@ export function insufficientRightsMessage(
   return `Droits insuffisants : permission « ${PERMISSIONS_LABELS[permission]} » requise${scope}.`;
 }
 
+/** Vérifie la cible et les droits du demandeur sur l’application de cette ligne avant toute écriture. */
+export async function assertApplicationAccess(
+  prisma: PrismaService,
+  checkPermissions: CheckPermissions,
+  requestor: Requestor,
+  applicationId: string,
+  permission: Permission,
+): Promise<void> {
+  if (!applicationId) throw new Error("Colonne « ID Application » vide.");
+
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: { id: true },
+  });
+  if (!application) {
+    throw new Error(`Application introuvable (id=${applicationId}).`);
+  }
+
+  if (!(await checkPermissions.can([permission], requestor, applicationId))) {
+    throw new Error(insufficientRightsMessage(permission, applicationId));
+  }
+}
+
 /**
  * Valide un DTO d'import avec la politique commune des feuilles Excel :
  * propriétés inconnues ignorées (whitelist sans rejet strict), erreurs agrégées
@@ -118,5 +166,66 @@ export async function validateImportDto(dto: object): Promise<void> {
       .filter(Boolean)
       .join(" ; ");
     throw new Error(`Validation échouée : ${details}`);
+  }
+}
+
+type SheetRows<K extends string> = {
+  worksheet: ExcelJS.Worksheet;
+  columns: Record<K, string>;
+  sheetName: string;
+  report: ImportReportDto;
+  logger: Pick<Logger, "warn">;
+  save: (
+    row: number,
+    data: Record<K, string>,
+  ) => Promise<ImportReportEntryDto & { status: "created" | "updated" }>;
+  identify: (data: Record<K, string>) => string | undefined;
+} & (
+  | { requiredHeaders: readonly string[] }
+  | { headerIndex: Record<string, number> }
+);
+
+/** Parcourt les lignes non vides dans l’ordre du classeur. Une ligne en erreur n’interrompt pas la suite de l’import. */
+export async function processSheetRows<K extends string>(
+  options: SheetRows<K>,
+): Promise<void> {
+  const { worksheet, columns, sheetName, report, logger, save, identify } =
+    options;
+  // Les applications ont déjà vérifié leurs colonnes de listes historiques ou JSON.
+  const headerIndex =
+    "headerIndex" in options
+      ? options.headerIndex
+      : requiredHeaderIndex(
+          worksheet,
+          options.requiredHeaders,
+          sheetName,
+          report.logs,
+          logger,
+        );
+  if (!headerIndex) return;
+  report.summary.processedSheets.push(sheetName);
+  const fields = Object.keys(columns) as K[];
+  for (let row = 2; row <= worksheet.rowCount; row++) {
+    const getCell = makeCellReader(headerIndex, worksheet.getRow(row));
+    const data = Object.fromEntries(
+      fields.map((field) => [field, getCell(columns[field])]),
+    ) as Record<K, string>;
+    if (Object.values(data).every((value) => value === "")) continue;
+    try {
+      const entry = await save(row, data);
+      report.entries.push(entry);
+      report.summary[entry.status]++;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      report.entries.push({
+        sheet: sheetName,
+        row,
+        status: "error",
+        identifier: identify(data),
+        message,
+      });
+      report.summary.errors++;
+      logger.warn(`Ligne ${row} (${sheetName}) en erreur : ${message}`);
+    }
   }
 }

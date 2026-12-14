@@ -38,8 +38,7 @@ async function fetchCampaign() {
 const sentDate = computed(() => (campaign.value?.sentAt ? new Date(campaign.value.sentAt).toLocaleDateString("fr-FR") : undefined));
 function refresh() {
   if (refreshing.value) return;
-  fetchCampaign();
-  fetchTargets();
+  return Promise.all([fetchCampaign(), fetchTargets()]);
 }
 const targets = ref<QualityCampaignTargetDto[]>([]);
 const total = ref(0);
@@ -131,13 +130,13 @@ function updateQuery(values: Record<string, string | undefined>) {
   return router.replace({ query: { ...route.query, ...values } });
 }
 function onFilter(event: Event) {
-  updateQuery({ progression: (event.target as HTMLSelectElement).value || undefined, page: "0" });
+  return updateQuery({ progression: (event.target as HTMLSelectElement).value || undefined, page: "0" });
 }
 function onSort(event: TableSortEvent) {
-  updateQuery({ sortBy: event.sortField, order: event.sortOrder === -1 ? "desc" : "asc", page: "0" });
+  return updateQuery({ sortBy: event.sortField, order: event.sortOrder === -1 ? "desc" : "asc", page: "0" });
 }
 function onPage(event: { page: number; rows: number }) {
-  updateQuery({ page: String(event.page), pageSize: String(event.rows) });
+  return updateQuery({ page: String(event.page), pageSize: String(event.rows) });
 }
 watch(() => route.params.id, fetchCampaign, { immediate: true });
 watch(

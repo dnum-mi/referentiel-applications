@@ -106,7 +106,7 @@ function cancelPermissions() {
   permissionError.value = "";
 }
 async function savePermissions() {
-  if (!selectedRole.value || savingPermissions.value) return;
+  if (!selectedRole.value || savingPermissions.value || !Object.keys(permissionPatch.value).length) return;
   const request = latestDetailRequest;
   savingPermissions.value = true;
   permissionError.value = "";
@@ -289,7 +289,7 @@ useSubmissionFocus(isCreating);
 let latestCreateRequest = 0;
 
 function openCreateModal(event?: MouseEvent) {
-  createTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  createTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
   createCodeError.value = "";
   createError.value = "";
   isCreateModalOpen.value = true;
@@ -301,6 +301,7 @@ function closeCreateModal() {
   isCreateModalOpen.value = false;
   createCodeError.value = "";
   createError.value = "";
+  return nextTick(() => createModalOrigin.focus());
 }
 
 async function handleCreate(body: CreateRoleTypeDto) {
@@ -314,7 +315,7 @@ async function handleCreate(body: CreateRoleTypeDto) {
     if (request !== latestCreateRequest || !isTabActive || !isCreateModalOpen.value) return;
     if (isApiSuccess(response)) {
       toaster.addSuccessMessage("Type de rôle créé avec succès");
-      isCreateModalOpen.value = false;
+      await closeCreateModal();
       await fetchRoleTypes();
       return;
     }

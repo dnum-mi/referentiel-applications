@@ -34,7 +34,7 @@ function renderModal(mode: "add" | "edit", applicationId = "source") {
     },
     global: {
       stubs: {
-        DsfrModal: { template: '<div><slot /><slot name="footer" /></div>' },
+        DsfrModal: { name: "DsfrModal", emits: ["close"], template: '<div><slot /><slot name="footer" /></div>' },
         DsfrButton: { props: ["label"], template: "<button>{{ label }}</button>" },
         DsfrAlert: { props: ["description"], template: "<div>{{ description }}</div>" },
         DsfrTag: { props: ["label"], template: "<span>{{ label }}</span>" },
@@ -250,4 +250,42 @@ describe("RelationModal", () => {
     await nextTick();
     wrapper.unmount();
   });
+});
+
+it("exige un type et une source, et distingue une relation disparue en édition", async () => {
+  const wrapper = renderModal("add", "");
+  wrapper.findAllComponents(SuggestionsInput)[0].vm.$emit("update:selectedValue", relation.targetApplication);
+  const type = wrapper.getComponent({ name: "DsfrSelect" });
+  type.vm.$emit("update:modelValue", "");
+  await wrapper.get('[data-testid="relation-save-btn"]').trigger("click");
+  expect(wrapper.text()).toContain("type de relation est requis");
+  type.vm.$emit("update:modelValue", RelationType.IS_PART_OF);
+  await wrapper.get('[data-testid="relation-save-btn"]').trigger("click");
+  expect(wrapper.text()).toContain("source est introuvable");
+  await wrapper.setProps({ mode: "edit", applicationId: "source", relation: null });
+  await wrapper.get('[data-testid="edit-relation-save-btn"]').trigger("click");
+  expect(wrapper.text()).toContain("relation à mettre à jour est introuvable");
+  await wrapper.get('[data-testid="edit-relation-cancel-btn"]').trigger("click");
+  wrapper.getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  expect(wrapper.emitted("close")).toHaveLength(2);
+  wrapper.unmount();
+});
+
+it("refuse l’auto-succession puis émet la relation orientée et relaie une interdiction", async () => {
+  const wrapper = renderModal("add");
+  const target = wrapper.findAllComponents(SuggestionsInput)[0];
+  const type = wrapper.getComponent({ name: "DsfrSelect" });
+  target.vm.$emit("update:selectedValue", relation.sourceApplication);
+  type.vm.$emit("update:modelValue", "successor");
+  await wrapper.get('[data-testid="relation-save-btn"]').trigger("click");
+  expect(wrapper.text()).toContain("propre successeur");
+  target.vm.$emit("update:selectedValue", relation.targetApplication);
+  await wrapper.get('[data-testid="relation-save-btn"]').trigger("click");
+  expect(wrapper.emitted("addRelation")).toEqual([[{ successorId: "target", mediationServiceId: null }]]);
+  await wrapper.setProps({ successorForbidden: true });
+  expect(wrapper.text()).toContain("personne habilitée");
+  type.vm.$emit("update:modelValue", RelationType.IS_PART_OF);
+  await nextTick();
+  expect(wrapper.text()).not.toContain("personne habilitée");
+  wrapper.unmount();
 });

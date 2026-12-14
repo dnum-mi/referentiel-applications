@@ -1,216 +1,47 @@
 import { type Permission } from "@/client";
 
-export interface ColumnConfig {
+export type ColumnConfig = {
   field: string;
   header: string;
   sortable?: boolean;
   defaultWidth?: string;
   visible?: boolean;
-  requiredPermissions?: Permission[];
-  alwaysAvailable?: boolean;
+} & ({ alwaysAvailable: true; requiredPermissions?: never } | { alwaysAvailable?: false; requiredPermissions: Permission[] });
+
+function standardColumn(field: string, header: string, width: number, visible = false): ColumnConfig {
+  return { field, header, sortable: true, defaultWidth: width + "px", visible, alwaysAvailable: true };
+}
+
+function restrictedColumn(field: string, header: string, width: number, visible = false): ColumnConfig {
+  return { field, header, sortable: true, defaultWidth: width + "px", visible, requiredPermissions: ["ColumnRead"] };
 }
 
 export const AVAILABLE_COLUMNS: ColumnConfig[] = [
-  {
-    field: "quality",
-    header: "IQ",
-    sortable: true,
-    defaultWidth: "80px",
-    visible: true,
-    alwaysAvailable: true,
-  },
-  {
-    field: "label",
-    header: "Nom",
-    sortable: true,
-    defaultWidth: "300px",
-    visible: true,
-    alwaysAvailable: true,
-  },
-  {
-    field: "priorityRestart",
-    header: "Priorité",
-    sortable: true,
-    defaultWidth: "160px",
-    visible: true,
-    alwaysAvailable: true,
-  },
-  {
-    field: "hostingDisplay",
-    header: "Hébergement",
-    sortable: true,
-    defaultWidth: "280px",
-    visible: true,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "tag",
-    header: "Tags",
-    sortable: true,
-    defaultWidth: "240px",
-    visible: true,
-    alwaysAvailable: true,
-  },
-  {
-    field: "moa",
-    header: "MOA",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "moe",
-    header: "MOE",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "hostingProviderDisplay",
-    header: "Fournisseur",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "hostingPlatformDisplay",
-    header: "Plateforme",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "hostingManager",
-    header: "Responsable hébergement",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "businessDivision",
-    header: "Direction métier",
-    sortable: true,
-    defaultWidth: "120px",
-    visible: false,
-    alwaysAvailable: true,
-  },
-  {
-    field: "rsimm",
-    header: "RSIMM",
-    sortable: true,
-    defaultWidth: "200px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "dima",
-    header: "DIMA",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "pdma",
-    header: "PDMA",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "rgaa",
-    header: "RGAA",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "dsfr",
-    header: "DSFR",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "rgpd",
-    header: "RGPD",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "pra",
-    header: "PRA",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "homologation",
-    header: "Homologation",
-    sortable: true,
-    defaultWidth: "180px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "homologationDateEnd",
-    header: "Date de fin d'homologation",
-    sortable: true,
-    defaultWidth: "220px",
-    visible: false,
-    requiredPermissions: ["ColumnRead"],
-  },
-  {
-    field: "status",
-    header: "Statut",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    alwaysAvailable: true,
-  },
-  {
-    field: "applicationViews",
-    header: "Nombre de consultations",
-    sortable: true,
-    defaultWidth: "100px",
-    visible: false,
-    alwaysAvailable: true,
-  },
-  {
-    field: "technicalMaturity",
-    header: "Maturité technique",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    alwaysAvailable: true,
-  },
-  {
-    field: "businessMaturity",
-    header: "Maturité métier",
-    sortable: true,
-    defaultWidth: "150px",
-    visible: false,
-    alwaysAvailable: true,
-  },
-  {
-    field: "costContainment",
-    header: "Maîtrise des coûts MCO",
-    sortable: true,
-    defaultWidth: "120px",
-    visible: false,
-    alwaysAvailable: true,
-  },
+  standardColumn("quality", "IQ", 80, true),
+  standardColumn("label", "Nom", 300, true),
+  standardColumn("priorityRestart", "Priorité", 160, true),
+  restrictedColumn("hostingDisplay", "Hébergement", 280, true),
+  standardColumn("tag", "Tags", 240, true),
+  restrictedColumn("moa", "MOA", 200),
+  restrictedColumn("moe", "MOE", 200),
+  restrictedColumn("hostingProviderDisplay", "Fournisseur", 200),
+  restrictedColumn("hostingPlatformDisplay", "Plateforme", 200),
+  restrictedColumn("hostingManager", "Responsable hébergement", 200),
+  standardColumn("businessDivision", "Direction métier", 120),
+  restrictedColumn("rsimm", "RSIMM", 200),
+  restrictedColumn("dima", "DIMA", 150),
+  restrictedColumn("pdma", "PDMA", 150),
+  restrictedColumn("rgaa", "RGAA", 150),
+  restrictedColumn("dsfr", "DSFR", 150),
+  restrictedColumn("rgpd", "RGPD", 150),
+  restrictedColumn("pra", "PRA", 150),
+  restrictedColumn("homologation", "Homologation", 180),
+  restrictedColumn("homologationDateEnd", "Date de fin d'homologation", 220),
+  standardColumn("status", "Statut", 150),
+  standardColumn("applicationViews", "Nombre de consultations", 100),
+  standardColumn("technicalMaturity", "Maturité technique", 150),
+  standardColumn("businessMaturity", "Maturité métier", 150),
+  standardColumn("costContainment", "Maîtrise des coûts MCO", 120),
 ];
 
 export const DEFAULT_VISIBLE_COLUMNS = AVAILABLE_COLUMNS.filter((col) => col.visible).map((col) => col.field);

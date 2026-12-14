@@ -88,9 +88,7 @@ watch(
 
 onBeforeUnmount(() => endOfLifeRequestSequence++);
 
-onMounted(() => {
-  loadStats();
-});
+onMounted(loadStats);
 </script>
 
 <template>

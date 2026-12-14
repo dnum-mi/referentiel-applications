@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, ref, shallowRef, nextTick, useId, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, nextTick, useId, watch } from "vue";
 import { useResizeObserver } from "@vueuse/core";
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
@@ -92,23 +92,23 @@ function columnStyle(column: TableColumn) {
 }
 
 function renderedWidths() {
+  const measured = new Map<string | undefined, number>();
+  tableSection.value?.querySelectorAll<HTMLElement>("thead th[data-column-field]").forEach((header) => {
+    measured.set(header.dataset.columnField, header.getBoundingClientRect().width);
+  });
   return Object.fromEntries(
-    props.columns.map((column) => {
-      const header = Array.from(tableSection.value?.querySelectorAll<HTMLElement>("thead th[data-column-field]") ?? []).find(
-        (element) => element.dataset.columnField === column.field,
-      );
-      return [column.field, normalizeColumnWidth(header?.getBoundingClientRect().width) ?? columnWidth(column)];
-    }),
+    props.columns.map((column) => [column.field, normalizeColumnWidth(measured.get(column.field)) ?? columnWidth(column)]),
   );
 }
-
-function prepareWidthInputs() {
-  widthInputs.value = Object.fromEntries(Object.entries(renderedWidths()).map(([field, width]) => [field, String(width)]));
+function setWidthInputs(widths: Record<string, number>) {
+  widthInputs.value = Object.fromEntries(Object.entries(widths).map(([field, width]) => [field, String(width)]));
 }
-
+function prepareWidthInputs() {
+  setWidthInputs(renderedWidths());
+}
 function updateWidths(widths: Record<string, number>, previousWidths: Record<string, number>) {
   resizedWidths.value = { ...resizedWidths.value, ...widths };
-  widthInputs.value = Object.fromEntries(Object.entries(widths).map(([field, width]) => [field, String(width)]));
+  setWidthInputs(widths);
   for (const [field, width] of Object.entries(widths)) {
     if (width !== previousWidths[field]) emit("columnResize", { field, width: `${width}px` });
   }
@@ -156,7 +156,13 @@ const headerCheckboxPt = {
 const internalSortField = ref(props.sortField);
 const internalSortOrder = ref(props.sortOrder);
 const isSorting = ref(false);
-const skeletonTimeout = ref<number | null>(null);
+let skeletonTimeout: number | undefined;
+function stopSorting() {
+  window.clearTimeout(skeletonTimeout);
+  skeletonTimeout = undefined;
+  isSorting.value = false;
+}
+onBeforeUnmount(stopSorting);
 
 watch([() => props.sortField, () => props.sortOrder], ([newField, newOrder]) => {
   internalSortField.value = newField;
@@ -164,7 +170,7 @@ watch([() => props.sortField, () => props.sortOrder], ([newField, newOrder]) => 
 });
 
 function applySort(sortField: string, sortOrder: number) {
-  const scrollPos = window?.scrollY || 0;
+  const scrollPos = window.scrollY;
   // #2522 : l'état de tri est tenu ici aussi. Sans cela, un tableau NON paresseux (tri client,
   // sans gestionnaire `@sort` chez le parent) ne triait jamais depuis le bouton d'en-tête —
   // PrimeVue ignore les clics dont la cible est cliquable, et seul le parent pouvait mettre
@@ -173,31 +179,29 @@ function applySort(sortField: string, sortOrder: number) {
   internalSortOrder.value = sortOrder;
 
   if (props.lazy) {
-    if (skeletonTimeout.value) clearTimeout(skeletonTimeout.value);
-    skeletonTimeout.value = window.setTimeout(() => {
+    window.clearTimeout(skeletonTimeout);
+    skeletonTimeout = window.setTimeout(() => {
       isSorting.value = true;
     }, 120);
   }
 
   emit("sort", { sortField, sortOrder });
 
-  if (window !== undefined) {
-    nextTick(() => {
-      requestAnimationFrame(() => window.scrollTo(0, scrollPos));
-    });
-  }
+  return nextTick(() => {
+    requestAnimationFrame(() => window.scrollTo(0, scrollPos));
+  });
 }
 
 function onSort(event: DataTableSortEvent) {
   const sortField = typeof event.sortField === "string" ? event.sortField : "";
-  applySort(sortField, event.sortOrder ?? 1);
+  return applySort(sortField, event.sortOrder ?? 1);
 }
 
 // RGAA-027 : le tri est déclenché depuis le bouton interne de l'en-tête (PrimeVue ignore les clics
 // dont la cible est « cliquable »). On bascule croissant ⇄ décroissant sur la colonne visée.
 function requestSort(column: TableColumn) {
   const nextOrder = internalSortField.value === column.field && internalSortOrder.value === 1 ? -1 : 1;
-  applySort(column.field, nextOrder);
+  return applySort(column.field, nextOrder);
 }
 
 function onPage(event: DataTablePageEvent) {
@@ -220,7 +224,7 @@ function onColumnResize(event: DataTableColumnResizeEndEvent) {
   if (!hasControlledWidths.value) {
     // Dans ce cas PrimeVue a déjà changé les cellules : mémoriser le rendu obtenu.
     resizedWidths.value = previousWidths;
-    widthInputs.value = Object.fromEntries(Object.entries(previousWidths).map(([key, width]) => [key, String(width)]));
+    setWidthInputs(previousWidths);
     emit("columnResize", { field, width: `${previousWidths[field]}px` });
     const nextField = props.columns[index + 1]?.field;
     if (nextField) emit("columnResize", { field: nextField, width: `${previousWidths[nextField]}px` });
@@ -241,17 +245,7 @@ function onColumnResize(event: DataTableColumnResizeEndEvent) {
   updateWidths(widths, previousWidths);
 }
 
-watch(
-  () => props.items,
-  () => {
-    if (skeletonTimeout.value) {
-      clearTimeout(skeletonTimeout.value);
-      skeletonTimeout.value = null;
-    }
-    isSorting.value = false;
-  },
-  { deep: true },
-);
+watch(() => props.items, stopSorting, { deep: true });
 </script>
 
 <template>

@@ -215,3 +215,44 @@ describe("SuggestionsInput", () => {
     wrapper.unmount();
   });
 });
+
+it("annonce une recherche sans source et accepte une réinitialisation sans libellé", async () => {
+  vi.useFakeTimers();
+  const wrapper = mount(SuggestionsInput, {
+    props: { label: "Recherche", placeholder: "Nom" },
+    slots: {
+      "application-label": '<template #application-label="{ clearSelection }"><button @click="clearSelection()">Vider</button></template>',
+    },
+  });
+  const input = wrapper.get("input");
+  await input.trigger("keydown", { key: "ArrowDown" });
+  expect(input.attributes("aria-expanded")).toBe("false");
+  await input.setValue("vide");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(wrapper.get("output").text()).toBe("Aucun résultat.");
+  await wrapper.get("button").trigger("click");
+  expect(wrapper.get("output").text()).toBe("");
+  expect(wrapper.emitted("update:selectedValue")).toEqual([[undefined]]);
+  wrapper.unmount();
+});
+
+it("ne sélectionne pas sans surbrillance, boucle en fin de liste et masque les choix au flou", async () => {
+  vi.useFakeTimers();
+  const wrapper = renderInput(async () => [
+    { id: "a", label: "Alpha" },
+    { id: "b", label: "Beta" },
+  ]);
+  const input = wrapper.get("input");
+  await input.setValue("app");
+  await vi.advanceTimersByTimeAsync(300);
+  for (const key of ["Tab", "Enter"]) await input.trigger("keydown", { key });
+  expect(wrapper.emitted("update:selectedValue")).toBeUndefined();
+  for (const label of ["Alpha", "Beta", "Alpha"]) {
+    await input.trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.get('[aria-selected="true"]').text()).toBe(label);
+  }
+  await wrapper.get('[aria-selected="true"]').trigger("mousedown");
+  await input.trigger("blur");
+  expect(input.attributes("aria-expanded")).toBe("false");
+  wrapper.unmount();
+});

@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import { Chart, registerables, type Plugin } from "chart.js";
+import { Chart, registerables, type Plugin, type ChartOptions } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { cssVar } from "./cssVars";
 
@@ -7,6 +7,25 @@ import { cssVar } from "./cssVars";
 Chart.register(...registerables, ChartDataLabels);
 
 type ChartType = "bar" | "line";
+
+function labelColors() {
+  return {
+    color: cssVar("--text-default-grey") || "#161616",
+    backgroundColor: cssVar("--background-default-grey") || "#fff",
+  };
+}
+
+export function applyChartTheme(options: ChartOptions) {
+  const colors = labelColors();
+  const border = cssVar("--border-default-grey") || "#ddd";
+  options.color = colors.color;
+  // Chart.js expose ici des options résolues par Proxy : conserver leurs descripteurs.
+  for (const scale of Object.values(options.scales ?? {})) {
+    if (scale?.ticks) scale.ticks.color = colors.color;
+    if (scale?.grid) scale.grid.color = border;
+  }
+  if (options.plugins?.datalabels) Object.assign(options.plugins.datalabels, colors);
+}
 
 /**
  * Crée ou met à jour un graphique Chart.js.
@@ -39,20 +58,7 @@ export function renderChart(
   const themePlugin: Plugin = {
     id: "refapp-chart-theme",
     beforeUpdate(chart) {
-      const text = cssVar("--text-default-grey") || "#161616";
-      const background = cssVar("--background-default-grey") || "#fff";
-      chart.options.color = text;
-      for (const scale of Object.values(chart.options.scales ?? {})) {
-        if (scale) {
-          // Chart.js expose ici des options résolues par Proxy : conserver leurs descripteurs.
-          if (scale.ticks) scale.ticks.color = text;
-          if (scale.grid) scale.grid.color = cssVar("--border-default-grey") || "#ddd";
-        }
-      }
-      if (chart.options.plugins?.datalabels) {
-        chart.options.plugins.datalabels.color = text;
-        chart.options.plugins.datalabels.backgroundColor = background;
-      }
+      applyChartTheme(chart.options);
     },
     afterDestroy() {
       observer?.disconnect();
@@ -82,12 +88,13 @@ export function renderChart(
       options: {
         responsive: true,
         animation: false,
+        // Chaque graphique ne contient qu’une série : conserver le survol et la légende sans pouvoir masquer toutes les données.
+        events: ["mousemove", "mouseout", "touchstart", "touchmove"],
         plugins: {
           // Les mêmes valeurs sont visibles sur le graphique et disponibles dans le tableau.
           tooltip: { enabled: false },
           datalabels: {
-            color: cssVar("--text-default-grey") || "#161616",
-            backgroundColor: cssVar("--background-default-grey") || "#fff",
+            ...labelColors(),
             borderRadius: 2,
             padding: 2,
             align: "top",

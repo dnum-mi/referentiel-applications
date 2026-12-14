@@ -271,4 +271,13 @@ describe("RelationFilter — pagination de la recherche", () => {
       }
     }
   });
+
+  it("ignore les modes de relation inconnus ou numériques", async () => {
+    const select = wrapper.findAllComponents({ name: "DsfrSelect" })[0];
+    const initial = { ...search.filters.value };
+    select.vm.$emit("update:modelValue", 1);
+    select.vm.$emit("update:modelValue", "inconnu");
+    await nextTick();
+    expect(search.filters.value).toEqual(initial);
+  });
 });

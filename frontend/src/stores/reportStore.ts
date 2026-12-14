@@ -45,9 +45,10 @@ export const useReportStore = defineStore("reportStore", () => {
 
   const updateReport = async (id: string, applicationId: string, status: ReportStatus, notify: boolean = false) => {
     try {
-      const response = applicationId
-        ? await api.applicationReportsControllerUpdate({ path: { applicationId, id }, body: { status }, query: { notify } })
-        : await api.reportsControllerUpdate({ path: { id }, body: { status }, query: { notify } });
+      const request = applicationId
+        ? api.applicationReportsControllerUpdate({ path: { applicationId, id }, body: { status }, query: { notify } })
+        : api.reportsControllerUpdate({ path: { id }, body: { status }, query: { notify } });
+      const response = await request;
       if (!isApiSuccess(response)) throw new Error("Erreur lors de la mise à jour du statut du signalement.");
       return true;
     } catch (error) {

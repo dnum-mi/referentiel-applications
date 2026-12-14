@@ -29,13 +29,10 @@ const form = ref<Record<string, string | number | undefined>>({});
 
 // RGAA-055 (7.5 / 12.8) : message de statut restitué aux TA + focus rendu au bouton « Ajouter ».
 const statusMessage = ref("");
-const addBtn = ref<{ $el?: HTMLElement } | null>(null);
-function focusAddButton() {
-  nextTick(() => {
-    const el = addBtn.value?.$el;
-    const btn = el instanceof HTMLButtonElement ? el : (el?.querySelector?.("button") ?? null);
-    btn?.focus();
-  });
+const controls = ref<HTMLElement | null>(null);
+async function focusAddButton() {
+  await nextTick();
+  controls.value?.querySelector("button")?.focus();
 }
 
 const canWrite = useAppPermission(() => props.appPerms, [Permission.COMPLIANCE_WRITE]);
@@ -57,8 +54,7 @@ const tableColumns: TableColumn[] = [
 
 const modalTitle = computed(() => (editingItem.value ? "Modifier la conformité RGAA" : "Ajouter une conformité RGAA"));
 
-function scoreLabel(score: number | undefined | null): string {
-  if (score == null) return "Non renseigné";
+function scoreLabel(score: number): string {
   if (score === 100) return "Conforme";
   if (score >= 50) return "Partiellement conforme";
   return "Non conforme";
@@ -108,11 +104,11 @@ function closeModal() {
 
 function buildPayload(): CreateRgaaComplianceDto {
   return {
-    service_url: form.value.service_url && form.value.service_url !== "" ? String(form.value.service_url) : null,
-    accessibility_url: form.value.accessibility_url && form.value.accessibility_url !== "" ? String(form.value.accessibility_url) : null,
+    service_url: form.value.service_url ? String(form.value.service_url) : null,
+    accessibility_url: form.value.accessibility_url ? String(form.value.accessibility_url) : null,
     score_percentage:
       form.value.score_percentage != null && form.value.score_percentage !== "" ? Number(form.value.score_percentage) : null,
-    audit_date: form.value.audit_date ? (toISODateTime(String(form.value.audit_date)) ?? null) : null,
+    audit_date: toISODateTime(String(form.value.audit_date ?? "")) ?? null,
   };
 }
 
@@ -151,14 +147,15 @@ async function save() {
       await saveCreate(payload);
     }
     closeModal();
-    focusAddButton();
   } catch {
     const message = editing ? "Erreur lors de la modification de la conformité RGAA." : "Erreur lors de la création de la conformité RGAA.";
     if (showModal.value) formError.value = message;
     else toaster.addErrorMessage(message);
+    return;
   } finally {
     submitting.value = false;
   }
+  await focusAddButton();
 }
 
 async function remove(item: RgaaComplianceDto) {
@@ -171,10 +168,11 @@ async function remove(item: RgaaComplianceDto) {
     items.value = items.value.filter((i) => i.id !== item.id);
     statusMessage.value = "Conformité RGAA supprimée.";
     toaster.addSuccessMessage("Conformité RGAA supprimée.");
-    focusAddButton();
   } catch {
     toaster.addErrorMessage("Erreur lors de la suppression de la conformité RGAA.");
+    return;
   }
+  await focusAddButton();
 }
 </script>
 
@@ -184,11 +182,10 @@ async function remove(item: RgaaComplianceDto) {
     <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="rgaa-load-error">
       <p v-if="loadError" class="fr-error-text">{{ loadError }}</p>
     </div>
-    <div class="fr-grid-row fr-grid-row--middle fr-justify-content-between fr-mb-2w">
+    <div ref="controls" class="fr-grid-row fr-grid-row--middle fr-justify-content-between fr-mb-2w">
       <h4 class="fr-mb-0">Conformités RGAA</h4>
       <DsfrButton
         v-if="canWrite"
-        ref="addBtn"
         icon="fr-icon-add-line"
         size="sm"
         label="Ajouter"

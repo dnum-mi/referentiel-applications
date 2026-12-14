@@ -153,7 +153,7 @@ const tableStub = {
   `,
 };
 
-function renderTab(roleTypeId?: string) {
+function renderTab(roleTypeId?: string, persistentModal = false) {
   const showTab = ref(true);
   const wrapper = mount(
     defineComponent({
@@ -165,6 +165,7 @@ function renderTab(roleTypeId?: string) {
         provide: { [routeLocationKey as symbol]: { query: { roleTypeId } } },
         stubs: {
           RefAppTable: tableStub,
+          ...(persistentModal ? { DsfrModal: { props: ["opened"], template: '<section v-show="opened"><slot/></section>' } } : {}),
         },
       },
     },
@@ -552,5 +553,264 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
       .trigger("click");
     expect(updateMock).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe(sharedRoleDetail.label);
+  });
+
+  function modalButton(testId: string) {
+    const button = document.querySelector<HTMLButtonElement>(`dialog[open] [data-testid="${testId}"]`);
+    if (!button) throw new Error(`Commande ${testId} introuvable`);
+    return button;
+  }
+  async function clickModal(testId: string) {
+    modalButton(testId).click();
+    await flushPromises();
+  }
+
+  type RoleTab = ReturnType<typeof renderTab>["wrapper"];
+  async function openRole(wrapper: RoleTab, action: "detail" | "delete" = "detail") {
+    await wrapper.get(`[data-testid="admin-role-type-${action}-btn-ARCHI"]`).trigger("click");
+    await flushPromises();
+  }
+
+  async function openCreate(wrapper: RoleTab) {
+    await wrapper.get('[data-testid="admin-role-type-create-btn"]').trigger("click");
+    await flushPromises();
+    const form = wrapper.getComponent(AdminRoleTypesTab).getComponent({ name: "CreateRoleTypeForm" });
+    const [code, label] = form.findAll("input");
+    await code.setValue("MOA");
+    await label.setValue("Pilotage");
+    return form;
+  }
+
+  function submitTwice(form: Element) {
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+
+  async function preparePreview(wrapper: RoleTab) {
+    await openRole(wrapper);
+    await clickModal("role-edit");
+    const button = document.querySelector<HTMLButtonElement>('[data-testid="role-perm-value-Metadata"] button')!;
+    button.click();
+    await flushPromises();
+    await clickModal("role-preview");
+    expect(document.querySelector('[data-testid="role-perm-value-Metadata"]')).toHaveTextContent("Aucun droit → Lecture seule");
+  }
+
+  it("prévisualise l’ajout de droits de signalement et n’ajoute pas de droit d’écriture aux métadonnées", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    findOneMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...freeRoleDetail, permissions: allFalsePermissions } });
+    await openRole(wrapper);
+    expect(document.querySelector('[data-testid="role-perm-value-Report"]')).toHaveTextContent("Aucun droit");
+    await clickModal("role-edit");
+    document.querySelector<HTMLInputElement>('[data-testid="report-permission-manage"] input')!.click();
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[data-testid="role-perm-value-Metadata"] button')!.click();
+    await flushPromises();
+    await clickModal("role-preview");
+    expect(document.querySelector('[data-testid="role-perm-value-Report"]')).toHaveTextContent("Aucun droit → Gestion complète");
+    updatePermissionsMock.mockResolvedValueOnce({ response: { ok: false, status: 409 } });
+    const submit = modalButton("role-confirm");
+    submit.click();
+    submit.click();
+    await flushPromises();
+    expect(updatePermissionsMock).toHaveBeenCalledExactlyOnceWith({
+      path: { id: "role-free" },
+      body: { MetadataRead: true, ReportRead: true, ReportPost: true, ReportManage: true },
+    });
+    expect(document.querySelector("dialog[open]")).toHaveTextContent("Votre saisie est conservée");
+    expect(modalButton("role-confirm")).toBeEnabled();
+  });
+
+  it("ne valide pas de permissions si le brouillon a été annulé avant le clic de confirmation", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await preparePreview(wrapper);
+    const confirm = modalButton("role-confirm");
+    modalButton("role-cancel").click();
+    confirm.click();
+    await flushPromises();
+    expect(updatePermissionsMock).not.toHaveBeenCalled();
+    expect(modalButton("role-edit")).toBeEnabled();
+  });
+
+  it("autorise une description vide, refuse un libellé vide et déduplique la validation de la modification", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await openRole(wrapper);
+    await clickModal("role-type-edit-btn");
+    const form = wrapper.getComponent(AdminRoleTypesTab).getComponent({ name: "EditRoleTypeForm" });
+    expect(form.get("textarea").element).toHaveValue("");
+    await form.get("input").setValue("   ");
+    await form.get("form").trigger("submit");
+    expect(updateMock).not.toHaveBeenCalled();
+    await form.get("input").setValue(" Rôle modifié ");
+    updateMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...freeRoleDetail, label: "Rôle modifié" } });
+    submitTwice(form.get("form").element);
+    await flushPromises();
+    expect(updateMock).toHaveBeenCalledExactlyOnceWith({
+      path: { id: freeRoleSummary.id },
+      body: { label: "Rôle modifié", description: null },
+    });
+    expect(document.querySelector('[data-testid="role-type-detail-label"]')).toHaveTextContent("Rôle modifié");
+  });
+
+  it("conserve la création après une erreur HTTP ou réseau puis rend la main au bouton lors de l’annulation", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { wrapper } = renderTab();
+    await flushPromises();
+    const form = await openCreate(wrapper);
+    createMock.mockResolvedValueOnce({ response: { ok: false, status: 500 } }).mockRejectedValueOnce(new Error("réseau"));
+    for (let i = 1; i <= 2; i++) {
+      submitTwice(form.get("form").element);
+      await flushPromises();
+      expect(createMock).toHaveBeenCalledTimes(i);
+      expect(form.text()).toContain("Votre saisie est conservée");
+      expect(form.findAll("input")[1].element).toHaveValue("Pilotage");
+    }
+    await form.get('button[type="button"]').trigger("click");
+    await flushPromises();
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(wrapper.get('[data-testid="admin-role-type-create-btn"]').element).toHaveFocus();
+  });
+
+  it.each([
+    [{ code: "ROLE_TYPE_SYSTEM" }, "Ce rôle système"],
+    [{ code: "ROLE_TYPE_IN_USE" }, "Un rattachement a empêché la suppression"],
+    [{ code: "ROLE_TYPE_IN_USE", params: { actorTypes: [null, { label: "Groupe sans code" }] } }, "Groupe sans code"],
+  ])("conserve le rôle et indique le blocage signalé par le serveur (%o)", async (error, message) => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await openRole(wrapper, "delete");
+    removeMock.mockResolvedValueOnce({ response: { ok: false, status: 409 }, error });
+    await clickModal("delete-confirm-btn");
+    expect(document.querySelector("dialog[open]")).toHaveTextContent(message);
+    expect(document.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+    expect(wrapper.get('[data-testid="row-ARCHI"]').text()).toContain("Architecture");
+  });
+
+  it("permet de réessayer la suppression après une réponse en erreur ou une interruption réseau", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await openRole(wrapper, "delete");
+    removeMock.mockResolvedValueOnce({ response: { ok: false, status: 500 }, error: {} }).mockRejectedValueOnce(new Error("réseau"));
+    for (let i = 1; i <= 2; i++) {
+      await clickModal("delete-confirm-btn");
+      expect(removeMock).toHaveBeenCalledTimes(i);
+      expect(document.querySelector("dialog[open]")).toHaveTextContent("Erreur lors de la suppression du type de rôle");
+      expect(modalButton("delete-confirm-btn")).toBeEnabled();
+    }
+    expect(addSuccessMessageMock).not.toHaveBeenCalled();
+  });
+
+  describe.each(["réponse", "rejet"])("ignore tout retour précédent après désactivation – %s", (outcome) => {
+    it.each(["liste", "détail", "création", "modification", "suppression", "permissions"] as const)(
+      "ignore la requête de %s",
+      async (action) => {
+        const pending = Promise.withResolvers<unknown>();
+        const apiAction = {
+          liste: findAllMock,
+          détail: findOneMock,
+          création: createMock,
+          modification: updateMock,
+          suppression: removeMock,
+          permissions: updatePermissionsMock,
+        }[action]!;
+        apiAction.mockReturnValueOnce(pending.promise);
+        const { wrapper, showTab } = renderTab();
+        await flushPromises();
+        switch (action) {
+          case "liste":
+            expect(wrapper.get('[data-testid="admin-role-types-loading"]').text()).toContain("Chargement");
+            break;
+          case "détail":
+            await openRole(wrapper);
+            expect(document.querySelector("dialog[open]")).toHaveTextContent("Chargement du détail");
+            break;
+          case "création": {
+            const create = await openCreate(wrapper);
+            await create.get("form").trigger("submit");
+            break;
+          }
+          case "modification":
+            await openRole(wrapper);
+            await clickModal("role-type-edit-btn");
+            await wrapper.getComponent(AdminRoleTypesTab).getComponent({ name: "EditRoleTypeForm" }).get("form").trigger("submit");
+            break;
+          case "suppression":
+            await openRole(wrapper, "delete");
+            modalButton("delete-confirm-btn").click();
+            modalButton("delete-cancel-btn").click();
+            await flushPromises();
+            expect(modalButton("delete-confirm-btn")).toBeDisabled();
+            break;
+          case "permissions":
+            await preparePreview(wrapper);
+            await clickModal("role-confirm");
+            expect(modalButton("role-confirm")).toBeDisabled();
+            break;
+        }
+        expect(apiAction).toHaveBeenCalledOnce();
+        showTab.value = false;
+        await flushPromises();
+        expect(document.querySelector("dialog[open]")).toBeNull();
+        showTab.value = true;
+        await flushPromises();
+        if (outcome === "réponse") pending.resolve({ response: { ok: true }, data: action === "liste" ? [] : sharedRoleDetail });
+        else pending.reject(new Error("réponse obsolète"));
+        await flushPromises();
+        expect(wrapper.get('[data-testid="admin-role-types-error"]').text()).toBe("");
+        expect(wrapper.get('[data-testid="admin-role-types-status"]').text()).toContain("2 types de rôles");
+        expect(wrapper.get('[data-testid="row-ARCHI"]').text()).toContain("Architecture");
+        expect(document.querySelector("dialog[open]")).toBeNull();
+        expect(addSuccessMessageMock).not.toHaveBeenCalled();
+        expect(findAllMock).toHaveBeenCalledTimes(2);
+      },
+    );
+  });
+  it("réinitialise le formulaire de création même si la modale reste montée, avec le titre comme repli sans événement souris", async () => {
+    const { wrapper } = renderTab(undefined, true);
+    await flushPromises();
+    const open = wrapper
+      .findAllComponents({ name: "DsfrButton" })
+      .find((button) => button.attributes("data-testid") === "admin-role-type-create-btn");
+    if (!open) throw new Error("Bouton de création introuvable");
+    open.vm.$emit("click");
+    await flushPromises();
+    const tab = wrapper.getComponent(AdminRoleTypesTab);
+    const form = tab.getComponent({ name: "CreateRoleTypeForm" });
+    await form.get("input").setValue("MOA");
+    await form.get('button[type="button"]').trigger("click");
+    await flushPromises();
+    expect(tab.findComponent({ name: "CreateRoleTypeForm" }).exists()).toBe(false);
+    expect(wrapper.get('[data-testid="admin-role-types-title"]').element).toHaveFocus();
+    await wrapper.get('[data-testid="admin-role-type-create-btn"]').trigger("click");
+    await flushPromises();
+    expect(tab.getComponent({ name: "CreateRoleTypeForm" }).get("input").element).toHaveValue("");
+  });
+
+  it.each(["création", "suppression"])("ne reprend pas le focus en quittant l’onglet à la fermeture de la modale de %s", async (action) => {
+    const { wrapper, showTab } = renderTab();
+    await flushPromises();
+    const destination = document.createElement("button");
+    document.body.append(destination);
+    try {
+      if (action === "création") {
+        const form = await openCreate(wrapper);
+        form.get<HTMLButtonElement>('button[type="button"]').element.click();
+      } else {
+        await openRole(wrapper, "delete");
+        modalButton("delete-cancel-btn").click();
+      }
+      showTab.value = false;
+      destination.focus();
+      await flushPromises();
+      expect(destination).toHaveFocus();
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      expect(createMock).not.toHaveBeenCalled();
+      expect(removeMock).not.toHaveBeenCalled();
+    } finally {
+      destination.remove();
+    }
   });
 });

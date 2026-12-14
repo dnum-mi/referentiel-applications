@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { defineComponent, h, KeepAlive } from "vue";
+import { defineComponent, h, KeepAlive, ref } from "vue";
 import type { ActionLogDto } from "@/client/types.gen";
 import AdminActionLogsTab from "./AdminActionLogsTab.vue";
 
@@ -77,10 +77,10 @@ const tableStub = {
   `,
 };
 
-function renderTab() {
+function renderTab(visible = ref(true)) {
   return mount(
     defineComponent({
-      setup: () => () => h(KeepAlive, null, [h(AdminActionLogsTab)]),
+      setup: () => () => h(KeepAlive, null, { default: () => (visible.value ? h(AdminActionLogsTab) : null) }),
     }),
     {
       attachTo: document.body,
@@ -113,6 +113,8 @@ describe("AdminActionLogsTab — filtres combinés et modale de détail (#2228)"
   });
 
   it("combine période, méthode HTTP, identité effective, administrateur réel, impersonation seule et recherche libre, puis réinitialise en une seule requête", async () => {
+    // Une page d’indice 2 existe dès le 41e résultat.
+    findAllMock.mockResolvedValue({ response: { ok: true }, data: { results: [directLog, impersonatedLog], total: 42 } });
     const wrapper = renderTab();
     await flushPromises();
 
@@ -131,7 +133,6 @@ describe("AdminActionLogsTab — filtres combinés et modale de détail (#2228)"
       },
     });
 
-    // Aller en page 2 avant d'appliquer un filtre pour vérifier le retour en page 0.
     wrapper.findComponent({ name: "RefAppTable" }).vm.$emit("page", { page: 2, rows: 20 });
     await flushPromises();
     expect(findAllMock).toHaveBeenLastCalledWith(expect.objectContaining({ query: expect.objectContaining({ page: 2, pageSize: 20 }) }));
@@ -147,7 +148,7 @@ describe("AdminActionLogsTab — filtres combinés et modale de détail (#2228)"
     await wrapper.get<HTMLInputElement>('[data-testid="admin-action-logs-impersonated-only"] input').setValue(true);
     await flushPromises();
 
-    // Filtres texte déboucés à 300 ms : identité effective, administrateur réel et recherche libre.
+    // Filtres texte différés de 300 ms : identité effective, administrateur réel et recherche libre.
     findAllMock.mockClear();
     await wrapper.get<HTMLInputElement>('input[data-testid="admin-action-logs-user-email"]').setValue("  cible@example.com  ");
     await wrapper.get<HTMLInputElement>('input[data-testid="admin-action-logs-impersonator-email"]').setValue(" admin@example.com ");
@@ -269,6 +270,60 @@ describe("AdminActionLogsTab — filtres combinés et modale de détail (#2228)"
     expect(directModal?.querySelector('[data-testid="action-log-detail-id"]')?.textContent?.trim()).toBe("log-direct-1");
     expect(directModal?.querySelector('[data-testid="action-log-detail-user"]')?.textContent?.trim()).toBe("admin@example.com");
     expect(directModal?.querySelector('[data-testid="action-log-detail-impersonator"]')).toBeNull();
+  });
+
+  it("annule la recherche différée et ignore une réponse reçue pendant la désactivation de l’onglet", async () => {
+    const visible = ref(true);
+    const wrapper = renderTab(visible);
+    await flushPromises();
+
+    const pending = Promise.withResolvers<unknown>();
+    findAllMock.mockReturnValueOnce(pending.promise);
+    await wrapper.get('select[data-testid="admin-action-logs-method"]').setValue("POST");
+    await wrapper.get('input[data-testid="admin-action-logs-user-email"]').setValue("admin@example.com");
+    visible.value = false;
+    await flushPromises();
+    pending.resolve({ response: { ok: true }, data: { results: [], total: 0 } });
+    await vi.advanceTimersByTimeAsync(350);
+    await flushPromises();
+    expect(findAllMock).toHaveBeenCalledTimes(2);
+
+    const refreshed = Promise.withResolvers<unknown>();
+    findAllMock.mockReturnValueOnce(refreshed.promise);
+    visible.value = true;
+    await flushPromises();
+    expect(findAllMock).toHaveBeenLastCalledWith({
+      query: expect.objectContaining({ page: 0, method: "POST", userEmail: "admin@example.com" }),
+    });
+    expect(wrapper.findAll("tbody tr")).toHaveLength(2);
+    expect(wrapper.getComponent({ name: "RefAppTable" }).props("loading")).toBe(true);
+    refreshed.resolve({ response: { ok: true }, data: { results: [directLog], total: 1 } });
+    await flushPromises();
+    expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+    expect(wrapper.get('[data-testid="row-log-direct-1"]').text()).toContain("admin@example.com");
+    expect(wrapper.get('[data-testid="admin-action-logs-status"]').text()).toBe("1 action journalisée.");
+  });
+
+  it("conserve la dernière page et ses lignes si le changement de pagination est refusé", async () => {
+    findAllMock
+      .mockResolvedValueOnce({ response: { ok: true }, data: { results: [impersonatedLog], total: 55 } })
+      .mockResolvedValueOnce({ response: { ok: true }, data: { results: [directLog], total: 55 } })
+      .mockResolvedValueOnce({ response: { ok: false, status: 503 } });
+    const wrapper = renderTab();
+    await flushPromises();
+    const table = wrapper.getComponent({ name: "RefAppTable" });
+    table.vm.$emit("page", { page: 1, rows: 20 });
+    await flushPromises();
+    expect(table.props("first")).toBe(20);
+    table.vm.$emit("page", { page: 2, rows: 25 });
+    await flushPromises();
+    expect(findAllMock).toHaveBeenLastCalledWith({ query: expect.objectContaining({ page: 2, pageSize: 25 }) });
+    expect(table.props("first")).toBe(20);
+    expect(table.props("rows")).toBe(20);
+    expect(table.props("loading")).toBe(false);
+    expect(wrapper.get('[data-testid="row-log-direct-1"]').text()).toContain("admin@example.com");
+    expect(wrapper.get('[data-testid="admin-action-logs-error"]').text()).toContain("Erreur lors du chargement");
+    expect(wrapper.get('[data-testid="admin-action-logs-status"]').text()).toBe("");
   });
 
   it("ignore les réponses obsolètes lorsque deux changements de filtres se chevauchent", async () => {

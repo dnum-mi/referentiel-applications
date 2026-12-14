@@ -121,6 +121,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(canvas).toHaveTextContent(fallback);
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
+    expect(canvas).not.toHaveAccessibleDescription(/Voir le tableau.*Voir le tableau/);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
     expect(screen.getByRole("table")).toBeVisible();
     await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
@@ -287,5 +288,62 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
       "2026-01-05",
       "2026-01-12",
     ]);
+  });
+
+  it.each([
+    { component: ApplicationsChart, api: countByMonth },
+    { component: ApplicationsIqChart, api: countByIq },
+  ])("n’affiche aucun graphique en cas de réponse API invalide", async ({ component, api }) => {
+    api.mockResolvedValueOnce({ response: { ok: false } });
+    render(component, { global });
+    await flushPromises();
+    expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors du chargement des données");
+    expect(renderChart).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("détruit le graphique quand la période ne contient plus de données", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    fetchIq.mockResolvedValueOnce({ response: { ok: true }, data: [] });
+    await fireEvent.update(screen.getByLabelText("Du"), "2025-02-01");
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-no-data")).toHaveTextContent("Aucune donnée");
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("trie les libellés de mois du tableau et réajuste le graphique au retour", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    const table = screen.getByRole("table");
+    const sort = within(table).getAllByRole("button")[0];
+    await fireEvent.click(sort);
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "ascending");
+    await fireEvent.click(screen.getByRole("button", { name: /Voir le graphique/ }));
+    await flushPromises();
+    expect(resize).toHaveBeenCalledOnce();
+  });
+
+  it("ignore une erreur reçue après démontage", async () => {
+    const pending = Promise.withResolvers<never>();
+    fetchIq.mockReturnValueOnce(pending.promise);
+    const { unmount } = render(IqChart, { global });
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-loading")).toBeInTheDocument();
+    unmount();
+    pending.reject(new Error("annulée"));
+    await flushPromises();
+    expect(renderChart).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("conserve l’année exacte d’une date à plus de quatre chiffres", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.update(screen.getByLabelText("Au"), "10000-10-10");
+    await flushPromises();
+    expect(screen.getByRole("heading")).toHaveTextContent("10000-10-10");
   });
 });

@@ -14,12 +14,11 @@ onMounted(async () => {
   await userStore.fetchUser();
 });
 
-const unsubscribe = async (appId: string) => {
+const unsubscribe = async (appId: string, label: string, applicationIndex: number) => {
   if (isUpdating.value) return;
   const focusOrigin = document.activeElement;
   const userId = userStore.user?.id;
-  const applicationIndex = userStore.user?.followedApplications?.findIndex((app) => app.id === appId) ?? 0;
-  const applicationLabel = userStore.user?.followedApplications?.find((app) => app.id === appId)?.label || appId;
+  const applicationLabel = label || appId;
   isUpdating.value = true;
   successMessage.value = "";
   errorMessage.value = "";
@@ -59,7 +58,7 @@ const unsubscribe = async (appId: string) => {
             <td colspan="2">Aucune application suivie</td>
           </tr>
 
-          <tr v-for="app in userStore.user.followedApplications" :key="app.id" class="fr-mb-1w">
+          <tr v-for="(app, index) in userStore.user.followedApplications" :key="app.id" class="fr-mb-1w">
             <td style="width: 100%">
               <RouterLink :to="{ name: 'application', params: { id: app.id } }" class="fr-link">
                 {{ app.label }}
@@ -69,7 +68,7 @@ const unsubscribe = async (appId: string) => {
               <DsfrButton
                 class="fr-btn--secondary fr-btn--sm"
                 :disabled="isUpdating"
-                @click="unsubscribe(app.id)"
+                @click="unsubscribe(app.id, app.label, index)"
                 :title="`Désabonner de l’application ${app.label}`"
                 :aria-label="`Désabonner de l’application ${app.label}`"
                 :data-application-id="app.id"

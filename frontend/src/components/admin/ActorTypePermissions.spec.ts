@@ -67,3 +67,23 @@ it("indique explicitement une matrice historique sans lien vers un rôle absent"
   expect(wrapper.text()).toContain("matrice historique");
   expect(wrapper.find("a").exists()).toBe(false);
 });
+
+it("refuse une réponse réussie sans matrice de permissions", async () => {
+  read.mockResolvedValueOnce({ response: { ok: true } });
+  const wrapper = await render();
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible de charger");
+  expect(wrapper.find("table").exists()).toBe(false);
+});
+
+it.each(["succès", "refus"])("ignore la réponse après fermeture du panneau (%s)", async (outcome) => {
+  const pending = Promise.withResolvers<typeof response>();
+  read.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  expect(wrapper.get("output").text()).toContain("Chargement");
+  wrapper.unmount();
+  if (outcome === "succès") pending.resolve(response);
+  else pending.reject(new Error("lecture interrompue"));
+  await flushPromises();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(wrapper.emitted("error")).toBeUndefined();
+});

@@ -41,7 +41,9 @@ watch(
   () => {
     const relation = props.mode === "edit" ? props.relation : null;
     selectedApplication.value = relation
-      ? ((relation.applicationSourceId === props.applicationId ? relation.targetApplication : relation.sourceApplication) ?? null)
+      ? relation.applicationSourceId === props.applicationId
+        ? relation.targetApplication
+        : relation.sourceApplication
       : null;
     selectedMediationService.value = relation?.mediationService ?? null;
     relationType.value = relation?.type ?? RelationType.IS_PART_OF;
@@ -76,6 +78,11 @@ async function searchApplicationsForRelation(query: string) {
 
 function submitRelation() {
   errorMessage.value = "";
+  const editedRelation = props.mode === "edit" ? props.relation : null;
+  if (props.mode === "edit" && !editedRelation) {
+    errorMessage.value = "La relation à mettre à jour est introuvable.";
+    return;
+  }
   if (!selectedApplication.value) {
     errorMessage.value = "L'application cible est requise.";
     return;
@@ -103,12 +110,8 @@ function submitRelation() {
     mediationServiceId,
     counterpartId: selectedApplication.value.id,
   };
-  if (props.mode === "edit") {
-    if (!props.relation) {
-      errorMessage.value = "La relation à mettre à jour est introuvable.";
-      return;
-    }
-    emit("updateRelation", buildRelationUpdate(props.relation, props.applicationId, edited));
+  if (editedRelation) {
+    emit("updateRelation", buildRelationUpdate(editedRelation, props.applicationId, edited));
     emit("close");
   } else {
     emit("addRelation", {

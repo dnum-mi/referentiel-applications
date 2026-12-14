@@ -35,7 +35,7 @@ const toaster = useToasterStore();
 const initialOrganization = ref<OrganizationDto | null>(null);
 
 async function syncFromMaiaByEmail() {
-  if (!props.opened || isSyncingFromMaia.value) return;
+  if (!props.opened) return;
   const email = form.value.email?.trim();
   if (!email) {
     toaster.addErrorMessage("L'email est requis pour synchroniser depuis MAIA");

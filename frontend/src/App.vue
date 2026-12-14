@@ -72,11 +72,11 @@ interface QuickLink {
   icon?: string;
 }
 
-getConfig().then((config) => {
-  if (!(config instanceof Error)) {
-    appConfig.value = config;
-  }
-});
+getConfig()
+  .then((config) => {
+    if (!(config instanceof Error)) appConfig.value = config;
+  })
+  .catch(() => toaster.addErrorMessage("Impossible de charger la configuration de l’application."));
 
 const authenticatedQuickLinks = computed<QuickLink[]>(() => {
   const baseLinks: QuickLink[] = [

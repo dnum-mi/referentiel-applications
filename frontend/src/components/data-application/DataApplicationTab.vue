@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import { computed, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useDataNavigation } from "./use-data-navigation";
 import api from "@/api/index";
 import { Permission, type ApplicationRefDto, type DataApplicationDto, type DataFamilyDto } from "@/client/types.gen";
 import type { ApplicationWithPerms } from "@/models/Application";
 import type { TableSortEvent } from "@/types/table";
 import type { DataTablePageEvent } from "primevue/datatable";
 import { useToasterStore } from "@/stores/toasterStore";
-import { routeNames } from "@/router/route-names";
 import RefAppTable from "@/components/RefAppTable.vue";
 import DeleteConfirmationModal from "@/components/modal/DeleteConfirmationModal.vue";
 import { OPEN_DATA_BADGE_CLASS, OPEN_DATA_STATUS_LABELS } from "@/constants/data-catalog.constants";
@@ -20,7 +19,7 @@ const props = defineProps<{
   application: ApplicationWithPerms;
 }>();
 
-const router = useRouter();
+const { goToDetail, goToApplicationProfile, tagSearchLink } = useDataNavigation();
 const toaster = useToasterStore();
 
 const canEdit = useAppPermission(() => props.application.myPerms, [Permission.DATA_WRITE]);
@@ -29,7 +28,6 @@ const isCreateModalOpen = ref(false);
 const itemToEdit = ref<DataApplicationDto | null>(null);
 const itemToDelete = ref<DataApplicationDto | null>(null);
 const isDeleteModalOpen = ref(false);
-const errorMessage = ref("");
 
 function openEditModal(item: DataApplicationDto) {
   itemToEdit.value = item;
@@ -54,10 +52,8 @@ async function confirmDeletion() {
     if (!isApiSuccess(response)) throw new Error("delete failed");
     toaster.addSuccessMessage("Donnée détachée avec succès");
     await fetchByApplication(props.application.id);
-  } catch (error) {
-    console.error(error);
-    errorMessage.value = "Erreur lors de la suppression de la donnée.";
-    toaster.addErrorMessage(errorMessage.value);
+  } catch {
+    toaster.addErrorMessage("Erreur lors de la suppression de la donnée.");
   } finally {
     itemToDelete.value = null;
     isDeleteModalOpen.value = false;
@@ -79,8 +75,16 @@ const firstIndex = computed(() => currentPage.value * pageSize.value);
 const sortField = ref("name");
 const sortOrder = ref(1); // 1 = asc, -1 = desc
 
+let latestRequest = 0;
+
 async function fetchByApplication(id: string) {
+  const request = ++latestRequest;
   items.value = [];
+  if (!id) {
+    total.value = 0;
+    isLoading.value = false;
+    return;
+  }
   isLoading.value = true;
   try {
     const response = await api.dataCatalogControllerFindByApplication({
@@ -92,16 +96,16 @@ async function fetchByApplication(id: string) {
         sortBy: sortField.value,
       },
     });
-    if (!isApiSuccess(response)) {
-      toaster.addErrorMessage("Erreur lors du chargement des données de l'application.");
-      return;
-    }
+    if (request !== latestRequest) return;
+    if (!isApiSuccess(response)) throw new Error("Échec du chargement");
     items.value = response.data?.results ?? [];
     total.value = response.data?.total ?? 0;
   } catch {
+    if (request !== latestRequest) return;
+    total.value = 0;
     toaster.addErrorMessage("Erreur lors du chargement des données de l'application.");
   } finally {
-    isLoading.value = false;
+    if (request === latestRequest) isLoading.value = false;
   }
 }
 
@@ -109,13 +113,13 @@ function onSort(event: TableSortEvent) {
   sortField.value = event.sortField;
   sortOrder.value = event.sortOrder;
   currentPage.value = 0;
-  fetchByApplication(props.application.id);
+  return fetchByApplication(props.application.id);
 }
 
 function onPage(event: DataTablePageEvent) {
   currentPage.value = event.page;
   pageSize.value = event.rows;
-  fetchByApplication(props.application.id);
+  return fetchByApplication(props.application.id);
 }
 
 const columns = computed(() => [
@@ -157,31 +161,11 @@ const tableItems = computed<DataRow[]>(() =>
   })),
 );
 
-function goToDetail(row: DataRow) {
-  router.push({
-    name: routeNames.DATA_APPLICATION_DETAIL,
-    params: {
-      applicationId: props.application.id,
-      dataApplicationId: row.id,
-    },
-  });
-}
-
-function goToSourceApplication(applicationId: string) {
-  router.push({ name: routeNames.PROFILEAPP, params: { id: applicationId } });
-}
-
-function tagSearchLink(tag: string) {
-  return router.resolve({ name: routeNames.SEARCHAPP, query: { tag } }).fullPath;
-}
-
 watch(
   () => props.application.id,
-  (id) => {
-    if (id) {
-      currentPage.value = 0;
-      fetchByApplication(id);
-    }
+  async (id) => {
+    currentPage.value = 0;
+    await fetchByApplication(id);
   },
   { immediate: true },
 );
@@ -227,7 +211,7 @@ watch(
     >
       <!-- NOM — lien vers le détail -->
       <template #body-name="{ data }">
-        <DsfrButton tertiary no-outline :label="data.name || '—'" @click="goToDetail(data)" />
+        <DsfrButton tertiary no-outline :label="data.name || '—'" @click="goToDetail(application.id, data.id)" />
       </template>
 
       <!-- FAMILLE MÉTIER — une donnée peut appartenir à plusieurs familles, affichées en chips -->
@@ -293,7 +277,7 @@ watch(
             :key="sourceApp.id"
             type="button"
             class="fr-tag fr-mr-1v fr-mb-1v application-source-tag"
-            @click="goToSourceApplication(sourceApp.id)"
+            @click="goToApplicationProfile(sourceApp.id)"
           >
             {{ sourceApp.label }}
           </button>
@@ -328,7 +312,7 @@ watch(
     <DataApplicationModal
       v-if="isCreateModalOpen"
       :application-id="application.id"
-      :error-message="errorMessage"
+      error-message=""
       @close="isCreateModalOpen = false"
       @data-created="onDataSaved"
     />
@@ -337,7 +321,7 @@ watch(
       v-if="itemToEdit"
       :application-id="application.id"
       :initial-item="itemToEdit"
-      :error-message="errorMessage"
+      error-message=""
       @close="itemToEdit = null"
       @data-updated="onDataSaved"
     />

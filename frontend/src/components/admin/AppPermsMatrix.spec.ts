@@ -1,17 +1,32 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrix from "./AppPermsMatrix.vue";
 
+const { create, listRoles, roleDetail, actorPermissions, notify } = vi.hoisted(() => ({
+  create: vi.fn(),
+  listRoles: vi.fn(),
+  roleDetail: vi.fn(),
+  actorPermissions: vi.fn(),
+  notify: vi.fn(),
+}));
 const actorTypes = reactive([{ id: "moa", label: "Maîtrise d’ouvrage", roleTypeId: null as string | null }]);
 beforeEach(() => {
+  vi.resetAllMocks();
   actorTypes[0].roleTypeId = null;
 });
 vi.mock("@/stores/actorTypeStore", () => ({
   useActorTypeStore: () => ({ actorTypes, fetchAll: vi.fn() }),
 }));
-vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: vi.fn(), addErrorMessage: vi.fn() }) }));
-vi.mock("@/api/index", () => ({ default: {} }));
+vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: notify, addErrorMessage: vi.fn() }) }));
+vi.mock("@/api/index", () => ({
+  default: {
+    actorTypeControllerCreate: create,
+    roleTypeControllerFindAll: listRoles,
+    roleTypeControllerFindOne: roleDetail,
+    actorTypeControllerInheritedPermissions: actorPermissions,
+  },
+}));
 
 const permissions: AppPermsDto = {
   actorTypeId: "moa",
@@ -123,6 +138,142 @@ it("garde aussi le brouillon lors d’une relecture indépendante après refus d
   await wrapper.setProps({ appPermsMatrix: [{ ...permissions, DataWrite: true }] });
   expect(link.attributes("data-state")).toBe("Write");
   expect(wrapper.get('[data-testid="app-perms-select-moa-Data"]').attributes("data-state")).toBe("Write");
+});
+
+it("modifie la ligne triée sans altérer la prop et limite les métadonnées à la lecture", async () => {
+  const wrapper = mountMatrix();
+  const unknown = { ...permissions, actorTypeId: "autre", AppWrite: true };
+  await wrapper.setProps({ appPermsMatrix: [unknown, permissions, { ...permissions, actorTypeId: "inconnu" }] });
+  expect(wrapper.get('[data-testid="app-perms-row-autre"] th').text()).toBe("autre");
+  const row = wrapper.get('[data-testid="app-perms-row-moa"]');
+  await row.get('[data-testid="app-perms-select-moa-Metadata"]').trigger("click");
+  for (const field of ["App", "Data", "Technology"]) await row.get('[data-testid="app-perms-select-moa-' + field + '"]').trigger("click");
+  const report = row.getComponent({ name: "ReportPermissionSelect" });
+  report.vm.$emit("update:model-value", ["Manage"]);
+  await wrapper.get('[data-testid="app-perms-save-btn"]').trigger("click");
+  expect(wrapper.emitted("update:appPermsMatrix")?.[0]).toEqual([
+    [
+      unknown,
+      {
+        ...permissions,
+        AppWrite: true,
+        DataWrite: true,
+        TechnologyWrite: true,
+        MetadataRead: false,
+        ReportRead: true,
+        ReportManage: true,
+        ReportPost: true,
+      },
+      { ...permissions, actorTypeId: "inconnu" },
+    ],
+  ]);
+  report.vm.$emit("update:model-value", ["Post"]);
+  await wrapper.get('[data-testid="app-perms-save-btn"]').trigger("click");
+  expect(wrapper.emitted("update:appPermsMatrix")?.[1]).toMatchObject([
+    [unknown, { ReportRead: false, ReportManage: false, ReportPost: true }, { actorTypeId: "inconnu" }],
+  ]);
+  await wrapper.get('[data-testid="app-perms-reload-btn"]').trigger("click");
+  expect(wrapper.emitted("reload")).toHaveLength(1);
+});
+
+function mountDialogs() {
+  return mount(AppPermsMatrix, {
+    props: { appPermsMatrix: [permissions] },
+    global: {
+      stubs: {
+        AppPermsMatrixHistory: true,
+        DsfrModal: {
+          props: ["opened"],
+          emits: ["close"],
+          template: `<section v-show="opened" :role="opened ? 'dialog' : null"><button v-if="opened" class="close" @click="$emit('close')">Fermer</button><slot/><slot name="footer"/></section>`,
+        },
+      },
+    },
+  });
+}
+
+it("consulte l’historique puis les permissions du type sélectionné", async () => {
+  actorPermissions.mockResolvedValueOnce({ response: { ok: true }, data: { role: null, source: "legacy", permissions } });
+  const wrapper = mountDialogs();
+  expect(wrapper.findComponent({ name: "AppPermsMatrixHistory" }).exists()).toBe(false);
+  expect(listRoles).not.toHaveBeenCalled();
+  expect(actorPermissions).not.toHaveBeenCalled();
+  await wrapper.get('[data-testid="app-perms-history-btn"]').trigger("click");
+  expect(wrapper.findComponent({ name: "AppPermsMatrixHistory" }).exists()).toBe(true);
+  await wrapper.get(".close").trigger("click");
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  await wrapper.get('[data-testid="app-perms-row-moa"] th button').trigger("click");
+  await flushPromises();
+  expect(actorPermissions).toHaveBeenCalledExactlyOnceWith({ path: { id: "moa" } });
+  expect(wrapper.get('[role="dialog"]').text()).toContain("matrice historique");
+  await wrapper.get(".close").trigger("click");
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("crée un type rattaché à un rôle après refus et incident réseau sans perdre la saisie", async () => {
+  const role = { id: "role-1", code: "DIR", label: "Direction", permissions };
+  listRoles.mockResolvedValue({ response: { ok: true }, data: [role] });
+  roleDetail.mockResolvedValueOnce({ response: { ok: true }, data: role });
+  create
+    .mockResolvedValueOnce({ response: { ok: false } })
+    .mockRejectedValueOnce(new Error("réseau"))
+    .mockResolvedValueOnce({ response: { ok: true } });
+  const wrapper = mountDialogs();
+  const open = wrapper.get('[data-testid="app-perms-create-actor-type-btn"]');
+  await open.trigger("click");
+  await wrapper.get('[data-testid="create-actor-type-cancel-btn"]').trigger("click");
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  await open.trigger("click");
+  await flushPromises();
+  const submit = wrapper.get('[data-testid="create-actor-type-submit-btn"]');
+  await wrapper.get('[data-testid="create-actor-type-code-input"]').setValue(" MET ");
+  await wrapper.get('[data-testid="create-actor-type-label-input"]').setValue(" Métier ");
+  expect(submit.element).toBeDisabled();
+  await wrapper.get("form select").setValue(role.id);
+  await flushPromises();
+  expect(wrapper.get('[aria-label="Permissions héritées"]').text()).toContain("Direction (DIR)");
+  expect(submit.element).not.toBeDisabled();
+  const form = wrapper.get("form");
+  await form.trigger("submit");
+  await flushPromises();
+  expect(create).toHaveBeenLastCalledWith({ body: { code: "MET", label: "Métier", description: undefined, roleTypeId: role.id } });
+  expect(wrapper.get('[data-testid="create-actor-type-error"]').text()).toContain("saisie est conservée");
+  await wrapper.get('[data-testid="create-actor-type-description-input"]').setValue(" Équipe ");
+  await form.trigger("submit");
+  await flushPromises();
+  expect(wrapper.get("form select").element).toHaveValue(role.id);
+  expect(wrapper.emitted("reload")).toBeUndefined();
+  await form.trigger("submit");
+  await flushPromises();
+  expect(create).toHaveBeenLastCalledWith({ body: { code: "MET", label: "Métier", description: "Équipe", roleTypeId: role.id } });
+  expect(notify).toHaveBeenCalledWith("Type d'acteur créé avec succès");
+  expect(wrapper.emitted("reload")).toHaveLength(1);
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("présente les droits hérités en lecture seule et sauvegarde uniquement les lignes historiques", async () => {
+  actorTypes[0].roleTypeId = "role";
+  const wrapper = mountMatrix();
+  const historical = { ...permissions, actorTypeId: "autre" };
+  await wrapper.setProps({
+    appPermsMatrix: [{ ...permissions, LinkWrite: true, ReportManage: true, ReportPost: true }, historical],
+  });
+  const inherited = wrapper.get('[data-testid="app-perms-row-moa"]');
+  expect(inherited.get('[data-testid="inherited-Link"]').text()).toBe("RW");
+  expect(inherited.get('[data-testid="inherited-Data"]').text()).toBe("RO");
+  expect(inherited.text()).toContain("Lecture, Publication, Gestion");
+  expect(inherited.findAll("td").at(-1)?.text()).toBe("RO");
+  expect(inherited.find("td button, td input").exists()).toBe(false);
+  await wrapper.get('[data-testid="app-perms-select-autre-Link"]').trigger("click");
+  await wrapper.get('[data-testid="app-perms-save-btn"]').trigger("click");
+  expect(wrapper.emitted("update:appPermsMatrix")?.[0]).toEqual([[{ ...historical, LinkWrite: true }]]);
+  await wrapper.setProps({ appPermsMatrix: [{ ...permissions, MetadataRead: false, ReportRead: false }] });
+  expect(
+    inherited
+      .findAll("td")
+      .slice(-2)
+      .map((cell) => cell.text()),
+  ).toEqual(["-", "-"]);
 });
 
 it("ferme la réaffectation et recharge les droits confirmés même si la ligne historique avait un brouillon", async () => {

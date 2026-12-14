@@ -1,6 +1,16 @@
-import { BarElement, Chart, LineElement, PointElement, type CategoryScale, type Element, type LinearScale, type Scale } from "chart.js";
+import {
+  BarElement,
+  Chart,
+  LineElement,
+  PointElement,
+  type ChartOptions,
+  type CategoryScale,
+  type Element,
+  type LinearScale,
+  type Scale,
+} from "chart.js";
 import { ref } from "vue";
-import { renderChart } from "./chart";
+import { renderChart, applyChartTheme } from "./chart";
 
 const canvases: HTMLCanvasElement[] = [];
 
@@ -77,6 +87,9 @@ describe("Graphiques avec Chart.js réel", () => {
     expect(chart).toBeInstanceOf(Chart);
     expect(() => chart?.update("none")).not.toThrow();
     expect(chart?.data.datasets[0].data).toEqual([25, 45]);
+    expect(chart?.legend?.legendItems?.map((item) => item.text)).toEqual([type === "line" ? "IQ moyen" : "Répartition"]);
+    expect(chart?.options.events).toContain("mousemove");
+    expect(chart?.options.events).not.toContain("click");
     expect(getCartesianScale(chart, "x").options.ticks.color).toBe("#161616");
     expect(getCartesianScale(chart, "y").options.ticks.color).toBe("#161616");
     expect(getCartesianScale(chart, "y").max).toBe(type === "line" ? 100 : 45);
@@ -115,6 +128,16 @@ describe("Graphiques avec Chart.js réel", () => {
     },
   );
 
+  it("attend le canvas puis détruit le rendu précédent lors du remplacement", () => {
+    const canvas = ref<HTMLCanvasElement | null>(null);
+    expect(renderChart(canvas, null, [], [])).toBeNull();
+    canvas.value = createCanvas();
+    const first = renderChart(canvas, null, ["Mai"], [42]);
+    const replacement = renderChart(canvas, first, ["Juin"], [67]);
+    expect(Chart.getChart(canvas.value)).toBe(replacement);
+    expect(replacement?.data.labels).toEqual(["Juin"]);
+  });
+
   it("libère le canvas si le constructeur échoue afin de permettre un nouveau rendu", () => {
     const canvas = createCanvas();
     const failingPlugin = {
@@ -132,4 +155,29 @@ describe("Graphiques avec Chart.js réel", () => {
     }
     expect(renderChart(ref(canvas), null, ["Mai"], [45])).toBeInstanceOf(Chart);
   });
+});
+
+it("rend les graphiques avec des couleurs de repli avant le chargement du thème", () => {
+  for (const variable of ["--text-default-grey", "--background-default-grey", "--background-action-high-blue-france"]) {
+    document.documentElement.style.removeProperty(variable);
+  }
+  const chart = renderChart(ref(createCanvas()), null, ["Mai"], [42]);
+  if (!chart) throw new Error("Graphique attendu");
+  expect(getRenderedColors(chart)).toEqual([{ background: "#000091", border: "#000091" }]);
+  expect(chart.options.plugins?.datalabels).toMatchObject({ color: "#161616", backgroundColor: "#fff" });
+  expect(getCartesianScale(chart, "x").options.grid.color).toBe("#ddd");
+});
+
+it("applique le thème uniquement aux axes et options configurés", () => {
+  const options: ChartOptions = {};
+  applyChartTheme(options);
+  expect(options).toEqual({ color: "#161616" });
+  document.documentElement.style.setProperty("--border-default-grey", "#999");
+  try {
+    options.scales = { x: {}, y: { grid: {}, ticks: {} } };
+    applyChartTheme(options);
+    expect(options.scales).toEqual({ x: {}, y: { grid: { color: "#999" }, ticks: { color: "#161616" } } });
+  } finally {
+    document.documentElement.style.removeProperty("--border-default-grey");
+  }
 });

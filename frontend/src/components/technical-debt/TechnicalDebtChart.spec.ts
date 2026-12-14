@@ -29,11 +29,18 @@ describe("TIME — transcription et infobulles", () => {
     vi.stubGlobal(
       "ResizeObserver",
       class {
+        private readonly callback: ResizeObserverCallback;
         constructor(callback: ResizeObserverCallback) {
-          resize = callback;
+          this.callback = callback;
         }
-        observe = vi.fn();
-        disconnect = disconnect;
+        // L’observateur du diagramme est indépendant de ceux de ses deux zones défilantes.
+        observe(element: Element) {
+          if (element.matches(".technical-debt-scatter")) {
+            resize = this.callback;
+            this.disconnect = disconnect;
+          }
+        }
+        disconnect = vi.fn();
       },
     );
   });

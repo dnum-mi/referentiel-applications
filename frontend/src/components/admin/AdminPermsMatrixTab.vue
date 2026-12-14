@@ -10,6 +10,7 @@ import { useSubmissionFocus } from "@/composables/use-submission-focus";
 const actorTypeStore = useActorTypeStore();
 const loading = ref(false);
 const isSaving = ref(false);
+const actorTypesReady = ref(false);
 const error = ref<string | null>(null);
 const saveError = ref("");
 const confirmationMessage = ref("");
@@ -20,13 +21,20 @@ const statusMessage = computed(() =>
 );
 
 async function load() {
-  if (loading.value) return false;
   loading.value = true;
   error.value = null;
   try {
-    const [res] = await Promise.all([api.actorTypeControllerGetMatrix(), actorTypeStore.fetchAll(true)]);
+    const [res, typesLoaded] = await Promise.all([api.actorTypeControllerGetMatrix(), actorTypeStore.fetchAll(true)]);
+    // Le brouillon reste monté, mais les droits hérités ne peuvent pas être
+    // distingués des droits historiques avant de connaître les types courants.
+    if (!typesLoaded) {
+      actorTypesReady.value = false;
+      error.value = "Impossible de charger les types d’acteurs. Réessayez pour consulter la matrice des permissions.";
+      return false;
+    }
     if (!isApiSuccess(res) || !res.data) throw res.error ?? new Error("HTTP error");
     appPermsMatrix.value = res.data;
+    actorTypesReady.value = true;
     return true;
   } catch (e) {
     error.value = "Erreur lors du chargement de la matrice des permissions";
@@ -42,7 +50,7 @@ async function reload() {
   await load();
 }
 async function save(body: AppPermsDto[]) {
-  if (isSaving.value || loading.value) return;
+  if (isSaving.value || loading.value || !actorTypesReady.value) return;
   isSaving.value = true;
   error.value = null;
   saveError.value = "";
@@ -65,7 +73,9 @@ async function save(body: AppPermsDto[]) {
   }
 }
 onMounted(load);
-onActivated(load);
+// La première activation coïncide avec le montage sous KeepAlive.
+// Ne pas lancer deux chargements ni interrompre une sauvegarde en cours.
+onActivated(reload);
 </script>
 
 <template>
@@ -77,7 +87,7 @@ onActivated(load);
       <p v-if="error || saveError" class="fr-error-text">{{ error || saveError }}</p>
       <DsfrButton v-if="error && !loading" size="sm" @click="reload"> Réessayer </DsfrButton>
     </div>
-    <div v-if="appPermsMatrix" :aria-busy="loading || isSaving">
+    <div v-if="appPermsMatrix" v-show="actorTypesReady" :aria-busy="loading || isSaving">
       <AppPermsMatrix
         :app-perms-matrix="appPermsMatrix"
         :is-saving="isSaving || loading"

@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
-import { DsfrCheckbox } from "@gouvminint/vue-dsfr";
+import { DsfrCheckbox, DsfrCheckboxSet, DsfrSelect, DsfrInput } from "@gouvminint/vue-dsfr";
 import type { Filters } from "@/composables/use-application-search";
 import ActorFilter from "./ActorFilter.vue";
 import ApplicationFilter from "./ApplicationFilter.vue";
@@ -18,11 +18,29 @@ import TagSearchSelect from "../common/TagSearchSelect.vue";
 const filters = ref<Partial<Filters>>({ tag: [], iqGte: 0, iqLte: 100 });
 const setFilter = vi.fn((patch: Partial<Filters>) => Object.assign(filters.value, patch));
 vi.mock("@/composables/use-application-search", () => ({ useApplicationSearch: () => ({ filters, setFilter }) }));
-vi.mock("@/stores/actorTypeStore", () => ({ useActorTypeStore: () => ({ actorTypes: [], fetchAll: vi.fn() }) }));
-vi.mock("@/stores/organizationStore", () => ({ useOrganizationStore: () => ({ find: vi.fn().mockResolvedValue([]) }) }));
-vi.mock("@/stores/hostingStore", () => ({ useHostingStore: () => ({ getAllHostingOptions: vi.fn().mockResolvedValue([]) }) }));
+vi.mock("@/stores/actorTypeStore", () => ({
+  useActorTypeStore: () => ({
+    actorTypes: [
+      { id: "2", label: "Produit", code: "MOA" },
+      { id: "1", label: "Équipe", code: "MOE" },
+    ],
+    fetchAll: vi.fn(),
+  }),
+}));
+vi.mock("@/stores/organizationStore", () => ({
+  useOrganizationStore: () => ({ find: vi.fn().mockResolvedValue([{ id: "1", path: "Région / Ouest" }]) }),
+}));
+vi.mock("@/stores/hostingStore", () => ({
+  useHostingStore: () => ({
+    getAllHostingOptions: vi.fn().mockResolvedValue([
+      { provider: "Zone 10", site: "Est" },
+      { provider: "Zone 2", site: "Ouest" },
+      { provider: "Zone 2", site: "Ouest" },
+    ]),
+  }),
+}));
 vi.mock("@/composables/use-mdit-campaigns", () => ({
-  useMditCampaigns: () => ({ campaigns: ref([{ year: 2026, label: "Campagne 2026" }]), loadActiveCampaigns: vi.fn() }),
+  useMditCampaigns: () => ({ campaigns: ref([{ year: 2026, label: "Campagne 2026" }, { year: 2025 }]), loadActiveCampaigns: vi.fn() }),
 }));
 vi.mock("@/api/index", () => ({ default: {} }));
 enableAutoUnmount(afterEach);
@@ -138,4 +156,161 @@ describe("Aides et champs de filtres", () => {
     expect(wrapper.get('input[type="checkbox"]').element).toHaveAccessibleName("Filtre");
     expect(wrapper.get('input[type="checkbox"]').element).toHaveAccessibleDescription("Aide du filtre. Erreur du filtre.");
   });
+});
+
+describe("Modifications des critères de recherche", () => {
+  it("trie les fournisseurs, élimine les doublons et restreint les sites selon le fournisseur", async () => {
+    const wrapper = mount(HostingFilter);
+    await flushPromises();
+    const selects = wrapper.findAllComponents(DsfrSelect);
+    const provider = selects[0];
+    const site = selects[2];
+    expect(
+      provider
+        .findAll("option")
+        .map((item) => item.element.value)
+        .filter(Boolean),
+    ).toEqual(["Zone 2", "Zone 10"]);
+    provider.vm.$emit("update:modelValue", "Zone 2");
+    await flushPromises();
+    expect(
+      site
+        .findAll("option")
+        .map((item) => item.element.value)
+        .filter(Boolean),
+    ).toEqual(["Ouest"]);
+    expect(filters.value.hostingProvider).toBe("Zone 2");
+    provider.vm.$emit("update:modelValue", null);
+    expect(filters.value.hostingProvider).toBeUndefined();
+    const checkbox = wrapper.getComponent(DsfrCheckbox);
+    checkbox.vm.$emit("update:modelValue", [true]);
+    await flushPromises();
+    expect(checkbox.props("modelValue")).toEqual([true]);
+    checkbox.vm.$emit("update:modelValue", []);
+    expect(filters.value.missingHosting).toBeUndefined();
+  });
+
+  it("synchronise le code acteur, les absences de MOA ou MOE et les suggestions", async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = mount(ActorFilter);
+      const select = wrapper.getComponent(DsfrSelect);
+      expect(
+        select
+          .findAll("option")
+          .map((item) => item.element.value)
+          .filter(Boolean)
+          .slice(0, 2),
+      ).toEqual(["1", "2"]);
+      for (const value of ["1", "missingMoa", "missingMoe", ""]) {
+        select.vm.$emit("update:modelValue", value);
+        await flushPromises();
+        expect(select.props("modelValue")).toBe(value);
+        expect(filters.value).toMatchObject({
+          actorType: value === "1" ? "MOE" : undefined,
+          missingMoa: value === "missingMoa" ? true : undefined,
+          missingMoe: value === "missingMoe" ? true : undefined,
+          page: 0,
+        });
+      }
+      filters.value.actorType = "autre";
+      await flushPromises();
+      expect(select.props("modelValue")).toBe("");
+      setFilter.mockClear();
+      select.vm.$emit("update:modelValue", "inconnu");
+      expect(setFilter).not.toHaveBeenCalled();
+      const [email, organization] = wrapper.findAllComponents(DsfrInput);
+      email.vm.$emit("update:modelValue", "contact@example.test");
+      organization.vm.$emit("update:modelValue", "Ouest");
+      expect(filters.value).toMatchObject({ actorEmail: "contact@example.test", organization: "Ouest" });
+      await vi.advanceTimersByTimeAsync(350);
+      await flushPromises();
+      expect(wrapper.get("datalist option").text()).toBe("Région / Ouest");
+      email.vm.$emit("update:modelValue", "");
+      organization.vm.$emit("update:modelValue", "");
+      expect(filters.value.actorEmail).toBeUndefined();
+      expect(filters.value.organization).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("déplace un critère de conformité entre les trois groupes exclusifs et le retire", async () => {
+    const wrapper = mount(ComplianceFilter);
+    const select = wrapper.findAllComponents(DsfrSelect).find((field) => field.find('option[value="unset"]').exists())!;
+    for (const state of ["present", "absent", "unset", "all"]) {
+      select.vm.$emit("update:modelValue", state);
+      await flushPromises();
+      expect(select.props("modelValue")).toBe(state);
+      const groups = [filters.value.compliancePresent__in, filters.value.complianceAbsent__in, filters.value.complianceUnset__in];
+      expect(groups.map((group) => group?.length ?? 0)).toEqual(["present", "absent", "unset"].map((key) => Number(key === state)));
+      expect(filters.value.page).toBe(0);
+    }
+  });
+
+  it("borne l’IQ, refuse les valeurs invalides et rétablit les extrêmes lors de l’effacement", async () => {
+    const wrapper = mount(QualityFilter);
+    const [min, max] = wrapper.findAllComponents(DsfrInput);
+    for (const input of [min, max]) input.vm.$emit("update:modelValue", "abc");
+    expect(setFilter).not.toHaveBeenCalled();
+    min.vm.$emit("update:modelValue", "105");
+    expect(filters.value.iqGte).toBe(100);
+    max.vm.$emit("update:modelValue", "-1");
+    expect(filters.value).toMatchObject({ iqGte: 0, iqLte: 0 });
+    min.vm.$emit("update:modelValue", null);
+    max.vm.$emit("update:modelValue", undefined);
+    expect(filters.value).toMatchObject({ iqGte: 0, iqLte: 100 });
+    const checkbox = wrapper.getComponent(DsfrCheckbox);
+    checkbox.vm.$emit("update:modelValue", [true]);
+    await flushPromises();
+    expect(checkbox.props("modelValue")).toEqual([true]);
+    checkbox.vm.$emit("update:modelValue", []);
+    expect(filters.value.iq__isNull).toBe(false);
+  });
+
+  it("réinitialise la page en changeant de millésime et garde le choix pour une entrée invalide", async () => {
+    const wrapper = mount(CampaignFilter);
+    const select = wrapper.getComponent(DsfrSelect);
+    expect(select.props("options")?.[1]).toEqual({ text: "2025", value: "2025" });
+    select.vm.$emit("update:modelValue", "2025");
+    await flushPromises();
+    expect(select.props("modelValue")).toBe("2025");
+    select.vm.$emit("update:modelValue", "abc");
+    expect(filters.value).toMatchObject({ millesime: 2025, page: 0 });
+    expect(setFilter).toHaveBeenCalledTimes(1);
+  });
+
+  it("met à jour les tags, les liens et la source de données", async () => {
+    const apps = mount(ApplicationFilter);
+    apps.getComponent(TagSearchSelect).vm.$emit("update:tags", ["interne"]);
+    await apps.get('[data-testid="application-filter-link"]').setValue("dossier");
+    const data = mount(DataFilter);
+    await data.get("input").setValue("source");
+    expect(filters.value).toMatchObject({ tag: ["interne"], link: "dossier", dataSourceName: "source", page: 0 });
+  });
+
+  it.each([
+    { component: StatusFilter, key: "currentStatus__in" },
+    { component: PriorityRestartFilter, key: "priorityRestart" },
+  ] as const)("synchronise le groupe et la case $key", async ({ component, key }) => {
+    const wrapper = mount(component);
+    const group = wrapper.getComponent(DsfrCheckboxSet);
+    const checkbox = group.getComponent(DsfrCheckbox);
+    const value = checkbox.props("value");
+    checkbox.vm.$emit("update:modelValue", [value]);
+    await flushPromises();
+    expect(filters.value[key]).toEqual([value]);
+    group.vm.$emit("update:modelValue", []);
+    expect(filters.value[key] ?? []).toHaveLength(0);
+  });
+});
+
+it("rétablit les bornes par défaut et remonte le maximum au nouveau minimum", async () => {
+  filters.value = {};
+  const wrapper = mount(QualityFilter);
+  expect(wrapper.get("#quality-filter-summary").text()).toContain("entre 0% et 100%");
+  const [min, max] = wrapper.findAllComponents(DsfrInput);
+  max.vm.$emit("update:modelValue", 40);
+  min.vm.$emit("update:modelValue", 55);
+  expect(filters.value).toMatchObject({ iqGte: 55, iqLte: 55 });
 });

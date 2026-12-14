@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { BASE_URL, login } from "./utils";
 
 function searchInput(page: Page) {
-  return page.getByRole("banner").locator('input[type="search"]');
+  return page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
 }
 
 test.describe("App.vue — Guest navigation", () => {

@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
-import { computed, defineComponent, type PropType } from "vue";
-import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
+import { computed, defineComponent, ref, type PropType } from "vue";
+import { enableAutoUnmount, flushPromises, mount, shallowMount } from "@vue/test-utils";
 import { DsfrButtonGroup } from "@gouvminint/vue-dsfr";
 import { RelationType, type RelationDto } from "@/client";
 import type { ApplicationWithPerms } from "@/models/Application";
@@ -8,14 +8,17 @@ import { useRelationStore } from "@/stores/relationStore";
 import RelationshipsTab from "./RelationshipsTab.vue";
 import RelationshipGraph from "./RelationShipGraph.vue";
 
-const { fetchRelations, addErrorMessage, addSuccessMessage } = vi.hoisted(() => ({
+const { fetchRelations, createRelation, addErrorMessage, addSuccessMessage } = vi.hoisted(() => ({
   fetchRelations: vi.fn(),
+  createRelation: vi.fn(),
   addErrorMessage: vi.fn(),
   addSuccessMessage: vi.fn(),
 }));
-vi.mock("@/api/index", () => ({ default: { relationControllerFindAll: fetchRelations } }));
+vi.mock("@/api/index", () => ({ default: { relationControllerFindAll: fetchRelations, relationControllerCreate: createRelation } }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage, addSuccessMessage }) }));
-vi.mock("@/composables/use-app-permission", () => ({ useAppPermission: () => computed(() => true) }));
+vi.mock("@/composables/use-app-permission", () => ({
+  useAppPermission: (get: () => Set<string>) => computed(() => get().has("RelationWrite")),
+}));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => ({ hasApplicationAccess: true }) }));
 
 type RelationsResponse = { response: { ok: boolean }; data: RelationDto[] };
@@ -41,8 +44,8 @@ function relation(applicationId: string, label: string): RelationDto {
 function response(applicationId: string, label: string): RelationsResponse {
   return { response: { ok: true }, data: [relation(applicationId, label)] };
 }
-function application(id: string) {
-  return { id, label: id, myPerms: new Set() } as ApplicationWithPerms;
+function application(id: string, edit = true) {
+  return { id, label: id, myPerms: new Set(edit ? ["RelationWrite"] : []) } as ApplicationWithPerms;
 }
 function renderTab(id = "app-a") {
   return shallowMount(RelationshipsTab, {
@@ -82,6 +85,9 @@ describe("RelationshipsTab — vue principale", () => {
     await flushPromises();
     expect(graph.props("viewMode")).toBe("graph");
     expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(false);
+    buttons?.[0].onClick?.(new MouseEvent("click"));
+    await flushPromises();
+    expect(graph.props("viewMode")).toBe("list");
   });
 });
 
@@ -171,4 +177,129 @@ describe("RelationshipsTab — navigation concurrente (#2951)", () => {
     expect(useRelationStore().activeApplicationId).toBe("app-a");
     expect(addErrorMessage).not.toHaveBeenCalled();
   });
+});
+
+const tableStub = {
+  name: "RefAppTable",
+  props: { items: Array, columns: Array, first: Number, rows: Number },
+  emits: ["page"],
+  template: `<section><div v-for="row in items" :key="row.selection"><slot v-for="col in columns" :key="col.field" :name="'body-'+col.field" :data="row"/></div></section>`,
+};
+const dialogStub = { props: ["opened", "relation"], template: '<div :data-open="opened" />' };
+const stubs = {
+  RefAppTable: tableStub,
+  RelationShipGraph: true,
+  AppLoader: true,
+  RelationModal: { ...dialogStub, name: "RelationModal" },
+  DeleteConfirmationModal: dialogStub,
+  DsfrTag: { props: ["label"], template: "<span>{{label}}</span>" },
+  DsfrButton: { props: ["label", "disabled"], template: "<button :disabled='disabled'>{{label}}<slot/></button>" },
+  DsfrButtonGroup: {
+    props: ["buttons"],
+    template: '<nav><button v-for="button in buttons" @click="button.onClick">{{ button.label }}</button></nav>',
+  },
+  DsfrCard: {
+    props: ["buttons", "title", "description", "link"],
+    template: `<section><h4>{{title}}</h4><slot name="start-details"/><slot name="end-details"/><button v-for="action in buttons" @click="action.onClick" :disabled="action.disabled">{{action.label}}</button></section>`,
+  },
+};
+async function renderRelations(isMobile = false, edit = true) {
+  const first = { ...relation("a", "Cible"), mediationService: { id: "m", label: "Relais" } };
+  const other = { ...relation("a", "Autre"), type: "" };
+  fetchRelations.mockResolvedValueOnce({ response: { ok: true }, data: [first, other] });
+  const w = mount(RelationshipsTab, { props: { application: application("a", edit), isMobile }, global: { stubs } });
+  await flushPromises();
+  return w;
+}
+it("relie la cible et la médiation, sélectionne, édite et change de page", async () => {
+  const w = await renderRelations();
+  expect(w.findAll("a").map((a) => a.attributes("href"))).toContain("/applications/m");
+  expect(w.get("a").attributes("href")).toBe("/applications/a-target");
+  expect(w.text()).toContain("Fait partie de");
+  expect(w.text()).toContain("Type inconnu");
+  const remove = w.get<HTMLButtonElement>('[data-testid="relation-delete-selected-btn"]');
+  expect(remove.element.disabled).toBe(true);
+  await w.get("input").setValue(true);
+  expect(remove.element.disabled).toBe(false);
+  await remove.trigger("click");
+  expect(w.get('[data-testid="relation-delete-modal"]').attributes("data-open")).toBe("true");
+  await w.get('[data-testid="relation-edit-btn"]').trigger("click");
+  expect(w.get('[data-testid="relation-edit-modal"]').attributes("data-open")).toBe("true");
+  const table = w.getComponent(tableStub);
+  table.vm.$emit("page", { page: 2, rows: 5 });
+  await flushPromises();
+  expect(table.props("first")).toBe(10);
+  expect(table.props("rows")).toBe(5);
+});
+it("maintient la fiche ouverte sur échec de création et notifie le parent après succès", async () => {
+  const w = await renderRelations();
+  const add = w.findAll("button").find((b) => b.text() === "Ajouter une relation")!;
+  await add.trigger("click");
+  const modal = w.findAllComponents({ name: "RelationModal" }).find((item) => item.attributes("data-testid") === "relation-add-modal")!;
+  expect(modal.attributes("data-open")).toBe("true");
+  const body = { applicationTargetId: "c", type: RelationType.IS_PART_OF };
+  createRelation.mockResolvedValueOnce({ response: { ok: false } }).mockResolvedValueOnce({ response: { ok: true } });
+  modal.vm.$emit("add-relation", body);
+  await flushPromises();
+  expect(w.emitted("update:application")).toBeUndefined();
+  expect(modal.attributes("data-open")).toBe("true");
+  fetchRelations.mockResolvedValueOnce(response("a", "Nouvelle cible"));
+  modal.vm.$emit("add-relation", body);
+  await flushPromises();
+  expect(modal.attributes("data-open")).toBe("false");
+  expect(w.emitted("update:application")).toHaveLength(1);
+  expect(w.text()).toContain("Nouvelle cible");
+});
+it("affiche les actions mobiles, y compris pour un type non renseigné", async () => {
+  const w = await renderRelations(true);
+  expect(w.find("h2").exists()).toBe(false);
+  expect(w.findAll("h4").map((h) => h.text())).toEqual(["Cible", "Autre"]);
+  expect(w.text()).toContain("Type inconnu");
+  const buttons = w.get('[data-testid="relation-card"]').findAll("button");
+  for (const [index, mode] of ["edit", "delete"].entries()) {
+    await buttons[index].trigger("click");
+    expect(w.get('[data-testid="relation-' + mode + '-modal"]').attributes("data-open")).toBe("true");
+  }
+});
+it("désactive les modifications pour un lecteur y compris après sélection", async () => {
+  const w = await renderRelations(false, false);
+  await w.get("input").setValue(true);
+  for (const id of ["relation-delete-selected-btn", "relation-edit-btn"])
+    expect(w.get('[data-testid="' + id + '"]').element).toBeDisabled();
+  await w.setProps({ isMobile: true });
+  for (const button of w.get('[data-testid="relation-card"]').findAll("button")) expect(button.element).toBeDisabled();
+});
+it("rouvre la liste au retour sur l’onglet conservé en cache", async () => {
+  const active = ref(true);
+  fetchRelations.mockResolvedValueOnce(response("a", "Cible"));
+  const w = mount(
+    {
+      components: { RelationshipsTab },
+      setup: () => ({ active, app: application("a") }),
+      template: '<KeepAlive><RelationshipsTab v-if="active" :application="app"/></KeepAlive>',
+    },
+    { global: { stubs } },
+  );
+  await flushPromises();
+  await w.findAll("nav button")[1].trigger("click");
+  expect(w.find('[data-testid="relations-table"]').exists()).toBe(false);
+  active.value = false;
+  await flushPromises();
+  active.value = true;
+  await flushPromises();
+  expect(w.find('[data-testid="relations-table"]').exists()).toBe(true);
+});
+it("ignore le rejet tardif du store après sortie du composant", async () => {
+  const pending = Promise.withResolvers<boolean>();
+  const store = useRelationStore();
+  const fetch = vi.spyOn(store, "fetchRelationsByApplication").mockReturnValueOnce(pending.promise);
+  try {
+    const w = renderTab();
+    w.unmount();
+    pending.reject(new Error("lecture terminée hors contexte"));
+    await flushPromises();
+    expect(addErrorMessage).not.toHaveBeenCalled();
+  } finally {
+    fetch.mockRestore();
+  }
 });

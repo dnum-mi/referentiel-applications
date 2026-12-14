@@ -8,7 +8,8 @@ import api from "@/api/index.js";
 import { useToasterStore } from "@/stores/toasterStore.js";
 import type { TableColumn } from "@/types/table";
 import type { DsfrButtonProps } from "@gouvminint/vue-dsfr";
-import type { DataTablePageEvent } from "primevue/datatable";
+import { usePaginatedTable } from "@/composables/use-paginated-table";
+import { backendErrorMessage } from "@/utils/api-error";
 import { computed, onMounted, ref, watch, type ButtonHTMLAttributes } from "vue";
 import LinkForm from "./form/LinkForm.vue";
 import RefAppTable from "./RefAppTable.vue";
@@ -27,9 +28,20 @@ const props = withDefaults(
 );
 
 const linkModal = useModal<LinkDto>();
-const links = ref<LinkDto[]>([]);
-const total = ref(0);
-const isLoading = ref(false);
+const {
+  data: page,
+  isLoading,
+  errorMessage,
+  firstIndex,
+  itemsPerPage,
+  onPage,
+  refresh,
+} = usePaginatedTable<LinkDto>(
+  15,
+  (query) => api.applicationLinksControllerFindAll({ path: { applicationId: props.application.id }, query }),
+  "Erreur lors de la récupération des liens.",
+);
+const links = computed(() => page.value.results);
 const toaster = useToasterStore();
 
 const isSubmitting = ref(false);
@@ -39,10 +51,7 @@ const linkToDelete = ref<string | null>(null);
 const showDeleteConfirmation = ref(false);
 const canEdit = useAppPermission(() => props.application.myPerms, [Permission.LINK_WRITE]);
 
-const currentPage = ref(0);
-const pageSize = ref(15);
-const firstIndex = computed(() => currentPage.value * pageSize.value);
-
+const deleteError = ref("");
 const getTypeLabel = (type: string) => (linkTypesDict as Record<string, string>)[type] || "Type inconnu";
 
 const tableColumns: TableColumn[] = [
@@ -51,38 +60,6 @@ const tableColumns: TableColumn[] = [
   { field: "typeDeLien", header: "Type de lien", sortable: false },
   { field: "actions", header: "Actions", sortable: false },
 ];
-
-function onPage(event: DataTablePageEvent) {
-  currentPage.value = event.page;
-  pageSize.value = event.rows;
-  fetchLinks({
-    page: currentPage.value,
-    pageSize: pageSize.value,
-  });
-}
-
-async function fetchLinks(filters: { page?: number; pageSize?: number } = {}) {
-  try {
-    isLoading.value = true;
-    const cleanParams: { page?: number; pageSize?: number } = Object.fromEntries(
-      Object.entries(filters).filter(([, value]) => value !== undefined),
-    );
-    const response = await api.applicationLinksControllerFindAll({
-      path: { applicationId: props.application.id },
-      query: cleanParams,
-    });
-    if (!isApiSuccess(response) || !response.data) {
-      throw new Error("Erreur lors de la récupération des liens.");
-    }
-    links.value = response.data.results ?? [];
-    total.value = response.data.total ?? 0;
-  } catch {
-    toaster.addErrorMessage("Erreur lors de la récupération des liens.");
-    throw new Error("Erreur lors de la récupération des liens.");
-  } finally {
-    isLoading.value = false;
-  }
-}
 
 const rows = computed(() =>
   links.value.map((link) => ({
@@ -106,7 +83,7 @@ async function createLink(newLink: CreateLinkDto) {
     }
     toaster.addSuccessMessage("Lien créé avec succès !");
     linkModal.closeModal();
-    await fetchLinks({ page: currentPage.value, pageSize: pageSize.value });
+    await refresh();
   } catch {
     formError.value = "Erreur lors de la création du lien. Votre saisie est conservée.";
   } finally {
@@ -137,7 +114,7 @@ async function editLink(updatedLink: UpdateLinkDto) {
     }
     toaster.addSuccessMessage("Lien modifié avec succès !");
     linkModal.closeModal();
-    await fetchLinks({ page: currentPage.value, pageSize: pageSize.value });
+    await refresh();
   } catch {
     formError.value = "Erreur lors de la modification du lien. Votre saisie est conservée.";
   } finally {
@@ -146,35 +123,38 @@ async function editLink(updatedLink: UpdateLinkDto) {
 }
 
 async function confirmDelete() {
-  if (!linkToDelete.value) {
-    showDeleteConfirmation.value = false;
-    return;
-  }
-
+  if (isSubmitting.value || !linkToDelete.value) return;
+  isSubmitting.value = true;
+  deleteError.value = "";
   try {
-    isSubmitting.value = true;
-    await api.applicationLinksControllerDelete({
+    const result = await api.applicationLinksControllerDelete({
       path: { applicationId: props.application.id, id: linkToDelete.value },
     });
+    if (!isApiSuccess(result)) {
+      deleteError.value = backendErrorMessage(result.error, "Erreur lors de la suppression du lien.");
+      return;
+    }
     toaster.addSuccessMessage("Lien supprimé avec succès !");
     linkToDelete.value = null;
     showDeleteConfirmation.value = false;
-    await fetchLinks({ page: currentPage.value, pageSize: pageSize.value });
-
-    if (links.value.length === 0 && total.value > 0 && currentPage.value > 0) {
-      currentPage.value = Math.max(0, currentPage.value - 1);
-      await fetchLinks({ page: currentPage.value, pageSize: pageSize.value });
-    }
+    await refresh();
   } catch {
-    toaster.addErrorMessage("Erreur lors de la suppression.");
+    deleteError.value = "Erreur lors de la suppression du lien.";
   } finally {
     isSubmitting.value = false;
   }
 }
 
 function requestDelete(linkId: string) {
+  deleteError.value = "";
   linkToDelete.value = linkId;
   showDeleteConfirmation.value = true;
+}
+
+function cancelDelete() {
+  if (isSubmitting.value) return;
+  linkToDelete.value = null;
+  showDeleteConfirmation.value = false;
 }
 
 function getCardButtons(link: LinkDto): (DsfrButtonProps & ButtonHTMLAttributes)[] {
@@ -206,12 +186,7 @@ function getCardButtons(link: LinkDto): (DsfrButtonProps & ButtonHTMLAttributes)
   ];
 }
 
-onMounted(async () => {
-  await fetchLinks({
-    page: currentPage.value,
-    pageSize: pageSize.value,
-  });
-});
+onMounted(refresh);
 </script>
 
 <template>
@@ -231,11 +206,15 @@ onMounted(async () => {
     </div>
   </div>
 
-  <div v-if="!isLoading && links.length === 0" class="text-center" data-testid="links-empty">
+  <div v-if="errorMessage" role="alert" data-testid="link-load-error" class="fr-mb-2w">
+    <p class="fr-error-text">{{ errorMessage }}</p>
+    <DsfrButton secondary @click="refresh">Réessayer le chargement des liens</DsfrButton>
+  </div>
+  <div v-if="!isLoading && links.length === 0 && !errorMessage" class="text-center" data-testid="links-empty">
     <p>Aucun lien enregistré.</p>
   </div>
 
-  <div v-else>
+  <div v-else-if="isLoading || links.length">
     <!-- #2864 : le chargement ne remplace le tableau qu'au premier affichage. Le démonter à chaque changement
          de page détruisait le bouton de pagination focalisé : le focus repartait sur l'en-tête du tableau. -->
     <AppLoader v-if="isLoading && rows.length === 0" data-testid="links-loader" />
@@ -248,9 +227,9 @@ onMounted(async () => {
           :columns="tableColumns"
           :paginator="true"
           :lazy="true"
-          :rows="pageSize"
+          :rows="itemsPerPage"
           :first="firstIndex"
-          :total-records="total"
+          :total-records="page.total"
           data-testid="links-table"
           @page="onPage"
         >
@@ -338,10 +317,12 @@ onMounted(async () => {
 
   <DeleteConfirmationModal
     :opened="showDeleteConfirmation"
+    :error-message="deleteError"
+    :is-submitting="isSubmitting"
     item-name="le lien"
     data-testid="link-delete-modal"
     @confirm="confirmDelete"
-    @cancel="() => (showDeleteConfirmation = false)"
+    @cancel="cancelDelete"
   />
 </template>
 

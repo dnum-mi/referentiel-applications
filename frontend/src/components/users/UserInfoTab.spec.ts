@@ -14,17 +14,20 @@ vi.mock("@/api/index", () => ({
 const role = ref<Roles>(Roles.READER);
 const scopeOrganization = ref<{ path: string } | null>(null);
 const fetchUser = vi.fn().mockResolvedValue(undefined);
-const emailNotificationsEnabled = ref(false);
+const emailNotificationsEnabled = ref<boolean | undefined>(false);
+const currentUser = ref("user-1");
+const auth = ref<{ downgraded: boolean; level: string }>();
+const organization = ref<{ path: string } | null>({ path: "MI/DNUM" });
 const updateEmailPreferences = vi.fn();
 
 vi.mock("@/stores/userStore", () => ({
   useUserStore: () => ({
     get user() {
       return {
-        id: "user-1",
+        id: currentUser.value,
         email: "agent@interieur.gouv.fr",
         emailNotificationsEnabled: emailNotificationsEnabled.value,
-        organization: { path: "MI/DNUM" },
+        organization: organization.value,
         scopeOrganization: scopeOrganization.value,
       };
     },
@@ -32,8 +35,12 @@ vi.mock("@/stores/userStore", () => ({
     get userRole() {
       return role.value;
     },
-    authLevel: undefined,
-    isAuthDowngraded: false,
+    get authLevel() {
+      return auth.value;
+    },
+    get isAuthDowngraded() {
+      return auth.value?.downgraded;
+    },
     fetchUser,
     updateEmailPreferences,
   }),
@@ -45,6 +52,9 @@ const localAdmin: ContactAdminDto = { email: "admin.local@interieur.gouv.fr", so
 
 describe("UserInfoTab — administrateur à contacter", () => {
   beforeEach(() => {
+    currentUser.value = "user-1";
+    auth.value = undefined;
+    organization.value = { path: "MI/DNUM" };
     role.value = Roles.READER;
     scopeOrganization.value = null;
     fetchUser.mockClear();
@@ -169,5 +179,32 @@ describe("UserInfoTab — administrateur à contacter", () => {
     expect(link).toHaveFocus();
     expect(checkbox).toHaveProperty("checked", outcome === "succès");
     consoleError.mockRestore();
+  });
+
+  it("affiche le niveau effectif de la session et le libellé d’une organisation manquante", async () => {
+    organization.value = null;
+    auth.value = { level: "strong", downgraded: false };
+    renderTab();
+    expect(screen.getByText("Non renseignée")).toBeVisible();
+    expect(screen.getByTestId("user-profile-auth-level")).toHaveTextContent("Forte");
+    auth.value = { level: "weak", downgraded: true };
+    expect(await screen.findByTestId("user-profile-auth-level-badge")).toHaveTextContent("Limitée");
+  });
+
+  it.each([true, false])("ignore un retour de préférence du compte précédent (échec %s)", async (failure) => {
+    const pending = Promise.withResolvers<void>();
+    updateEmailPreferences.mockReturnValueOnce(pending.promise);
+    renderTab();
+    const checkbox = screen.getByRole("checkbox");
+    await fireEvent.click(checkbox);
+    await fireEvent.change(checkbox);
+    expect(updateEmailPreferences).toHaveBeenCalledOnce();
+    currentUser.value = "autre";
+    emailNotificationsEnabled.value = undefined;
+    if (failure) pending.reject(new Error("ancienne session"));
+    else pending.resolve();
+    await waitFor(() => expect(checkbox).not.toBeDisabled());
+    expect(screen.queryByText(/préférences de notification ont été/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Erreur lors de la mise/)).not.toBeInTheDocument();
   });
 });

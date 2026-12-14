@@ -14,8 +14,9 @@ export default mergeConfig(
       setupFiles: [fileURLToPath(new URL("./vitest-setup.ts", import.meta.url))],
       coverage: {
         provider: "v8",
-        include: ["src/**/*.{ts,tsx,vue}"],
+        include: ["src/**/*.{ts,tsx,vue}", "public/sw-force-reload.js"],
         exclude: [...coverageConfigDefaults.exclude, "src/client/**"],
+        thresholds: { lines: 100, statements: 100, branches: 100, functions: 100 },
         reporter: [
           ["text-summary"],
           // Sonar analyse le monorepo depuis sa racine, pas depuis frontend/.

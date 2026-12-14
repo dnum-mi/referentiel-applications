@@ -183,7 +183,7 @@ async function callMaia(
 
   const key = `${maiaUrl}\n${email.toLowerCase()}`;
   const existing = inFlightRequests.get(key);
-  if (existing) {
+  if (existing !== undefined) {
     return existing;
   }
 

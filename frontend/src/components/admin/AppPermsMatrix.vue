@@ -83,26 +83,24 @@ const sortedMatrix = computed(() =>
 
 const inheritedTypes = computed(() => new Set(actorTypeStore.actorTypes.filter((type) => type.roleTypeId).map((type) => type.id)));
 type PermissionValue = "none" | "Read" | "Write";
-function updateMatrix(actorTypeId: string, permission: keyof typeof permissionSuffixes, value: PermissionValue) {
-  const actorTypeIdx = updatedMatrix.value.findIndex((at) => at.actorTypeId === actorTypeId);
-  if (actorTypeIdx === -1) return;
-  updatedMatrix.value[actorTypeIdx][`${permission}Read`] = value === "Read" || value === "Write";
-  // Seul « Metadata » n'a pas d'écriture (historique auto-généré). « Data » — et « Technology » —
-  // ont bien un couple lecture/écriture : les exclure faisait que passer la colonne en RW ne
-  // persistait jamais le `Write` (bug d'enregistrement de la colonne Données).
-  if (permission !== "Metadata") {
-    updatedMatrix.value[actorTypeIdx][`${permission}Write`] = value === "Write";
-  }
+type PermissionKey = keyof typeof permissionSuffixes;
+// Les informations et les données restent lisibles. La colonne Technologie permet aussi de rétablir l’absence de droits.
+const permissionOrders: Partial<Record<PermissionKey, PermissionValue[]>> = {
+  App: ["Read", "Write"],
+  Data: ["Read", "Write"],
+  Technology: ["Read", "Write", "none"],
+};
+
+function updateMatrix(row: AppPermsDto, permission: PermissionKey, value: PermissionValue) {
+  row[`${permission}Read`] = value !== "none";
+  if (permission !== "Metadata") row[`${permission}Write`] = value === "Write";
 }
 
 type ReportPermissionValue = "Read" | "Post" | "Manage";
-function updateReportMatrix(actorTypeId: string, values: ReportPermissionValue[]) {
-  const actorTypeIdx = updatedMatrix.value.findIndex((at) => at.actorTypeId === actorTypeId);
-  if (actorTypeIdx === -1) return;
-
-  updatedMatrix.value[actorTypeIdx].ReportRead = values.includes("Read") || values.includes("Manage");
-  updatedMatrix.value[actorTypeIdx].ReportPost = values.includes("Post") || values.includes("Manage");
-  updatedMatrix.value[actorTypeIdx].ReportManage = values.includes("Manage");
+function updateReportMatrix(row: AppPermsDto, values: ReportPermissionValue[]) {
+  row.ReportManage = values.includes("Manage");
+  row.ReportRead = row.ReportManage || values.includes("Read");
+  row.ReportPost = row.ReportManage || values.includes("Post");
 }
 
 function saveAppPermsMatrix() {
@@ -188,45 +186,14 @@ function actorTypeCreated() {
           perms[`${perm}Write`] ? "RW" : perms[`${perm}Read`] ? "RO" : "-"
         }}</span>
         <PermissionSelect
-          v-else-if="perm === 'App'"
-          :id="`${perms.actorTypeId}-${perm}`"
-          class="permission-select"
-          :read="perms[`${perm}Read`] || false"
-          :write="perms[`${perm}Write`] || false"
-          :perm-order="['Read', 'Write']"
-          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
-        />
-        <!-- Données : la lecture est acquise à tout utilisateur authentifié (socle Visiteur, #2510),
-             comme pour « Infos » — proposer « Aucun » laissait croire à une restriction sans effet. -->
-        <PermissionSelect
-          v-else-if="perm === 'Data'"
-          :id="`${perms.actorTypeId}-${perm}`"
-          class="permission-select"
-          :read="perms[`${perm}Read`] || false"
-          :write="perms[`${perm}Write`] || false"
-          :perm-order="['Read', 'Write']"
-          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
-        />
-        <PermissionSelect
-          v-else-if="perm === 'Technology'"
-          :id="`${perms.actorTypeId}-${perm}`"
-          class="permission-select"
-          :read="perms[`${perm}Read`] || false"
-          :write="perms[`${perm}Write`] || false"
-          :perm-order="['Read', 'Write', 'none']"
-          :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
-        />
-        <PermissionSelect
           v-else
           :id="`${perms.actorTypeId}-${perm}`"
           class="permission-select"
-          :read="perms[`${perm}Read`] || false"
-          :write="perms[`${perm}Write`] || false"
+          :read="perms[`${perm}Read`]"
+          :write="perms[`${perm}Write`]"
+          :perm-order="permissionOrders[perm]"
           :data-testid="`app-perms-select-${perms.actorTypeId}-${perm}`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, perm as keyof typeof permissionSuffixes, value)"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms, perm, value)"
         />
       </td>
       <td style="min-width: 15rem">
@@ -241,7 +208,7 @@ function actorTypeCreated() {
           :post="perms.ReportPost"
           :manage="perms.ReportManage"
           :data-testid="`app-perms-report-${perms.actorTypeId}`"
-          @update:model-value="(value: ReportPermissionValue[]) => updateReportMatrix(perms.actorTypeId, value)"
+          @update:model-value="(value: ReportPermissionValue[]) => updateReportMatrix(perms, value)"
         />
       </td>
       <td>
@@ -250,10 +217,10 @@ function actorTypeCreated() {
           v-else
           :id="`${perms.actorTypeId}-Metadata`"
           class="permission-select"
-          :read="perms.MetadataRead || false"
+          :read="perms.MetadataRead"
           :perm-order="['none', 'Read']"
           :data-testid="`app-perms-select-${perms.actorTypeId}-Metadata`"
-          @update:model-value="(value: PermissionValue) => updateMatrix(perms.actorTypeId, 'Metadata', value)"
+          @update:model-value="(value: PermissionValue) => updateMatrix(perms, 'Metadata', value)"
         />
       </td>
     </tr>

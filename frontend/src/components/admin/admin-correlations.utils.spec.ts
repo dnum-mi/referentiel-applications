@@ -18,3 +18,9 @@ describe("admin-correlations.utils (#2286)", () => {
     expect(correlationSignalBadges(suggestion({ nameSimilarity: 0, sharedDataCount: 0, sharedActorCount: 0 }))).toEqual([]);
   });
 });
+
+it("accorde au singulier le signal d’un seul acteur partagé", () => {
+  expect(correlationSignalBadges(suggestion({ nameSimilarity: 0, sharedDataCount: 0, sharedActorCount: 1 }))).toEqual([
+    { key: "actors", label: "1 acteur commun" },
+  ]);
+});
