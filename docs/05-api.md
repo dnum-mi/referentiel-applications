@@ -263,7 +263,9 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 
 > Les routes `/role-types` exigent la permission `GlobalAdminManage` (visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`). `GET /role-types` expose `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount` ; `GET /role-types/:id` ajoute l'objet `permissions` (les 20 booléens de matrice, hors `AppWritePriority`) et la liste `actorTypes` rattachés (`404 ROLE_TYPE_NOT_FOUND` si absent). `POST /role-types` normalise `code` et `label`, initialise toutes les permissions à `false` et renvoie `409 DUPLICATE_ROLE_TYPE_CODE` en cas de code existant (comparaison insensible à la casse).
 
-`POST /actorTypes` exige un `roleTypeId` unique, non nul, au format UUID et correspondant à un rôle existant. La création rattache le type d'acteur à ce rôle sans créer de ligne `AppPermissions` (#3479). Le `roleTypeId` est renvoyé dans les réponses des types d'acteurs ; il reste nullable pour les types historiques avant migration (#3484). Le `PATCH /actorTypes/:id` générique ne permet pas de changer le rôle : la réaffectation relève du parcours dédié (#3480).
+`POST /actorTypes` exige un seul `roleTypeId`, non nul, correspondant à un rôle existant. La création rattache le type d'acteur à ce rôle sans créer de ligne `AppPermissions` (#3479). Le `roleTypeId` est renvoyé dans les réponses des types d'acteurs et reste nullable avant migration.
+
+Pour la création, la prévisualisation et la confirmation d'une réaffectation, transmettre l'identifiant tel que renvoyé par `GET /role-types`. Les nouveaux rôles utilisent un UUID. Les rôles repris par la migration #3484 conservent le préfixe `legacy-3484-` suivi de l'identifiant historique du type d'acteur. Le `PATCH /actorTypes/:id` générique ne permet pas de changer le rôle. La réaffectation passe par le parcours dédié (#3480).
 
 ### Conformités, hébergements & dette technique
 

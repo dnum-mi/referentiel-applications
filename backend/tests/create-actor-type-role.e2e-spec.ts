@@ -74,6 +74,23 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
       .expect(400);
   });
 
+  it("rattache le type à un rôle issu de la migration sans dupliquer sa matrice (#3484)", async () => {
+    const migrated = await prisma.roleType.findFirstOrThrow({
+      where: { isSystem: false, id: { startsWith: "legacy-3484-" } },
+    });
+    const response = await create({
+      label: "Type lié à un rôle repris",
+      roleTypeId: migrated.id,
+    }).expect(201);
+    ids.push(response.body.id);
+    expect(response.body.roleTypeId).toBe(migrated.id);
+    expect(
+      await prisma.appPermissions.count({
+        where: { actorTypeId: response.body.id },
+      }),
+    ).toBe(0);
+  });
+
   it("refuse le rôle absent, nul, multiple, mal formé ou inconnu sans création partielle", async () => {
     const label = `Invalide ${roleTypeId}`;
     const count = await prisma.actorType.count({ where: { label } });
@@ -82,6 +99,8 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
       { roleTypeId: null },
       { roleTypeId: [roleTypeId] },
       { roleTypeId: "unknown" },
+      { roleTypeId: "legacy-3484-" },
+      { roleTypeId: "legacy-3484-inconnu" },
       { roleTypeId: "00000000-0000-4000-8000-000000000000" },
     ]) {
       await create({ code: "INVALID", label, ...fields }).expect(400);
