@@ -47,9 +47,8 @@ it("conserve le nom complet et la direction des relations malgré la troncature 
   expect(svg.getAttribute("aria-labelledby")).toBe("relations-graph-title");
   expect(svg.querySelector("title")?.textContent).toContain("Graphe des relations");
   expect(svg.querySelector("desc")?.textContent).toContain("relation réciproque");
-  const rootName = root.getAttribute("aria-label")!;
-  expect(rootName.startsWith(longLabel + " — ")).toBe(true);
-  expect(new Set(rootName.split(" — "))).toEqual(new Set([longLabel, "En production", "application racine"]));
+  expect(root.getAttribute("aria-label")).toBe(`${longLabel} — En production — application racine`);
+  expect(svg.querySelector("desc")?.textContent).toContain(`${longLabel}, En production (application racine)`);
   expect(svg.querySelector("desc")?.textContent).toContain("nouveau statut");
   expect(root.getAttribute("href")).toBe("/applications/racine");
   expect(root.querySelectorAll("tspan")).toHaveLength(3);
@@ -60,6 +59,20 @@ it("conserve le nom complet et la direction des relations malgré la troncature 
   const [directed, symmetric] = Array.from(svg.querySelectorAll("line"));
   expect(directed.getAttribute("marker-end")).toContain("arrow-is_part_of");
   expect(symmetric.hasAttribute("marker-end")).toBe(false);
+});
+
+it("sépare les lignes SVG et le statut, même après troncature, sans annoncer de statut absent", () => {
+  const { root, target, third, svg, graph } = render();
+  const visibleText = (node: SVGAElement) =>
+    Array.from(node.querySelectorAll("text"), (text) => text.textContent)
+      .join("")
+      .trim();
+  expect(visibleText(root)).toBe("Service interministériel de traitement des… En production");
+  expect(visibleText(target)).toMatch(/… nouveau statut$/);
+  expect(visibleText(third)).toBe("tiers");
+  expect(third).toHaveAccessibleName("tiers");
+  expect(svg.querySelector("desc")?.textContent).not.toContain("undefined");
+  graph.cleanup();
 });
 
 it("préserve les clics modifiés du navigateur et indique la position du focus", () => {

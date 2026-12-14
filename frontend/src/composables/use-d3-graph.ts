@@ -23,13 +23,9 @@ interface GraphAccessibility {
   nodeHref: (id: string) => string;
 }
 
-function statusLabel(status?: string) {
-  if (!status) return "";
-  return statusApplicationDictionary[status as keyof typeof statusApplicationDictionary] || status;
-}
-
 function nodeName(node: D3Node) {
-  return [node.label, node.isRoot ? "application racine" : "", statusLabel(node.status)].filter(Boolean).join(" — ");
+  const status = node.status && statusApplicationDictionary[node.status as keyof typeof statusApplicationDictionary];
+  return [node.label, status || node.status, node.isRoot ? "application racine" : ""].filter(Boolean).join(" — ");
 }
 
 /** Le nom complet est conservé dans le lien, son titre et la transcription HTML. */
@@ -92,9 +88,13 @@ export function useD3Graph() {
         `${nodes.length} applications. ${edges.length} relations. ` +
           nodes
             .map((n) => {
+              // Même une valeur ajoutée par une API plus récente doit rester lisible dans le résumé.
+              if (n.status && !Object.hasOwn(statusApplicationDictionary, n.status)) {
+                return nodeName({ ...n, isRoot: n.id === rootId });
+              }
               const rootDescription = n.id === rootId ? " (application racine)" : "";
-              const statusDescription = n.status ? `, ${statusLabel(n.status)}` : "";
-              return `${n.label}${rootDescription}${statusDescription}`;
+              const statusDescription = n.status ? `, ${statusApplicationDictionary[n.status]}` : "";
+              return `${n.label}${statusDescription}${rootDescription}`;
             })
             .join(" ; ") +
           ". " +
@@ -224,17 +224,17 @@ export function useD3Graph() {
       .attr("pointer-events", "none")
       .attr("font-weight", (d) => (d.isRoot ? "bold" : "normal"))
       .each(function (d) {
+        // Le texte SVG est concaténé sans séparateur entre les lignes et le statut.
         labelLines(d.label).forEach((line, i) =>
           d3
             .select(this)
             .append("tspan")
             .attr("x", 0)
             .attr("y", -20 + i * 16)
-            .text(line),
+            .text(i === 0 ? line : ` ${line}`),
         );
       });
     node
-      .filter((d) => Boolean(d.status))
       .append("text")
       .attr("aria-hidden", "true")
       .attr("text-anchor", "middle")
@@ -242,7 +242,7 @@ export function useD3Graph() {
       .attr("font-size", "13px")
       .attr("fill", styles.node.text)
       .attr("pointer-events", "none")
-      .text((d) => statusLabel(d.status));
+      .text((d) => ` ${statusApplicationDictionary[d.status as keyof typeof statusApplicationDictionary] || d.status || ""}`);
 
     node
       .on("click", (event: MouseEvent, d) => {
