@@ -67,10 +67,17 @@ export class QualityPage extends BasePage {
     table: Locator,
   ): Promise<void> {
     await expect(canvas).toBeVisible();
-    await toggle.click();
+    await expect(canvas).toHaveAccessibleName(/\S/);
+    await expect(canvas).toHaveAccessibleDescription(/Voir le tableau/);
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(table).toBeVisible();
+    await expect(table.getByRole("table")).toHaveAccessibleName(/\S/);
     await expect(canvas).toBeHidden();
-    await toggle.click();
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(canvas).toBeVisible();
     await expect(table).toBeHidden();
   }
@@ -92,15 +99,14 @@ export class QualityPage extends BasePage {
   }
 
   /**
-   * Bascule de la frise « Évolution de l'IQ moyen ». La frise peut être vide selon la période par
-   * défaut (canvas de taille nulle), donc on valide la bascule via le tableau `RefAppTable`, qui
-   * reste rendu indépendamment des données.
+   * Vérifie le chargement de la frise et sa transcription sur la période par défaut.
    */
   async expectIqTrendTogglesView(): Promise<void> {
-    await this.trendToggle().click();
-    await expect(this.trendTable()).toBeVisible();
-    await this.trendToggle().click();
-    await expect(this.trendTable()).toBeHidden();
+    await this.expectChartTogglesView(
+      this.trendToggle(),
+      this.trendCanvas(),
+      this.trendTable(),
+    );
   }
 
   /**

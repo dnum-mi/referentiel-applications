@@ -73,8 +73,8 @@ onBeforeUnmount(() => chartInstance?.destroy());
   <section aria-labelledby="applications-chart-title" data-testid="applications-chart">
     <h3 id="applications-chart-title">Nombre d'applications référencées</h3>
     <p>
-      <span id="applications-chart-desc">Évolution mensuelle du nombre d’applications référencées.</span> Le bouton « Voir le tableau »
-      donne accès aux mêmes mois et effectifs.
+      <span id="applications-chart-desc">Évolution mensuelle du nombre d’applications référencées.</span>
+      <span id="applications-chart-fallback">Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».</span>
     </p>
     <output v-if="isLoading" data-testid="applications-chart-loading" aria-live="polite"> Chargement... </output>
     <div v-else-if="errorMessage" data-testid="applications-chart-error" role="alert">
@@ -97,20 +97,15 @@ onBeforeUnmount(() => chartInstance?.destroy());
         }
       "
     />
-    <div
-      v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView"
-      class="chart-container"
-      id="applications-chart-canvas"
-      role="img"
-      aria-labelledby="applications-chart-title"
-      data-testid="applications-chart-canvas"
-      aria-describedby="applications-chart-desc applications-chart-fallback"
-      aria-details="applications-chart-data"
-    >
-      <canvas ref="chartRef"></canvas>
-      <span class="fr-sr-only" id="applications-chart-fallback"
-        >Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».</span
-      >
+    <div class="chart-container" v-show="!isLoading && !errorMessage && !chartErrorMessage && !isTableView">
+      <canvas
+        ref="chartRef"
+        id="applications-chart-canvas"
+        aria-labelledby="applications-chart-title"
+        data-testid="applications-chart-canvas"
+        aria-describedby="applications-chart-desc applications-chart-fallback"
+        aria-details="applications-chart-data"
+      ></canvas>
     </div>
     <StatisticsChartTable
       v-show="!isLoading && !errorMessage && isTableView"

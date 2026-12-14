@@ -97,35 +97,48 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
   it.each([
     {
       component: ApplicationsIqChart,
+      id: "applications-iq-chart",
       name: "Répartition des applications par IQ",
       description: /^Répartition par tranches de 5 points/,
       fallback: "Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: ApplicationsChart,
+      id: "applications-chart",
       name: "Nombre d'applications référencées",
       description: /^Évolution mensuelle du nombre d’applications référencées/,
       fallback: "Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: IqChart,
+      id: "iq-chart",
       name: /^Évolution de l’IQ moyen du/,
       description: /^Évolution de l’IQ moyen du/,
       fallback: "Les valeurs sont disponibles en activant le bouton « Voir le tableau ».",
     },
-  ])("inclut le contenu alternatif du canvas $name dans sa description accessible", async ({ component, name, description, fallback }) => {
+  ])("relie le graphique $name à son titre, sa description et son tableau", async ({ component, id, name, description, fallback }) => {
     render(component, { global });
     await flushPromises();
-    const canvas = screen.getByRole("img", { name });
+    const canvas = screen.getByTestId(`${id}-canvas`);
+    expect(canvas).toBeInstanceOf(HTMLCanvasElement);
+    expect(canvas).toBe(renderChart.mock.calls.at(-1)![0].value);
+    expect(canvas).toBeVisible();
+    expect(canvas).toHaveAccessibleName(name);
+    expect(canvas).toHaveAttribute("aria-details", `${id}-data`);
     const fallbackDescription = new RegExp(`${fallback.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-    expect(canvas).toHaveTextContent(fallback);
+    expect(screen.getByText(fallback)).toBeVisible();
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
     expect(canvas).not.toHaveAccessibleDescription(/Voir le tableau.*Voir le tableau/);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
-    expect(screen.getByRole("table")).toBeVisible();
+    expect(canvas).not.toBeVisible();
+    const table = screen.getByRole("table");
+    expect(table).toBeVisible();
+    expect(table.closest("section")).toHaveAttribute("id", canvas.getAttribute("aria-details"));
     await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
-    expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
+    expect(canvas).toBeVisible();
+    expect(canvas).toHaveAccessibleName(name);
+    expect(canvas).toHaveAccessibleDescription(fallbackDescription);
   });
 
   it("affiche exactement les mêmes 21 tranches et effectifs dans le graphique IQ et le tableau", async () => {
@@ -234,7 +247,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(figure).toHaveAttribute("role", "figure");
     expect(figure).toHaveAttribute("aria-label", caption);
     expect(figure).toHaveAccessibleName(/Évolution de l’IQ moyen du.*IQ moyen en pourcentage/);
-    expect(within(figure).getByRole("img")).toBe(screen.getByTestId("iq-chart-canvas"));
+    expect(within(figure).getByTestId("iq-chart-canvas")).toBeInstanceOf(HTMLCanvasElement);
   });
 
   it("ignore la réponse IQ d'une ancienne période reçue après la période courante", async () => {
@@ -299,7 +312,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await flushPromises();
     expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors du chargement des données");
     expect(renderChart).not.toHaveBeenCalled();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByTestId(/-chart-canvas$/)).not.toBeVisible();
   });
 
   it("détruit le graphique quand la période ne contient plus de données", async () => {
@@ -310,7 +323,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await flushPromises();
     expect(screen.getByTestId("iq-chart-no-data")).toHaveTextContent("Aucune donnée");
     expect(destroy).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByTestId("iq-chart-canvas")).not.toBeVisible();
   });
 
   it("trie les libellés de mois du tableau et réajuste le graphique au retour", async () => {
