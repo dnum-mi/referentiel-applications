@@ -30,7 +30,8 @@ test("démarre la production et charge les diagrammes uniquement à la demande",
   const oversized = [...scripts.keys()].filter((name) => statSync(join(outDir, name)).size > 500_000);
   expect(oversized).toEqual([]);
   const renderer = [...scripts].find(([, modules]) => modules.some((id) => id.endsWith("/src/composables/mermaid-renderer.ts")));
-  if (!renderer) throw new Error("Module Mermaid absent de la production");
+  const runtime = [...scripts].find(([, modules]) => modules.includes("\0mermaid-parser-runtime"));
+  if (!renderer || !runtime) throw new Error("Module de rendu ou moteur de grammaire Mermaid absent de la production");
 
   const server = await preview({
     root,
@@ -70,9 +71,21 @@ test("démarre la production et charge les diagrammes uniquement à la demande",
     await page.getByRole("link", { name: "Plan du site" }).click();
     await expect(page.getByRole("heading", { name: "Plan du site" })).toBeVisible();
 
-    // Le service worker peut précacher le fichier, sans que la page n’évalue son code.
-    const url = new URL(renderer[0], base).href;
-    expect(await page.evaluate((src) => performance.getEntriesByName(src).length, url)).toBe(0);
+    // L’installation du service worker est asynchrone. Contrôler le contenu du
+    // cache de ce contexte neuf sans demander ces scripts depuis le document.
+    const urls = [renderer, runtime].map(([file]) => new URL(file, base).href);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async (sources) => {
+            if ((await navigator.serviceWorker.getRegistration())?.active?.state !== "activated") return false;
+            const entries = await Promise.all(sources.map((src) => caches.match(src, { ignoreSearch: true })));
+            return entries.every((entry) => entry?.ok);
+          }, urls),
+        { timeout: 20_000, message: "Le rendu et le parseur Mermaid doivent être disponibles dans le cache PWA" },
+      )
+      .toBe(true);
+    expect(await page.evaluate((sources) => sources.filter((src) => performance.getEntriesByName(src).length), urls)).toEqual([]);
     const svg = await page.evaluate(async (src) => {
       // Les exports internes au chunk sont renommés par Rollup.
       type Renderer = typeof import("mermaid");
@@ -82,7 +95,7 @@ test("démarre la production et charge les diagrammes uniquement à la demande",
       if (!engine) throw new Error("Moteur Mermaid introuvable");
       // Le camembert utilise les grammaires de @mermaid-js/parser, contrairement au flowchart.
       return (await engine.render("production-pie", 'pie\n"Publiées" : 2\n"Brouillons" : 1')).svg;
-    }, url);
+    }, urls[0]);
     expect(svg).toContain("<path");
     expect(svg).toContain("Publiées");
     expect(svg).toContain("Brouillons");
