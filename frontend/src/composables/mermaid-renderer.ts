@@ -6,7 +6,8 @@ mermaid.initialize({
   securityLevel: "loose",
   // Les libellés restent du texte SVG ; aucun foreignObject n'est autorisé au nettoyage.
   htmlLabels: false,
-  secure: [...(mermaid.mermaidAPI.getConfig().secure ?? []), "htmlLabels"],
+  // initialize ajoute cette clé à la liste par défaut de Mermaid.
+  secure: ["htmlLabels"],
   flowchart: {
     useMaxWidth: false,
     htmlLabels: false,

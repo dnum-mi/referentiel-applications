@@ -91,7 +91,7 @@ test("démarre la production et charge les diagrammes uniquement à la demande",
       type Renderer = typeof import("mermaid");
       const module = await import(src);
       const engine: Renderer["default"] | undefined =
-        module.default ?? Object.values<Renderer>(module).find((value) => value?.default?.mermaidAPI)?.default;
+        module.default ?? Object.values<Renderer>(module).find((value) => typeof value?.default?.render === "function")?.default;
       if (!engine) throw new Error("Moteur Mermaid introuvable");
       // Le camembert utilise les grammaires de @mermaid-js/parser, contrairement au flowchart.
       return (await engine.render("production-pie", 'pie\n"Publiées" : 2\n"Brouillons" : 1')).svg;
