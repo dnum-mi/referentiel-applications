@@ -28,14 +28,14 @@ enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
-  state.isLoading.value = false;
-  state.total.value = 45;
+  state.searchApplications.mockClear();
+  state.count.mockClear();
+  state.error.value = null;
   state.page.value = 0;
   state.pageSize.value = 15;
+  state.total.value = 45;
+  state.isLoading.value = false;
   state.averageIq.value = 60;
-  state.error.value = null;
-  state.count.mockClear();
-  state.searchApplications.mockClear();
   state.userStore.hasApplicationAccess = true;
   state.userStore.user = {
     id: "reader",
@@ -110,31 +110,6 @@ it("annonce le chargement puis le nombre de résultats sans relire toute la tabl
   expect(status.text()).toBe("La recherche a échoué. Les résultats n’ont pas été actualisés.");
 });
 
-it("affiche un score arrondi puis une valeur inconnue et borne le numéro de page hors pagination", async () => {
-  state.page.value = 1;
-  state.pageSize.value = 0;
-  state.total.value = 9;
-  state.averageIq.value = 87.55;
-  state.count.mockRejectedValueOnce(new Error("compteur indisponible"));
-  const wrapper = mountPage();
-  await nextTick();
-  expect(wrapper.get('[data-testid="application-results-status"]').text()).toContain("Page 1 sur 1");
-  expect(wrapper.get(".average-iq__value").text()).toBe("87.6%");
-  state.averageIq.value = null;
-  await nextTick();
-  expect(wrapper.get(".average-iq__value").text()).toBe("-");
-});
-
-it("garde la recherche montée lorsque la requête échoue après changement de contexte", async () => {
-  state.searchApplications.mockRejectedValueOnce(new Error("initiale")).mockRejectedValueOnce(new Error("relance"));
-  const wrapper = mountPage();
-  state.userStore.user = { ...state.userStore.user, id: "nouveau" };
-  state.error.value = "indisponible";
-  await nextTick();
-  expect(state.searchApplications).toHaveBeenCalledTimes(2);
-  expect(wrapper.get('[data-testid="application-results-status"]').text()).toContain("a échoué");
-});
-
 it.each([320, 720, 1280])("conserve le tableau et ses commandes à une largeur CSS de %i px", async (width) => {
   vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
     matches: query === "(max-width: 768px)" && width <= 768,
@@ -162,4 +137,29 @@ it.each([0, 12])("nomme la page et la liste même avec %i résultat(s)", (total)
   expect(section.get('[data-testid="column-customization"]').element.previousElementSibling).toBe(title.element);
   expect(section.attributes("aria-labelledby")).toBe(title.attributes("id"));
   expect(section.find('[data-testid="application-table-view"]').exists()).toBe(true);
+});
+
+it("affiche un score arrondi puis une valeur inconnue et borne le numéro de page hors pagination", async () => {
+  state.page.value = 1;
+  state.pageSize.value = 0;
+  state.total.value = 9;
+  state.averageIq.value = 87.55;
+  state.count.mockRejectedValueOnce(new Error("compteur indisponible"));
+  const wrapper = mountPage();
+  await nextTick();
+  expect(wrapper.get('[data-testid="application-results-status"]').text()).toContain("Page 1 sur 1");
+  expect(wrapper.get(".average-iq__value").text()).toBe("87.6%");
+  state.averageIq.value = null;
+  await nextTick();
+  expect(wrapper.get(".average-iq__value").text()).toBe("-");
+});
+
+it("garde la recherche montée lorsque la requête échoue après changement de contexte", async () => {
+  state.searchApplications.mockRejectedValueOnce(new Error("initiale")).mockRejectedValueOnce(new Error("relance"));
+  const wrapper = mountPage();
+  state.userStore.user = { ...state.userStore.user, id: "nouveau" };
+  state.error.value = "indisponible";
+  await nextTick();
+  expect(state.searchApplications).toHaveBeenCalledTimes(2);
+  expect(wrapper.get('[data-testid="application-results-status"]').text()).toContain("a échoué");
 });

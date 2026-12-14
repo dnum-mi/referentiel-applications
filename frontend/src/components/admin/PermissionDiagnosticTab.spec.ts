@@ -121,6 +121,31 @@ describe("Diagnostic des droits (#3486)", () => {
     expect(wrapper.get('[data-testid="diagnostic-ComplianceRead"]').findAll("li")).toHaveLength(1);
   });
 
+  it("limite la tabulation aux tableaux qui débordent et conserve leurs intitulés", async () => {
+    render();
+    await selectBoth();
+    await submit();
+    const tables = wrapper.findAll("table").map(({ element }) => element);
+    expect(tables).toHaveLength(3);
+    expect(tables[0]).toHaveAccessibleName("Affectations de l’utilisateur sur l’application sélectionnée");
+    expect(tables[1]).toHaveAccessibleName("Droits applicatifs et sources configurées");
+    expect(tables[2]).toHaveAccessibleName("Autres droits globaux et sources configurées");
+    expect(tables.map((table) => table.tabIndex)).toEqual([-1, -1, -1]);
+
+    for (const table of tables) {
+      Object.defineProperties(table, {
+        clientWidth: { value: 320 },
+        scrollWidth: { get: () => (table.tFoot ? 480 : 320) },
+      });
+      table.createTFoot();
+      await flushPromises();
+      expect(table.tabIndex).toBe(0);
+      table.deleteTFoot();
+      await flushPromises();
+      expect(table.tabIndex).toBe(-1);
+    }
+  });
+
   it("efface immédiatement un résultat dès la frappe et refuse de consulter une sélection incomplète", async () => {
     render();
     await selectBoth();
@@ -151,6 +176,21 @@ describe("Diagnostic des droits (#3486)", () => {
     resolve(success(result));
     await flushPromises();
     expect(wrapper.find('[data-testid="diagnostic-result"]').exists()).toBe(false);
+  });
+
+  it("ignore l’échec tardif de A après le chargement du diagnostic de B", async () => {
+    render();
+    await selectBoth();
+    const previous = Promise.withResolvers<never>();
+    inspect.mockReturnValueOnce(previous.promise).mockResolvedValueOnce(success({ ...result, application: applicationB }));
+    await submit();
+    await choose("diagnostic-application", "Application B");
+    await submit();
+    previous.reject(new Error("Diagnostic A indisponible"));
+    await flushPromises();
+    expect(wrapper.get('[data-testid="diagnostic-result"]').text()).toContain("Application B");
+    expect(wrapper.get('[data-testid="diagnostic-status"]').text()).toBe("Diagnostic chargé.");
+    expect(wrapper.findAll('[role="alert"]').every((alert) => !alert.text())).toBe(true);
   });
 
   it.each([403, 409, "network"])("annonce l'échec %s, conserve les sélections et permet un réessai", async (failure) => {

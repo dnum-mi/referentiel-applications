@@ -1,14 +1,15 @@
 import { defineComponent, nextTick, ref } from "vue";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { routeNames } from "@/router/route-names";
 import SearchHeader from "./SearchHeader.vue";
 
 const mobile = ref(false);
 const access = ref("lecteur");
 const push = vi.fn();
 const searchApplications = vi.fn();
-vi.mock("vue-router", () => ({ useRoute: () => ({ name: "recherche-application" }), useRouter: () => ({ push }) }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ name: routeNames.SEARCHAPP }), useRouter: () => ({ push }) }));
 vi.mock("@/composables/use-application-search", () => ({
-  useApplicationSearch: () => ({ searchApplications, filters: ref({}), filtersToQuery: vi.fn() }),
+  useApplicationSearch: () => ({ searchApplications, filters: ref({ q: "gestion", page: 0 }), filtersToQuery: vi.fn() }),
 }));
 vi.mock("@/composables/use-search-access-context", () => ({ useSearchAccessContext: () => access }));
 vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import("@vueuse/core")>()), useMediaQuery: () => mobile }));
@@ -27,8 +28,7 @@ const Autocomplete = defineComponent({
       (this.$refs.entry as HTMLElement).focus();
     },
   },
-  template:
-    '<div><input id="app-search" name="q" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
+  template: '<div><input id="app-search" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
 });
 
 function openSearch(isMobile = false) {
@@ -39,6 +39,7 @@ function openSearch(isMobile = false) {
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   vi.clearAllMocks();
+  access.value = "lecteur";
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -130,9 +131,13 @@ it("recherche le préfixe et distingue les applications sans sigle, les absences
   expect(searchApplications).toHaveBeenLastCalledWith({ qPrefix: "test", sortBy: "relevance", page: 0, pageSize: 8 }, false, false);
   searchApplications.mockResolvedValueOnce({ results: [{ id: 2, label: "Exemple", shortName: "EX" }] });
   expect(await search("Ex")).toEqual([{ id: 2, label: "Exemple", shortName: "EX" }]);
+});
+
+it("rétablit la recherche du catalogue après changement des droits", async () => {
+  openSearch();
   access.value = "autre";
   await nextTick();
-  expect(clear).toHaveBeenCalledOnce();
+  expect(clear).toHaveBeenCalledExactlyOnceWith("gestion");
 });
 
 it.each([true, false])("conserve la saisie après erreur puis ouvre la sélection (mobile %s)", async (isMobile) => {

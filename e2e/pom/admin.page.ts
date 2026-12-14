@@ -389,44 +389,31 @@ export class AdminPage extends BasePage {
     await expect(this.byTestId(toggleId)).toHaveText(value);
   }
 
-  /** Modifie une cellule de la matrice, vérifie sa persistance, puis la rétablit (PRM-07). */
-  async editMatrixAndRestore(): Promise<void> {
-    const toggle = this.matrixPanel().locator('[data-testid$="-App"]').first();
-    await expect(toggle).toBeVisible();
-    const toggleId = await toggle.getAttribute("data-testid");
-    if (!toggleId)
-      throw new Error("Identifiant du sélecteur de matrice absent");
+  /** Cible la ligne du groupe QA indépendamment de la position des droits hérités. */
+  async editMatrixAndSave(actorTypeId: string) {
+    const toggleId = `app-perms-select-${actorTypeId}-App`;
+    const toggle = this.matrixPanel().getByTestId(toggleId);
+    await expect(
+      toggle,
+      "Le droit App du groupe QA doit être modifiable",
+    ).toBeVisible();
+    await expect(toggle).toBeEnabled();
     const original = (await toggle.innerText()).trim();
-
+    expect(["RO", "RW"]).toContain(original);
+    const changed = original === "RO" ? "RW" : "RO";
     await toggle.click();
-    await expect(toggle).not.toHaveText(original);
-    const changed = (await toggle.innerText()).trim();
+    await expect(toggle).toHaveText(changed);
     await this.saveMatrixAndVerify(toggleId, changed);
-
-    const persistedToggle = this.byTestId(toggleId);
-    for (
-      let i = 0;
-      i < 3 && (await persistedToggle.innerText()).trim() !== original;
-      i += 1
-    ) {
-      await persistedToggle.click();
-    }
-    await expect(persistedToggle).toHaveText(original);
-    await this.saveMatrixAndVerify(toggleId, original);
+    return { toggleId, original };
   }
 
-  /** Modifie une cellule et vérifie sa persistance ; l'appelant restaure via API (PRM-12). */
-  async editMatrixAndSave(): Promise<void> {
-    const toggle = this.matrixPanel().locator('[data-testid$="-App"]').first();
-    await expect(toggle).toBeVisible();
-    const toggleId = await toggle.getAttribute("data-testid");
-    if (!toggleId)
-      throw new Error("Identifiant du sélecteur de matrice absent");
-    const original = (await toggle.innerText()).trim();
-
-    await toggle.click();
-    await expect(toggle).not.toHaveText(original);
-    await this.saveMatrixAndVerify(toggleId, (await toggle.innerText()).trim());
+  /** Rétablit le droit initial après une première relecture de la matrice (PRM-07). */
+  async editMatrixAndRestore(actorTypeId: string): Promise<void> {
+    const { toggleId, original } = await this.editMatrixAndSave(actorTypeId);
+    const persistedToggle = this.byTestId(toggleId);
+    await persistedToggle.click();
+    await expect(persistedToggle).toHaveText(original);
+    await this.saveMatrixAndVerify(toggleId, original);
   }
 
   /** Vérifie qu'on n'est PAS sur la page admin (cas non-admin). */

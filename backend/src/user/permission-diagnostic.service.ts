@@ -186,7 +186,8 @@ export class PermissionDiagnosticService {
       })),
       defaultActorType: defaultType ? identity(defaultType) : null,
       permissions: Object.values(Permission)
-        .sort()
+        // Les codes techniques suivent l’ordre des chaînes, indépendamment de la langue du serveur.
+        .sort((left, right) => Number(left > right) - Number(left < right))
         .map((permission) => ({
           permission,
           label: PERMISSIONS_LABELS[permission],

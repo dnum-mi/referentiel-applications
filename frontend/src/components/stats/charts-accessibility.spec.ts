@@ -126,7 +126,9 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     const data = within(selector).getByRole("radio", { name: "Tableau" });
     expect(graph).toBeChecked();
     expect(data).not.toBeChecked();
-    const fallbackDescription = /Sélectionnez « Tableau »/;
+    const fallbackDescription = /Sélectionnez « Tableau » pour consulter les valeurs\.$/;
+    expect(canvas).toBeVisible();
+    expect(canvas).not.toHaveAccessibleDescription(/Sélectionnez « Tableau ».*Sélectionnez « Tableau »/);
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
     await fireEvent.click(data);
@@ -137,6 +139,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(data).toBeChecked();
     await fireEvent.click(graph);
     expect(table).not.toBeVisible();
+    expect(canvas).toBeVisible();
     expect(graph).toBeChecked();
     expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
   });

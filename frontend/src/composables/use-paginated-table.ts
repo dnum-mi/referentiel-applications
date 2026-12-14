@@ -64,6 +64,10 @@ export function usePaginatedTable<T>(
     firstIndex: computed(() => cursor.value.page * cursor.value.rows),
     itemsPerPage: computed(() => cursor.value.rows),
     onPage,
+    cancelPending() {
+      generation++;
+      isLoading.value = false;
+    },
     refresh: () => onPage(cursor.value),
     resetPage: () => onPage({ page: 0, rows: cursor.value.rows }),
   };

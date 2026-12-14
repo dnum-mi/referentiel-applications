@@ -128,3 +128,76 @@ it("signale une liste indisponible et permet de recharger les rôles", async () 
   await flushPromises();
   expect(wrapper.findAll("option").map((option) => option.attributes("value"))).toEqual(expect.arrayContaining(["role-ssi", "role-other"]));
 });
+
+it("distingue la liste vide d'une liste absente", async () => {
+  list.mockResolvedValueOnce(success([]));
+  const empty = await render();
+  expect(empty.text()).toContain("Aucun type de rôle disponible");
+  list.mockResolvedValueOnce(success(undefined));
+  const missing = await render();
+  expect(missing.get('[data-testid="create-actor-type-load-error"]').text()).toContain("Impossible de charger");
+});
+
+it("retire les droits en désélectionnant le rôle et refuse une réponse sans détails", async () => {
+  const wrapper = await render();
+  const select = wrapper.get("select");
+  await select.setValue(role.id);
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Permissions héritées"]').exists()).toBe(true);
+  await select.setValue("");
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Permissions héritées"]').exists()).toBe(false);
+  expect(wrapper.get("output").text()).toBe("");
+  detail.mockResolvedValueOnce(success(null));
+  await select.setValue(role.id);
+  await flushPromises();
+  expect(wrapper.text()).toContain("Impossible de charger les permissions");
+  await wrapper.get("form").trigger("submit");
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("préserve la sélection si la lecture du rôle précédent échoue en retard", async () => {
+  const pending = Promise.withResolvers<never>();
+  detail.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  await wrapper.get("select").setValue("role-other");
+  await wrapper.get("select").setValue(role.id);
+  await flushPromises();
+  pending.reject(new Error("rôle indisponible"));
+  await flushPromises();
+  expect(wrapper.text()).not.toContain("Impossible de charger les permissions");
+  expect(wrapper.get('[aria-label="Permissions héritées"]').text()).toContain("Sécurité");
+});
+
+it.each(["succès", "refus"])("ignore une liste de rôles reçue après fermeture (%s)", async (outcome) => {
+  const pending = Promise.withResolvers<unknown>();
+  list.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  expect(wrapper.get("output").text()).toContain("Chargement des rôles");
+  wrapper.unmount();
+  if (outcome === "succès") pending.resolve(success([role]));
+  else pending.reject(new Error("échec de la liste"));
+  await flushPromises();
+  expect(detail).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+
+it.each(["succès", "refus"])("évite le double envoi et ignore une création après fermeture (%s)", async (outcome) => {
+  const pending = Promise.withResolvers<unknown>();
+  create.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  await wrapper.get("textarea").setValue("  Équipe SSI  ");
+  await wrapper.get("select").setValue(role.id);
+  await flushPromises();
+  const form = wrapper.get("form");
+  await form.trigger("submit");
+  await form.trigger("submit");
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(create.mock.calls[0][0].body.description).toBe("Équipe SSI");
+  expect(wrapper.get('[data-testid="create-actor-type-submit-btn"]').attributes("disabled")).toBeDefined();
+  wrapper.unmount();
+  if (outcome === "succès") pending.resolve(success({ id: "actor-type" }));
+  else pending.reject(new Error("création interrompue"));
+  await flushPromises();
+  expect(wrapper.emitted("created")).toBeUndefined();
+});

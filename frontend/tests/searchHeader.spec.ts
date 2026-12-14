@@ -46,6 +46,7 @@ test("sur mobile, la recherche du bandeau ouvre la liste filtrée depuis l’acc
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("open-search-btn").click();
   const input = page.getByRole("combobox", { name: "Recherche d’une application" });
+  await expect(input).toBeFocused();
   await input.fill("gestion");
   await input.press("Enter");
   await expect(page).toHaveURL(/\/recherche-application\?q=gestion$/);

@@ -281,17 +281,14 @@ it("ouvre le formulaire même sans liste initiale et ramène le focus après cr�
 it("évite la suppression quand la sélection disparaît avant le clic ou la confirmation", async () => {
   const wrapper = await renderTab();
   const input = wrapper.get<HTMLInputElement>('[data-testid="actor-row-select-actor-1"]');
-  const deleteSelector = '[data-testid="actor-bulk-delete-btn"]';
-  expect(wrapper.find(deleteSelector).exists()).toBe(false);
+  const remove = wrapper.get<HTMLButtonElement>('[data-testid="actor-bulk-delete-btn"]');
   await input.setValue(true);
-  const remove = wrapper.get<HTMLButtonElement>(deleteSelector);
   input.element.click();
   remove.element.click();
   await flushPromises();
   expect(toastError).toHaveBeenCalledExactlyOnceWith("Aucune sélection.");
-  expect(wrapper.find(deleteSelector).exists()).toBe(false);
   await input.setValue(true);
-  await wrapper.get(deleteSelector).trigger("click");
+  await remove.trigger("click");
   await input.setValue(false);
   const modal = wrapper.getComponent(DeleteConfirmationModal);
   modal.vm.$emit("confirm");

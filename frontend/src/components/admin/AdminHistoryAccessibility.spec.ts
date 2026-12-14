@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
-import { Roles } from "@/client/types.gen";
+import { Roles, Permission } from "@/client/types.gen";
 import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
 import UserPermissionLogHistory from "./UserPermissionLogHistory.vue";
 import UserConnexionLogHistory from "./UserConnexionLogHistory.vue";
@@ -23,7 +23,7 @@ const global = {
     RefAppTable: {
       props: ["items"],
       template:
-        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td><td><slot name="body-Date" :data="item" /></td><td><slot name="body-Detail" :data="item" /></td><td>{{ item["Modifié par"] }}</td></tr></tbody></table>',
+        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td><td>{{ item.Rôle }}</td><td><slot name="body-Date" :data="item" /></td><td><slot name="body-Detail" :data="item" /></td><td>{{ item["Modifié par"] }}</td></tr></tbody></table>',
     },
   },
 };
@@ -119,6 +119,23 @@ describe.each(cases)("annonces de l’historique : $name", ({ apiMock, render: r
   });
 });
 
+it("restitue les auteurs d’une modification par délégation même si leur compte a disparu", async () => {
+  const log = { createdAt: new Date(), role: null, additionalPermissions: [Permission.APP_READ], impersonatorEmail: "via@example.test" };
+  permissionLogs.mockResolvedValue({
+    response: { ok: true },
+    data: [
+      { ...log, id: "1" },
+      { ...log, id: "2", changedByEmail: "admin@example.test" },
+    ],
+  });
+  render(UserPermissionLogHistory, { props: { userId: "1" }, global });
+  await flushPromises();
+  const table = screen.getByRole("table");
+  expect(table).toHaveTextContent("Non renseigné");
+  expect(table).toHaveTextContent("Système / utilisateur supprimé (via via@example.test)");
+  expect(table).toHaveTextContent("admin@example.test (via via@example.test)");
+});
+
 it("affiche les valeurs et les auteurs comme texte dans le journal des habilitations", async () => {
   const createdAt = new Date(2026, 9, 12, 14, 37);
   const object = {
@@ -142,6 +159,7 @@ it("affiche les valeurs et les auteurs comme texte dans le journal des habilitat
       },
       { id: "b", createdAt, changedByEmail: "b@test.fr", details: { operation: "roleCreated", objects: [{ ...object, code: "PIL" }] } },
       { id: "c", createdAt, description: "<b>Ancien</b> &lt;texte&gt; &amp; suite" },
+      { id: "d", createdAt, impersonatorEmail: "d@test.fr", description: "historique" },
     ],
   });
   render(AppPermsMatrixHistory, { global });
@@ -157,6 +175,7 @@ it("affiche les valeurs et les auteurs comme texte dans le journal des habilitat
     "<b>Pilote</b> (PIL)",
     "Ancien <texte> & suite",
     "Système / utilisateur supprimé",
+    "Système / utilisateur supprimé (via d@test.fr)",
   ])
     expect(table).toHaveTextContent(value);
   expect(table.querySelector("b, i")).toBeNull();

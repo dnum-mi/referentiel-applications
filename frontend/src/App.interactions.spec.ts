@@ -84,6 +84,7 @@ it("présente les commandes d'administration, la recherche, la cloche et la vers
   });
   expect(wrapper.get('[data-testid="environment-badge"]').attributes("label")).toBe("Recette");
   expect(wrapper.findComponent({ name: "NotificationBell" }).exists()).toBe(true);
+  expect(wrapper.findComponent({ name: "SearchHeader" }).exists()).toBe(true);
   expect(wrapper.get('a[href="#app-search-shortcut"]').text()).toBe("Aller à la recherche");
   const options = configure.mock.calls[0][1];
   expect(options.isAuthDowngraded()).toBe(false);
@@ -101,6 +102,8 @@ it("propose une nouvelle vérification du profil et explique l'indisponibilité 
   const wrapper = await render();
   await wrapper.get('[data-testid="access-verification"] button').trigger("click");
   expect(profile.fetchUser).toHaveBeenCalledOnce();
+  expect(wrapper.findComponent({ name: "SearchHeader" }).exists()).toBe(false);
+  expect(wrapper.find('a[href="#app-search-shortcut"]').exists()).toBe(false);
   expect(notify.addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("configuration"));
 });
 
