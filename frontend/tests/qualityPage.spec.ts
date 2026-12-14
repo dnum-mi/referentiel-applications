@@ -171,12 +171,13 @@ test.describe("QualityPage e2e", () => {
     await expect(page.getByTestId("iq-chart-error")).toHaveCount(0);
   });
 
-  test("QP-07 — Vérifier l’accessibilité (Axe) sans violation critique", async ({ page }) => {
+  test("QP-07 — Vérifier l’accessibilité de tous les indicateurs avec Axe", async ({ page }) => {
     await waitQualityDataLoaded(page);
 
-    const accessibilityScanResults = await new AxeBuilder({ page }).include("[data-testid='quality-page']").analyze();
-
-    const criticalViolations = accessibilityScanResults.violations.filter((violation) => violation.impact === "critical");
-    expect(criticalViolations).toEqual([]);
+    const indicators = page.getByRole("region", { name: "Statistiques du référentiel et évolution de l’indice de qualité" });
+    await expect(indicators.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(indicators.getByRole("heading", { level: 3 })).toHaveCount(4);
+    const results = await new AxeBuilder({ page }).include("[data-testid='quality-page']").analyze();
+    expect(results.violations).toEqual([]);
   });
 });

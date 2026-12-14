@@ -237,11 +237,9 @@ export class QualitySummaryCompliancesDto {
   @ApiProperty() @IsBoolean() HOMOLOGATION: boolean;
   @ApiProperty() @IsBoolean() RGAA: boolean;
   @ApiProperty({ nullable: true }) @IsOptional() @IsBoolean() DSFR:
-    | boolean
-    | null;
+    boolean | null;
   @ApiProperty({ nullable: true }) @IsOptional() @IsBoolean() RGPD:
-    | boolean
-    | null;
+    boolean | null;
 }
 
 export class QualitySummaryDto {

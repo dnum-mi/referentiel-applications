@@ -188,8 +188,7 @@ export class AuthMiddleware implements NestMiddleware {
       const downgraded =
         evaluation !== undefined && isDowngraded(evaluation, this.authLevel);
       const impersonateUserId = req.headers[IMPERSONATE_HEADER] as
-        | string
-        | undefined;
+        string | undefined;
       if (serviceUser && impersonateUserId) {
         throw new ForbiddenException(IMPERSONATION_DIRECT_LOGIN_REQUIRED);
       }

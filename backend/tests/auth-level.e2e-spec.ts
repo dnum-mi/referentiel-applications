@@ -441,9 +441,8 @@ describe("Niveau d'authentification — refus de toute consultation en session f
 
     it("distingue les sources et fournisseurs et dédoublonne les écritures concurrentes", async () => {
       // Charger le service après AppModule : BaseService fait partie d'un cycle d'import existant.
-      const { UserConnexionLogService } = await import(
-        "src/user/user-connexion-log.service"
-      );
+      const { UserConnexionLogService } =
+        await import("src/user/user-connexion-log.service");
       const journaled = await UserFaker.create();
       const service = app().get(UserConnexionLogService);
       const evaluation = {

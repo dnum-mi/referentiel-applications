@@ -349,8 +349,7 @@ export async function mountProductionScene(
         useUserStore(pinia: unknown): BrowserUserStore;
       };
       const root = document.getElementById("app") as
-        | (HTMLElement & { __vue_app__?: BrowserApplication })
-        | null;
+        (HTMLElement & { __vue_app__?: BrowserApplication }) | null;
       root?.__vue_app__?.unmount();
       window.__rgaaAtHost?.app.unmount();
       document.getElementById("at-live-scene")?.remove();

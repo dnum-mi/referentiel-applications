@@ -64,7 +64,8 @@ export async function expectDialogKeyboardContainment(
   const controls = dialog.locator(
     'button:visible:not([disabled]):not([tabindex="-1"]), input:visible:not([disabled]):not([tabindex="-1"]), select:visible:not([disabled]):not([tabindex="-1"]), textarea:visible:not([disabled]):not([tabindex="-1"]), a[href]:visible:not([tabindex="-1"]), [tabindex="0"]:visible:not([disabled])',
   );
-  const count = await controls.count();
+  const commands = await controls.all();
+  const count = commands.length;
   expect(
     count,
     "Le dialogue doit contenir au moins une commande utilisable",
@@ -80,11 +81,15 @@ export async function expectDialogKeyboardContainment(
           ),
         )
         .toBe(true);
-      const position = await controls.evaluateAll((elements) =>
-        elements.findIndex(
-          (element) => element === element.ownerDocument.activeElement,
+      // Firefox plante avec evaluateAll sur les commandes du dialogue depuis Playwright 1.65.
+      const focused = await Promise.all(
+        commands.map((control) =>
+          control.evaluate(
+            (element) => element === element.ownerDocument.activeElement,
+          ),
         ),
       );
+      const position = focused.indexOf(true);
       expect(
         position,
         "Tab doit rejoindre une commande du dialogue",
