@@ -70,6 +70,36 @@ async function showGraph(page: Page) {
   await expect(page.getByRole("group", { name: /Relations de Application de démonstration/ })).toBeVisible();
 }
 
+for (const mobile of [false, true]) {
+  test(`permet de réessayer une suppression refusée depuis ${mobile ? "la carte" : "le tableau"} (#2383)`, async ({ page }) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    await openRelations(page);
+    let attempts = 0;
+    await page.route("**/api/v2/applications/root/relations/1", (route) => {
+      expect(route.request().method()).toBe("DELETE");
+      attempts++;
+      return attempts === 1 ? route.fulfill({ status: 403, json: {} }) : route.fulfill({ status: 204 });
+    });
+    if (mobile) {
+      await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    } else {
+      await page.getByTestId("relation-row-select-1").check();
+      await page.getByTestId("relation-delete-selected-btn").click();
+    }
+
+    const dialog = page.getByRole("dialog", { name: "Confirmation de suppression" });
+    const confirm = dialog.getByRole("button", { name: "Confirmer" });
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText("Vous pouvez réessayer");
+    if (!mobile) await expect(page.getByTestId("relation-row-select-1")).toBeChecked();
+    await page.route("**/api/v2/applications/root/relations", (route) => route.fulfill({ json: [] }));
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("relations-empty")).toBeVisible();
+    expect(attempts).toBe(2);
+  });
+}
+
 test("déclare le successeur depuis la fiche remplacée et conserve la saisie en cas de refus", async ({ page }) => {
   await openRelations(page, { empty: true });
   const successor = { id: "b", label: "Beta" };
