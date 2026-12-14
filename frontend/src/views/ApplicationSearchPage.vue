@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SearchHeader from "@/components/search/SearchHeader.vue";
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
@@ -10,7 +11,7 @@ import { useUserStore } from "@/stores/userStore";
 import { computed, onMounted, watch } from "vue";
 
 const statsStore = useStatisticsStore();
-const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch();
+const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch({ syncFromRoute: true });
 const userStore = useUserStore();
 const accessContext = useSearchAccessContext();
 
@@ -70,6 +71,7 @@ const averageIqDisplay = computed(() => {
 
       <section id="application-results" class="application-results" :aria-busy="isLoading" tabindex="-1">
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
+        <SearchHeader />
         <ApplicationTableView data-testid="application-table-view" />
       </section>
     </section>
@@ -151,6 +153,11 @@ const averageIqDisplay = computed(() => {
   padding: 1rem;
   background: var(--background-default-grey);
   border-radius: 0.5rem;
+}
+
+.application-results .search-header {
+  justify-content: flex-start;
+  margin: 0 0 1rem;
 }
 
 .application-results {

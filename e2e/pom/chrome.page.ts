@@ -2,7 +2,7 @@ import { expect, type Request } from "@playwright/test";
 import { BasePage } from "./base.page";
 
 /**
- * Page Object — Chrome global (header, navigation principale, recherche rapide) défini dans `App.vue`.
+ * Page Object — Navigation et accès à la recherche du catalogue.
  * `DsfrHeader` duplique son `data-testid` (header + lien interne) et n'expose pas de testid par
  * quick-link/item → on cible par **rôles sémantiques** (`banner`, `navigation "Menu principal"`,
  * `combobox`) et par libellé accessible, encapsulés ici (POM strict).
@@ -13,37 +13,63 @@ export class ChromePage extends BasePage {
     this.page.getByRole("navigation", { name: "Menu principal" });
   private quickLink = (name: string) =>
     this.header().getByRole("link", { name });
-  private quickSearch = () => this.header().getByRole("combobox");
+  private searchArea = () =>
+    this.page.locator("#application-results #app-search-shortcut");
+  private quickSearch = () => this.searchArea().getByRole("combobox");
   private footer = () => this.page.getByRole("contentinfo");
 
   async expectHeaderLayout(width: number): Promise<void> {
     await this.page.setViewportSize({ width, height: 900 });
-    const search =
-      width <= 768 ? this.byTestId("open-search-btn") : this.quickSearch();
-    await expect(search).toBeVisible();
-    await this.page.evaluate(() => document.fonts.ready);
     const body = this.header().locator(".fr-header__body");
     const logo = body.locator(".fr-logo");
     await expect(logo).toBeVisible();
+    await this.page.evaluate(() => document.fonts.ready);
+    await expect(this.header().getByRole("combobox")).toHaveCount(0);
+    await expect(this.header().getByTestId("open-search-btn")).toHaveCount(0);
     const bounds = await body.boundingBox();
-    const searchBox = await search.boundingBox();
-    expect(bounds).not.toBeNull();
-    expect(searchBox).not.toBeNull();
-    expect(searchBox!.x).toBeGreaterThanOrEqual(0);
-    expect(searchBox!.x + searchBox!.width).toBeLessThanOrEqual(width);
-    expect(searchBox!.y + searchBox!.height).toBeLessThanOrEqual(
+    const logoBox = await logo.boundingBox();
+    expect(logoBox!.x).toBeGreaterThanOrEqual(0);
+    expect(logoBox!.y + logoBox!.height).toBeLessThanOrEqual(
       bounds!.y + bounds!.height + 1,
     );
+    expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
     if (width === 1440) {
-      // Marge pour les variations de métriques entre moteurs de rendu.
       expect(bounds!.height).toBeLessThanOrEqual(144);
       const links = await body.locator(".fr-header__tools-links").boundingBox();
-      expect(links).not.toBeNull();
-      expect(links!.y + links!.height).toBeLessThanOrEqual(searchBox!.y);
-      expect(
-        (await logo.boundingBox())!.x + (await logo.boundingBox())!.width,
-      ).toBeLessThan(searchBox!.x);
+      expect(links!.x).toBeGreaterThan(logoBox!.x + logoBox!.width);
+      expect(links!.x + links!.width).toBeLessThanOrEqual(width);
     }
+  }
+
+  async expectCatalogueSearch(width: number) {
+    await this.page.setViewportSize({ width, height: 900 });
+    const search =
+      width <= 768 ? this.byTestId("open-search-btn") : this.quickSearch();
+    await expect(search).toBeVisible();
+    await expect(this.page.locator("#application-results")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    const box = await search.boundingBox();
+
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await expect
+      .poll(() =>
+        search.evaluate((el) => {
+          const table = document.querySelector(
+            '[data-testid="application-table"]',
+          )!;
+          return (
+            el.getBoundingClientRect().bottom <=
+            table.getBoundingClientRect().top
+          );
+        }),
+      )
+      .toBe(true);
+    await expect(this.page.locator("#app-search-shortcut")).toHaveCount(1);
   }
 
   /** Ouvre la page d'accueil (porteuse du chrome global). */
@@ -223,9 +249,15 @@ export class ChromePage extends BasePage {
       .allTextContents();
     const results = [];
     for (const destination of destinations) {
-      await siteMap
-        .getByRole("link", { name: destination.name, exact: true })
-        .click();
+      // Attendre la reprise du focus après le retour au plan. La navigation
+      // au clavier reste stable pendant le repositionnement de la page.
+      await expect(this.byTestId("page-title-announcer")).toBeFocused();
+      const link = siteMap.getByRole("link", {
+        name: destination.name,
+        exact: true,
+      });
+      await expect(link).toBeVisible();
+      await link.press("Enter");
       await expect
         .poll(() => new URL(this.page.url()).pathname)
         .toBe(destination.href);
@@ -239,7 +271,10 @@ export class ChromePage extends BasePage {
         expectedTitle,
       );
       await expect(this.mainNav().getByRole("link")).toHaveText(expectedMenu);
-      await expect(this.quickSearch()).toBeVisible();
+      await expect(this.header().getByRole("combobox")).toHaveCount(0);
+      await expect(this.searchArea()).toHaveCount(
+        destination.href === "/recherche-application" ? 1 : 0,
+      );
       await expect(planLink).toHaveAttribute("href", "/plan-du-site");
       const structure = await this.page.evaluate(() =>
         [
@@ -297,10 +332,10 @@ export class ChromePage extends BasePage {
     );
   }
 
-  // --- Recherche rapide du header ---
+  // --- Recherche rapide du catalogue ---
   /** En mode public, la recherche rapide n'est pas rendue. */
   async expectQuickSearchAbsent(): Promise<void> {
-    await expect(this.quickSearch()).toHaveCount(0);
+    await expect(this.page.locator("#app-search-shortcut")).toHaveCount(0);
   }
 
   /**
@@ -320,7 +355,7 @@ export class ChromePage extends BasePage {
 
   // Liste de suggestions et options réelles de la recherche rapide (encapsulées, POM strict).
   private quickSearchListbox = () =>
-    this.header().getByRole("listbox", { name: "Applications proposées" });
+    this.searchArea().getByRole("listbox", { name: "Applications proposées" });
   private quickSearchOptions = () =>
     this.quickSearchListbox().getByRole("option");
 
@@ -352,12 +387,12 @@ export class ChromePage extends BasePage {
     this.page.on("request", onRequest);
     try {
       await this.fillQuickSearch("a".repeat(201));
-      await expect(this.header().getByRole("alert")).toHaveText(
+      await expect(this.searchArea().getByRole("alert")).toHaveText(
         "La recherche est limitée à 200 caractères.",
       );
       await expect(this.quickSearchListbox()).toHaveCount(0);
       await this.expectQuickSearchHasSuggestions(validQuery);
-      await expect(this.header().getByRole("alert")).toBeEmpty();
+      await expect(this.searchArea().getByRole("alert")).toBeEmpty();
       expect(oversizedRequests).toEqual([]);
     } finally {
       this.page.off("request", onRequest);
@@ -385,14 +420,16 @@ export class ChromePage extends BasePage {
   async expectQuickSearchNoResult(query: string): Promise<void> {
     await this.fillQuickSearch(query);
     await expect(
-      this.header()
+      this.searchArea()
         .locator("p")
         .filter({ hasText: /^Aucun résultat$/ }),
     ).toBeVisible();
     await expect(this.quickSearchListbox()).toHaveCount(0);
     await expect(this.quickSearch()).toHaveAttribute("aria-expanded", "false");
     await expect(
-      this.header().getByRole("status").filter({ hasText: "Aucun résultat" }),
+      this.searchArea()
+        .getByRole("status")
+        .filter({ hasText: "Aucun résultat" }),
     ).toHaveText("Aucun résultat");
   }
 

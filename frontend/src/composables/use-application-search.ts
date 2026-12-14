@@ -132,7 +132,7 @@ let currentAccessContext: string | undefined;
 let accessGeneration = 0;
 
 function invalidateSearchAccess(context: string) {
-  // Le composable est partagé entre le bandeau, la page et ses filtres : une seule
+  // Le composable est partagé entre la page, ses filtres et les suggestions : une seule
   // invalidation par contexte, même lorsque plusieurs instances l'observent.
   if (context === currentAccessContext) return;
   currentAccessContext = context;
@@ -295,7 +295,7 @@ function normalizeAverageIq(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export function useApplicationSearch() {
+export function useApplicationSearch({ syncFromRoute = false } = {}) {
   const route = useRoute();
   const router = useRouter();
   const accessContext = useSearchAccessContext();
@@ -414,7 +414,8 @@ export function useApplicationSearch() {
     return response.data ?? [];
   }
 
-  // Auto-search when filters change
+  // Seule la page relit son lien au montage. Un filtre monté ensuite ne
+  // doit pas écraser une saisie dont la navigation est encore en cours.
   watch(
     () => route.query,
     (q) => {
@@ -433,6 +434,7 @@ export function useApplicationSearch() {
 
       filters.value = nextFilters;
     },
+    { immediate: syncFromRoute },
   );
 
   return {

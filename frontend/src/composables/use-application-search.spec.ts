@@ -111,6 +111,20 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(first.isLoading.value).toBe(false);
   });
 
+  it("relit le lien au retour dans le catalogue sans écraser un filtre en cours de saisie", () => {
+    routeMock.query = { label: "ancien" };
+    const first = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(first.filters.value.label).toBe("ancien");
+    scope.stop();
+    scope = effectScope();
+    routeMock.query = { label: "nouveau" };
+    const page = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(page.filters.value.label).toBe("nouveau");
+    page.setFilter({ label: "en cours" });
+    const child = scope.run(() => useApplicationSearch())!;
+    expect(child.filters.value.label).toBe("en cours");
+  });
+
   it("une pagination lance une recherche unique et annule la saisie en attente", async () => {
     const search = scope.run(() => useApplicationSearch())!;
     search.setFilter({ search: "refapp" });

@@ -21,6 +21,7 @@ vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ countA
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => state.userStore }));
 vi.mock("@/components/ApplicationSearchActions.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/components/ApplicationTableView.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/components/search/SearchHeader.vue", () => ({ default: { template: '<div id="app-search-shortcut" />' } }));
 vi.mock("@/components/search/SidebarFilter.vue", () => ({ default: { template: "<div />" } }));
 enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
