@@ -38,7 +38,7 @@ function applyRgaaEnhancements() {
 /** À appeler depuis le composant racine (App.vue). */
 export function useRgaaGlobalA11y() {
   onMounted(() => {
-    nextTick(() => {
+    return nextTick(() => {
       applyRgaaEnhancements();
       // Filet de sécurité si le footer est peint au frame suivant.
       requestAnimationFrame(applyRgaaEnhancements);

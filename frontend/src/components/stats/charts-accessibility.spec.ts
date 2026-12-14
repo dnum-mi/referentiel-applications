@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
 import { createPinia } from "pinia";
+import { ref } from "vue";
 import type { CountByIqDto } from "@/client";
 import ApplicationsChart from "./ApplicationsChart.vue";
 import ApplicationsIqChart from "./ApplicationsIqChart.vue";
@@ -11,6 +12,11 @@ const { countByMonth, countByIq, fetchIq } = vi.hoisted(() => ({
   countByMonth: vi.fn(),
   countByIq: vi.fn(),
   fetchIq: vi.fn(),
+}));
+const plotWidth = ref(0);
+vi.mock("@vueuse/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vueuse/core")>()),
+  useElementSize: () => ({ width: plotWidth }),
 }));
 vi.mock("@gouvfr/dsfr-chart/BarChart", () => ({}));
 vi.mock("@gouvfr/dsfr-chart/LineChart", () => ({}));
@@ -48,6 +54,7 @@ const global = {
 describe("Statistiques — données équivalentes et commandes de lecture", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    plotWidth.value = 0;
     global.plugins = [createPinia()];
     countByMonth.mockResolvedValue({
       response: { ok: true },
@@ -117,12 +124,20 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     const selector = screen.getByRole("group", { name: `Mode d’affichage – ${screen.getByRole("heading", { name }).textContent}` });
     expect(within(selector).getByRole("radio", { name: "Graphique" })).toBeChecked();
     expect(within(selector).getByRole("radio", { name: "Tableau" })).not.toBeChecked();
-    const fallbackDescription = /Sélectionnez « Tableau »/;
+    const fallbackDescription = /Sélectionnez « Tableau » pour consulter les valeurs\.$/;
+    expect(canvas).toBeVisible();
+    expect(canvas).not.toHaveAccessibleDescription(/Sélectionnez « Tableau ».*Sélectionnez « Tableau »/);
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
     await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
-    expect(screen.getByRole("table")).toBeVisible();
+    const table = screen.getByRole("table");
+    expect(table).toBeVisible();
+    expect(canvas).toHaveAttribute("aria-details", table.closest("section")!.id);
+    expect(canvas).not.toBeVisible();
+    expect(within(selector).getByRole("radio", { name: "Tableau" })).toBeChecked();
     await fireEvent.click(screen.getByRole("radio", { name: "Graphique" }));
+    expect(table).not.toBeVisible();
+    expect(canvas).toBeVisible();
     expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
   });
 
@@ -282,5 +297,95 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     expect(screen.getByRole("columnheader", { name: /Semaine du/ })).toBeVisible();
     expect(Array.from(screen.getByRole("table").querySelectorAll("tbody th")).map((cell) => cell.textContent)).toEqual(labels);
+  });
+
+  it.each([
+    { component: ApplicationsChart, api: countByMonth },
+    { component: ApplicationsIqChart, api: countByIq },
+  ])("n’affiche aucun graphique en cas de réponse API invalide", async ({ component, api }) => {
+    api.mockResolvedValueOnce({ response: { ok: false } });
+    render(component, { global });
+    await flushPromises();
+    expect(screen.getByRole("alert")).toHaveTextContent("Erreur lors du chargement des données");
+    expect(document.querySelector("bar-chart, line-chart")).toBeNull();
+    expect(screen.getByTestId(/-chart-canvas$/)).not.toBeVisible();
+  });
+
+  it("retire le graphique quand la période ne contient plus de données", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    expect(await chartData("y")).toEqual([72.5, 81.3]);
+    fetchIq.mockResolvedValueOnce({ response: { ok: true }, data: [] });
+    await fireEvent.update(screen.getByLabelText("Du"), "2025-02-01");
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-no-data")).toHaveTextContent("Aucune donnée");
+    expect(document.querySelector("line-chart")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Tableau" })).toBeDisabled();
+    expect(screen.getByTestId("iq-chart-canvas")).not.toBeVisible();
+  });
+
+  it("trie les mois chronologiquement sans inverser la courbe au retour", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
+    const table = screen.getByRole("table");
+    const sort = within(table).getAllByRole("button")[0];
+    await fireEvent.click(sort);
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "ascending");
+    expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("janv. 2026");
+    await fireEvent.click(sort);
+    expect(sort.closest("th")).toHaveAttribute("aria-sort", "descending");
+    expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("févr. 2026");
+    await fireEvent.click(screen.getByRole("radio", { name: "Graphique" }));
+    expect(screen.getByRole("img")).toBeVisible();
+    expect(await chartData("y")).toEqual([72.5, 81.3]);
+  });
+
+  it("ignore une erreur reçue après démontage", async () => {
+    const pending = Promise.withResolvers<never>();
+    fetchIq.mockReturnValueOnce(pending.promise);
+    const { unmount } = render(IqChart, { global });
+    await flushPromises();
+    expect(screen.getByTestId("iq-chart-loading")).toBeInTheDocument();
+    unmount();
+    pending.reject(new Error("annulée"));
+    await flushPromises();
+    expect(document.querySelector("bar-chart, line-chart")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("conserve l’année exacte d’une date à plus de quatre chiffres", async () => {
+    render(IqChart, { global });
+    await flushPromises();
+    await fireEvent.update(screen.getByLabelText("Au"), "10000-10-10");
+    await flushPromises();
+    expect(screen.getByRole("heading")).toHaveTextContent("10000-10-10");
+  });
+
+  it.each([
+    { component: ApplicationsChart, ratio: 3, orientation: "verticales" },
+    { component: ApplicationsIqChart, ratio: 900 / (28 * 21), orientation: "horizontales" },
+  ])("redimensionne les barres $orientation lorsque la largeur devient connue", async ({ component, ratio }) => {
+    render(component, { global });
+    await chartData("x");
+    const plot = document.querySelector("bar-chart");
+    expect(plot).toHaveAttribute("aspect-ratio", "1");
+    plotWidth.value = 900;
+    await flushPromises();
+    expect(plot).toHaveAttribute("aspect-ratio", String(ratio));
+  });
+
+  it("affiche le tableau quand le module de tracé est indisponible", async () => {
+    vi.doMock("@gouvfr/dsfr-chart/BarChart", () => {
+      throw new Error("Chargement impossible");
+    });
+    try {
+      render(ApplicationsChart, { global });
+      expect(await screen.findByRole("alert")).toHaveTextContent("Impossible d’afficher le graphique");
+      expect(screen.getByRole("table")).toHaveTextContent("janvier 2026");
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    } finally {
+      vi.doMock("@gouvfr/dsfr-chart/BarChart", () => ({}));
+    }
   });
 });

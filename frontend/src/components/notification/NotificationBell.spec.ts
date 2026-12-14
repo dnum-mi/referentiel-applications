@@ -182,4 +182,47 @@ describe("NotificationBell", () => {
     await waitFor(() => expect(screen.queryByTestId("notification-bell-panel")).not.toBeInTheDocument());
     expect(bell).toHaveFocus();
   });
+
+  it("annonce le singulier et plafonne le badge sans tronquer le nom accessible", async () => {
+    store.unreadCount = 1;
+    render(NotificationBell, { global: { plugins: [makeRouter()] } });
+    const bell = screen.getByTestId("notification-bell-button");
+    expect(bell).toHaveAccessibleName("Notifications, 1 non lue");
+    store.unreadCount = 102;
+    await waitFor(() => expect(screen.getByTestId("notification-bell-badge")).toHaveTextContent("99+"));
+    expect(bell).toHaveAccessibleName("Notifications, 102 non lues");
+    await fireEvent.click(bell);
+    expect(screen.getByText("Aucune notification.")).toBeVisible();
+    await fireEvent.click(bell);
+    expect(screen.queryByTestId("notification-bell-panel")).not.toBeInTheDocument();
+    expect(store.fetchBellNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("ferme la liste au clic extérieur et permet de consulter tout l’historique", async () => {
+    const router = makeRouter();
+    render(NotificationBell, { global: { plugins: [router] } });
+    const bell = screen.getByTestId("notification-bell-button");
+    await fireEvent.click(bell);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fireEvent.pointerDown(document.body);
+    await fireEvent.click(document.body);
+    await waitFor(() => expect(screen.queryByTestId("notification-bell-panel")).not.toBeInTheDocument());
+    await fireEvent.click(bell);
+    await fireEvent.click(screen.getByText(/Voir tout l.historique/));
+    await waitFor(() => expect(router.currentRoute.value.name).toBe(routeNames.NOTIFICATIONS));
+  });
+
+  it("traite une notification lue sans destination comme un bouton", async () => {
+    store.bellNotifications = [notificationFixture({ link: null, isRead: true })];
+    const router = makeRouter();
+    render(NotificationBell, { global: { plugins: [router] } });
+    await fireEvent.click(screen.getByTestId("notification-bell-button"));
+    const item = screen.getByTestId("notification-item");
+    expect(item).not.toHaveTextContent("Non lue");
+    expect(item.tagName).toBe("BUTTON");
+    await fireEvent.click(item);
+    await waitFor(() => expect(store.markAsRead).toHaveBeenCalledWith("notif-1"));
+    expect(store.openEmailPreview).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/");
+  });
 });

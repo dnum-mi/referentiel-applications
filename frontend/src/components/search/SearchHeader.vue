@@ -26,10 +26,18 @@ const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
 const isMobile = useMediaQuery("(max-width: 768px)");
 const showInput = ref(!isMobile.value);
 const accessContext = useSearchAccessContext();
+const navigationError = ref("");
 
 // clear() retire les suggestions et invalide aussi une réponse encore en vol.
 // Une revalidation de session avec les mêmes droits conserve la saisie.
-watch(accessContext, () => searchRef.value?.clear?.(appliedQuery.value), { flush: "sync" });
+watch(
+  accessContext,
+  () => {
+    navigationError.value = "";
+    searchRef.value?.clear?.(appliedQuery.value);
+  },
+  { flush: "sync" },
+);
 
 // Bascule desktop⇄mobile : ne pas laisser surgir l'overlay plein écran sur un
 // simple redimensionnement (il ne doit s'ouvrir que sur action explicite).
@@ -50,15 +58,12 @@ async function focusSearch() {
   else searchRef.value?.focus?.();
 }
 
-function restoreLoupeFocus() {
-  nextTick(() => openBtnRef.value?.focus());
-}
-
 function closeSearch() {
+  navigationError.value = "";
   if (panelRef.value instanceof HTMLDialogElement && panelRef.value.open) panelRef.value.close();
   searchRef.value?.clear?.();
   showInput.value = false;
-  restoreLoupeFocus();
+  return nextTick(() => openBtnRef.value?.focus());
 }
 
 function onDialogKeydown(event: KeyboardEvent) {
@@ -68,8 +73,7 @@ function onDialogKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    closeSearch();
-    return;
+    return closeSearch();
   }
   if (event.key !== "Tab") return;
   const input = document.getElementById("app-search");
@@ -112,6 +116,7 @@ function keepMobileFocus(event: MouseEvent) {
 // VueDSFR émet « search » dès la touche Entrée, avant la sélection éventuelle
 // d’une suggestion. Seule la soumission native confirme les mots entiers.
 function submitSearch(value: string) {
+  navigationError.value = "";
   const q = value.trim();
   searchRef.value?.focus?.();
   if ((!q && !appliedQuery.value) || Array.from(q).length > 200) return;
@@ -130,11 +135,16 @@ function displayLabel(application: ApplicationOption | null) {
   return application ? (application.label ?? application.shortName ?? "") : "";
 }
 
-function onConfirm(selection: ApplicationOption | null) {
+async function onConfirm(selection: ApplicationOption | null) {
   if (!selection || selection.id == null) return;
-  router.push({ name: "application", params: { id: selection.id } });
-  searchRef.value?.clear?.();
-  if (isMobile.value) closeSearch();
+  navigationError.value = "";
+  try {
+    await router.push({ name: "application", params: { id: selection.id } });
+    if (isMobile.value) await closeSearch();
+    else searchRef.value?.clear?.();
+  } catch {
+    navigationError.value = "Impossible d’ouvrir la fiche de l’application.";
+  }
 }
 </script>
 
@@ -216,6 +226,7 @@ function onConfirm(selection: ApplicationOption | null) {
           <span class="fr-icon-close-line" aria-hidden="true" />
         </button>
       </div>
+      <p v-if="navigationError" role="alert">{{ navigationError }}</p>
     </component>
   </div>
 </template>

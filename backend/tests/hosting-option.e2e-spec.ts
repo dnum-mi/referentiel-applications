@@ -121,50 +121,27 @@ describe("HostingOptions", () => {
     expect(body.filter((value: string) => value === site)).toEqual([site]);
   });
 
-  it("filters hosting-options by site", async () => {
-    const TOKEN = await getToken(user);
-    const hostingOption = await HostingOptionFaker.create();
+  it.each(["site", "platform", "provider"] as const)(
+    "filters hosting-options by %s",
+    async (field) => {
+      const TOKEN = await getToken(user);
+      const value = "Centre Ouest & Est + Bâtiment #2";
+      const matching = await HostingOptionFaker.create({ [field]: value });
+      const other = await HostingOptionFaker.create({
+        [field]: "Centre Ouest",
+      });
 
-    const response = await request(app().getHttpServer())
-      .get(`/hosting-options?site=${hostingOption.site}&pageSize=0`)
-      .set("Authorization", `Bearer ${TOKEN}`)
-      .expect(200);
+      const { body } = await request(app().getHttpServer())
+        .get("/hosting-options")
+        .query({ [field]: value, pageSize: 0 })
+        .set("Authorization", `Bearer ${TOKEN}`)
+        .expect(200);
 
-    expect(Array.isArray(response.body.results)).toBe(true);
-    expect(response.body.results.some((ho) => ho.id === hostingOption.id)).toBe(
-      true,
-    );
-  });
-
-  it("filters hosting-options by platform", async () => {
-    const TOKEN = await getToken(user);
-    const hostingOption = await HostingOptionFaker.create();
-
-    const response = await request(app().getHttpServer())
-      .get(`/hosting-options?platform=${hostingOption.platform}&pageSize=0`)
-      .set("Authorization", `Bearer ${TOKEN}`)
-      .expect(200);
-
-    expect(Array.isArray(response.body.results)).toBe(true);
-    expect(response.body.results.some((ho) => ho.id === hostingOption.id)).toBe(
-      true,
-    );
-  });
-
-  it("filters hosting-options by provider", async () => {
-    const TOKEN = await getToken(user);
-    const hostingOption = await HostingOptionFaker.create();
-
-    const response = await request(app().getHttpServer())
-      .get(`/hosting-options?provider=${hostingOption.provider}&pageSize=0`)
-      .set("Authorization", `Bearer ${TOKEN}`)
-      .expect(200);
-
-    expect(Array.isArray(response.body.results)).toBe(true);
-    expect(response.body.results.some((ho) => ho.id === hostingOption.id)).toBe(
-      true,
-    );
-  });
+      const ids = body.results.map((option: { id: string }) => option.id);
+      expect(ids).toContain(matching.id);
+      expect(ids).not.toContain(other.id);
+    },
+  );
 
   // #2688 : gestion du catalogue depuis l'onglet d'administration.
   describe("gestion depuis l'administration (#2688)", () => {
@@ -186,7 +163,8 @@ describe("HostingOptions", () => {
       });
 
       const response = await request(app().getHttpServer())
-        .get(`/hosting-options?site=${option.site}`)
+        .get("/hosting-options")
+        .query({ site: option.site })
         .set("Authorization", `Bearer ${TOKEN}`)
         .expect(200);
 
@@ -222,7 +200,8 @@ describe("HostingOptions", () => {
       await HostingOptionFaker.create({ site, provider: "ZZZ" });
 
       const response = await request(app().getHttpServer())
-        .get(`/hosting-options?site=${site}&sortBy=provider&order=desc`)
+        .get("/hosting-options")
+        .query({ site, sortBy: "provider", order: "desc" })
         .set("Authorization", `Bearer ${TOKEN}`)
         .expect(200);
 

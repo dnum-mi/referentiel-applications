@@ -5,7 +5,7 @@ const { signinRedirectMock, signoutRedirectMock, removeUserMock, userManagerSett
   signoutRedirectMock: vi.fn(),
   removeUserMock: vi.fn(),
   userManagerSettings: { value: undefined as Record<string, unknown> | undefined },
-  configMock: { value: {} as Omit<ConfigDto, "oidcScope"> & { oidcScope?: string } },
+  configMock: { value: {} as (Omit<ConfigDto, "oidcScope"> & { oidcScope?: string }) | Error },
 }));
 
 const BASE_CONFIG: ConfigDto = {
@@ -155,6 +155,19 @@ describe("authentication (#1985)", () => {
     expect(signinRedirectMock).toHaveBeenCalledTimes(1);
     // Le drapeau de tentative survit : au retour, le store saura que `logout` a été tentée.
     expect(sessionStorage.getItem("strongReauthAttempt")).toBe("logout");
+  });
+
+  it("n'initialise pas le client si la configuration n'est pas disponible", async () => {
+    configMock.value = new Error("configuration indisponible");
+    await expect(loadModule()).rejects.toThrow("Failed to fetch OIDC configuration");
+  });
+  it("oublie une tentative de reconnexion interrompue au retour du fournisseur", async () => {
+    const { signinStrong, resumeStrongReauthAfterLogout } = await loadModule();
+    await signinStrong("logout");
+    signinRedirectMock.mockRejectedValueOnce(new Error("réseau"));
+    await expect(resumeStrongReauthAfterLogout()).resolves.toBe(false);
+    expect(sessionStorage.getItem("strongReauthAttempt")).toBeNull();
+    expect(sessionStorage.getItem("strongReauthAfterLogout")).toBeNull();
   });
 
   it("ne relance rien sans déconnexion demandée", async () => {

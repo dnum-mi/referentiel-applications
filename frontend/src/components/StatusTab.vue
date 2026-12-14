@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusTarget } from "@/utils/focus-target";
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
 import { Permission, type ApplicationStatusDto, type CreateApplicationStatusDto } from "@/client/types.gen";
@@ -164,9 +165,8 @@ function getStatusCardButtons(status: ApplicationStatusDto) {
 
 async function handleFormSubmit(formData: StatusFormData) {
   formError.value = "";
-  const isEdit = !!selectedStatus.value;
-  if (isEdit) {
-    await updateStatus(formData);
+  if (selectedStatus.value) {
+    await updateStatus(formData, selectedStatus.value);
   } else {
     await createStatus(formData);
   }
@@ -198,7 +198,7 @@ async function createStatus(formData: StatusFormData) {
 }
 
 function openEditModal(status: ApplicationStatusDto) {
-  editTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  editTrigger.value = focusTarget();
   formError.value = "";
   formModal.openModal(status);
 }
@@ -214,9 +214,7 @@ async function restoreStatusFocus(statusId: string) {
   target?.focus();
 }
 
-async function updateStatus(formData: StatusFormData) {
-  const currentStatus = selectedStatus.value;
-  if (!currentStatus) return;
+async function updateStatus(formData: StatusFormData, currentStatus: ApplicationStatusDto) {
   const dialog = document.querySelector('[data-testid="status-form-modal"]');
   const shouldRestore = document.activeElement === document.body || !!dialog?.contains(document.activeElement);
   let saved = false;
@@ -289,10 +287,6 @@ function buildStatusPayload(formData: StatusFormData): CreateApplicationStatusDt
     status: formData.status,
   };
 
-  if (formData.statusDate) {
-    payload.statusDate = new Date(formData.statusDate);
-  }
-
   if (formData.version !== undefined) {
     payload.version = formData.version;
   }
@@ -306,9 +300,7 @@ function buildStatusPayload(formData: StatusFormData): CreateApplicationStatusDt
 
 const isMobile = useMediaQuery(`(max-width: ${BREAKPOINTS.MOBILE_MAX}px)`);
 
-onMounted(() => {
-  fetchStatuses();
-});
+onMounted(fetchStatuses);
 </script>
 
 <template>

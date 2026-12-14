@@ -78,3 +78,9 @@ describe("SponsorEmailsInput — état invalide (#3322)", () => {
     expect(wrapper.emitted("update:valid")?.at(-1)).toEqual([true]);
   });
 });
+
+it("remplace une valeur effacée par une chaîne vide sans modifier les autres adresses", () => {
+  const wrapper = mount(SponsorEmailsInput, { props: { modelValue: ["ancien@example.fr", "autre@example.fr"] } });
+  wrapper.getComponent({ name: "DsfrInputGroup" }).vm.$emit("update:modelValue", undefined);
+  expect(wrapper.emitted("update:modelValue")).toEqual([[["", "autre@example.fr"]]]);
+});

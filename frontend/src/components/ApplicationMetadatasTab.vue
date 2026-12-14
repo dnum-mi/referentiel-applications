@@ -41,14 +41,13 @@ async function fetchMetadatas() {
   });
 }
 
-watch([currentPage, pageSize], fetchMetadatas);
+watch([currentPage, pageSize, sortField, sortOrder], fetchMetadatas);
 onMounted(fetchMetadatas);
 
 function onSort(event: TableSortEvent) {
   sortField.value = event.sortField || "Date";
   sortOrder.value = event.sortOrder;
   currentPage.value = 0;
-  fetchMetadatas();
 }
 
 function onPage(event: DataTablePageEvent) {

@@ -1,3 +1,4 @@
+import { markApiErrorHandled } from "@/utils/api-error";
 import { ref } from "vue";
 import { callApi, withLoading } from "./call-api";
 
@@ -11,6 +12,13 @@ describe("callApi", () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it("propage un refus déjà présenté sans doubler la notification, même sans indicateur de chargement", async () => {
+    const error = markApiErrorHandled({ statusCode: 403 });
+    await expect(callApi(async () => ({ error }), { toaster, errorMessage })).rejects.toMatchObject({ cause: error });
+    expect(toaster.addErrorMessage).not.toHaveBeenCalled();
+    await expect(callApi(async () => ({ error: { statusCode: 500 } }), { errorMessage })).rejects.toThrow(errorMessage);
+  });
 
   it("retourne les données et termine le chargement", async () => {
     const isLoading = ref(false);

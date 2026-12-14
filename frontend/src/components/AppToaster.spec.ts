@@ -69,3 +69,11 @@ describe("AppToaster", () => {
     wrapper.unmount();
   });
 });
+it("transmet l’identifiant du message de succès fermé", async () => {
+  const w = mount(AppToaster, {
+    props: { messages: [{ id: "saved", description: "Enregistré", type: "success", timeout: 0, closeable: true }] },
+  });
+  await w.get('[role="status"] button').trigger("click");
+  expect(w.emitted("closeMessage")).toEqual([["saved"]]);
+  w.unmount();
+});

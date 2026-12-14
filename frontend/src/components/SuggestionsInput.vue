@@ -82,7 +82,7 @@ function selectSuggestion(suggestion: Pick<ApplicationDto, "id" | "label">) {
   input.value = "";
   highlightedIndex.value = -1;
   isOpen.value = false;
-  nextTick(() => inputElement.value?.focus());
+  return nextTick(() => inputElement.value?.focus());
 }
 
 watch(
@@ -119,7 +119,7 @@ const resetInput = (selectionLabel = searchSuggestion.value) => {
   isOpen.value = false;
   selectionAnnouncement.value = selectionLabel ? `Sélection retirée : ${selectionLabel}.` : "";
   emit("update:selectedValue", undefined);
-  nextTick(() => inputElement.value?.focus());
+  return nextTick(() => inputElement.value?.focus());
 };
 
 async function onKeydown(event: KeyboardEvent) {
@@ -146,7 +146,7 @@ async function onKeydown(event: KeyboardEvent) {
   } else if (event.key === "Enter" && isListOpen.value && highlightedIndex.value >= 0) {
     event.preventDefault();
     const suggestion = suggestions.value[highlightedIndex.value];
-    if (suggestion) selectSuggestion(suggestion);
+    await selectSuggestion(suggestion);
   }
 }
 </script>

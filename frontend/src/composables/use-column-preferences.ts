@@ -8,7 +8,7 @@ const STORAGE_KEY = "app-table-column-preferences";
 
 interface ColumnPreferences {
   visibleColumns: string[];
-  columnWidths?: Record<string, string>;
+  columnWidths: Record<string, string>;
 }
 
 const loadPreferences = (): ColumnPreferences => {
@@ -31,7 +31,7 @@ const loadPreferences = (): ColumnPreferences => {
 };
 
 const preferences = ref<ColumnPreferences>(loadPreferences());
-const columnWidths = ref<Record<string, string>>(preferences.value.columnWidths || {});
+const columnWidths = ref<Record<string, string>>(preferences.value.columnWidths);
 
 const savePreferences = () => {
   try {
@@ -56,7 +56,7 @@ export function useColumnPreferences() {
     if (column.alwaysAvailable) {
       return true;
     }
-    if (userStore.hasPermissions(column.requiredPermissions ?? [])) {
+    if (userStore.hasPermissions(column.requiredPermissions)) {
       return !!userStore.authenticated;
     }
 

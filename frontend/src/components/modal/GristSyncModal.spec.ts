@@ -36,9 +36,10 @@ async function renderModal() {
       components: { DsfrAlert, DsfrButtonGroup },
       stubs: {
         teleport: true,
-        DsfrModal: { template: '<div><slot /><slot name="footer" /></div>' },
+        DsfrModal: { name: "DsfrModal", emits: ["close"], template: '<div><slot /><slot name="footer" /></div>' },
         DsfrButton: { props: ["label", "disabled"], template: '<button :disabled="disabled">{{ label }}</button>' },
         DsfrSelect: {
+          name: "DsfrSelect",
           props: ["modelValue", "options", "label", "disabled", "errorMessage"],
           emits: ["update:modelValue"],
           template: `<label>{{ label }}<select :value="modelValue" :disabled="disabled" @change="$emit('update:modelValue', $event.target.value)">
@@ -255,4 +256,35 @@ describe("GristSyncModal", () => {
     expect(Array.from(list.element.children).every((child) => child.tagName === "LI")).toBe(true);
     expect(list.get('[data-testid="grist-sync-confirm-btn"]').element).toHaveAccessibleName("Synchroniser");
   });
+});
+
+it("résume le rapport sans compteur ni libellé et indique les erreurs non détaillées", async () => {
+  syncWithGrist.mockResolvedValue({
+    documents: [
+      { docId: "doc1", status: "ok", columnsAdded: ["colonne"] },
+      { docId: "doc2", status: "error" },
+    ],
+  });
+  const wrapper = await renderModal();
+  await confirm(wrapper);
+  await flushPromises();
+  expect(addSuccessMessage).toHaveBeenCalledWith(expect.stringContaining("0 applications, 0 conservées hors sélection, 0 retirées"));
+  expect(addSuccessMessage).toHaveBeenCalledWith(expect.stringContaining("Colonnes ajoutées : colonne"));
+  expect(addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("doc2 (erreur inconnue)"));
+});
+
+it("ignore les documents sans sélection et ne recharge qu’à la réouverture", async () => {
+  const wrapper = await renderModal();
+  wrapper.findAllComponents({ name: "DsfrSelect" })[0].vm.$emit("update:modelValue", undefined);
+  await confirm(wrapper);
+  await flushPromises();
+  expect(syncWithGrist).toHaveBeenCalledWith({ shortName: "app" }, [{ docId: "doc2", newTable: true }], COLUMNS);
+  await wrapper.setProps({ opened: false });
+  expect(listGristTables).toHaveBeenCalledOnce();
+  await wrapper.setProps({ opened: true });
+  await flushPromises();
+  expect(listGristTables).toHaveBeenCalledTimes(2);
+  await wrapper.get('[data-testid="grist-sync-cancel-btn"]').trigger("click");
+  wrapper.getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  expect(wrapper.emitted("close")).toHaveLength(3);
 });

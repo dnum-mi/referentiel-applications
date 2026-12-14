@@ -52,8 +52,8 @@ const columnToFieldKeyMap: Record<string, string> = {
 // RGAA-007 : titre de page explicite reflétant la pagination courante.
 watch(currentPage, (page) => setPageTitle(`Modifications - page ${page + 1}`), { immediate: true });
 
-function convertLocalToUTC(localDateTimeString: string): string {
-  if (!localDateTimeString) return "";
+function convertLocalToUTC(localDateTimeString: string): string | undefined {
+  if (!localDateTimeString) return undefined;
   const localDate = new Date(localDateTimeString);
   return localDate.toISOString();
 }
@@ -64,8 +64,8 @@ async function fetchData() {
     pageSize: pageSize.value,
     sortBy: columnToFieldKeyMap[sortField.value],
     order: sortOrder.value === -1 ? "desc" : "asc",
-    createdAtGte: createdAtGte.value ? convertLocalToUTC(createdAtGte.value) : undefined,
-    createdAtLte: createdAtLte.value ? convertLocalToUTC(createdAtLte.value) : undefined,
+    createdAtGte: convertLocalToUTC(createdAtGte.value),
+    createdAtLte: convertLocalToUTC(createdAtLte.value),
   };
 
   isLoading.value = true;
@@ -129,20 +129,20 @@ async function clearFilters() {
 // Pagination handlers
 function handlePageChange(newPage: number) {
   currentPage.value = newPage;
-  fetchData();
+  return fetchData();
 }
 
 function handlePageSizeChange(newPageSize: number) {
   pageSize.value = newPageSize;
   currentPage.value = 0;
-  fetchData();
+  return fetchData();
 }
 
 function onSort(event: TableSortEvent) {
   sortField.value = event.sortField || "Date";
   sortOrder.value = event.sortOrder;
   currentPage.value = 0;
-  fetchData();
+  return fetchData();
 }
 
 onMounted(async () => {
@@ -273,7 +273,7 @@ const metadataTableRows = computed(() =>
           </template>
 
           <template #body-Application="{ data: row }">
-            <template v-if="row.Application && row.Application.to">
+            <template v-if="row.Application.to">
               <router-link :to="row.Application.to" :data-testid="`history-row-${row.Application.id}-application`">
                 {{ row.Application.label }}
               </router-link>

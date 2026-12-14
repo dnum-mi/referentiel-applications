@@ -52,3 +52,37 @@ describe("TagSearchSelect — retrait au clavier", () => {
     expect(wrapper.find('[aria-label="Retirer le tag : Alpha"]').exists()).toBe(false);
   });
 });
+
+const findTags = vi.hoisted(() => vi.fn());
+vi.mock("@/api", () => ({ default: { tagsControllerFindAll: findTags } }));
+
+it("recherche des tags, affiche leur nom et évite de les ajouter deux fois", async () => {
+  const wrapper = renderSelection();
+  const search = wrapper.getComponent({ name: "AccessibleAutocomplete" }).props();
+  const result = { id: "4", name: "Delta" };
+  findTags.mockResolvedValueOnce({ response: { ok: true }, data: { results: [result] } });
+  expect(await search.search("  Del  ")).toEqual([result]);
+  expect(findTags).toHaveBeenCalledWith({ query: { page: 0, pageSize: 10, name: "Del" } });
+  expect(search.displayLabel(result)).toBe("Delta");
+  search.onChange({ id: "1", name: "Alpha" });
+  search.onChange(result);
+  expect(wrapper.getComponent(TagSearchSelect).emitted("update:tags")).toEqual([[["Alpha", "Beta", "Gamma", "Delta"]]]);
+});
+
+it.each([{ response: { ok: false } }, { response: { ok: true } }])("signale un résultat de recherche inexploitable", async (response) => {
+  const wrapper = renderSelection();
+  findTags.mockResolvedValueOnce(response);
+  const search = wrapper.getComponent({ name: "AccessibleAutocomplete" }).props("search");
+  await expect(search("ABC")).rejects.toThrow("Failed to fetch tags");
+  expect(wrapper.getComponent(TagSearchSelect).emitted("update:tags")).toBeUndefined();
+});
+
+it("associe l’aide au groupe et à la recherche", () => {
+  const wrapper = mount(TagSearchSelect, {
+    props: { tooltipContent: "Limitée à dix propositions" },
+    global: { stubs: { DsfrTooltip: true } },
+  });
+  const id = wrapper.get("fieldset").attributes("aria-describedby");
+  expect(wrapper.getComponent({ name: "DsfrTooltip" }).attributes("id")).toBe(id);
+  expect(wrapper.getComponent({ name: "AccessibleAutocomplete" }).props("descriptionId")).toBe(id);
+});

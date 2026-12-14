@@ -1,6 +1,6 @@
 import type { Permission, Roles } from "@prisma/client";
 
-// Libellés alignés sur frontend/src/utils/roles-utils.ts.
+// Le contrat OpenAPI transmet ces libellés au client via l’extension x-labels.
 export const RolesWording: Record<Roles, string> = {
   VISITOR: "Utilisateur",
   READER: "Lecture totale",

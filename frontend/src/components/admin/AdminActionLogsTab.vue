@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { usePaginatedTable } from "@/composables/use-paginated-table";
+import { focusTarget } from "@/utils/focus-target";
 import api from "@/api/index";
-import type { ActionLogControllerFindAllData, ActionLogDto, PaginatedActionLogDto } from "@/client/types.gen";
+import type { ActionLogControllerFindAllData, ActionLogDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import type { TableColumn } from "@/types/table";
 import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import type { DataTablePageEvent } from "primevue/datatable";
 
 type ActionLogMethodFilter = NonNullable<NonNullable<ActionLogControllerFindAllData["query"]>["method"]>;
 
@@ -19,17 +19,6 @@ const methodOptions: { value: ActionLogMethodFilter | ""; text: string }[] = [
   { value: "DELETE", text: "DELETE" },
 ];
 
-const data = ref<PaginatedActionLogDto>({ results: [], total: 0 });
-const isLoading = ref(false);
-const hasLoadedOnce = ref(false);
-const errorMessage = ref("");
-const statusMessage = computed(() => {
-  if (isLoading.value) return "Chargement du journal des actions…";
-  if (!hasLoadedOnce.value || errorMessage.value) return "";
-  if (data.value.total === 0) return "Aucune action journalisée.";
-  return `${data.value.total} action${data.value.total > 1 ? "s" : ""} journalisée${data.value.total > 1 ? "s" : ""}.`;
-});
-
 const search = ref("");
 const method = ref<ActionLogMethodFilter | "">("");
 const userEmail = ref("");
@@ -38,6 +27,32 @@ const createdAtGte = ref("");
 const createdAtLte = ref("");
 const impersonatedOnly = ref(false);
 const isResetting = ref(false);
+
+const { data, isLoading, hasLoadedOnce, errorMessage, itemsPerPage, firstIndex, onPage, refresh, resetPage, cancelPending } =
+  usePaginatedTable<ActionLogDto>(
+    20,
+    (query) =>
+      api.actionLogControllerFindAll({
+        query: {
+          ...query,
+          search: search.value || undefined,
+          method: method.value || undefined,
+          userEmail: userEmail.value || undefined,
+          impersonatorEmail: impersonatorEmail.value || undefined,
+          impersonatedOnly: impersonatedOnly.value || undefined,
+          createdAtGte: convertLocalToUTC(createdAtGte.value),
+          createdAtLte: convertLocalToUTC(createdAtLte.value),
+        },
+      }),
+    "Erreur lors du chargement du journal des actions.",
+  );
+
+const statusMessage = computed(() => {
+  if (isLoading.value) return "Chargement du journal des actions…";
+  if (!hasLoadedOnce.value || errorMessage.value) return "";
+  if (data.value.total === 0) return "Aucune action journalisée.";
+  return `${data.value.total} action${data.value.total > 1 ? "s" : ""} journalisée${data.value.total > 1 ? "s" : ""}.`;
+});
 
 const hasActiveFilters = computed(() =>
   Boolean(
@@ -66,14 +81,9 @@ const columns: TableColumn[] = [
   { field: "actions", header: "Actions", sortable: false },
 ];
 
-const itemsPerPage = ref(20);
-const currentPage = ref(0);
-const firstIndex = computed(() => currentPage.value * itemsPerPage.value);
-
 function convertLocalToUTC(localDateTimeString: string): string | undefined {
-  if (!localDateTimeString) return undefined;
-  const parsed = new Date(localDateTimeString);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  const timestamp = Date.parse(localDateTimeString);
+  return Number.isNaN(timestamp) ? undefined : new Date(timestamp).toISOString();
 }
 
 function formatActionDateTime(value: string | Date): string {
@@ -82,44 +92,6 @@ function formatActionDateTime(value: string | Date): string {
 
 function toIsoTimestamp(value: string | Date): string {
   return new Date(value).toISOString();
-}
-
-let latestRequest = 0;
-
-async function fetchLogs() {
-  const request = ++latestRequest;
-  isLoading.value = true;
-  errorMessage.value = "";
-  try {
-    const response = await api.actionLogControllerFindAll({
-      query: {
-        page: currentPage.value,
-        pageSize: itemsPerPage.value,
-        search: search.value || undefined,
-        method: method.value || undefined,
-        userEmail: userEmail.value || undefined,
-        impersonatorEmail: impersonatorEmail.value || undefined,
-        impersonatedOnly: impersonatedOnly.value ? true : undefined,
-        createdAtGte: convertLocalToUTC(createdAtGte.value),
-        createdAtLte: convertLocalToUTC(createdAtLte.value),
-      },
-    });
-    if (request !== latestRequest) return;
-    if (isApiSuccess(response) && response.data) {
-      data.value = response.data;
-      hasLoadedOnce.value = true;
-    } else {
-      throw new Error("Failed to fetch action logs");
-    }
-  } catch (error) {
-    if (request !== latestRequest) return;
-    console.error("Error fetching action logs:", error);
-    errorMessage.value = "Erreur lors du chargement du journal des actions.";
-  } finally {
-    if (request === latestRequest) {
-      isLoading.value = false;
-    }
-  }
 }
 
 // Action créée sous impersonation : afficher aussi l'admin réel (#2061, #2228), comme
@@ -144,7 +116,7 @@ const tableRows = computed(() =>
 );
 
 function openDetail(log: ActionLogDto, event: Event) {
-  detailTriggerEl.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  detailTriggerEl.value = focusTarget(event.currentTarget);
   selectedLog.value = log;
 }
 
@@ -152,18 +124,14 @@ function closeDetail() {
   selectedLog.value = null;
 }
 
-let textFilterTimer: ReturnType<typeof setTimeout> | null = null;
+let textFilterTimer: ReturnType<typeof setTimeout> | undefined;
 
-function clearTextFilterTimer() {
-  if (textFilterTimer !== null) {
-    clearTimeout(textFilterTimer);
-    textFilterTimer = null;
-  }
+function submitSearch() {
+  clearTimeout(textFilterTimer);
+  return resetPage();
 }
 
 async function resetFilters() {
-  if (!hasActiveFilters.value) return;
-  clearTextFilterTimer();
   isResetting.value = true;
   search.value = "";
   method.value = "";
@@ -172,53 +140,32 @@ async function resetFilters() {
   createdAtGte.value = "";
   createdAtLte.value = "";
   impersonatedOnly.value = false;
-  currentPage.value = 0;
   await nextTick();
   isResetting.value = false;
-  await fetchLogs();
-}
-
-function submitSearch() {
-  clearTextFilterTimer();
-  currentPage.value = 0;
-  void fetchLogs();
-}
-
-function cancelPendingWork() {
-  clearTextFilterTimer();
-  latestRequest++;
-  isLoading.value = false;
-}
-
-function onPage(event: DataTablePageEvent) {
-  currentPage.value = event.page;
-  itemsPerPage.value = event.rows;
-  fetchLogs();
+  return submitSearch();
 }
 
 watch([search, userEmail, impersonatorEmail], () => {
   if (isResetting.value) return;
-  clearTextFilterTimer();
-  textFilterTimer = setTimeout(() => {
-    textFilterTimer = null;
-    currentPage.value = 0;
-    void fetchLogs();
-  }, 300);
+  clearTimeout(textFilterTimer);
+  textFilterTimer = setTimeout(submitSearch, 300);
 });
 
 watch([method, createdAtGte, createdAtLte, impersonatedOnly], () => {
-  if (isResetting.value) return;
-  clearTextFilterTimer();
-  currentPage.value = 0;
-  void fetchLogs();
+  if (!isResetting.value) return submitSearch();
 });
+
+function cancelPendingWork() {
+  clearTimeout(textFilterTimer);
+  cancelPending();
+}
 
 onDeactivated(cancelPendingWork);
 onBeforeUnmount(cancelPendingWork);
 
 // L'onglet est gardé en vie par le <KeepAlive> d'AdminPage : onMounted ne se déclenche
 // qu'une fois. onActivated couvre le montage initial ET chaque retour sur l'onglet.
-onActivated(fetchLogs);
+onActivated(refresh);
 </script>
 
 <template>

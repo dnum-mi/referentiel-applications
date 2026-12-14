@@ -13,7 +13,9 @@ export const useActorTypeStore = defineStore("actorTypeStore", () => {
   // `includeSystem` : inclut le type d'acteur système (droits par défaut d'un non-acteur),
   // exclu par défaut par l'API. Nécessaire uniquement pour la matrice des permissions, qui doit
   // résoudre le libellé de toutes les lignes, système comprise.
-  async function fetchAll(includeSystem = false) {
+  // Le résultat signale à la matrice si les rattachements aux rôles sont à jour.
+  // Les autres écrans conservent leur liste précédente si la lecture échoue.
+  async function fetchAll(includeSystem = false): Promise<boolean> {
     try {
       isLoading.value = true;
       const response = await api.actorTypeControllerFindAll({
@@ -22,14 +24,16 @@ export const useActorTypeStore = defineStore("actorTypeStore", () => {
       if (!isApiSuccess(response)) {
         throw new Error("Erreur lors de la récupération des types d'acteurs");
       }
-      if (!response.data) {
+      if (!Array.isArray(response.data?.results)) {
         throw new Error("Aucun type d'acteur trouvé");
       }
-      const responseData = response.data;
-      actorTypes.value = responseData.results;
+      actorTypes.value = response.data.results;
+      error.value = null;
+      return true;
     } catch (err) {
       console.error("❌ Erreur lors du chargement des types d'acteurs :", err);
       error.value = backendErrorMessage(err, "Erreur inconnue");
+      return false;
     } finally {
       isLoading.value = false;
     }

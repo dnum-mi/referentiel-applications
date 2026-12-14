@@ -10126,6 +10126,11 @@ components:
         - CONTRIBUTOR
         - ADMIN
       description: Rôle attribué à un utilisateur
+      x-labels:
+        VISITOR: Utilisateur
+        READER: Lecture totale
+        CONTRIBUTOR: Écriture totale
+        ADMIN: Administrateur
     TokenKind:
       type: string
       enum:
@@ -10373,6 +10378,46 @@ components:
         - ReportPost
         - ReportManage
       description: Capacités supplémentaires accordées au compte de service
+      x-labels:
+        CreateApplication: Créer une application
+        DeleteApplication: Supprimer une application
+        CreateGlobalReport: Créer des signalements globaux
+        AppList: Voir la liste des applications
+        MDITList: Voir la liste des MDIT
+        DataExport: Exporter les données
+        BetaFeatures: Accéder aux fonctionnalités bêta
+        AdminPanelManage: Gérer le panneau d'administration
+        GlobalAdminManage: Gérer l'administration globale
+        ActorTypePost: Créer un type d'acteur
+        ActorTypeManage: Modifier un type d'acteur
+        ActorTypeDelete: Supprimer un type d'acteur
+        ColumnRead: Voir toutes les colonnes personnalisées
+        OrganizationManage: Gérer l'organisation
+        QualityCampaignManage: Gérer les campagnes de mise en qualité
+        MditCampaignManage: Gérer les campagnes dette IT
+        TechnologyList: Consulter les technologies
+        GristSync: Synchroniser avec Grist
+        AppRead: Voir les informations de base
+        AppWrite: Modifier les informations de base
+        ActorRead: Voir les acteurs
+        ActorWrite: Modifier les acteurs
+        ComplianceRead: Voir les conformités
+        ComplianceWrite: Modifier les conformités
+        HostingRead: Voir les hébergements
+        HostingWrite: Modifier les hébergements
+        RelationRead: Voir les relations
+        RelationWrite: Modifier les relations
+        LinkRead: Voir les liens
+        LinkWrite: Modifier les liens
+        AppWritePriority: Modifier la priorité de redémarrage
+        MetadataRead: Voir l'historique des modifications
+        DataRead: Voir les données de l'application
+        DataWrite: Modifier les données de l'application
+        TechnologyRead: Voir les technologies
+        TechnologyWrite: Modifier les technologies
+        ReportRead: Voir les signalements
+        ReportPost: Créer des signalements
+        ReportManage: Gérer les signalements
     CreateServiceTokenDto:
       type: object
       properties:
@@ -12589,20 +12634,6 @@ components:
           items:
             type: string
             format: uuid
-    DataSensibilityDto:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        color:
-          type: string
-      required:
-        - id
-        - label
-        - color
     OpenDataStatus:
       type: string
       enum:
@@ -12619,6 +12650,20 @@ components:
         - ON_DEMAND
         - NEVER
         - QUARTERLY
+    DataSensibilityDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        color:
+          type: string
+      required:
+        - id
+        - label
+        - color
     DataExposureDto:
       type: object
       properties:
@@ -12642,21 +12687,6 @@ components:
     DataApplicationDto:
       type: object
       properties:
-        id:
-          type: string
-          format: uuid
-        applicationId:
-          type: string
-          format: uuid
-        dataDescriptionId:
-          type: string
-          format: uuid
-        dataDescription:
-          format: uuid
-          allOf:
-            - $ref: "#/components/schemas/DataDescriptionDto"
-        sensibility:
-          $ref: "#/components/schemas/DataSensibilityDto"
         example:
           type: string
         openDataStatus:
@@ -12683,6 +12713,21 @@ components:
         conservation:
           type: string
           maxLength: 255
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        dataDescriptionId:
+          type: string
+          format: uuid
+        dataDescription:
+          format: uuid
+          allOf:
+            - $ref: "#/components/schemas/DataDescriptionDto"
+        sensibility:
+          $ref: "#/components/schemas/DataSensibilityDto"
         exposures:
           type: array
           items:
@@ -12710,12 +12755,6 @@ components:
     CreateDataApplicationDto:
       type: object
       properties:
-        dataDescriptionId:
-          type: string
-          format: uuid
-        sensibilityId:
-          type: string
-          format: uuid
         example:
           type: string
         openDataStatus:
@@ -12742,17 +12781,17 @@ components:
         conservation:
           type: string
           maxLength: 255
+        dataDescriptionId:
+          type: string
+          format: uuid
+        sensibilityId:
+          type: string
+          format: uuid
       required:
         - dataDescriptionId
     UpdateDataApplicationDto:
       type: object
       properties:
-        dataDescriptionId:
-          type: string
-          format: uuid
-        sensibilityId:
-          type: string
-          format: uuid
         example:
           type: string
         openDataStatus:
@@ -12779,6 +12818,12 @@ components:
         conservation:
           type: string
           maxLength: 255
+        dataDescriptionId:
+          type: string
+          format: uuid
+        sensibilityId:
+          type: string
+          format: uuid
     CreateDataExposureDto:
       type: object
       properties:

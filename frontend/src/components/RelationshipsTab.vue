@@ -54,8 +54,8 @@ const fieldMap: Record<string, string> = {
 };
 
 const tableColumns: TableColumn[] = headers.map((header: string) => ({
-  field: fieldMap[header] || header,
-  header: header,
+  field: fieldMap[header],
+  header,
   sortable: !["Sélection", "Actions"].includes(header),
 }));
 
@@ -89,23 +89,11 @@ const viewOptions = [
 const addRelationButton = computed(() => ({
   label: "Ajouter une relation",
   icon: "fr-icon-add-line",
-  onClick: onAddRelationClick,
+  onClick: openAddRelationModal,
   disabled: !canEdit.value || isCreating.value,
 }));
 
 // --- Fonctions actions ---
-function onAddRelationClick() {
-  openAddRelationModal();
-}
-function onDeleteSelectedClick() {
-  removeSelectedRelations();
-}
-function onEditRelation(row: RelationRow) {
-  row.Actions.edit();
-}
-function onDeleteRelation(row: RelationRow) {
-  row.Actions.delete();
-}
 async function onAddRelation(relation: RelationCreate) {
   if (await handleCreateRelation(relation)) emit("update:application");
 }
@@ -166,7 +154,7 @@ watch(
         data-testid="relation-delete-selected-btn"
         title="Supprimer les relations sélectionnées"
         aria-label="Supprimer la sélection"
-        @click="onDeleteSelectedClick"
+        @click="removeSelectedRelations"
       >
         Supprimer la sélection
       </DsfrButton>
@@ -262,9 +250,9 @@ watch(
     <div v-else class="relation-card-list">
       <div v-for="row in rows as RelationRow[]" :key="row.id" class="relation-card fr-mb-2w" data-testid="relation-card">
         <DsfrCard
-          :title="row['Application Cible'].label || '—'"
+          :title="row['Application Cible'].label"
           title-tag="h4"
-          :description="row['Relation'] || ''"
+          :description="row.Relation"
           :title-link-attrs="{ 'data-testid': `relation-card-link-${row.id}` }"
           :link="`/applications/${row['Application Cible'].id}`"
           :buttons="[
@@ -276,7 +264,7 @@ watch(
               disabled: !canEdit,
               onClick: (event?: Event) => {
                 event?.stopPropagation();
-                onEditRelation(row);
+                row.Actions.edit();
               },
             },
             {
@@ -287,7 +275,7 @@ watch(
               disabled: !canEdit,
               onClick: (event?: Event) => {
                 event?.stopPropagation();
-                onDeleteRelation(row);
+                row.Actions.delete();
               },
             },
           ]"

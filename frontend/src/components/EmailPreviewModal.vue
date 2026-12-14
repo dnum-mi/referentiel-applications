@@ -12,8 +12,15 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>();
 
-const sentAtLabel = computed(() => (props.log ? format(new Date(props.log.sentAt), "dd/MM/yyyy HH:mm", { locale: fr }) : ""));
-const webPreview = computed(() => (props.log ? createEmailWebPreview(props.log.html, props.log.subject) : ""));
+const preview = computed(() => {
+  const log = props.log;
+  if (!log) return null;
+  return {
+    log,
+    sentAt: format(new Date(log.sentAt), "dd/MM/yyyy HH:mm", { locale: fr }),
+    html: createEmailWebPreview(log.html, log.subject),
+  };
+});
 </script>
 
 <template>
@@ -29,13 +36,13 @@ const webPreview = computed(() => (props.log ? createEmailWebPreview(props.log.h
        correctement. -->
   <Teleport to="body">
     <DsfrModal :opened="opened" size="lg" :title="log?.subject ?? ''" data-testid="email-preview-modal" @close="emit('close')">
-      <template v-if="log">
-        <DsfrBadge v-if="!log.wasSent" class="fr-mb-3w" label="Non envoyé (e-mails désactivés)" type="warning" small />
+      <template v-if="preview">
+        <DsfrBadge v-if="!preview.log.wasSent" class="fr-mb-3w" label="Non envoyé (e-mails désactivés)" type="warning" small />
         <dl class="email-preview-meta fr-mb-3w">
-          <dt>{{ log.wasSent ? "Envoyé le" : "Généré le" }}</dt>
-          <dd>{{ sentAtLabel }}</dd>
+          <dt>{{ preview.log.wasSent ? "Envoyé le" : "Généré le" }}</dt>
+          <dd>{{ preview.sentAt }}</dd>
           <dt>Destinataire(s)</dt>
-          <dd>{{ log.to }}</dd>
+          <dd>{{ preview.log.to }}</dd>
         </dl>
 
         <!-- L'e-mail peut contenir du texte fourni par un utilisateur (ex: description d'un
@@ -45,7 +52,7 @@ const webPreview = computed(() => (props.log ? createEmailWebPreview(props.log.h
           class="email-preview-iframe"
           title="Contenu de l'e-mail"
           sandbox=""
-          :srcdoc="webPreview"
+          :srcdoc="preview.html"
           data-testid="email-preview-iframe"
         />
       </template>

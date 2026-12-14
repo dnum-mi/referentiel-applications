@@ -82,3 +82,34 @@ describe("plan du site — Technologies", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: "Technologies" })).not.toBeInTheDocument());
   });
 });
+
+it("classe les pages autorisées, réserve l'historique aux administrateurs globaux et écarte les liens incomplets", async () => {
+  const removers = [
+    router.addRoute({ path: "/sans-nom", component: StubPage }),
+    router.addRoute({ path: "/fiche/:id", name: "Fiche", component: StubPage }),
+    router.addRoute({ path: "/profil", name: "Profil", component: StubPage, meta: { requiresAuth: true } }),
+    router.addRoute({
+      path: "/historique",
+      name: "Historique",
+      component: StubPage,
+      meta: { requiresAuth: true, requiresGlobalAdmin: true },
+    }),
+  ];
+  try {
+    userStore.authenticated = true;
+    userStore.permissions = [];
+    userStore.canListTechnologies = true;
+    render(SiteMapPage, { global: { plugins: [router] } });
+    expect(screen.queryByRole("link", { name: "Historique" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Fiche" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Profil" })).toHaveAttribute("href", "/profil");
+    userStore.permissions = [Permission.GLOBAL_ADMIN_MANAGE];
+    expect(await screen.findByRole("link", { name: "Historique" })).toHaveAttribute("href", "/historique");
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
+    expect(links).not.toContain("/sans-nom");
+    expect(links.indexOf("/historique")).toBeLessThan(links.indexOf("/profil"));
+  } finally {
+    cleanup();
+    removers.forEach((remove) => remove());
+  }
+});

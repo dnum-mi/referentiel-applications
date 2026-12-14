@@ -323,6 +323,13 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
     set: (val) => setFilter({ pageSize: val }),
   });
 
+  // La recherche reste utilisable même si le routeur refuse la mise à jour de l’URL.
+  function syncQuery(query: Record<string, LocationQueryValue | LocationQueryValue[]>) {
+    Promise.resolve(router.replace({ query })).catch(() => {
+      console.warn("Impossible de synchroniser les filtres avec l’URL.");
+    });
+  }
+
   function setFilter(values: Partial<Filters>) {
     Object.assign(filters.value, values);
 
@@ -333,7 +340,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
     }
     Object.assign(nextQuery, filtersToQuery(filters.value));
 
-    router.replace({ query: nextQuery });
+    syncQuery(nextQuery);
 
     // Seule la saisie texte est débouncée ; cocher un filtre, trier ou changer
     // de page lance la recherche immédiatement.
@@ -360,7 +367,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
 
   function resetFilters(defaults: Filters = DEFAULT_FILTERS) {
     filters.value = { ...defaults };
-    router.replace({ query: defaults.myApplications ? { myApplications: "true" } : {} });
+    syncQuery(defaults.myApplications ? { myApplications: "true" } : {});
     // Annule une éventuelle recherche débouncée en attente avant de relancer.
     scheduleSearch(true);
   }
@@ -401,10 +408,11 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
       statsStore.countApplications().catch(() => {});
 
       if (store && isCurrent()) {
-        statsStore.countTechnicalDebtPoints(response.data.technicalDebtPoints.length ?? 0);
+        const points = response.data.technicalDebtPoints ?? [];
+        statsStore.countTechnicalDebtPoints(points.length);
 
         results.value = response.data.results;
-        technicalDebtPoints.value = response.data.technicalDebtPoints;
+        technicalDebtPoints.value = points;
 
         total.value = response.data.total;
         averageIq.value = normalizeAverageIq(response.data.averageIq);

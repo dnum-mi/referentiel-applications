@@ -25,3 +25,19 @@ it("affiche une copie structurée et garde le HTML archivé et le sandbox inchan
   expect(log.html).toBe(original);
   wrapper.unmount();
 });
+it("distingue un brouillon d’un message envoyé et accepte l’absence de sélection", async () => {
+  const w = mount(EmailPreviewModal, {
+    props: { log: null, opened: false },
+    global: { stubs: { Teleport: true, DsfrModal: { name: "DsfrModal", emits: ["close"], template: "<div><slot/></div>" } } },
+  });
+  expect(w.find("iframe").exists()).toBe(false);
+  await w.setProps({
+    opened: true,
+    log: { id: "draft", to: "a@example.org", subject: "Bilan", sentAt: new Date(), wasSent: false, html: "<p>Bilan</p>", text: "Bilan" },
+  });
+  expect(w.text()).toContain("Généré le");
+  expect(w.text()).toContain("Non envoyé");
+  w.getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  expect(w.emitted("close")).toHaveLength(1);
+  w.unmount();
+});

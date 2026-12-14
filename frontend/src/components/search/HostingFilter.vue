@@ -34,10 +34,12 @@ function getFilteredOptions(excludeField: HostingField) {
   });
 }
 
+const order = new Intl.Collator("fr", { numeric: true });
+
 function createOptions(field: HostingField, defaultLabel: string) {
   return computed(() => {
     const options = getFilteredOptions(field);
-    const values = [...new Set(options.map((o) => o[field]).filter(Boolean))].sort() as string[];
+    const values = [...new Set(options.map((o) => o[field]).filter((value): value is string => !!value))].sort(order.compare);
     return [{ value: "", text: defaultLabel }, ...values.map((v) => ({ value: v, text: v }))];
   });
 }

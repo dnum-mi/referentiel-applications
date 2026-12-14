@@ -48,6 +48,11 @@ function historyDetail(log: AppPermsMatrixHistoryDto) {
   ].join("\n");
 }
 
+function historyAuthor(log: AppPermsMatrixHistoryDto) {
+  const author = log.changedByEmail ?? "Système / utilisateur supprimé";
+  return log.impersonatorEmail ? `${author} (via ${log.impersonatorEmail})` : author;
+}
+
 const rows = computed(() =>
   logs.value.map((log) => ({
     id: log.id,
@@ -55,9 +60,7 @@ const rows = computed(() =>
     // fonctionne correctement ; l'affichage formaté se fait via le slot #body-Date.
     Date: new Date(log.createdAt),
     Detail: historyDetail(log),
-    "Modifié par": log.impersonatorEmail
-      ? `${log.changedByEmail} (via ${log.impersonatorEmail})`
-      : (log.changedByEmail ?? "Système / utilisateur supprimé"),
+    "Modifié par": historyAuthor(log),
   })),
 );
 
@@ -79,9 +82,7 @@ async function fetchLogs() {
   }
 }
 
-onMounted(() => {
-  fetchLogs();
-});
+onMounted(fetchLogs);
 </script>
 
 <template>

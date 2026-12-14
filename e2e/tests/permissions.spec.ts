@@ -1,6 +1,7 @@
 import { skipIfOptionalDataMissing } from "../support/optional-data";
 import { test as base } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
+import type { DataFeature } from "../fixtures/datafeature";
 import { ApiClient } from "../fixtures/api-client";
 import {
   AdminPage,
@@ -23,6 +24,21 @@ const strongAuthError = {
   message:
     "Strong authentication (agent card or two-factor authentication) is required to access the application.",
 };
+
+// Après migration, les premières lignes peuvent hériter des droits d’un rôle.
+async function editableMatrixRow(data: DataFeature) {
+  const group = (await data.actorTypes())?.find(
+    (type) => type.code === "QA_GROUP",
+  );
+  if (!group)
+    throw new Error("Type d’acteur QA_GROUP absent des données de test");
+  const row = (await data.permsMatrix())?.find(
+    (entry) => entry.actorTypeId === group.id,
+  );
+  if (!row)
+    throw new Error("Ligne QA_GROUP absente de la matrice des permissions");
+  return { snapshot: structuredClone(row), label: group.label };
+}
 
 /**
  * Non-régression — Permissions & rôles (protocole `qa/protocoles/permissions.md`).
@@ -122,16 +138,14 @@ test.describe("Permissions & rôles", () => {
     page,
     data,
   }) => {
-    const matrix = await data.permsMatrix();
-    expect(matrix?.length, "Matrice des permissions vide").toBeGreaterThan(0);
-    const snapshot = structuredClone(matrix!);
+    const { snapshot } = await editableMatrixRow(data);
     try {
       const admin = new AdminPage(page);
       await admin.open();
       await admin.openPermsMatrixTab();
-      await admin.editMatrixAndRestore();
+      await admin.editMatrixAndRestore(snapshot.actorTypeId);
     } finally {
-      expect(await data.updatePermsMatrix(snapshot)).not.toBeNull();
+      expect(await data.updatePermsMatrix([snapshot])).not.toBeNull();
     }
   });
 
@@ -211,19 +225,13 @@ test.describe("Permissions & rôles", () => {
     page,
     data,
   }) => {
-    const matrix = await data.permsMatrix();
-    expect(
-      !matrix || matrix.length === 0,
-      "Matrice des permissions vide",
-    ).toBeFalsy();
-
-    const snapshot = structuredClone(matrix!);
+    const { snapshot, label } = await editableMatrixRow(data);
     try {
       await loginAs(page, "admin");
       const admin = new AdminPage(page);
       await admin.open();
       await admin.openPermsMatrixTab();
-      await admin.editMatrixAndSave();
+      await admin.editMatrixAndSave(snapshot.actorTypeId);
 
       const history = new HistoryPage(page);
       await history.open();
@@ -239,8 +247,9 @@ test.describe("Permissions & rôles", () => {
         "Modification de la matrice des droits",
       );
       await detail.expectDescriptionContains("Type d'acteur");
+      await detail.expectDescriptionContains(label);
     } finally {
-      await data.updatePermsMatrix(snapshot);
+      expect(await data.updatePermsMatrix([snapshot])).not.toBeNull();
     }
   });
 

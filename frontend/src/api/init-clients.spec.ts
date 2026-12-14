@@ -15,6 +15,8 @@ vi.mock("@/services/authentication", () => ({
   USER_MANAGER: { getUser: vi.fn().mockResolvedValue(null), signinSilent: vi.fn(), signinRedirect: vi.fn() },
 }));
 
+import { blockedAccessState, setBlockedAccess } from "@/composables/use-blocked-access";
+import { maintenanceModeState, setMaintenanceMode } from "@/composables/use-maintenance-mode";
 import { backendErrorMessage } from "@/utils/api-error";
 import { configureClients } from "./init-clients";
 import { fetchWithTimeout } from "./fetch-with-timeout";
@@ -54,6 +56,9 @@ describe("init-clients — 403 liés au niveau d'authentification (#1985)", () =
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    setBlockedAccess(false);
+    setMaintenanceMode(false);
+    localStorage.clear();
   });
 
   it("explique une seule fois le token expiré pendant le renouvellement", async () => {
@@ -64,6 +69,62 @@ describe("init-clients — 403 liés au niveau d'authentification (#1985)", () =
     const onError = interceptors.error.use.mock.calls.at(-1)![0];
     const error = onError({ code: "TOKEN_EXPIRED" }, response);
     expect(backendErrorMessage(error, "Échec de la sauvegarde.")).toBe("");
+  });
+
+  it("préserve une requête anonyme et renseigne les champs du profil simulé uniquement si présents", async () => {
+    const prepare = interceptors.request.use.mock.calls.at(-1)![0];
+    const request = new Request("https://example.invalid/");
+    expect(await prepare(request)).toBe(request);
+    expect([...request.headers.keys()]).toEqual([]);
+    vi.mocked(USER_MANAGER.getUser).mockResolvedValueOnce({ access_token: "test" } as Awaited<ReturnType<typeof USER_MANAGER.getUser>>);
+    localStorage.setItem("impersonatedUserId", "cible-test");
+    const prepared = await prepare(new Request("https://example.invalid/"));
+    expect(prepared.headers.get("Authorization")).toBe("Bearer test");
+    expect(prepared.headers.get("x-impersonate-user-id")).toBe("cible-test");
+  });
+
+  it("laisse les succès et les autres erreurs métier aux appelants", async () => {
+    const ok = new Response("résultat");
+    const missing = new Response("absent", { status: 404 });
+    expect(await interceptor(ok)).toBe(ok);
+    expect(await interceptor(missing)).toBe(missing);
+    const onError = interceptors.error.use.mock.calls.at(-1)![0];
+    const error = { message: "absent" };
+    expect(onError(error, missing)).toBe(error);
+    expect(onError(error, undefined)).toBe(error);
+    expect(toaster.addErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it("n'annonce qu'une expiration lors de deux refus simultanés pendant le callback", async () => {
+    vi.stubGlobal("location", { ...globalThis.location, pathname: "/oidc/callback" });
+    vi.mocked(USER_MANAGER.signinSilent).mockRejectedValueOnce(new Error("indisponible"));
+    vi.mocked(USER_MANAGER.signinRedirect).mockRejectedValueOnce(new Error("indisponible"));
+    const expired = () => new Response(JSON.stringify({ code: "TOKEN_EXPIRED" }), { status: 401 });
+    await Promise.all([interceptor(expired()), interceptor(expired())]);
+    expect(USER_MANAGER.signinSilent).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem("redirectAfterLogin")).toBeNull();
+    expect(toaster.addErrorMessage).toHaveBeenCalledExactlyOnceWith("Le token a expiré.");
+  });
+
+  it("réserve l'écran de blocage au refus explicite du service", async () => {
+    await interceptor(new Response("refus", { status: 403 }));
+    expect(blockedAccessState.value).toBe(false);
+    expect(toaster.addErrorMessage).toHaveBeenCalledOnce();
+    await interceptor(forbidden({ blocked: true }));
+    expect(blockedAccessState.value).toBe(true);
+    expect(toaster.addErrorMessage).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { body: "Service indisponible", expected: false },
+    { body: '{"maintenance":false}', expected: false },
+    { body: '{"maintenance":true}', expected: true },
+  ])("active la maintenance sur réponse 503 explicite ($body)", async ({ body, expected }) => {
+    const response = new Response(body, { status: 503 });
+    expect(await interceptor(response)).toBe(response);
+    expect(maintenanceModeState.value).toBe(expected);
+    const onError = interceptors.error.use.mock.calls.at(-1)![0];
+    expect(backendErrorMessage(onError({}, response), "indisponible")).toBe(expected ? "" : "indisponible");
   });
 
   it("branche le timeout sur le transport du client généré", () => {

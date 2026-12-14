@@ -180,7 +180,7 @@ watch(
   (newIdx) => {
     const tabId = tabs.value[newIdx]?.tabId;
     if (tabId) {
-      router.replace({
+      return router.replace({
         name: routeNames.PROFILEAPP,
         params: { id: route.params.id, tab: tabId },
       });

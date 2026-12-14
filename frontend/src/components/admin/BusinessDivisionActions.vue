@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { useRecordActions } from "./useRecordActions";
 import { ref } from "vue";
 import type { BusinessDivisionDto } from "@/client/types.gen";
-import { useToasterStore } from "@/stores/toasterStore";
 import api from "@/api";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
 const props = defineProps<{
   businessDivision?: BusinessDivisionDto;
@@ -14,16 +12,24 @@ const emit = defineEmits<{
   fetchBusinessDivisions: [];
 }>();
 
-const toaster = useToasterStore();
+const { isSaving, isDeleting, isDeleteModalOpen, errorMessage, save, openDeleteModal, closeDeleteModal, deleteRecord } = useRecordActions({
+  id: () => props.businessDivision?.id,
+  remove: (id) => api.businessDivisionControllerRemove({ path: { id } }),
+  closeEditor: closeEditModal,
+  refresh: () => emit("fetchBusinessDivisions"),
+
+  messages: {
+    created: "Direction métier créée avec succès",
+    updated: "Direction métier mise à jour avec succès",
+    deleted: "Direction métier supprimée avec succès",
+    saveFailed: "Erreur lors de la sauvegarde de la direction métier.",
+    deleteFailed: "Erreur lors de la suppression de la direction métier",
+    byStatus: { "409": "Une direction métier existe déjà avec ce nom.", "400": "Les informations saisies sont incorrectes." },
+  },
+});
 
 const isEditModalOpen = ref(false);
-const isDeleteModalOpen = ref(false);
-const isSaving = ref(false);
-useSubmissionFocus(isSaving);
-const isDeleting = ref(false);
-useSubmissionFocus(isDeleting);
 const editingLabel = ref<string>("");
-const errorMessage = ref<string>("");
 
 function openEditModal() {
   editingLabel.value = props.businessDivision?.label || "";
@@ -31,66 +37,20 @@ function openEditModal() {
   isEditModalOpen.value = true;
 }
 
-function openDeleteModal() {
-  isDeleteModalOpen.value = true;
-}
-
 function closeEditModal() {
   isEditModalOpen.value = false;
   errorMessage.value = "";
 }
 
-function closeDeleteModal() {
-  isDeleteModalOpen.value = false;
-}
-
-async function saveBusinessDivision() {
-  if (isSaving.value) return;
+function saveBusinessDivision() {
   const label = editingLabel.value.trim();
   if (!label) {
     errorMessage.value = "Le nom de la direction métier est obligatoire.";
     return;
   }
 
-  isSaving.value = true;
-  errorMessage.value = "";
-
   const body = { label };
-
-  const response = props.businessDivision?.id
-    ? await api.businessDivisionControllerUpdate({ path: { id: props.businessDivision.id }, body })
-    : await api.businessDivisionControllerCreate({ body });
-
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage(
-      props.businessDivision?.id ? "Direction métier mise à jour avec succès" : "Direction métier créée avec succès",
-    );
-    closeEditModal();
-    emit("fetchBusinessDivisions");
-  } else if (response.response?.status === 409) {
-    errorMessage.value = "Une direction métier existe déjà avec ce nom.";
-  } else if (response.response?.status === 400) {
-    errorMessage.value = "Les informations saisies sont incorrectes.";
-  } else {
-    errorMessage.value = "Erreur lors de la sauvegarde de la direction métier.";
-  }
-  isSaving.value = false;
-}
-
-async function deleteBusinessDivision() {
-  if (!props.businessDivision?.id || isDeleting.value) return;
-
-  isDeleting.value = true;
-
-  const response = await api.businessDivisionControllerRemove({ path: { id: props.businessDivision.id } });
-  if (isApiSuccess(response)) {
-    toaster.addSuccessMessage("Direction métier supprimée avec succès");
-    closeDeleteModal();
-    emit("fetchBusinessDivisions");
-  } else {
-    toaster.addErrorMessage("Erreur lors de la suppression de la direction métier");
-  }
-  isDeleting.value = false;
+  return save((id) => (id ? api.businessDivisionControllerUpdate({ path: { id }, body }) : api.businessDivisionControllerCreate({ body })));
 }
 </script>
 
@@ -217,7 +177,7 @@ async function deleteBusinessDivision() {
             aria-label="Supprimer la direction métier"
             danger
             :disabled="isDeleting"
-            @click="deleteBusinessDivision"
+            @click="deleteRecord"
           />
         </li>
       </DsfrButtonGroup>
