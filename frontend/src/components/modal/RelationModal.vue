@@ -36,15 +36,16 @@ const formKey = ref(0);
 const testIdPrefix = computed(() => (props.mode === "edit" ? "edit-relation" : "relation"));
 const canSelectApplication = computed(() => props.mode === "add" || props.relation?.applicationSourceId === props.applicationId);
 
+function getCounterpart(relation: RelationDto | null) {
+  if (!relation) return null;
+  return relation.applicationSourceId === props.applicationId ? relation.targetApplication : relation.sourceApplication;
+}
+
 watch(
   [() => props.opened, () => props.mode, () => props.relation, () => props.applicationId],
   () => {
     const relation = props.mode === "edit" ? props.relation : null;
-    selectedApplication.value = relation
-      ? relation.applicationSourceId === props.applicationId
-        ? relation.targetApplication
-        : relation.sourceApplication
-      : null;
+    selectedApplication.value = getCounterpart(relation);
     selectedMediationService.value = relation?.mediationService ?? null;
     relationType.value = relation?.type ?? RelationType.IS_PART_OF;
     errorMessage.value = "";

@@ -342,6 +342,31 @@ async function resolveDataDescriptionId(selection: DescriptionSelection): Promis
   return response.data.id;
 }
 
+async function saveApplicationData(body: CreateDataApplicationDto) {
+  if (props.initialItem) {
+    const response = await api.dataCatalogControllerUpdateApplicationData({
+      path: { applicationId: props.applicationId, dataApplicationId: props.initialItem.id },
+      body,
+    });
+    if (!isApiSuccess(response)) throw new Error("update failed");
+    toaster.addSuccessMessage("Donnée mise à jour avec succès");
+    emit("dataUpdated");
+    return;
+  }
+
+  const response = await api.dataCatalogControllerCreateApplicationData({
+    path: { applicationId: props.applicationId },
+    body,
+  });
+  if (!isApiSuccess(response)) throw new Error("create failed");
+  toaster.addSuccessMessage(
+    isCreatingNewDescription.value
+      ? "Nouvelle donnée créée et rattachée à l'application avec succès"
+      : "Donnée rattachée à l'application avec succès",
+  );
+  emit("dataCreated");
+}
+
 async function handleSubmit() {
   if (isSubmitting.value || isLoadingOptions.value) return;
   submissionError.value = "";
@@ -373,27 +398,7 @@ async function handleSubmit() {
       conservation: form.value.conservation || undefined,
     };
 
-    if (props.initialItem) {
-      const response = await api.dataCatalogControllerUpdateApplicationData({
-        path: { applicationId: props.applicationId, dataApplicationId: props.initialItem.id },
-        body,
-      });
-      if (!isApiSuccess(response)) throw new Error("update failed");
-      toaster.addSuccessMessage("Donnée mise à jour avec succès");
-      emit("dataUpdated");
-    } else {
-      const response = await api.dataCatalogControllerCreateApplicationData({
-        path: { applicationId: props.applicationId },
-        body,
-      });
-      if (!isApiSuccess(response)) throw new Error("create failed");
-      toaster.addSuccessMessage(
-        isCreatingNewDescription.value
-          ? "Nouvelle donnée créée et rattachée à l'application avec succès"
-          : "Donnée rattachée à l'application avec succès",
-      );
-      emit("dataCreated");
-    }
+    await saveApplicationData(body);
     closeModal();
   } catch (error) {
     console.error("Error submitting data application form:", error);

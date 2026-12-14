@@ -213,7 +213,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration || sequence !== preferencesSequence) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("La mise à jour des préférences de notification a échoué.");
 
-    if (user.value && response.data.id === user.value.id) {
+    if (user.value?.id === response.data.id) {
       // Une réponse de mutation ne rafraîchit jamais les droits de la session.
       user.value.emailNotificationsEnabled = response.data.emailNotificationsEnabled;
     }
@@ -249,7 +249,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("L’abonnement à l’application a échoué.");
 
-    if (user.value && response.data.id === user.value.id) {
+    if (user.value?.id === response.data.id) {
       user.value.followedApplications = response.data.followedApplications;
     }
   }
@@ -262,7 +262,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("Le désabonnement de l’application a échoué.");
 
-    if (user.value && response.data.id === user.value.id) {
+    if (user.value?.id === response.data.id) {
       user.value.followedApplications = response.data.followedApplications;
     }
   }
