@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import { computed, nextTick, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { useDataNavigation } from "./use-data-navigation";
 import api from "@/api/index";
 import { Permission, type DataApplicationDto, type DataExposureDto } from "@/client/types.gen";
 import type { APP_PERMISSIONS } from "@/models/Application";
 import { useApplicationStore } from "@/stores/applicationStore";
 import { useToasterStore } from "@/stores/toasterStore";
-import { routeNames } from "@/router/route-names";
 import {
   OPEN_DATA_STATUS_LABELS,
   UPDATE_FREQUENCY_LABELS,
@@ -15,7 +14,6 @@ import {
   DOCUMENTATION_COLUMNS as documentationColumns,
   EXPOSURE_COLUMNS as baseExposureColumns,
 } from "@/constants/data-catalog.constants";
-import type { OpenDataStatus, UpdateFrequency } from "@/client/types.gen.js";
 import RefAppTable from "@/components/RefAppTable.vue";
 import DeleteConfirmationModal from "@/components/modal/DeleteConfirmationModal.vue";
 import DataApplicationModal from "./DataApplicationModal.vue";
@@ -27,7 +25,7 @@ const props = defineProps<{
   dataApplicationId: string;
 }>();
 
-const router = useRouter();
+const { goToApplicationData, goToApplicationProfile, tagSearchLink } = useDataNavigation();
 const toaster = useToasterStore();
 const applicationStore = useApplicationStore();
 
@@ -41,14 +39,12 @@ const canEdit = useAppPermission(myPerms, [Permission.DATA_WRITE]);
 
 const isEditModalOpen = ref(false);
 const isDeleteModalOpen = ref(false);
-const errorMessage = ref("");
 
 // --- Exposition (DataExposure) : CRUD depuis la page de détail ---
 const isAddExposureModalOpen = ref(false);
 const exposureToEdit = ref<DataExposureDto | null>(null);
 const exposureToDelete = ref<DataExposureDto | null>(null);
 const isDeleteExposureModalOpen = ref(false);
-const exposureErrorMessage = ref("");
 
 async function fetchOne() {
   isLoading.value = true;
@@ -113,10 +109,8 @@ async function confirmExposureDeletion() {
     await fetchOne();
     await nextTick();
     detailTitle.value?.focus();
-  } catch (error) {
-    console.error(error);
-    exposureErrorMessage.value = "Erreur lors de la suppression de l'exposition.";
-    toaster.addErrorMessage(exposureErrorMessage.value);
+  } catch {
+    toaster.addErrorMessage("Erreur lors de la suppression de l'exposition.");
   } finally {
     exposureToDelete.value = null;
     isDeleteExposureModalOpen.value = false;
@@ -136,11 +130,9 @@ async function confirmDeletion() {
     });
     if (!isApiSuccess(response)) throw new Error("delete failed");
     toaster.addSuccessMessage("Donnée détachée avec succès");
-    goToProfileApp(props.applicationId);
-  } catch (error) {
-    console.error(error);
-    errorMessage.value = "Erreur lors de la suppression de la donnée.";
-    toaster.addErrorMessage(errorMessage.value);
+    await goToApplicationData(props.applicationId);
+  } catch {
+    toaster.addErrorMessage("Erreur lors de la suppression de la donnée.");
   } finally {
     isDeleteModalOpen.value = false;
   }
@@ -197,21 +189,6 @@ const hasUsageContent = computed(
       item.value?.conservation
     ),
 );
-
-function goToProfileApp(appId: string) {
-  router.push({ name: routeNames.PROFILEAPP, params: { id: appId, tab: "tab-data" } });
-}
-
-// Redirige vers la fiche générale d'une application (contrairement à `goToProfileApp`, qui force
-// l'onglet Données) : cohérent avec la navigation depuis les chips « Applications source » de
-// l'onglet Données (`DataApplicationTab.vue`).
-function goToApplicationProfile(appId: string) {
-  router.push({ name: routeNames.PROFILEAPP, params: { id: appId } });
-}
-
-function tagSearchLink(tag: string) {
-  return router.resolve({ name: routeNames.SEARCHAPP, query: { tag } }).fullPath;
-}
 </script>
 
 <template>
@@ -224,7 +201,7 @@ function tagSearchLink(tag: string) {
           secondary
           icon="ri-arrow-left-line"
           data-testid="data-application-detail-back"
-          @click="goToProfileApp(props.applicationId)"
+          @click="goToApplicationData(props.applicationId)"
         />
       </div>
       <div v-if="canEdit && item" class="fr-col-auto fr-btns-group fr-btns-group--inline-md detail-actions">
@@ -353,7 +330,7 @@ function tagSearchLink(tag: string) {
                 </span>
               </p>
               <strong class="fr-h4 fr-mb-0">
-                {{ UPDATE_FREQUENCY_LABELS[(item?.updateFrequency ?? "") as UpdateFrequency] ?? item?.updateFrequency }}
+                {{ UPDATE_FREQUENCY_LABELS[item.updateFrequency] ?? item?.updateFrequency }}
               </strong>
             </div>
           </div>
@@ -544,7 +521,7 @@ function tagSearchLink(tag: string) {
                 </span>
               </p>
               <span class="fr-badge fr-badge--info">
-                {{ UPDATE_FREQUENCY_LABELS[(item?.updateFrequency ?? "") as UpdateFrequency] ?? item?.updateFrequency }}
+                {{ UPDATE_FREQUENCY_LABELS[item.updateFrequency] ?? item?.updateFrequency }}
               </span>
             </div>
 
@@ -560,8 +537,8 @@ function tagSearchLink(tag: string) {
                   />
                 </span>
               </p>
-              <span class="fr-badge" :class="OPEN_DATA_BADGE_CLASS[(item?.openDataStatus ?? '') as OpenDataStatus] ?? 'fr-badge--info'">
-                {{ OPEN_DATA_STATUS_LABELS[(item?.openDataStatus ?? "") as OpenDataStatus] ?? item?.openDataStatus }}
+              <span class="fr-badge" :class="OPEN_DATA_BADGE_CLASS[item.openDataStatus] ?? 'fr-badge--info'">
+                {{ OPEN_DATA_STATUS_LABELS[item.openDataStatus] ?? item?.openDataStatus }}
               </span>
             </div>
 
@@ -620,7 +597,7 @@ function tagSearchLink(tag: string) {
         </div>
 
         <!-- Ligne inférieure : Liens de documentation -->
-        <div v-if="item?.documentationUrl?.length" class="fr-col-12">
+        <div v-if="documentationItems.length" class="fr-col-12">
           <div class="fr-p-3w section-card--mt">
             <h2 class="fr-h5 data-detail__section-title">
               <span class="fr-icon-global-line fr-icon--md fr-mr-2w icon-blue" aria-hidden="true" />
@@ -766,7 +743,7 @@ function tagSearchLink(tag: string) {
                     tertiary
                     no-outline
                     :label="dataApplication?.application?.label ?? dataApplication.applicationId"
-                    @click="goToProfileApp(dataApplication.applicationId)"
+                    @click="goToApplicationData(dataApplication.applicationId)"
                   />
                 </div>
               </div>
@@ -780,7 +757,7 @@ function tagSearchLink(tag: string) {
       v-if="isEditModalOpen && item"
       :application-id="props.applicationId"
       :initial-item="item"
-      :error-message="errorMessage"
+      error-message=""
       @close="isEditModalOpen = false"
       @data-updated="onDataUpdated"
     />
@@ -797,7 +774,7 @@ function tagSearchLink(tag: string) {
       v-if="isAddExposureModalOpen"
       :application-id="props.applicationId"
       :data-application-id="props.dataApplicationId"
-      :error-message="exposureErrorMessage"
+      error-message=""
       @close="isAddExposureModalOpen = false"
       @exposure-created="onExposureSaved"
     />
@@ -807,7 +784,7 @@ function tagSearchLink(tag: string) {
       :application-id="props.applicationId"
       :data-application-id="props.dataApplicationId"
       :initial-exposure="exposureToEdit"
-      :error-message="exposureErrorMessage"
+      error-message=""
       @close="exposureToEdit = null"
       @exposure-updated="onExposureSaved"
     />

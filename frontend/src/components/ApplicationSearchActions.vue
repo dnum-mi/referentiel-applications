@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusTarget } from "@/utils/focus-target";
 import { ref, useId } from "vue";
 import type { Ref } from "vue";
 import { useRouter } from "vue-router";
@@ -34,18 +35,16 @@ type ExportFormat = "Excel" | "ExcelView" | "HTML";
 const exportFormat = ref<ExportFormat | null>(null);
 const exportFormatLabel = computed(() => (exportFormat.value === "ExcelView" ? "Excel de la vue" : exportFormat.value));
 
-let lastFocusedElement: Element | null = null;
+let lastFocusedElement: HTMLElement | null = null;
 
 function createModalHandlers(isOpen: Ref<boolean>) {
   const open = () => {
-    lastFocusedElement = document.activeElement;
+    lastFocusedElement = focusTarget();
     isOpen.value = true;
   };
   const close = () => {
     isOpen.value = false;
-    if (lastFocusedElement instanceof HTMLElement) {
-      lastFocusedElement.focus();
-    }
+    lastFocusedElement?.focus();
   };
   return { open, close };
 }

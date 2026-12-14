@@ -4,29 +4,29 @@ import type { CreateActorDto } from "@/client/types.gen";
 import OrganizationSearchSelect from "@/components/common/OrganizationSearchSelect.vue";
 import type { ApplicationContactStepProps, ApplicationFormField, ContactField, ContactRole } from "./application-form.types";
 
-const props = defineProps<ApplicationContactStepProps & { role: ContactRole }>();
+const props = defineProps<ApplicationContactStepProps & { contactRole: ContactRole }>();
 const actor = defineModel<CreateActorDto>({ required: true });
 const emit = defineEmits<{ sync: [] }>();
 const container = ref<HTMLElement | null>(null);
 const organizationSearch = ref<InstanceType<typeof OrganizationSearchSelect> | null>(null);
-const contactLabel = computed(() => props.role.toUpperCase());
+const contactLabel = computed(() => props.contactRole.toUpperCase());
 const organizationId = computed({
   get: () => actor.value.organizationId ?? "",
   set: (value: string) => (actor.value.organizationId = value),
 });
 
 function fieldId(field: ContactField) {
-  return `application-${props.role}-${field === "organizationId" ? "organization" : field}`;
+  return `application-${props.contactRole}-${field === "organizationId" ? "organization" : field}`;
 }
 
 function fieldError(field: ContactField) {
-  return props.errors[`${props.role}.${field}`];
+  return props.errors[`${props.contactRole}.${field}`];
 }
 
 async function focusField(field: ApplicationFormField) {
-  if (!field.startsWith(`${props.role}.`)) return;
+  if (!field.startsWith(`${props.contactRole}.`)) return;
   await nextTick();
-  if (field === `${props.role}.organizationId`) organizationSearch.value?.focus();
+  if (field === `${props.contactRole}.organizationId`) organizationSearch.value?.focus();
   else container.value?.querySelector<HTMLInputElement>(`[id="application-${field.replace(".", "-")}"]`)?.focus();
 }
 
@@ -60,7 +60,7 @@ defineExpose({ focusField });
       size="sm"
       tertiary
       :disabled="isSyncing || !actor.email?.trim()"
-      :data-testid="`application-${role}-sync-maia-btn`"
+      :data-testid="`application-${contactRole}-sync-maia-btn`"
       :title="`Synchroniser depuis MAIA (par email) — contact ${contactLabel}`"
       :aria-label="`Synchroniser depuis MAIA (par email) — contact ${contactLabel}`"
       class="fr-mb-3w"
@@ -70,7 +70,7 @@ defineExpose({ focusField });
       ref="organizationSearch"
       v-model="organizationId"
       :initial-organization="initialOrganization"
-      :label="role === 'moa' ? 'Organisation MOA *' : 'Organisation MOE'"
+      :label="contactRole === 'moa' ? 'Organisation MOA *' : 'Organisation MOE'"
       :input-id="`${fieldId('organizationId')}-search`"
       :select-id="`${fieldId('organizationId')}-select`"
       :description-id="`${fieldId('organizationId')}-error`"
@@ -79,7 +79,7 @@ defineExpose({ focusField });
       :error-message="fieldError('organizationId')"
       :data-testid="fieldId('organizationId')"
     />
-    <div v-if="role === 'moa'" class="moa-is-group-checkbox">
+    <div v-if="contactRole === 'moa'" class="moa-is-group-checkbox">
       <DsfrCheckbox v-model="actor.isGroup" name="moaIsGroup" :value="true" data-testid="application-moa-is-group">
         <template #label>
           <span style="display: inline-flex; align-items: center; gap: 0.25rem">

@@ -130,7 +130,7 @@ test.describe("ApplicationsView", () => {
 
     test("AV-01 - redirige vers login si non authentifie", async ({ page }) => {
       await page.goto(`${BASE_URL}/recherche-application`);
-      await page.waitForURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i);
+      await expect(page).toHaveURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i, { timeout: 30_000 });
     });
   });
 

@@ -18,9 +18,8 @@ function getRouteTitle(currentRoute: RouteRecordNormalized): string {
 
     return mainTitle;
   }
-  const routeName = currentRoute.name as string;
-  const routePath = currentRoute.path;
-  return routeName || routePath;
+  // Les routes sans nom sont déjà écartées par baseRouteFilter.
+  return String(currentRoute.name);
 }
 
 function baseRouteFilter(currentRoute: RouteRecordNormalized): boolean {

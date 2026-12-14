@@ -141,3 +141,32 @@ describe("Commandes de signalement", () => {
     expect(wrapper.emitted("refresh")).toBeUndefined();
   });
 });
+
+it("rétablit la note initiale sans envoi et retire la commande en lecture seule", async () => {
+  const wrapper = renderNotes();
+  await wrapper.setProps({ reportDescription: "" });
+  const edit = wrapper.get('[data-testid="actor-edit-notes"]');
+  expect(edit.element).toHaveAccessibleName("Modifier la note du signalement : report-1");
+  await edit.trigger("click");
+  await wrapper.get("textarea").setValue("Essai");
+  await wrapper.get('[data-testid="reset-columns-button"]').trigger("click");
+  expect(wrapper.get("textarea").element).toHaveValue(report.notes);
+  expect(updateNotes).not.toHaveBeenCalled();
+  await wrapper.get(".fr-btn--close").trigger("click");
+  await wrapper.setProps({ isEditing: false });
+  expect(wrapper.find('[data-testid="actor-edit-notes"]').exists()).toBe(false);
+  expect(wrapper.text()).toContain(report.notes);
+});
+
+it("ignore les changements de statut identiques ou inconnus et envoie l’identifiant de la fiche", async () => {
+  const wrapper = mount(ReportStatusTag, { props: { report: { ...report, description: "", applicationId: "app" }, isEditing: false } });
+  expect(wrapper.get('[data-testid="issues-row-report-1-status"]').text()).toContain("En attente");
+  await wrapper.setProps({ isEditing: true });
+  const select = wrapper.get("select");
+  expect(select.element).toHaveAccessibleName("Statut du signalement : report-1");
+  await select.trigger("change");
+  wrapper.getComponent({ name: "DsfrSelect" }).vm.$emit("update:modelValue", "inconnu");
+  expect(updateReport).not.toHaveBeenCalled();
+  await select.setValue("done");
+  expect(updateReport).toHaveBeenCalledWith("report-1", "app", "done", true);
+});

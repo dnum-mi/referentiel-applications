@@ -144,3 +144,70 @@ describe("AccessibleAutocomplete", () => {
     wrapper.unmount();
   });
 });
+
+it("associe la limite de caractères au champ et permet au parent de le vider et de le cibler", async () => {
+  vi.useFakeTimers();
+  const wrapper = mount(AccessibleAutocomplete<string>, {
+    attachTo: document.body,
+    props: { id: "choix", minLength: 3, maxLength: 8, search: async () => ["Alpha"], displayLabel: (text: string) => text },
+  });
+  try {
+    const input = wrapper.get("input");
+    const api = wrapper.vm as unknown as { clear(): void; focus(): void };
+    api.focus();
+    expect(document.activeElement).toBe(input.element);
+    expect(input.attributes("aria-describedby")).toContain("choix-maxlength-hint");
+    expect(wrapper.get("#choix-maxlength-hint").text()).toBe("8 caractères maximum");
+    await input.setValue("A");
+    expect(wrapper.get("output").text()).toContain("2 caractères");
+    await input.setValue("Alp");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.get('[role="option"]').text()).toBe("Alpha");
+    await input.trigger("blur");
+    expect(input.attributes("aria-expanded")).toBe("false");
+    api.clear();
+    await flushPromises();
+    expect(input.element.value).toBe("");
+    expect(wrapper.emitted("onChange")).toBeUndefined();
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it("ignore les flèches sans choix puis parcourt la liste dans les deux sens avant le clic", async () => {
+  vi.useFakeTimers();
+  const wrapper = renderAutocomplete(async () => ["Alpha", "Beta"]);
+  const input = wrapper.get("input");
+  for (const key of ["ArrowDown", "ArrowUp", "Enter"]) await input.trigger("keydown", { key });
+  expect(input.attributes("aria-expanded")).toBe("false");
+  await input.setValue("a");
+  await vi.advanceTimersByTimeAsync(300);
+  await input.trigger("keydown", { key: "Enter" });
+  expect(wrapper.emitted("onChange")).toBeUndefined();
+  for (const [key, label] of [
+    ["ArrowDown", "Alpha"],
+    ["ArrowUp", "Beta"],
+    ["ArrowDown", "Alpha"],
+  ]) {
+    await input.trigger("keydown", { key });
+    expect(wrapper.get('[aria-selected="true"]').text()).toBe(label);
+  }
+  const option = wrapper.get('[aria-selected="true"]');
+  await option.trigger("mousedown");
+  await option.trigger("click");
+  expect(wrapper.emitted("onChange")).toEqual([["Alpha"]]);
+  wrapper.unmount();
+});
+
+it("ferme la liste quand le clic vient de l'extérieur", async () => {
+  vi.useFakeTimers();
+  const wrapper = renderAutocomplete(async () => ["Alpha"]);
+  const input = wrapper.get("input");
+  await input.setValue("a");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(input.attributes("aria-expanded")).toBe("true");
+  document.body.click();
+  await flushPromises();
+  expect(input.attributes("aria-expanded")).toBe("false");
+  wrapper.unmount();
+});

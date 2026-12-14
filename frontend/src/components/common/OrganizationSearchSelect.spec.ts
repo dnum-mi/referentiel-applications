@@ -195,3 +195,35 @@ describe("OrganizationSearchSelect", () => {
     wrapper.unmount();
   });
 });
+
+it.each(["libre", "autorisée", "interdite"])("efface la recherche et respecte la suppression %s de la sélection", async (mode) => {
+  const canSelect = mode === "libre" ? undefined : (id: string) => !!id || mode === "autorisée";
+  const wrapper = mount(OrganizationSearchSelect, {
+    attachTo: document.body,
+    props: { modelValue: organization.id, required: true, canSelect },
+  });
+  expect(wrapper.get('[role="group"]').element).toHaveAccessibleName("Organisation *");
+  await wrapper.get("input").setValue("Direction");
+  await wrapper.get("button").trigger("click");
+  expect(wrapper.get("input").element).toHaveValue("");
+  if (mode === "interdite") {
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    expect(wrapper.get("select").element).toHaveValue(organization.id);
+  } else {
+    expect(wrapper.emitted("update:modelValue")).toEqual([[""]]);
+  }
+  await vi.advanceTimersByTimeAsync(300);
+  expect(find).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+it("montre une référence MAIA partielle et laisse la recherche intacte pour un identifiant inconnu", async () => {
+  find.mockResolvedValue([{ id: "alias", path: "/Direction", maiaReferences: [{ maiaRef: "unité-Bureau-3" }] }]);
+  const wrapper = renderSearch();
+  await wrapper.get("input").setValue("bureau");
+  await vi.advanceTimersByTimeAsync(300);
+  expect(wrapper.get('option[value="alias"]').text()).toBe("/Direction (MAIA : unité-Bureau-3)");
+  await wrapper.setProps({ modelValue: "inconnue" });
+  expect(wrapper.get("input").element).toHaveValue("bureau");
+  wrapper.unmount();
+});
