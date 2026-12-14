@@ -83,19 +83,19 @@ const authenticatedQuickLinks = computed<QuickLink[]>(() => {
     {
       label: "Mon profil",
       to: { name: routeNames.PROFILE },
-      icon: "ri-user-line",
+      icon: "fr-icon-user-line",
     },
     {
       label: "Déconnexion",
       to: { name: routeNames.LOGOUT },
-      icon: "ri-logout-box-r-line",
+      icon: "fr-icon-logout-box-r-line",
     },
   ];
   if (userStore.hasPermissions([Permission.ADMIN_PANEL_MANAGE, Permission.QUALITY_CAMPAIGN_MANAGE, Permission.MDIT_CAMPAIGN_MANAGE])) {
     baseLinks.unshift({
       label: "Admin",
       to: { name: routeNames.ADMINPAGE },
-      icon: "ri-user-settings-line",
+      icon: "fr-icon-user-setting-line",
     });
   }
   return baseLinks;
@@ -112,7 +112,7 @@ const unauthenticatedQuickLinks = computed<QuickLink[]>(() => [
   {
     label: "Se connecter",
     to: { name: routeNames.SIGNIN },
-    icon: "ri-lock-line",
+    icon: "fr-icon-lock-line",
   },
 ]);
 
