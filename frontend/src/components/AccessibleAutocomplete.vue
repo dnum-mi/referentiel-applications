@@ -126,7 +126,12 @@ function clear() {
 function focus() {
   inputEl.value?.focus();
 }
-defineExpose({ clear, focus });
+function openSuggestions() {
+  focus();
+  if (inputValue.value.trim()) showList.value = true;
+}
+
+defineExpose({ clear, focus, openSuggestions });
 
 const hasResults = computed(() => results.value.length > 0);
 // « Aucun résultat » uniquement après une recherche aboutie, hors chargement.

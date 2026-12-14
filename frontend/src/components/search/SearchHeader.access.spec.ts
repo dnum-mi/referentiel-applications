@@ -127,3 +127,16 @@ it("conserve le champ et ses suggestions lors d'un renouvellement avec les même
   expect(wrapper.get('[role="option"]').text()).toContain("technologie privée");
   expect(searchMock).toHaveBeenCalledOnce();
 });
+
+it("identifie la loupe, réouvre les suggestions et garde le choix au clavier", async () => {
+  const button = wrapper.get("button.desktop-search-button");
+  expect(button.element).toHaveAccessibleName("Rechercher une application");
+  await search("portail");
+  await wrapper.get("input").trigger("keydown", { key: "Escape" });
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(false);
+  await button.trigger("click");
+  expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
+  await wrapper.get("input").trigger("keydown", { key: "ArrowDown" });
+  await wrapper.get("input").trigger("keydown", { key: "Enter" });
+  expect(pushMock).toHaveBeenCalledWith({ name: "application", params: { id: "Application liée à la technologie privée" } });
+});

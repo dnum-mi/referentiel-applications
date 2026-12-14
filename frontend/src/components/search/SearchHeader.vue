@@ -14,7 +14,7 @@ interface ApplicationOption {
 
 const router = useRouter();
 const { searchApplications } = useApplicationSearch();
-const searchRef = ref<{ clear?: () => void; focus?: () => void } | null>(null);
+const searchRef = ref<{ clear?: () => void; focus?: () => void; openSuggestions?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
@@ -148,6 +148,14 @@ function onConfirm(selection: ApplicationOption | null) {
             </div>
           </template>
         </AccessibleAutocomplete>
+        <button
+          v-if="!isMobile"
+          type="submit"
+          class="fr-btn fr-icon-search-line desktop-search-button"
+          aria-label="Rechercher une application"
+          title="Rechercher une application"
+          @click="searchRef?.openSuggestions?.()"
+        />
 
         <button
           v-if="isMobile && showInput"
@@ -194,6 +202,22 @@ function onConfirm(selection: ApplicationOption | null) {
 }
 .close-overlay {
   flex-shrink: 0;
+}
+
+.search-field > :not(.overlay-header) {
+  display: flex;
+  align-items: flex-end;
+}
+
+.search-header :deep(#app-search) {
+  margin-bottom: 0;
+  border-top-right-radius: 0;
+  box-shadow: inset 0 -2px 0 0 var(--border-action-high-blue-france);
+}
+
+.desktop-search-button {
+  flex-shrink: 0;
+  border-radius: 0 0.25rem 0 0;
 }
 
 .loupe-button {
