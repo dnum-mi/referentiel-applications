@@ -61,7 +61,7 @@ defineExpose({ showDialog });
     <DsfrButton
       label="Personnaliser les colonnes"
       icon="ri-settings-3-line"
-      size="sm"
+      class="action-btn icon-left"
       secondary
       @click="showDialog"
       data-testid="customize-columns-button"
