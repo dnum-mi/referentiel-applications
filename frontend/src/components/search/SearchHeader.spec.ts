@@ -6,8 +6,10 @@ const mobile = ref(false);
 const access = ref("lecteur");
 const push = vi.fn();
 const searchApplications = vi.fn();
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/composables/use-application-search", () => ({ useApplicationSearch: () => ({ searchApplications }) }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ name: "recherche-application" }), useRouter: () => ({ push }) }));
+vi.mock("@/composables/use-application-search", () => ({
+  useApplicationSearch: () => ({ searchApplications, filters: ref({}), filtersToQuery: vi.fn() }),
+}));
 vi.mock("@/composables/use-search-access-context", () => ({ useSearchAccessContext: () => access }));
 vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import("@vueuse/core")>()), useMediaQuery: () => mobile }));
 
@@ -25,7 +27,8 @@ const Autocomplete = defineComponent({
       (this.$refs.entry as HTMLElement).focus();
     },
   },
-  template: '<div><input id="app-search" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
+  template:
+    '<div><input id="app-search" name="q" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
 });
 
 function openSearch(isMobile = false) {

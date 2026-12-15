@@ -1,12 +1,7 @@
-import type { Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { BASE_URL, login } from "./utils";
-
-function searchInput(page: Page) {
-  return page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
-}
 
 test.describe("App.vue — Guest navigation", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -25,9 +20,11 @@ test.describe("App.vue — Guest navigation", () => {
     await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
   });
 
-  test("should hide header search input for guest", async ({ page }) => {
+  test("should hide application search and its skip link for guests", async ({ page }) => {
     await page.goto(`${BASE_URL}/`);
-    await expect(searchInput(page)).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
+    await expect(page.locator("#app-search-shortcut")).toHaveCount(0);
+    await expect(page.locator('a[href="#app-search-shortcut"]')).toHaveCount(0);
   });
 
   test("should show footer with links", async ({ page }) => {

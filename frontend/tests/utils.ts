@@ -50,7 +50,7 @@ export async function login(page: Page, userData = keycloakDataAdmin) {
   }
 
   await signInLink.click();
-  await page.waitForURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i);
+  await expect(page).toHaveURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i, { timeout: 30_000 });
 
   await page.locator('#username, #kc-username, input[name="username"]').first().fill(userData.user);
   await page.locator('#password, #kc-password, input[name="password"]').first().fill(userData.pass);

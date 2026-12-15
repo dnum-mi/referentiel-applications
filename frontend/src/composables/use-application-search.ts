@@ -1,6 +1,6 @@
 import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
-import type { LocationQueryValue } from "vue-router";
+import type { LocationQuery, LocationQueryValue } from "vue-router";
 import type {
   ApplicationControllerSearchData,
   ApplicationSearchItemDto,
@@ -291,13 +291,25 @@ function cleanFilters(filters: Filters): Filters {
   return cleaned;
 }
 
+// La recherche doit rester utilisable même si le routeur refuse la mise à jour de l’URL.
+function useFilterRouter() {
+  const router = useRouter();
+  return {
+    replace(location: { query: LocationQuery }) {
+      Promise.resolve(router.replace(location)).catch(() => {
+        console.warn("Impossible de synchroniser les filtres avec l’URL.");
+      });
+    },
+  };
+}
+
 function normalizeAverageIq(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 export function useApplicationSearch() {
   const route = useRoute();
-  const router = useRouter();
+  const router = useFilterRouter();
   const accessContext = useSearchAccessContext();
   watch(accessContext, invalidateSearchAccess, { immediate: true, flush: "sync" });
 
@@ -320,13 +332,6 @@ export function useApplicationSearch() {
     set: (val) => setFilter({ pageSize: val }),
   });
 
-  // La recherche reste utilisable même si le routeur refuse la mise à jour de l’URL.
-  function syncQuery(query: Record<string, LocationQueryValue | LocationQueryValue[]>) {
-    Promise.resolve(router.replace({ query })).catch(() => {
-      console.warn("Impossible de synchroniser les filtres avec l’URL.");
-    });
-  }
-
   function setFilter(values: Partial<Filters>) {
     Object.assign(filters.value, values);
 
@@ -337,7 +342,7 @@ export function useApplicationSearch() {
     }
     Object.assign(nextQuery, filtersToQuery(filters.value));
 
-    syncQuery(nextQuery);
+    router.replace({ query: nextQuery });
 
     // Seule la saisie texte est débouncée ; cocher un filtre, trier ou changer
     // de page lance la recherche immédiatement.
@@ -351,7 +356,7 @@ export function useApplicationSearch() {
 
   function resetFilters(defaults: Filters = DEFAULT_FILTERS) {
     filters.value = { ...defaults };
-    syncQuery({});
+    router.replace({ query: {} });
     // Annule une éventuelle recherche débouncée en attente avant de relancer.
     scheduleSearch(true);
   }

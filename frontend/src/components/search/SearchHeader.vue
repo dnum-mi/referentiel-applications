@@ -16,6 +16,7 @@ const router = useRouter();
 const { searchApplications } = useApplicationSearch();
 const searchRef = ref<{ clear?: () => void; focus?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
+const navigationError = ref("");
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
 const isMobile = useMediaQuery("(max-width: 768px)");
@@ -89,7 +90,6 @@ function displayLabel(application: ApplicationOption | null) {
   return application ? (application.label ?? application.shortName ?? "") : "";
 }
 
-const navigationError = ref("");
 async function onConfirm(selection: ApplicationOption | null) {
   if (!selection || selection.id == null) return;
   navigationError.value = "";
@@ -130,6 +130,7 @@ async function onConfirm(selection: ApplicationOption | null) {
     >
       <div :class="{ 'overlay-header': isMobile && showInput }">
         <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
+        <p v-if="navigationError" role="alert">{{ navigationError }}</p>
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
@@ -149,7 +150,6 @@ async function onConfirm(selection: ApplicationOption | null) {
             </div>
           </template>
         </AccessibleAutocomplete>
-        <p v-if="navigationError" role="alert">{{ navigationError }}</p>
 
         <button
           v-if="isMobile && showInput"

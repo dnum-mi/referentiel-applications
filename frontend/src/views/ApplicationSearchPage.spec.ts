@@ -27,6 +27,13 @@ enableAutoUnmount(afterEach);
 afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
+  state.isLoading.value = false;
+  state.total.value = 45;
+  state.page.value = 0;
+  state.pageSize.value = 15;
+  state.averageIq.value = 60;
+  state.error.value = null;
+  state.count.mockClear();
   state.searchApplications.mockClear();
   state.userStore.hasApplicationAccess = true;
   state.userStore.user = {
@@ -102,25 +109,8 @@ it("annonce le chargement puis le nombre de résultats sans relire toute la tabl
   expect(status.text()).toBe("La recherche a échoué. Les résultats n’ont pas été actualisés.");
 });
 
-it.each([320, 720, 1280])("conserve le tableau et ses commandes à une largeur CSS de %i px", async (width) => {
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
-    matches: query === "(max-width: 768px)" && width <= 768,
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(() => true),
-  }));
-  const wrapper = mountPage();
-  await nextTick();
-  expect(wrapper.find('[data-testid="application-table-view"]').exists()).toBe(true);
-  expect(wrapper.find('[data-testid="application-card-view"]').exists()).toBe(false);
-});
-
 it("affiche un score arrondi puis une valeur inconnue et borne le numéro de page hors pagination", async () => {
-  state.error.value = null;
+  state.page.value = 1;
   state.pageSize.value = 0;
   state.total.value = 9;
   state.averageIq.value = 87.55;
@@ -142,4 +132,21 @@ it("garde la recherche montée lorsque la requête échoue après changement de 
   await nextTick();
   expect(state.searchApplications).toHaveBeenCalledTimes(2);
   expect(wrapper.get('[data-testid="application-results-status"]').text()).toContain("a échoué");
+});
+
+it.each([320, 720, 1280])("conserve le tableau et ses commandes à une largeur CSS de %i px", async (width) => {
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    matches: query === "(max-width: 768px)" && width <= 768,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => true),
+  }));
+  const wrapper = mountPage();
+  await nextTick();
+  expect(wrapper.find('[data-testid="application-table-view"]').exists()).toBe(true);
+  expect(wrapper.find('[data-testid="application-card-view"]').exists()).toBe(false);
 });
