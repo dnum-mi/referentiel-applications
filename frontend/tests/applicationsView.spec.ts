@@ -122,6 +122,7 @@ async function focusFirstTabStop(page: Page) {
   const firstSkipLink = page.locator('a[href="#app-search-shortcut"]').first();
   await expect(firstSkipLink).toBeVisible();
   await firstSkipLink.focus();
+  await expect(firstSkipLink).toBeFocused();
 }
 
 test.describe("ApplicationsView", () => {
@@ -380,9 +381,9 @@ test.describe("ApplicationsView", () => {
     const searchInput = getSearchInput(page);
     await openAccordionIfNeeded(page, SIDEBAR_ACC_GENERAL, searchInput);
     await fillSearch(page, "av15-focus");
+    await waitForSearchParams(page, (params) => params.get("search") === "av15-focus");
     await expect(page.getByTestId(SIDEBAR_RESET)).toBeVisible();
-
-    await page.locator("body").click();
+    await expect(page.getByTestId("application-table").getByText("Aucune donnée ne correspond à votre recherche.")).toBeVisible();
 
     await focusFirstTabStop(page);
     const searchFocus = await tabUntilFocused(page, getSearchInput(page), 300);

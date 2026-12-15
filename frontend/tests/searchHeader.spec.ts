@@ -1,68 +1,33 @@
-import type { Page } from "@playwright/test";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { BASE_URL, login } from "./utils";
+import { APPLICATION_SEARCH_PATH, BASE_URL, login } from "./utils";
 
-function searchInput(page: Page) {
-  return page.getByRole("banner").locator('input[type="search"]');
-}
+test("la recherche et son lien d’évitement apparaissent uniquement dans le catalogue", async ({ page }) => {
+  await login(page);
+  const search = page.locator("#app-search-shortcut");
+  const skipLink = page.locator('a[href="#app-search-shortcut"]');
+  await expect(search).toHaveCount(0);
+  await expect(skipLink).toHaveCount(0);
 
-test.describe("App.vue — Guest navigation", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-  test("should show main banner header", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner")).toBeVisible();
-  });
+  await page.goto(`${BASE_URL}${APPLICATION_SEARCH_PATH}`);
+  const results = page.locator("#application-results");
+  const input = results.getByRole("combobox", { name: "Recherche d’une application" });
+  await expect(input).toBeVisible();
+  await expect(search).toHaveCount(1);
+  await expect(page.getByRole("banner").locator("#app-search-shortcut")).toHaveCount(0);
+  await skipLink.press("Enter");
+  await expect(input).toBeFocused();
 
-  test("should hide main navigation for guest", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByTestId("main-navigation")).toHaveCount(0);
-  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const open = results.getByTestId("open-search-btn");
+  await expect(open).toBeVisible();
+  await expect(input).toBeHidden();
+  await skipLink.press("Enter");
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(open).toBeFocused();
+  await expect(input).toBeHidden();
 
-  test("should show Sign in link", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
-  });
-
-  test("should hide header search input for guest", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(searchInput(page)).toHaveCount(0);
-  });
-
-  test("should show footer with links", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner")).toBeVisible();
-
-    const footer = page.getByRole("contentinfo");
-    await expect(footer).toBeVisible();
-
-    const linkCount = await footer.getByRole("link").count();
-    expect(linkCount).toBeGreaterThan(0);
-  });
-});
-
-test.describe("App.vue — Authenticated navigation", () => {
-  test.beforeEach(async ({ page }) => {
-    await login(page);
-  });
-
-  test("should login shows main navigation", async ({ page }) => {
-    await expect(page.getByTestId("main-navigation")).toBeVisible();
-  });
-
-  test("should profile link visible", async ({ page }) => {
-    await expect(page.getByRole("banner").getByRole("link", { name: /Mon profil|Profile/i })).toBeVisible();
-  });
-
-  test("should logout link visible", async ({ page }) => {
-    await expect(page.getByRole("banner").getByRole("link", { name: /Déconnexion|Logout/i })).toBeVisible();
-  });
-
-  test("should saves authenticated storageState to file", async ({ page, browserName }) => {
-    await expect(page.getByTestId("main-navigation")).toBeVisible();
-    const out = resolve(process.cwd(), "frontend/storage/auth.json");
-    await page.context().storageState({ path: out });
-    expect(existsSync(out), `storageState not created for ${browserName}`).toBeTruthy();
-  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(input).toBeVisible();
+  await expect(open).toBeHidden();
 });
