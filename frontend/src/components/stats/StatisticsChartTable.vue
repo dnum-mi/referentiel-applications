@@ -2,14 +2,20 @@
 import { computed, ref } from "vue";
 import type { TableColumn } from "@/types/table";
 
-const props = defineProps<{ rows: Record<string, string | number>[]; columns: TableColumn[]; caption: string; id: string }>();
+const props = defineProps<{
+  rows: Record<string, string | number>[];
+  columns: (TableColumn & { sortField?: string })[];
+  caption: string;
+  id: string;
+}>();
 const sort = ref<{ field: string; direction: 1 | -1 } | null>(null);
 const sortedRows = computed(() => {
   const current = sort.value;
   if (!current) return props.rows;
+  const field = props.columns.find((column) => column.field === current.field)?.sortField ?? current.field;
   return [...props.rows].sort((a, b) => {
-    const first = a[current.field];
-    const second = b[current.field];
+    const first = a[field];
+    const second = b[field];
     const comparison =
       typeof first === "number" && typeof second === "number"
         ? first - second
@@ -58,7 +64,7 @@ function sortBy(field: string) {
         <tr v-for="(row, rowIndex) in sortedRows" :key="rowIndex">
           <template v-for="(column, columnIndex) in columns" :key="column.field">
             <th v-if="columnIndex === 0" scope="row">{{ row[column.field] }}</th>
-            <td v-else>{{ row[column.field] }}</td>
+            <td v-else>{{ row[column.field].toLocaleString("fr-FR") }}</td>
           </template>
         </tr>
       </tbody>

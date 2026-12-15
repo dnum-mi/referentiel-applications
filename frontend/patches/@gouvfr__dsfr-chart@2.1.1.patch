@@ -1,0 +1,109 @@
+diff --git a/dist/BarChart/BarChart.js b/dist/BarChart/BarChart.js
+--- a/dist/BarChart/BarChart.js
++++ b/dist/BarChart/BarChart.js
+@@ -12123,10 +12123,15 @@
+ 			}));
+ 		}
+-		document.documentElement.addEventListener("dsfr.theme", (e) => {
+-			this.chartId !== "" && this.changeColors(e.detail.theme);
+-		});
++		const root = document.documentElement;
++		const syncTheme = () => {
++			if (this.chart) this.changeColors(root.getAttribute("data-fr-theme") || "light");
++		};
++		this._themeObserver = new MutationObserver(syncTheme);
++		this._themeObserver.observe(root, { attributes: true, attributeFilter: ["data-fr-theme"] });
+ 	},
+ 	beforeUnmount() {
+-		this._targetObserver && this._targetObserver.disconnect();
++		this._themeObserver?.disconnect();
++		this._targetObserver?.disconnect();
++		this.chart?.destroy();
+ 	},
+ 	methods: {
+@@ -12180,4 +12185,6 @@
+ 			this.chart && this.chart.destroy(), this.getData();
+ 			let e = this.$refs[this.chartId].getContext("2d");
++			if (!e) throw new Error("Contexte graphique indisponible");
++			Mp.defaults.color = document.documentElement.getAttribute("data-fr-theme") === "dark" ? "#cecece" : "#6b6b6b";
+ 			this.chart = new Mp(e, {
+ 				type: "bar",
+@@ -12192,4 +12199,5 @@
+ 						""
+ 					].includes(this.horizontal) ? "y" : "x",
++					animation: false,
+ 					aspectRatio: this.aspectRatio,
+ 					scales: {
+@@ -12306,5 +12314,5 @@
+ 			this.loadColors(), this.chart.data.datasets.forEach((e, t) => {
+ 				e.borderColor = this.colorParse[t], e.backgroundColor = this.colorParse[t], e.hoverBorderColor = this.colorHover[t], e.hoverBackgroundColor = this.colorHover[t];
+-			}), this.chart.options.scales.x.ticks.color = e === "dark" ? "#cecece" : Mp.defaults.color, this.chart.options.scales.y.ticks.color = e === "dark" ? "#cecece" : Mp.defaults.color, this.chart.update("none");
++			}), this.chart.options.scales.x.ticks.color = e === "dark" ? "#cecece" : "#6b6b6b", this.chart.options.scales.y.ticks.color = e === "dark" ? "#cecece" : "#6b6b6b", this.chart.update("none");
+ 		},
+ 		updateChart(e) {
+@@ -12369,5 +12377,10 @@
+ //#endregion
+ //#region src/charts/BarChart.js
+-var Ny = /* @__PURE__ */ yo(/* @__PURE__ */ xy(Sy, [["render", My]]), { shadowRoot: !1 });
++var Ny = /* @__PURE__ */ yo(/* @__PURE__ */ xy(Sy, [["render", My]]), { shadowRoot: !1, configureApp(app) {
++	app.config.errorHandler = (error, instance) => {
++		console.error(error);
++		instance?.$host?.dispatchEvent(new Event("chart-error"));
++	};
++} });
+ customElements.define("bar-chart", Ny);
+ //#endregion
+diff --git a/dist/LineChart/LineChart.js b/dist/LineChart/LineChart.js
+--- a/dist/LineChart/LineChart.js
++++ b/dist/LineChart/LineChart.js
+@@ -11788,10 +11788,15 @@
+ 			}));
+ 		}
+-		document.documentElement.addEventListener("dsfr.theme", (e) => {
+-			this.chartId !== "" && this.changeColors(e.detail.theme);
+-		});
++		const root = document.documentElement;
++		const syncTheme = () => {
++			if (this.chart) this.changeColors(root.getAttribute("data-fr-theme") || "light");
++		};
++		this._themeObserver = new MutationObserver(syncTheme);
++		this._themeObserver.observe(root, { attributes: true, attributeFilter: ["data-fr-theme"] });
+ 	},
+ 	beforeUnmount() {
+-		this._targetObserver && this._targetObserver.disconnect();
++		this._themeObserver?.disconnect();
++		this._targetObserver?.disconnect();
++		this.chart?.destroy();
+ 	},
+ 	methods: {
+@@ -11864,9 +11869,11 @@
+ 			this.loadColors(), this.chart.data.datasets.forEach((e, t) => {
+ 				e.borderColor = this.colorParse[t], e.backgroundColor = this.colorParse[t], e.hoverBorderColor = this.colorHover[t], e.hoverBackgroundColor = this.colorHover[t], e.pointBorderColor = this.colorParse[t], e.pointBackgroundColor = this.colorParse[t], e.pointHoverBorderColor = this.colorHover[t], e.pointHoverBackgroundColor = this.colorHover[t];
+-			}), this.chart.options.scales.x.ticks.color = e === "dark" ? "#cecece" : yp.defaults.color, this.chart.options.scales.y.ticks.color = e === "dark" ? "#cecece" : yp.defaults.color, this.chart.update("none");
++			}), this.chart.options.scales.x.ticks.color = e === "dark" ? "#cecece" : "#6b6b6b", this.chart.options.scales.y.ticks.color = e === "dark" ? "#cecece" : "#6b6b6b", this.chart.update("none");
+ 		},
+ 		createChart() {
+ 			this.chart && this.chart.destroy(), this.getData();
+ 			let e = this.$refs[this.chartId].getContext("2d");
++			if (!e) throw new Error("Contexte graphique indisponible");
++			yp.defaults.color = document.documentElement.getAttribute("data-fr-theme") === "dark" ? "#cecece" : "#6b6b6b";
+ 			this.chart = new yp(e, {
+ 				type: "line",
+@@ -11896,4 +11903,5 @@
+ 				}],
+ 				options: {
++					animation: false,
+ 					aspectRatio: this.aspectRatio,
+ 					scales: {
+@@ -12027,5 +12035,10 @@
+ //#endregion
+ //#region src/charts/LineChart.js
+-var ly = /* @__PURE__ */ yo(/* @__PURE__ */ Zv(Qv, [["render", cy]]), { shadowRoot: !1 });
++var ly = /* @__PURE__ */ yo(/* @__PURE__ */ Zv(Qv, [["render", cy]]), { shadowRoot: !1, configureApp(app) {
++	app.config.errorHandler = (error, instance) => {
++		console.error(error);
++		instance?.$host?.dispatchEvent(new Event("chart-error"));
++	};
++} });
+ customElements.define("line-chart", ly);
+ //#endregion

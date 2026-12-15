@@ -45,7 +45,7 @@ const charts = [
     id: "iq-chart",
     title: "Évolution de l’IQ moyen",
     caption: "IQ moyen",
-    columns: ["Date", "IQ moyen"],
+    columns: ["Mois", "IQ moyen"],
   },
 ];
 
@@ -137,7 +137,8 @@ for (const chart of charts) {
     expect(image.text).toContain(normalizeSpeech(chart.title));
     const painted = await page
       .getByTestId(`${chart.id}-canvas`)
-      .evaluate((canvas) => {
+      .evaluate((graphic) => {
+        const canvas = graphic.querySelector("canvas");
         if (!(canvas instanceof HTMLCanvasElement))
           throw new Error("Canvas réel absent.");
         const pixels = canvas

@@ -133,7 +133,9 @@ const total = computed(() => {
         </DsfrAccordion>
 
         <p class="total-count" data-testid="sidebar-total-count">
-          {{ total }} application(s) trouvée(s) sur {{ statsStore.totalApplications }}
+          {{ total }} application(s) trouvée(s)<template v-if="statsStore.totalApplications !== null">
+            sur {{ statsStore.totalApplications }}</template
+          >
         </p>
 
         <DsfrToggleSwitch
