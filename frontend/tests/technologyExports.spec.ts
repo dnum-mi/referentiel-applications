@@ -187,6 +187,31 @@ test("la vue filtrée conserve le filtre de fin de vie et la vue complète expor
   await expect.poll(() => requests.applications.at(-1)?.searchParams.has("technologyEolStatus")).toBe(false);
 });
 
+test("à 1 440 px, les actions restent au niveau du titre et le menu se déroule sans déplacer les résultats", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await prepareSession(page, true, true);
+  await page.goto("/recherche-application");
+  const title = page.getByTestId("application-search-title");
+  const toggle = page.getByTestId("catalogue-other-actions");
+  const results = page.getByTestId("application-average-iq");
+  await expect(toggle).toHaveAccessibleName("Exports, colonnes et autres actions");
+  await page.evaluate(() => document.fonts.ready);
+  const center = (element: Element) => {
+    const { top, height } = element.getBoundingClientRect();
+    return top + height / 2;
+  };
+  const titleCenter = await title.evaluate(center);
+  for (const action of [page.getByTestId("create-application-btn"), page.getByTestId("report-missing-app"), toggle]) {
+    expect(Math.abs((await action.evaluate(center)) - titleCenter)).toBeLessThan(1);
+  }
+  const position = await results.evaluate(center);
+  await toggle.click();
+  await expect(page.getByTestId("application-export-view-btn")).toBeVisible();
+  expect(await results.evaluate(center)).toBe(position);
+  await title.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
 test("sur mobile, Échap ferme la personnalisation puis le volet des exports et restitue le focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepareSession(page, true, true);

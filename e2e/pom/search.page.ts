@@ -158,6 +158,7 @@ export class SearchPage extends BasePage {
   async closeColumnCustomization(): Promise<void> {
     await this.byTestId("close-dialog-button").click();
     await expect(this.columnsDialog()).toBeHidden();
+    await this.customizeColumnsButton().press("Escape");
   }
 
   /** Une colonne est proposée dans la boîte de personnalisation (droit ColumnRead). */

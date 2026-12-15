@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, useId } from "vue";
 import type { Ref } from "vue";
+import { onClickOutside } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/userStore";
 import { useApplicationStore } from "@/stores/applicationStore";
@@ -25,6 +26,7 @@ const { availableColumns, visibleColumns } = useColumnPreferences();
 const toaster = useToasterStore();
 const { canAccess, isBeta, authorize, refreshAccess } = useBetaFeatures();
 
+const actionsRoot = ref<HTMLElement | null>(null);
 const otherActionsId = `catalogue-actions-${useId()}`;
 const otherActionsButton = ref<{ focus: () => void } | null>(null);
 const otherActionsOpen = ref(false);
@@ -39,6 +41,14 @@ function closeOtherActions(event: KeyboardEvent) {
 const isReportMissingOpen = ref(false);
 const isCreateCampaignOpen = ref(false);
 const isGristSyncOpen = ref(false);
+
+function dismissOtherActions(event: MouseEvent | FocusEvent) {
+  if (isGristSyncOpen.value || isCreateCampaignOpen.value) return;
+  if (event instanceof FocusEvent && (!(event.relatedTarget instanceof Node) || actionsRoot.value?.contains(event.relatedTarget))) return;
+  otherActionsOpen.value = false;
+}
+
+onClickOutside(actionsRoot, dismissOtherActions, { ignore: ["a[download]"] });
 
 const reportStatusMessage = ref("");
 type ExportFormat = "Excel" | "ExcelView" | "HTML";
@@ -159,7 +169,13 @@ const hasQualityCampaignPermissions = computed(() => {
 </script>
 
 <template>
-  <div class="fr-container-fluid" data-testid="application-search-actions" @keydown.esc="closeOtherActions">
+  <div
+    ref="actionsRoot"
+    class="catalogue-actions"
+    data-testid="application-search-actions"
+    @keydown.esc="closeOtherActions"
+    @focusout="dismissOtherActions"
+  >
     <output aria-live="polite" class="sr-only">{{ reportStatusMessage }}</output>
     <output class="fr-sr-only" aria-live="polite" aria-atomic="true">{{
       exportFormatLabel ? `Préparation de l’export ${exportFormatLabel}…` : ""
@@ -211,7 +227,7 @@ const hasQualityCampaignPermissions = computed(() => {
       />
     </div>
 
-    <div v-show="otherActionsOpen" :id="otherActionsId" class="actions">
+    <div v-show="otherActionsOpen" :id="otherActionsId" class="other-actions">
       <DsfrButton
         v-if="canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT)"
         icon="ri-file-excel-2-line"
@@ -323,17 +339,12 @@ const hasQualityCampaignPermissions = computed(() => {
       ></DsfrButton>
 
       <ColumnCustomization data-testid="column-customization" />
+      <p v-if="hasGristSyncPermissions && !isGristConfigured" :id="gristSyncHintId" class="fr-hint-text fr-mb-0">
+        Pour synchroniser, renseignez votre connexion et vos documents Grist dans l'onglet «
+        <RouterLink :to="{ name: routeNames.PROFILE, query: { tab: 'grist' } }">Synchronisation Grist</RouterLink>
+        » de votre profil.
+      </p>
     </div>
-    <p
-      v-if="hasGristSyncPermissions && !isGristConfigured"
-      v-show="otherActionsOpen"
-      :id="gristSyncHintId"
-      class="fr-hint-text fr-mt-2v fr-mb-0"
-    >
-      Pour synchroniser, renseignez votre connexion et vos documents Grist dans l'onglet «
-      <RouterLink :to="{ name: routeNames.PROFILE, query: { tab: 'grist' } }">Synchronisation Grist</RouterLink>
-      » de votre profil.
-    </p>
   </div>
 
   <ReportModal
@@ -362,13 +373,35 @@ const hasQualityCampaignPermissions = computed(() => {
   margin: -1px;
 }
 
+.catalogue-actions {
+  position: relative;
+}
+
+.other-actions {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 100;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, 100%);
+  padding: 0.75rem;
+  background: var(--background-default-grey);
+  border: 1px solid var(--border-default-grey);
+  box-shadow: var(--raised-shadow);
+}
+
+.other-actions > .action-btn,
+.other-actions :deep(.column-customization > .fr-btn) {
+  width: 100%;
+}
+
 .actions {
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  margin-top: 0.5rem;
 }
 
 .action-btn {
@@ -410,6 +443,12 @@ const hasQualityCampaignPermissions = computed(() => {
 }
 
 @media (max-width: 420px) {
+  .other-actions {
+    position: static;
+    margin-top: 0.5rem;
+    width: 100%;
+  }
+
   .actions {
     flex-direction: column;
     align-items: stretch;
