@@ -38,11 +38,11 @@ test.describe("Accueil & chrome", () => {
     );
 
     base(
-      "ACC-02 - la section Objectifs affiche ses 5 tuiles",
+      "ACC-02 - l’accueil présente une introduction sans tuiles",
       async ({ page }) => {
         const home = new HomePage(page);
         await home.open();
-        await home.expectObjectivesWithAllTiles();
+        await home.expectIntroductionWithoutTiles();
       },
     );
 

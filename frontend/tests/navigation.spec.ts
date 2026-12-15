@@ -15,9 +15,18 @@ test.describe("App.vue — Guest navigation", () => {
     await expect(page.getByTestId("main-navigation")).toHaveCount(0);
   });
 
-  test("should show Sign in link", async ({ page }) => {
+  test("la connexion reste visible quand le bandeau passe en menu mobile", async ({ page }) => {
     await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
+    await expect(page.getByTestId("home-title")).toBeVisible();
+    const signIn = page.getByRole("link", { name: "Se connecter", exact: true });
+    await expect(signIn).toHaveCount(1);
+    await expect(page.getByRole("banner").getByRole("link", { name: "Se connecter" })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileSignIn = page.getByRole("main").getByRole("link", { name: "Se connecter" });
+    await expect(mobileSignIn).toBeInViewport();
+    await expect(signIn).toHaveCount(1);
+    await mobileSignIn.press("Enter");
+    await expect(page).toHaveURL(/\/realms\/.+\/protocol\/openid-connect\/auth/);
   });
 
   test("should hide application search and its skip link for guests", async ({ page }) => {

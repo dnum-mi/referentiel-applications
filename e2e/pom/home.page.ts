@@ -4,18 +4,10 @@ import { BasePage } from "./base.page";
 /** Page Object — Page d'accueil publique (`/`, `HomePage`). */
 export class HomePage extends BasePage {
   private title = () => this.byTestId("home-title");
-  private objectivesTitle = () => this.byTestId("home-objectives-title");
   private betaTitle = () =>
     this.page.getByRole("heading", { name: "Envie de devenir beta testeur ?" });
   private betaContactLink = () =>
     this.page.getByRole("link", { name: /Contacter l’équipe sur Tchap/ });
-  private readonly tileTestIds = [
-    "home-tile-centralisation",
-    "home-tile-access",
-    "home-tile-dependencies",
-    "home-tile-maintenance",
-    "home-tile-exploitability",
-  ];
 
   async open(): Promise<void> {
     await this.goto("/");
@@ -29,12 +21,17 @@ export class HomePage extends BasePage {
     await expect(this.page).not.toHaveURL(/\/realms\//);
   }
 
-  /** La section Objectifs et ses 5 tuiles sont visibles. */
-  async expectObjectivesWithAllTiles(): Promise<void> {
-    await expect(this.objectivesTitle()).toBeVisible();
-    for (const id of this.tileTestIds) {
-      await expect(this.byTestId(id)).toBeVisible();
-    }
+  async expectIntroductionWithoutTiles(): Promise<void> {
+    const intro = this.byTestId("home-introduction");
+    await expect(intro).toBeVisible();
+    await expect(intro).toHaveJSProperty("tabIndex", -1);
+    await intro.hover();
+    await expect(intro).not.toHaveCSS("cursor", "pointer");
+    const main = this.page.getByRole("main");
+    await expect(
+      main.getByRole("heading", { name: "Objectifs du référentiel" }),
+    ).toHaveCount(0);
+    await expect(main.locator(".fr-tile")).toHaveCount(0);
   }
 
   /** L'invitation obsolète à devenir beta testeur et son lien dédié sont absents. */

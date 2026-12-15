@@ -18,12 +18,11 @@
 - **Résultat attendu** : le titre « Le référentiel des applications » est visible ; pas de
   redirection vers Keycloak.
 
-### ACC-02 — La section Objectifs affiche ses 5 tuiles ✅
+### ACC-02 — L’accueil présente une introduction sans tuiles ✅
 
-- **Datafeature** : aucune (page statique).
-- **Action** : ouvrir `/`.
-- **Résultat attendu** : la section « Objectifs » et ses 5 tuiles (centralisation, accès,
-  dépendances, maintenance, exploitabilité) sont visibles.
+- **Préparation** — Utiliser une session vierge.
+- **Action** — Ouvrir `/` et survoler le texte de présentation.
+- **Résultat attendu** — L’introduction est visible, hors de l’ordre de tabulation, et le curseur ne prend pas la forme d’une main. Le titre « Objectifs du référentiel » et les tuiles sont absents.
 
 ### ACC-03 — L'invitation beta est absente et le contact Tchap reste disponible dans le footer ✅
 

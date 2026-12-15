@@ -44,7 +44,7 @@ test("depuis l’accueil ou Applications, la même suggestion ouvre la même fic
   for (const path of ["/recherche-application", "/"]) {
     await page.goto(path);
     const input = page.getByRole("main").getByRole("combobox", { name: "Recherche d’une application" });
-    await expect(input).toBeVisible();
+    await expect(input).toBeInViewport();
     await expect(page.getByRole("banner").getByRole("combobox")).toHaveCount(0);
     await page.locator('a[href="#app-search-shortcut"]').press("Enter");
     await expect(input).toBeFocused();
@@ -58,6 +58,7 @@ test("sur mobile, la recherche de l’accueil ouvre la liste filtrée par mots e
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId("home-title")).toBeVisible();
+  await expect(page.getByTestId("open-search-btn")).toBeInViewport();
   await page.getByTestId("open-search-btn").click();
   const input = page.getByRole("combobox", { name: "Recherche d’une application" });
   await input.fill("gestion");

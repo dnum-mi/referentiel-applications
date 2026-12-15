@@ -1,70 +1,25 @@
 <script setup lang="ts">
 import SearchHeader from "@/components/search/SearchHeader.vue";
+import { routeNames } from "@/router/route-names";
 import { useUserStore } from "@/stores/userStore";
 
 const userStore = useUserStore();
 </script>
 
 <template>
-  <div class="fr-container">
+  <div class="fr-container fr-py-md-5w">
     <h1 class="fr-pt-2w" data-testid="home-title">Le référentiel des applications</h1>
-    <p class="fr-col-md-9 fr-text--lead">Découvrez à quoi sert chaque application du ministère et qui contacter.</p>
+    <p class="fr-col-md-9 fr-text--lead" data-testid="home-introduction">
+      Découvrez à quoi sert chaque application du ministère et qui contacter.
+    </p>
     <SearchHeader v-if="userStore.hasApplicationAccess" class="home-search" />
-
-    <section class="fr-py-3w">
-      <div class="fr-grid-row">
-        <div class="fr-col">
-          <h2 data-testid="home-objectives-title">Objectifs du référentiel</h2>
-        </div>
-      </div>
-      <div class="fr-grid-row fr-grid-row--gutters">
-        <div class="fr-col-12 fr-col-sm-4">
-          <div class="fr-tile" data-testid="home-tile-centralisation">
-            <div class="fr-tile__body">
-              <img src="/assets/svg-centralize.svg" alt="" />
-              <h3 class="fr-tile__title">Centralisation</h3>
-              <p class="fr-tile__desc fr-text--sm">Rassembler toutes les fiches produits dans un seul point de vérité.</p>
-            </div>
-          </div>
-        </div>
-        <div class="fr-col-12 fr-col-sm-4">
-          <div class="fr-tile" data-testid="home-tile-access">
-            <div class="fr-tile__body">
-              <img src="/assets/svg-loupe.svg" alt="" />
-              <h3 class="fr-tile__title">Facilité d'accès</h3>
-              <p class="fr-tile__desc fr-text--sm">Avoir une vue d'ensemble claire des produits à disposition des utilisateurs.</p>
-            </div>
-          </div>
-        </div>
-        <div class="fr-col-12 fr-col-sm-4">
-          <div class="fr-tile" data-testid="home-tile-dependencies">
-            <div class="fr-tile__body">
-              <img src="/assets/svg-dependencies.svg" alt="" />
-              <h3 class="fr-tile__title">Gestion des dépendances</h3>
-              <p class="fr-tile__desc fr-text--sm">Comprendre les interconnexions et dépendances entre applications.</p>
-            </div>
-          </div>
-        </div>
-        <div class="fr-col-12 fr-col-sm-4">
-          <div class="fr-tile" data-testid="home-tile-maintenance">
-            <div class="fr-tile__body">
-              <img src="/assets/svgviewer-output(3).svg" alt="" />
-              <h3 class="fr-tile__title">Amélioration de la maintenance</h3>
-              <p class="fr-tile__desc fr-text--sm">Simplifier les processus de mise à jour et d’audit.</p>
-            </div>
-          </div>
-        </div>
-        <div class="fr-col-12 fr-col-sm-4">
-          <div class="fr-tile" data-testid="home-tile-exploitability">
-            <div class="fr-tile__body">
-              <img src="/assets/svg-stats.svg" alt="" />
-              <h3 class="fr-tile__title">Amélioration de l'exploitabilité</h3>
-              <p class="fr-tile__desc fr-text--sm">Mesurer les impacts d'incidents opérationnels.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <RouterLink
+      v-else-if="!userStore.authenticated"
+      :to="{ name: routeNames.SIGNIN }"
+      class="fr-btn fr-icon-lock-line fr-btn--icon-left fr-hidden-lg"
+    >
+      Se connecter
+    </RouterLink>
   </div>
 </template>
 
