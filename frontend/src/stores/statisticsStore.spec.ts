@@ -19,7 +19,7 @@ describe("statisticsStore — total des applications", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     searchMock.mockReset();
-    searchMock.mockResolvedValue({ data: { total: 2827 } });
+    searchMock.mockResolvedValue({ response: { ok: true }, data: { total: 2827 } });
   });
 
   // Non-régression de « X application(s) trouvée(s) sur Y » : sans `iq__isNull`, le
@@ -65,18 +65,44 @@ describe("statisticsStore — total des applications", () => {
     await previousCount;
     expect(store.totalApplications).toBeNull();
 
-    searchMock.mockResolvedValueOnce({ data: { total: 2826 } });
+    searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { total: 2826 } });
     await store.countApplications();
     expect(store.totalApplications).toBe(2826);
     expect(searchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("retombe sur zéro quand l'API ne renvoie pas de total", async () => {
-    searchMock.mockResolvedValueOnce({ data: undefined });
+  it.each([{ response: { ok: false }, data: { total: 15 } }, { response: { ok: true } }, { response: { ok: true }, data: {} }])(
+    "invalide le précédent total après une réponse inexploitable (%j)",
+    async (result) => {
+      const store = useStatisticsStore();
+      await store.countApplications();
+      searchMock.mockResolvedValueOnce(result);
+      await store.countApplications(true);
+      expect(store.totalApplications).toBeNull();
+    },
+  );
+
+  it("conserve un total nul en cache, puis l'invalide en cas d'échec réseau", async () => {
+    searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { total: 0 } });
     const store = useStatisticsStore();
     await store.countApplications();
-
+    await store.countApplications();
     expect(store.totalApplications).toBe(0);
+    expect(searchMock).toHaveBeenCalledOnce();
+    searchMock.mockRejectedValueOnce(new Error("Service inaccessible"));
+    await expect(store.countApplications(true)).rejects.toThrow("Service inaccessible");
+    expect(store.totalApplications).toBeNull();
+  });
+
+  it("ne perd pas le dernier total lorsqu'une requête plus ancienne échoue", async () => {
+    const pending = Promise.withResolvers<never>();
+    searchMock.mockReturnValueOnce(pending.promise);
+    const store = useStatisticsStore();
+    const previous = store.countApplications();
+    await store.countApplications(true);
+    pending.reject(new Error("Requête expirée"));
+    await expect(previous).rejects.toThrow("Requête expirée");
+    expect(store.totalApplications).toBe(2827);
   });
 });
 
@@ -103,6 +129,7 @@ describe("Agrégations des statistiques", () => {
     api.complianceControllerCountAllCompliances
       .mockResolvedValueOnce({ response, data: 15 })
       .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce({ response, data: 0 })
       .mockResolvedValueOnce({ response });
     const store = useStatisticsStore();
     store.countTechnicalDebtPoints(7);
@@ -110,6 +137,8 @@ describe("Agrégations des statistiques", () => {
     await expect(store.countCompliances()).rejects.toThrow("conformités");
     expect(store.totalCompliances).toBe(15);
     await expect(store.countCompliances()).resolves.toBe(0);
+    await expect(store.countCompliances()).resolves.toBeUndefined();
+    expect(store.totalCompliances).toBeUndefined();
     expect(store.technicalDebtPointTotal).toBe(7);
   });
 

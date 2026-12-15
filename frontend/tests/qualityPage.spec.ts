@@ -28,18 +28,35 @@ async function waitQualityDataLoaded(page: Page) {
   await expect(page.getByTestId("iq-chart-canvas")).toBeVisible();
 }
 
+// Sur macOS, Option+Tab inclut les boutons et les liens dans le parcours WebKit.
+function tabKey(page: Page) {
+  return process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+}
+
 async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: string, canvasTestId: string) {
   const toggle = page.getByTestId(toggleTestId);
   const table = page.getByTestId(tableTestId);
   const canvas = page.getByTestId(canvasTestId);
 
   await expect(toggle).toBeVisible();
-  await toggle.click();
+  await toggle.press("Enter");
   await expect(table).toBeVisible();
   await expect(canvas).toBeHidden();
-
-  await toggle.click();
-  await expect(canvas).toBeVisible();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press(tabKey(page));
+  await expect(table).toBeFocused();
+  const accessibleTable = table.getByRole("table");
+  await expect(accessibleTable).toHaveAccessibleName(/.+/);
+  const plot = canvas.locator("bar-chart, line-chart");
+  const [labels] = JSON.parse((await plot.getAttribute("x"))!) as string[][];
+  const [values] = JSON.parse((await plot.getAttribute("y"))!) as number[][];
+  await expect(accessibleTable.locator("tbody th")).toHaveText(labels);
+  await expect(accessibleTable.locator("tbody td")).toHaveText(values.map((value) => value.toLocaleString("fr-FR")));
+  await page.keyboard.press(`Shift+${tabKey(page)}`);
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveCSS("outline-style", "solid");
+  await toggle.press("Space");
+  await expect(canvas.locator("canvas")).toBeVisible();
 }
 
 async function withDelayedStatsRequests(page: Page, delayMs: number) {
@@ -138,16 +155,53 @@ test.describe("QualityPage e2e", () => {
       await expect(chart).toBeVisible();
     }
 
+    const canvases = page.locator(".statistics-plot canvas");
+    const bitmaps = () => canvases.evaluateAll((elements) => elements.map((canvas) => (canvas as HTMLCanvasElement).toDataURL()));
+    const before = await bitmaps();
+    expect(before).toHaveLength(3);
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.dataset.frTheme = root.dataset.frTheme === "dark" ? "light" : "dark";
+    });
+    await expect.poll(async () => (await bitmaps()).every((bitmap, index) => bitmap !== before[index])).toBe(true);
     expect(pageErrors).toEqual([]);
   });
 
-  test("QP-05 — Basculer graphique/tableau sur les trois graphiques", async ({ page }) => {
-    await waitQualityDataLoaded(page);
-
-    await toggleChartTable(page, "applications-chart-toggle-view", "applications-chart-table", "applications-chart-canvas");
-    await toggleChartTable(page, "applications-iq-chart-toggle-view", "applications-iq-chart-table", "applications-iq-chart-canvas");
-    await toggleChartTable(page, "iq-chart-toggle-view", "iq-chart-table", "iq-chart-canvas");
-  });
+  for (const viewport of [
+    { width: 1440, height: 960 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`QP-05 — Lire les trois graphiques au clavier à ${viewport.width} px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await waitQualityDataLoaded(page);
+      const pageContent = page.getByTestId("quality-page");
+      const sections = pageContent.getByRole("region", {
+        name: /Répartition des applications par IQ|Nombre d.applications référencées$|Évolution de l’IQ moyen/,
+      });
+      const boxes = await sections.evaluateAll((elements) =>
+        elements.map((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom })),
+      );
+      expect(boxes).toHaveLength(3);
+      expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+      expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+      for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
+        const toggle = page.getByTestId(`${id}-toggle-view`);
+        for (let i = 0; i < 80 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
+          await page.keyboard.press(tabKey(page));
+        }
+        await expect(toggle).toBeFocused();
+        await toggleChartTable(page, `${id}-toggle-view`, `${id}-table`, `${id}-canvas`);
+      }
+      await iqGroupBySelect(page).selectOption("week");
+      await iqEndDateInput(page).fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+      await expect(page.locator("line-chart")).toHaveAttribute("x", /\d{2}\/\d{2}\/\d{4}/);
+      await toggleChartTable(page, "iq-chart-toggle-view", "iq-chart-table", "iq-chart-canvas");
+      const screenshot = testInfo.outputPath("qualite-generale.png");
+      await pageContent.screenshot({ path: screenshot });
+      await testInfo.attach("Qualité générale", { path: screenshot, contentType: "image/png" });
+    });
+  }
 
   test("QP-06 — Afficher un état vide si aucune donnée pour la période", async ({ page }) => {
     await waitQualityDataLoaded(page);
@@ -178,5 +232,18 @@ test.describe("QualityPage e2e", () => {
 
     const criticalViolations = accessibilityScanResults.violations.filter((violation) => violation.impact === "critical");
     expect(criticalViolations).toEqual([]);
+  });
+
+  test("QP-08 — Les trois tableaux restent lisibles si le navigateur ne peut pas dessiner", async ({ page }) => {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.reload();
+    for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
+      await expect(page.getByTestId(`${id}-render-error`)).toBeVisible();
+      const table = page.getByTestId(`${id}-table`).getByRole("table");
+      await expect(table).toBeVisible();
+      await expect(table.locator("tbody tr").first()).toBeVisible();
+    }
   });
 });

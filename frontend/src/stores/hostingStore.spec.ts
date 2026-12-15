@@ -107,10 +107,12 @@ describe("Catalogue et modifications d'hébergements", () => {
   it("distingue le total reçu d'une réponse vide", async () => {
     api.hostingsControllerCountAllHostings
       .mockResolvedValueOnce({ response: { ok: true }, data: 12 })
+      .mockResolvedValueOnce({ response: { ok: true }, data: 0 })
       .mockResolvedValueOnce({ response: { ok: true } });
     const store = useHostingStore();
     await expect(store.countHostings()).resolves.toBe(12);
     await expect(store.countHostings()).resolves.toBe(0);
+    await expect(store.countHostings()).resolves.toBeUndefined();
   });
 
   it("charge toutes les options par défaut et peut paginer sans réutiliser les anciens résultats", async () => {
