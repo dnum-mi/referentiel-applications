@@ -169,7 +169,7 @@ test("AT-U24-Sync — vrais choix de tables, document illisible, refus annoncé 
   const n = await setupGrist(page, "sync");
   await attachIdentity(nvda, browser.version(), info);
   await focusDocumentStart(page, nvda);
-  await tabTo(nvda, "Colonnes et autres actions", info);
+  await tabTo(nvda, "Autres actions", info);
   await activateCurrent(nvda, info, "catalogue-other-actions");
   const opener = page.getByTestId("grist-sync-btn");
   await focus(nvda, opener, "Synchroniser avec Grist", info);

@@ -94,7 +94,7 @@ for (const current of exportCases) {
       await attachIdentity(nvda, browser.version(), info);
       await focusDocumentStart(page, nvda);
       if (current.scene === "catalogue") {
-        await tabTo(nvda, "Colonnes et autres actions", info);
+        await tabTo(nvda, "Autres actions", info);
         await activateCurrent(nvda, info, "catalogue-other-actions");
       }
       const focused = await tabTo(nvda, current.name, info);
