@@ -23,7 +23,6 @@ const openBtnRef = ref<HTMLButtonElement | null>(null);
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
 const isMobile = useMediaQuery("(max-width: 768px)");
-const submitLabel = computed(() => (isMobile.value ? "Rechercher par mots entiers" : "Rechercher une application"));
 const showInput = ref(!isMobile.value);
 const accessContext = useSearchAccessContext();
 
@@ -153,39 +152,49 @@ function onConfirm(selection: ApplicationOption | null) {
       @keydown="onDialogKeydown"
     >
       <span id="app-search-mode" class="fr-hint-text">Recherche en texte intégral par mots entiers. Une suggestion ouvre la fiche.</span>
-      <form :class="{ 'overlay-header': isMobile }" @submit.prevent="submitSearch">
-        <div class="fr-search-bar" role="search">
-          <label class="fr-label" for="app-search">Recherche d’une application</label>
-          <AccessibleAutocomplete
-            ref="searchRef"
-            id="app-search"
-            name="q"
-            input-type="search"
-            :submitted-value="appliedQuery"
-            description-id="app-search-mode"
-            :max-length="200"
-            title="Rechercher une application"
-            list-label="Applications proposées"
-            :search="fetchSuggestions"
-            :display-label="displayLabel"
-            :on-change="onConfirm"
-            :display-no-result="true"
-            reopen-on-focus
-            placeholder="Rechercher une application…"
-          >
-            <template #suggestion="{ item }">
-              <div class="suggestion">
-                <strong>{{ item.label }}</strong>
-                <small v-if="item.shortName"> ({{ item.shortName }})</small>
-              </div>
-            </template>
-          </AccessibleAutocomplete>
-          <button class="fr-btn" type="submit" :title="submitLabel" @mousedown.prevent @click="searchRef?.focus?.()">
-            <span class="fr-sr-only">{{ submitLabel }}</span>
-          </button>
-        </div>
+      <form role="search" :class="{ 'overlay-header': isMobile && showInput }" @submit.prevent="submitSearch">
+        <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
+        <AccessibleAutocomplete
+          ref="searchRef"
+          id="app-search"
+          name="q"
+          :submitted-value="appliedQuery"
+          description-id="app-search-mode"
+          :max-length="200"
+          title="Rechercher une application"
+          list-label="Applications proposées"
+          :search="fetchSuggestions"
+          :display-label="displayLabel"
+          :on-change="onConfirm"
+          :display-no-result="true"
+          reopen-on-focus
+          placeholder="Rechercher une application…"
+        >
+          <template #suggestion="{ item }">
+            <div class="suggestion">
+              <strong>{{ item.label }}</strong>
+              <small v-if="item.shortName"> ({{ item.shortName }})</small>
+            </div>
+          </template>
+        </AccessibleAutocomplete>
+        <button
+          v-if="!isMobile"
+          type="submit"
+          class="fr-btn fr-icon-search-line desktop-search-button"
+          aria-label="Rechercher une application"
+          title="Rechercher une application"
+          @click="searchRef?.focus?.()"
+        />
+
         <button
           v-if="isMobile"
+          type="submit"
+          @mousedown.prevent
+          class="fr-btn fr-icon-search-line mobile-submit"
+          aria-label="Rechercher par mots entiers"
+        />
+        <button
+          v-if="isMobile && showInput"
           ref="closeBtnRef"
           @click="closeSearch"
           type="button"
@@ -216,17 +225,39 @@ function onConfirm(selection: ApplicationOption | null) {
   min-width: 0;
 }
 
+/* Dans l'overlay de recherche mobile, le champ occupe toute la largeur
+   disponible (surcharge la largeur fixe desktop ci-dessus). */
+.search-header .overlay-header {
+  width: 100%;
+  gap: 0.5rem;
+}
+.search-header .overlay-header :deep(.autocomplete) {
+  flex: 1;
+  width: auto;
+}
+.close-overlay {
+  flex-shrink: 0;
+}
+
 .search-field {
   min-width: 0;
   max-width: 100%;
 }
 
-.fr-search-bar {
+.search-field > :not(.overlay-header) {
+  display: flex;
   align-items: flex-end;
 }
 
-.fr-search-bar > .fr-btn {
-  flex: none;
+.search-header :deep(#app-search) {
+  margin-bottom: 0;
+  border-top-right-radius: 0;
+  box-shadow: inset 0 -2px 0 0 var(--border-action-high-blue-france);
+}
+
+.desktop-search-button {
+  flex-shrink: 0;
+  border-radius: 0 0.25rem 0 0;
 }
 
 .loupe-button {
@@ -243,6 +274,16 @@ function onConfirm(selection: ApplicationOption | null) {
 .suggestion small {
   color: var(--text-mention-grey);
   font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+  .search-header {
+    justify-content: flex-end;
+  }
+  .fr-input {
+    width: 100%;
+    max-width: 100%;
+  }
 }
 
 .mobile-search-overlay {
@@ -272,19 +313,15 @@ function onConfirm(selection: ApplicationOption | null) {
   position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 0.5rem;
 }
 
-.overlay-header .fr-search-bar,
 .overlay-header :deep(.autocomplete) {
-  flex: 1;
+  position: static;
   min-width: 0;
 }
 
-/* Les suggestions occupent aussi la largeur des boutons sur mobile. */
-.overlay-header :deep(.autocomplete) {
-  position: static;
-  width: auto;
+.overlay-header :deep(#app-search) {
+  margin-bottom: 0;
 }
 
 .search-header :deep(.autocomplete-list) {
@@ -297,6 +334,7 @@ function onConfirm(selection: ApplicationOption | null) {
   max-width: 34rem;
 }
 
+.overlay-header .mobile-submit,
 .overlay-header .close-overlay {
   flex-shrink: 0;
 }

@@ -6,7 +6,6 @@ import { useAsyncSearch } from "@/composables/use-async-search";
 export interface Props<T> {
   id?: string;
   name?: string;
-  inputType?: "text" | "search";
   submittedValue?: string;
   search: (query: string) => Promise<T[]>;
   displayLabel: (item: T) => string;
@@ -23,7 +22,7 @@ export interface Props<T> {
   onChange?: (item: T) => void;
 }
 
-const props = withDefaults(defineProps<Props<T>>(), { minLength: 1, inputType: "text" });
+const props = withDefaults(defineProps<Props<T>>(), { minLength: 1 });
 const emit = defineEmits(["onChange", "onInputValueChange", "close"]);
 
 const inputValue = ref(props.submittedValue ?? "");
@@ -199,7 +198,7 @@ onClickOutside(containerEl, () => {
       :id="optionIdPrefix"
       :name="name"
       ref="inputEl"
-      :type="inputType"
+      type="text"
       class="fr-input"
       :placeholder="placeholder"
       :title="title"

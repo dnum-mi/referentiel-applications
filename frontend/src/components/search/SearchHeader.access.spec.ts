@@ -97,8 +97,7 @@ it("sur mobile, conserve le focus à la pression puis ferme le dialogue après s
     const loupe = wrapper.get('[data-testid="open-search-btn"]');
     await loupe.trigger("click");
     await nextTick();
-    const input = wrapper.get('dialog .fr-search-bar input[type="search"]');
-    expect(wrapper.get('[data-testid="close-search-btn"]').element.closest(".fr-search-bar")).toBeNull();
+    const input = wrapper.get("dialog input");
     await input.setValue("navettes");
     const submit = wrapper.get('dialog button[type="submit"]');
     const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
@@ -249,11 +248,8 @@ it("conserve le champ et ses suggestions lors d'un renouvellement avec les même
   expect(searchMock).toHaveBeenCalledOnce();
 });
 
-it("utilise la barre DSFR et permet de rouvrir les suggestions au clavier", async () => {
-  const bar = wrapper.get('.fr-search-bar[role="search"]');
-  expect(bar.get("label.fr-label").attributes("for")).toBe("app-search");
-  expect(bar.get('input.fr-input[type="search"]').element).toHaveAccessibleName("Recherche d’une application");
-  const button = bar.get('button.fr-btn[type="submit"]');
+it("identifie la loupe et permet de rouvrir les suggestions au clavier", async () => {
+  const button = wrapper.get("button.desktop-search-button");
   expect(button.element).toHaveAccessibleName("Rechercher une application");
   await search("portail");
   await wrapper.get("input").trigger("keydown", { key: "Escape" });

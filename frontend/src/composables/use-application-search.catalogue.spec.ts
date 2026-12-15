@@ -35,7 +35,7 @@ it("actualise une seule fois le catalogue déjà monté à la soumission puis au
   const input = page.get<HTMLInputElement>("#app-search");
   expect(input.element.value).toBe("Atlas");
   await input.setValue("navettes bleues");
-  await page.get("#app-search-shortcut form").trigger("submit");
+  await page.get('form[role="search"]').trigger("submit");
   await flushPromises();
   expect(search).toHaveBeenCalledTimes(2);
   expect(search).toHaveBeenLastCalledWith({ query: expect.objectContaining({ q: "navettes bleues", page: 0 }) });
