@@ -26,21 +26,13 @@ test("le lien d’évitement place le focus dans la recherche sur ordinateur et 
   await expect(open).toBeHidden();
 });
 
-test("dans Applications, la FAQ rend le focus et une suggestion ouvre la fiche", async ({ page }) => {
+test("dans Applications, une suggestion de l’en-tête ouvre la fiche", async ({ page }) => {
   await gotoSearchPage(page);
   const first = page.getByTestId("application-table").locator("tbody tr a").first();
   const label = (await first.innerText()).trim();
   const href = await first.evaluate((link: HTMLAnchorElement) => link.href);
 
-  const faq = page.getByRole("button", { name: "Questions fréquentes" });
-  await faq.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Questions fréquentes" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText("Comment retrouver une application ?")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(faq).toBeFocused();
-
+  await expect(page.getByRole("button", { name: "Questions fréquentes" })).toHaveCount(0);
   const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
   await input.fill(label);
   await page.getByRole("option").filter({ hasText: label }).first().click();
