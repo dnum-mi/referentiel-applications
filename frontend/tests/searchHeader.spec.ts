@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gotoSearchPage, login } from "./utils";
+import { gotoSearchPage } from "./utils";
 
 test("le lien d’évitement place le focus dans la recherche sur ordinateur et mobile", async ({ page }) => {
   await gotoSearchPage(page);
@@ -26,7 +26,7 @@ test("le lien d’évitement place le focus dans la recherche sur ordinateur et 
   await expect(open).toBeHidden();
 });
 
-test("depuis l’accueil ou Applications, la même suggestion ouvre la même fiche", async ({ page }) => {
+test("dans Applications, la FAQ rend le focus et une suggestion ouvre la fiche", async ({ page }) => {
   await gotoSearchPage(page);
   const first = page.getByTestId("application-table").locator("tbody tr a").first();
   const label = (await first.innerText()).trim();
@@ -41,23 +41,15 @@ test("depuis l’accueil ou Applications, la même suggestion ouvre la même fic
   await expect(dialog).toBeHidden();
   await expect(faq).toBeFocused();
 
-  for (const path of ["/recherche-application", "/"]) {
-    await page.goto(path);
-    const input = page.getByRole("main").getByRole("combobox", { name: "Recherche d’une application" });
-    await expect(input).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("combobox")).toHaveCount(0);
-    await page.locator('a[href="#app-search-shortcut"]').press("Enter");
-    await expect(input).toBeFocused();
-    await input.fill(label);
-    await page.getByRole("option").filter({ hasText: label }).first().click();
-    await expect(page).toHaveURL(href);
-  }
+  const input = page.getByRole("main").getByRole("combobox", { name: "Recherche d’une application" });
+  await input.fill(label);
+  await page.getByRole("option").filter({ hasText: label }).first().click();
+  await expect(page).toHaveURL(href);
 });
 
-test("sur mobile, la recherche de l’accueil ouvre la liste filtrée par mots entiers", async ({ page }) => {
-  await login(page);
+test("sur mobile, la recherche du catalogue ouvre la liste filtrée par mots entiers", async ({ page }) => {
+  await gotoSearchPage(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByTestId("home-title")).toBeVisible();
   await page.getByTestId("open-search-btn").click();
   const input = page.getByRole("combobox", { name: "Recherche d’une application" });
   await input.fill("gestion");

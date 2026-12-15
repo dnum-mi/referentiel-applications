@@ -130,9 +130,6 @@ const baseNavItems = computed(() =>
 );
 
 const hasMainNavigation = computed(() => userStore.hasApplicationAccess);
-const hasSearch = computed(
-  () => userStore.hasApplicationAccess && (route.name === routeNames.ACCUEIL || route.name === routeNames.SEARCHAPP),
-);
 
 function focusSkipLinkTarget(event: MouseEvent) {
   if (!(event.target instanceof Element)) return;
@@ -240,7 +237,9 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
   <DsfrSkipLinks
     @click="focusSkipLinkTarget"
     :links="[
-      ...(hasSearch ? [{ id: 'app-search-shortcut', text: 'Aller à la recherche' }] : []),
+      ...(route.name === routeNames.SEARCHAPP && userStore.hasApplicationAccess && !userStore.isAuthDowngraded
+        ? [{ id: 'app-search-shortcut', text: 'Aller à la recherche' }]
+        : []),
       ...(hasMainNavigation ? [{ id: 'header-nav', text: 'Aller à la navigation' }] : []),
       { id: 'main-content', text: 'Aller au contenu principal' },
       { id: 'footer', text: 'Aller au pied de page' },
