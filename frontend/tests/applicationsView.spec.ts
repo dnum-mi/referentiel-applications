@@ -407,12 +407,14 @@ test.describe("ApplicationsView", () => {
     expect(tableFocus).toBeTruthy();
   });
 
-  test("la recherche quitte le bandeau et apparaît dans le catalogue avant le tableau", async ({ page }) => {
+  test("la recherche est dans le contenu de l’accueil et du catalogue, au-dessus du tableau", async ({ page }) => {
     await login(page);
     const search = page.locator("#app-search-shortcut");
     const skipLink = page.locator('a[href="#app-search-shortcut"]');
-    await expect(search).toHaveCount(0);
-    await expect(skipLink).toHaveCount(0);
+    await expect(page.getByTestId("home-title")).toBeVisible();
+    await expect(page.getByRole("main").locator("#app-search-shortcut")).toBeVisible();
+    await expect(page.getByRole("banner").locator("#app-search-shortcut")).toHaveCount(0);
+    await expect(skipLink).toHaveCount(1);
 
     await page.goto(`${BASE_URL}/recherche-application`);
     await expect(page.locator("#application-results #app-search-shortcut")).toBeVisible();

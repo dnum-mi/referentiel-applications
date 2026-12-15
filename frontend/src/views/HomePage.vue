@@ -1,18 +1,15 @@
+<script setup lang="ts">
+import SearchHeader from "@/components/search/SearchHeader.vue";
+import { useUserStore } from "@/stores/userStore";
+
+const userStore = useUserStore();
+</script>
+
 <template>
   <div class="fr-container">
-    <div class="fr-grid-row fr-py-2w">
-      <div class="fr-col">
-        <h1 data-testid="home-title">Le référentiel des applications</h1>
-      </div>
-    </div>
-    <div class="fr-grid-row--gutters">
-      <p class="fr-col-md-9">
-        Le référentiel des applications recense l’ensemble des produits numériques et logiciels développés et hébergés au sein du système
-        d’information du ministère. Il assure la centralisation, la structuration et la gestion efficace de ces applications, afin d’en
-        optimiser l’accès et l’usage partagé. Il contribue également à la sécurité, à la protection et à la résilience du système
-        d’information.
-      </p>
-    </div>
+    <h1 class="fr-pt-2w" data-testid="home-title">Le référentiel des applications</h1>
+    <p class="fr-col-md-9 fr-text--lead">Découvrez à quoi sert chaque application du ministère et qui contacter.</p>
+    <SearchHeader v-if="userStore.hasApplicationAccess" class="home-search" />
 
     <section class="fr-py-3w">
       <div class="fr-grid-row">
@@ -70,3 +67,10 @@
     </section>
   </div>
 </template>
+
+<style scoped>
+.home-search {
+  justify-content: flex-start;
+  margin: 0 0 1rem;
+}
+</style>

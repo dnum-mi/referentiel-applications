@@ -55,7 +55,7 @@
 - **Résultat attendu** : le raccourci « Admin » est présent pour l'administrateur, absent pour un
   utilisateur sans droit d'administration.
 
-La recherche est accessible dans « Applications », directement au-dessus du tableau. Elle ne figure plus dans l’en-tête commun.
+Après connexion, la recherche est accessible dans le contenu de l’accueil et dans « Applications », au-dessus du tableau. Elle reste absente de l’en-tête commun. Le [test des deux points d’entrée](accueil-3561.md) complète ces vérifications.
 
 ### ACC-07 — Recherche rapide : suggestion puis navigation vers la fiche ✅
 
