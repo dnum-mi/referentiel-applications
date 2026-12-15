@@ -365,7 +365,8 @@ export class ApplicationPage extends BasePage {
 
   private async selectRelationsList(): Promise<void> {
     await this.tabContent("tab-relations")
-      .getByRole("button", { name: "Liste", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Liste", { exact: true })
       .click();
   }
 
@@ -397,7 +398,8 @@ export class ApplicationPage extends BasePage {
     targetLabel: string,
   ): Promise<void> {
     await this.tabContent("tab-relations")
-      .getByRole("button", { name: "Graphe", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Graphe", { exact: true })
       .click();
     const graph = this.tabContent("tab-relations").locator(
       ".graph-container svg",
