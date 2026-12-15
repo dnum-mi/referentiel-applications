@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import SearchHeader from "@/components/search/SearchHeader.vue";
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
@@ -89,7 +88,6 @@ const averageIqDisplay = computed(() => {
           </button>
         </div>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
-        <SearchHeader />
         <ApplicationTableView data-testid="application-table-view" />
       </section>
     </section>
@@ -203,11 +201,6 @@ const averageIqDisplay = computed(() => {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
-}
-
-.application-results .search-header {
-  justify-content: flex-start;
-  margin: 0 0 1rem;
 }
 
 .application-results {

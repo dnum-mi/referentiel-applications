@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { AppRef } from "../fixtures/datafeature";
 import { BasePage } from "./base.page";
 
-/** Navigation inter-fiches par le catalogue : conserve la même instance Pinia. */
+/** Navigation inter-fiches par le bandeau : conserve la même instance Pinia. */
 export class RelationNavigationPage extends BasePage {
   async open(app: AppRef): Promise<void> {
     await this.goto(`/applications/${app.id}/tab-relations`);
@@ -13,10 +13,6 @@ export class RelationNavigationPage extends BasePage {
   }
 
   async navigate(app: AppRef): Promise<void> {
-    await this.page
-      .getByRole("navigation", { name: "Menu principal" })
-      .getByRole("link", { name: "Applications", exact: true })
-      .click();
     await this.page
       .getByRole("combobox", { name: "Recherche d’une application" })
       .fill(app.label);

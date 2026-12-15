@@ -407,22 +407,16 @@ test.describe("ApplicationsView", () => {
     expect(tableFocus).toBeTruthy();
   });
 
-  test("la recherche quitte le bandeau et apparaît dans le catalogue avant le tableau", async ({ page }) => {
+  test("une seule recherche dans l’en-tête sur l’accueil et dans Applications", async ({ page }) => {
     await login(page);
-    const search = page.locator("#app-search-shortcut");
-    const skipLink = page.locator('a[href="#app-search-shortcut"]');
-    await expect(search).toHaveCount(0);
-    await expect(skipLink).toHaveCount(0);
-
-    await page.goto(`${BASE_URL}/recherche-application`);
-    await expect(page.locator("#application-results #app-search-shortcut")).toBeVisible();
-    await expect(search).toHaveCount(1);
-    await expect(page.getByRole("banner").locator("#app-search-shortcut")).toHaveCount(0);
-    await expect(skipLink).toHaveCount(1);
-    const table = page.getByTestId("application-table");
-    await expect(table).toBeVisible();
-    const searchBottom = await search.evaluate((element) => element.getBoundingClientRect().bottom);
-    expect(await table.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(searchBottom);
+    for (const path of ["/", "/recherche-application"]) {
+      await page.goto(`${BASE_URL}${path}`);
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("combobox", { name: "Recherche d’une application" })).toBeVisible();
+      await expect(page.locator("#app-search-shortcut")).toHaveCount(1);
+      await expect(page.locator('a[href="#app-search-shortcut"]')).toHaveCount(1);
+      await expect(page.getByRole("main").locator("#app-search-shortcut")).toHaveCount(0);
+    }
   });
 
   test("AV-16 - verifications accessibilite de base", async ({ page }) => {

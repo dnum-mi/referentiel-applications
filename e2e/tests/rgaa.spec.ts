@@ -135,7 +135,6 @@ test.describe("RGAA — accessibilité", () => {
     await loginAs(page, "admin");
     const chrome = new ChromePage(page);
     await chrome.open();
-    await chrome.navigateViaSpaToSearch();
     await chrome.expectMobileSearchFocusCycle();
   });
 

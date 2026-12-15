@@ -2,7 +2,7 @@ import { expect, type Request } from "@playwright/test";
 import { BasePage } from "./base.page";
 
 /**
- * Page Object — Navigation et accès à la recherche du catalogue.
+ * Page Object — Navigation et recherche dans l’en-tête commun.
  * `DsfrHeader` duplique son `data-testid` (header + lien interne) et n'expose pas de testid par
  * quick-link/item → on cible par **rôles sémantiques** (`banner`, `navigation "Menu principal"`,
  * `combobox`) et par libellé accessible, encapsulés ici (POM strict).
@@ -13,8 +13,7 @@ export class ChromePage extends BasePage {
     this.page.getByRole("navigation", { name: "Menu principal" });
   private quickLink = (name: string) =>
     this.header().getByRole("link", { name });
-  private searchArea = () =>
-    this.page.locator("#application-results #app-search-shortcut");
+  private searchArea = () => this.header().locator("#app-search-shortcut");
   private quickSearch = () => this.searchArea().getByRole("combobox");
   private footer = () => this.page.getByRole("contentinfo");
 
@@ -24,8 +23,15 @@ export class ChromePage extends BasePage {
     const logo = body.locator(".fr-logo");
     await expect(logo).toBeVisible();
     await this.page.evaluate(() => document.fonts.ready);
-    await expect(this.header().getByRole("combobox")).toHaveCount(0);
-    await expect(this.header().getByTestId("open-search-btn")).toHaveCount(0);
+    const search =
+      width <= 768
+        ? this.searchArea().getByTestId("open-search-btn")
+        : this.quickSearch();
+    await expect(search).toBeVisible();
+    await expect(this.page.locator("#app-search-shortcut")).toHaveCount(1);
+    const searchBox = await search.boundingBox();
+    expect(searchBox!.x).toBeGreaterThanOrEqual(0);
+    expect(searchBox!.x + searchBox!.width).toBeLessThanOrEqual(width);
     const bounds = await body.boundingBox();
     const logoBox = await logo.boundingBox();
     expect(logoBox!.x).toBeGreaterThanOrEqual(0);
@@ -40,36 +46,9 @@ export class ChromePage extends BasePage {
       const links = await body.locator(".fr-header__tools-links").boundingBox();
       expect(links!.x).toBeGreaterThan(logoBox!.x + logoBox!.width);
       expect(links!.x + links!.width).toBeLessThanOrEqual(width);
+      expect(searchBox!.x).toBeGreaterThan(logoBox!.x + logoBox!.width);
+      expect(searchBox!.y).toBeGreaterThanOrEqual(links!.y + links!.height);
     }
-  }
-
-  async expectCatalogueSearch(width: number) {
-    await this.page.setViewportSize({ width, height: 900 });
-    const search =
-      width <= 768 ? this.byTestId("open-search-btn") : this.quickSearch();
-    await expect(search).toBeVisible();
-    await expect(this.page.locator("#application-results")).toHaveAttribute(
-      "aria-busy",
-      "false",
-    );
-    const box = await search.boundingBox();
-
-    expect(box!.x).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-    await expect
-      .poll(() =>
-        search.evaluate((el) => {
-          const table = document.querySelector(
-            '[data-testid="application-table"]',
-          )!;
-          return (
-            el.getBoundingClientRect().bottom <=
-            table.getBoundingClientRect().top
-          );
-        }),
-      )
-      .toBe(true);
-    await expect(this.page.locator("#app-search-shortcut")).toHaveCount(1);
   }
 
   /** Ouvre la page d'accueil (porteuse du chrome global). */
@@ -275,10 +254,7 @@ export class ChromePage extends BasePage {
         expectedTitle,
       );
       await expect(this.mainNav().getByRole("link")).toHaveText(expectedMenu);
-      await expect(this.header().getByRole("combobox")).toHaveCount(0);
-      await expect(this.searchArea()).toHaveCount(
-        destination.href === "/recherche-application" ? 1 : 0,
-      );
+      await expect(this.quickSearch()).toBeVisible();
       await expect(planLink).toHaveAttribute("href", "/plan-du-site");
       const structure = await this.page.evaluate(() =>
         [
@@ -336,7 +312,7 @@ export class ChromePage extends BasePage {
     );
   }
 
-  // --- Recherche rapide du catalogue ---
+  // --- Recherche rapide du bandeau ---
   /** En mode public, la recherche rapide n'est pas rendue. */
   async expectQuickSearchAbsent(): Promise<void> {
     await expect(this.page.locator("#app-search-shortcut")).toHaveCount(0);

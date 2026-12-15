@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gotoSearchPage } from "./utils";
+import { gotoSearchPage, login } from "./utils";
 
 test("le lien d’évitement place le focus dans la recherche sur ordinateur et mobile", async ({ page }) => {
   await gotoSearchPage(page);
@@ -41,14 +41,14 @@ test("dans Applications, la FAQ rend le focus et une suggestion ouvre la fiche",
   await expect(dialog).toBeHidden();
   await expect(faq).toBeFocused();
 
-  const input = page.getByRole("main").getByRole("combobox", { name: "Recherche d’une application" });
+  const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
   await input.fill(label);
   await page.getByRole("option").filter({ hasText: label }).first().click();
   await expect(page).toHaveURL(href);
 });
 
-test("sur mobile, la recherche du catalogue ouvre la liste filtrée par mots entiers", async ({ page }) => {
-  await gotoSearchPage(page);
+test("sur mobile, la recherche du bandeau ouvre la liste filtrée depuis l’accueil", async ({ page }) => {
+  await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("open-search-btn").click();
   const input = page.getByRole("combobox", { name: "Recherche d’une application" });
