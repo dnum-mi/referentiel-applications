@@ -73,8 +73,6 @@ const normalizedRows = computed(() =>
   })),
 );
 
-const isDeleteDisabled = computed(() => selectedRelationIds.value.length === 0);
-
 const pageSize = ref(10);
 const firstIndex = computed(() => currentPage.value * pageSize.value);
 
@@ -175,12 +173,11 @@ watch(
   <!-- List View -->
   <div v-if="!isLoading && viewMode === 'list'">
     <!-- Delete selected button -->
-    <div v-if="!props.isMobile" class="global-delete" data-testid="relations-delete-container">
+    <div v-if="!props.isMobile && canEdit && selectedRelationIds.length > 0" class="global-delete" data-testid="relations-delete-container">
       <DsfrButton
         type="button"
         tertiary
         icon="fr-icon-delete-line"
-        :disabled="isDeleteDisabled || !canEdit"
         data-testid="relation-delete-selected-btn"
         title="Supprimer les relations sélectionnées"
         aria-label="Supprimer la sélection"

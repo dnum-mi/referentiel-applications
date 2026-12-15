@@ -288,6 +288,19 @@ test("garde la racine visible dans un graphe de hauteur réduite en paysage", as
   expect(root.y + root.height).toBeLessThanOrEqual(graph.y + graph.height);
 });
 
+test("affiche la suppression groupée uniquement tant qu’une relation est sélectionnée", async ({ page }) => {
+  await openRelations(page);
+  const checkbox = page.getByTestId("relation-row-select-1");
+  const remove = page.getByTestId("relation-delete-selected-btn");
+  await expect(checkbox).not.toBeChecked();
+  await expect(remove).toHaveCount(0);
+  await checkbox.check();
+  await expect(remove).toBeVisible();
+  await expect(remove).toBeEnabled();
+  await checkbox.uncheck();
+  await expect(remove).toHaveCount(0);
+});
+
 test("donne un accès direct à la gestion et respecte les permissions", async ({ page }) => {
   await openRelations(page);
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeEnabled();
@@ -299,5 +312,6 @@ test("donne un accès direct à la gestion et respecte les permissions", async (
   await openRelations(page, { readOnly: true });
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeDisabled();
   await expect(page.getByTestId("relation-edit-btn")).toBeDisabled();
-  await expect(page.getByTestId("relation-delete-selected-btn")).toBeDisabled();
+  await page.getByTestId("relation-row-select-1").check();
+  await expect(page.getByTestId("relation-delete-selected-btn")).toHaveCount(0);
 });
