@@ -7,15 +7,18 @@ import ApplicationsIqChart from "./ApplicationsIqChart.vue";
 import IqChart from "./IqChart.vue";
 import { iqDistribution } from "@/utils/iq-distribution";
 
-const { renderChart, countByMonth, countByIq, fetchIq, destroy, resize } = vi.hoisted(() => ({
-  renderChart: vi.fn(),
+const { countByMonth, countByIq, fetchIq } = vi.hoisted(() => ({
   countByMonth: vi.fn(),
   countByIq: vi.fn(),
   fetchIq: vi.fn(),
-  destroy: vi.fn(),
-  resize: vi.fn(),
 }));
-vi.mock("@/utils/chart", () => ({ renderChart }));
+vi.mock("@gouvfr/dsfr-chart/BarChart", () => ({}));
+vi.mock("@gouvfr/dsfr-chart/LineChart", () => ({}));
+
+async function chartData(attribute: "x" | "y") {
+  await vi.waitFor(() => expect(document.querySelector("bar-chart, line-chart")).not.toBeNull());
+  return JSON.parse(document.querySelector("bar-chart, line-chart")!.getAttribute(attribute)!)[0];
+}
 vi.mock("@/api/index", () => ({
   default: {
     applicationControllerCountByMonth: countByMonth,
@@ -47,7 +50,6 @@ const global = {
 describe("Statistiques — données équivalentes et commandes de lecture", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    renderChart.mockReturnValue({ destroy, resize });
     global.plugins = [createPinia()];
     countByMonth.mockResolvedValue({
       response: { ok: true },
@@ -99,26 +101,22 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
       component: ApplicationsIqChart,
       name: "Répartition des applications par IQ",
       description: /^Répartition par tranches de 5 points/,
-      fallback: "Les effectifs par tranche d’IQ sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: ApplicationsChart,
       name: "Nombre d'applications référencées",
       description: /^Évolution mensuelle du nombre d’applications référencées/,
-      fallback: "Les valeurs mensuelles sont disponibles en activant le bouton « Voir le tableau ».",
     },
     {
       component: IqChart,
       name: /^Évolution de l’IQ moyen du/,
       description: /^Évolution de l’IQ moyen du/,
-      fallback: "Les valeurs sont disponibles en activant le bouton « Voir le tableau ».",
     },
-  ])("inclut le contenu alternatif du canvas $name dans sa description accessible", async ({ component, name, description, fallback }) => {
+  ])("associe le graphique $name à sa description accessible", async ({ component, name, description }) => {
     render(component, { global });
     await flushPromises();
     const canvas = screen.getByRole("img", { name });
-    const fallbackDescription = new RegExp(`${fallback.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
-    expect(canvas).toHaveTextContent(fallback);
+    const fallbackDescription = /Voir le tableau »\./;
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
@@ -130,33 +128,34 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
   it("affiche exactement les mêmes 21 tranches et effectifs dans le graphique IQ et le tableau", async () => {
     const { container } = render(ApplicationsIqChart, { global });
     await flushPromises();
-    const chartCall = renderChart.mock.calls.at(-1)!;
+    const chartLabels = await chartData("x");
+    const chartValues = await chartData("y");
     const canvas = screen.getByTestId("applications-iq-chart-canvas");
     expect(canvas).toHaveAccessibleName("Répartition des applications par IQ");
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
     const table = screen.getByRole("table", { name: "Répartition des applications par tranche d’IQ arrondi" });
     const labels = Array.from(table.querySelectorAll('tbody th[scope="row"]')).map((cell) => cell.textContent);
     const values = Array.from(table.querySelectorAll("tbody td")).map((cell) => Number(cell.textContent));
-    expect(labels).toEqual(chartCall[2]);
-    expect(values).toEqual(chartCall[3]);
+    expect(labels).toEqual(chartLabels);
+    expect(values).toEqual(chartValues);
     expect(values.reduce((a, b) => a + b, 0)).toBe(21);
     expect(container.querySelectorAll('thead th[scope="col"]')).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Voir le graphique" })).toHaveAttribute("aria-pressed", "true");
     await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
     await flushPromises();
-    expect(resize).toHaveBeenCalledOnce();
+    expect(canvas).toBeVisible();
   });
 
-  it("présente les mois et effectifs dans un tableau nommé et détruit le graphique au démontage", async () => {
-    const { unmount } = render(ApplicationsChart, { global });
+  it("présente les mois et effectifs dans un tableau nommé identique au graphique", async () => {
+    render(ApplicationsChart, { global });
     await flushPromises();
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
     const table = screen.getByRole("table", { name: "Nombre d’applications référencées par mois" });
     expect(table).toHaveTextContent("janvier 2026");
     expect(table).toHaveTextContent("février 2026");
     expect(Array.from(table.querySelectorAll("tbody td")).map((cell) => Number(cell.textContent))).toEqual([12, 17]);
-    unmount();
-    expect(destroy).toHaveBeenCalledOnce();
+    expect(await chartData("x")).toEqual(["janvier 2026", "février 2026"]);
+    expect(await chartData("y")).toEqual([12, 17]);
   });
 
   it("décrit une année sélectionnée et permet de trier les valeurs du tableau avec l'état de tri annoncé", async () => {
@@ -169,11 +168,11 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(fetchIq).toHaveBeenLastCalledWith({ query: { from: "2025-01-01", to: "2025-12-31", groupBy: "month" } });
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
     const table = screen.getByRole("table", { name: "IQ moyen du 01/01/2025 au 31/12/2025" });
-    await fireEvent.click(within(table).getByRole("button", { name: "IQ moyen : trier par ordre croissant" }));
-    expect(table.querySelectorAll("tbody td")[0]).toHaveTextContent("72.5");
+    await fireEvent.click(within(table).getByRole("button", { name: "IQ moyen (%) : trier par ordre croissant" }));
+    expect(table.querySelectorAll("tbody td")[0]).toHaveTextContent("72,5");
     expect(within(table).getByRole("columnheader", { name: /IQ moyen/ })).toHaveAttribute("aria-sort", "ascending");
-    await fireEvent.click(within(table).getByRole("button", { name: "IQ moyen : trier par ordre décroissant" }));
-    expect(table.querySelectorAll("tbody td")[0]).toHaveTextContent("81.3");
+    await fireEvent.click(within(table).getByRole("button", { name: "IQ moyen (%) : trier par ordre décroissant" }));
+    expect(table.querySelectorAll("tbody td")[0]).toHaveTextContent("81,3");
     expect(within(table).getByRole("columnheader", { name: /IQ moyen/ })).toHaveAttribute("aria-sort", "descending");
   });
 
@@ -212,11 +211,9 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     },
     { component: IqChart, caption: /^IQ moyen du/, canvas: "iq-chart-canvas" },
   ])("garde le tableau $caption accessible lorsque seul le graphique échoue", async ({ component, caption, canvas }) => {
-    renderChart.mockImplementationOnce(() => {
-      throw new Error("Échec graphique");
-    });
     render(component, { global });
-    await flushPromises();
+    await chartData("x");
+    await fireEvent(document.querySelector("bar-chart, line-chart")!, new Event("chart-error"));
     expect(screen.getByRole("alert")).toHaveTextContent("Impossible d’afficher le graphique");
     const table = screen.getByRole("table", { name: caption });
     expect(table).toBeVisible();
@@ -260,9 +257,9 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await flushPromises();
     finishOld({ response: { ok: true }, data: [{ label: "2025-01", moyenne: 7 }] });
     await flushPromises();
-    expect(renderChart.mock.calls.at(-1)![3]).toEqual([95]);
+    expect(await chartData("y")).toEqual([95]);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
-    expect(screen.getByRole("table")).toHaveTextContent("2025-12");
+    expect(screen.getByRole("table")).toHaveTextContent("déc. 2025");
     expect(screen.getByRole("table").querySelector("tbody td")).toHaveTextContent("95");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -279,13 +276,10 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     });
     await fireEvent.update(screen.getByLabelText("Regrouper par"), "week");
     await flushPromises();
-    const labels = renderChart.mock.calls.at(-1)![2] as string[];
-    expect(labels[0]).toMatch(/^Semaine du 05/);
-    expect(labels[1]).toMatch(/^Semaine du 12/);
+    const labels = await chartData("x");
+    expect(labels).toEqual(["05/01/2026", "12/01/2026"]);
     await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
-    expect(Array.from(screen.getByRole("table").querySelectorAll("tbody th")).map((cell) => cell.textContent)).toEqual([
-      "2026-01-05",
-      "2026-01-12",
-    ]);
+    expect(screen.getByRole("columnheader", { name: /Semaine du/ })).toBeVisible();
+    expect(Array.from(screen.getByRole("table").querySelectorAll("tbody th")).map((cell) => cell.textContent)).toEqual(labels);
   });
 });

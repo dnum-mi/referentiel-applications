@@ -35,6 +35,9 @@ overrides:
   ws@8: 8.23.1
 
 patchedDependencies:
+  '@gouvfr/dsfr-chart@2.1.1':
+    hash: 9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea
+    path: patches/@gouvfr__dsfr-chart@2.1.1.patch
   '@gouvminint/vue-dsfr@8.15.0':
     hash: 870c21e3fa9e067f6b36921556e4e3c5569580e7ffb5654b56c7da8b2f121f94
     path: patches/@gouvminint__vue-dsfr@8.15.0.patch
@@ -46,6 +49,9 @@ importers:
       '@gouvfr/dsfr':
         specifier: ~1.14.4
         version: 1.14.4
+      '@gouvfr/dsfr-chart':
+        specifier: 2.1.1
+        version: 2.1.1(patch_hash=9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea)
       '@gouvminint/vue-dsfr':
         specifier: ~8.15.0
         version: 8.15.0(patch_hash=870c21e3fa9e067f6b36921556e4e3c5569580e7ffb5654b56c7da8b2f121f94)(@iconify/vue@4.3.0(vue@3.5.43(typescript@5.8.3)))(vue-router@4.6.4(vue@3.5.43(typescript@5.8.3)))(vue@3.5.43(typescript@5.8.3))
@@ -55,12 +61,6 @@ importers:
       '@vueuse/core':
         specifier: ^14.4.0
         version: 14.4.0(vue@3.5.43(typescript@5.8.3))
-      chart.js:
-        specifier: ^4.5.1
-        version: 4.5.1
-      chartjs-plugin-datalabels:
-        specifier: ^2.2.0
-        version: 2.2.0(chart.js@4.5.1)
       d3:
         specifier: ^7.9.0
         version: 7.9.0
@@ -916,6 +916,10 @@ packages:
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
 
+  '@gouvfr/dsfr-chart@2.1.1':
+    resolution: {integrity: sha512-+d31EVpxqfA/O5xrPZzOTF8C4usHCVmt+fk00twyMyDp8Tpcz8J7hP4s4a6M+OgkOwnOriRoV5ET55gJmWoIZA==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
   '@gouvfr/dsfr@1.14.4':
     resolution: {integrity: sha512-Ca17apmTyAF2tMFwMcLwQN7fTlbfMFeyYSLUIUmjoSg1XVF4vDDkbvvKBpWJWaoTLDSFZBbvvHzcDyxw9wSkLA==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
@@ -989,9 +993,6 @@ packages:
 
   '@jsdevtools/ono@7.1.3':
     resolution: {integrity: sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg==}
-
-  '@kurkle/color@0.3.4':
-    resolution: {integrity: sha512-M5UknZPHRu3DEDWoipU6sE8PdkZ6Z/S+v4dD+Ke8IaNlpdSQah50lz1KtcFBa2vsdOnwbbnxJwVM4wty6udA5w==}
 
   '@lukeed/ms@2.0.2':
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
@@ -1704,15 +1705,6 @@ packages:
   chalk@4.1.2:
     resolution: {integrity: sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==}
     engines: {node: '>=10'}
-
-  chart.js@4.5.1:
-    resolution: {integrity: sha512-GIjfiT9dbmHRiYi6Nl2yFCq7kkwdkp1W/lp2J99rX0yo9tgJGn3lKQATztIjb5tVtevcBtIdICNWqlq5+E8/Pw==}
-    engines: {pnpm: '>=8'}
-
-  chartjs-plugin-datalabels@2.2.0:
-    resolution: {integrity: sha512-14ZU30lH7n89oq+A4bWaJPnAG8a7ZTk7dKf48YAzMvJjQtjrgg5Dpk9f+LbjCF6bpx3RAGTeL13IXpKQYyRvlw==}
-    peerDependencies:
-      chart.js: '>=3.0.0'
 
   chokidar@4.0.3:
     resolution: {integrity: sha512-Qgzu8kfBvo+cA4962jnP1KkS6Dop5NS6g7R5LFYJr4b8Ub94PPQXUksCw9PvXoeXPRRddRNC5C1JQUR2SMGtnA==}
@@ -4292,6 +4284,8 @@ snapshots:
 
   '@faker-js/faker@10.6.0': {}
 
+  '@gouvfr/dsfr-chart@2.1.1(patch_hash=9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea)': {}
+
   '@gouvfr/dsfr@1.14.4': {}
 
   '@gouvminint/vue-dsfr@8.15.0(patch_hash=870c21e3fa9e067f6b36921556e4e3c5569580e7ffb5654b56c7da8b2f121f94)(@iconify/vue@4.3.0(vue@3.5.43(typescript@5.8.3)))(vue-router@4.6.4(vue@3.5.43(typescript@5.8.3)))(vue@3.5.43(typescript@5.8.3))':
@@ -4393,8 +4387,6 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@jsdevtools/ono@7.1.3': {}
-
-  '@kurkle/color@0.3.4': {}
 
   '@lukeed/ms@2.0.2': {}
 
@@ -5151,14 +5143,6 @@ snapshots:
     dependencies:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
-
-  chart.js@4.5.1:
-    dependencies:
-      '@kurkle/color': 0.3.4
-
-  chartjs-plugin-datalabels@2.2.0(chart.js@4.5.1):
-    dependencies:
-      chart.js: 4.5.1
 
   chokidar@4.0.3:
     dependencies:
