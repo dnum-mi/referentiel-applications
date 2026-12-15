@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SearchHeader from "@/components/search/SearchHeader.vue";
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
@@ -10,7 +11,7 @@ import { useUserStore } from "@/stores/userStore";
 import { computed, onMounted, watch } from "vue";
 
 const statsStore = useStatisticsStore();
-const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch();
+const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch({ syncFromRoute: true });
 const userStore = useUserStore();
 const accessContext = useSearchAccessContext();
 
@@ -49,7 +50,7 @@ const averageIqDisplay = computed(() => {
     <SidebarFilters data-testid="application-filters" />
 
     <section class="main-content" data-testid="main-content">
-      <h1 class="fr-h1" data-testid="application-search-title">Recherche d'applications</h1>
+      <h1 class="fr-h1" data-testid="application-search-title">Applications</h1>
 
       <div v-if="isLoading" class="loader" data-testid="application-loader" aria-hidden="true">
         <AppLoader />
@@ -68,8 +69,16 @@ const averageIqDisplay = computed(() => {
         <span class="average-iq__value">{{ averageIqDisplay }}</span>
       </p>
 
-      <section id="application-results" class="application-results" :aria-busy="isLoading" tabindex="-1">
+      <section
+        id="application-results"
+        class="application-results"
+        aria-labelledby="application-results-title"
+        :aria-busy="isLoading"
+        tabindex="-1"
+      >
+        <h2 id="application-results-title" class="fr-h4">Liste des applications</h2>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
+        <SearchHeader />
         <ApplicationTableView data-testid="application-table-view" />
       </section>
     </section>
@@ -151,6 +160,11 @@ const averageIqDisplay = computed(() => {
   padding: 1rem;
   background: var(--background-default-grey);
   border-radius: 0.5rem;
+}
+
+.application-results .search-header {
+  justify-content: flex-start;
+  margin: 0 0 1rem;
 }
 
 .application-results {

@@ -5,6 +5,8 @@ import { useAsyncSearch } from "@/composables/use-async-search";
 
 export interface Props<T> {
   id?: string;
+  name?: string;
+  submittedValue?: string;
   search: (query: string) => Promise<T[]>;
   displayLabel: (item: T) => string;
   placeholder?: string;
@@ -12,6 +14,7 @@ export interface Props<T> {
   maxLength?: number;
   descriptionId?: string;
   displayNoResult?: boolean;
+  reopenOnFocus?: boolean;
   /** Étiquette visible du champ (rendue en `title` — RGAA 11.1). */
   title?: string;
   /** Nom accessible de la liste de suggestions (`aria-label` du listbox — RGAA 7.1). */
@@ -22,7 +25,7 @@ export interface Props<T> {
 const props = withDefaults(defineProps<Props<T>>(), { minLength: 1 });
 const emit = defineEmits(["onChange", "onInputValueChange", "close"]);
 
-const inputValue = ref("");
+const inputValue = ref(props.submittedValue ?? "");
 const {
   results,
   isLoading: loading,
@@ -59,9 +62,15 @@ watch(
   },
   { flush: "sync" },
 );
+// Restaurer le texte du lien ou d'un filtre enregistré sans ouvrir la liste.
+watch(
+  () => props.submittedValue,
+  (value) => clear(value),
+);
 watchDebounced(
   inputValue,
   (newLabel) => {
+    if (!showList.value && newLabel === props.submittedValue) return;
     emit("onInputValueChange", newLabel);
     onQuery(newLabel);
   },
@@ -116,15 +125,16 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-function clear() {
+function clear(value = "") {
   reset();
-  inputValue.value = "";
+  inputValue.value = value;
   highlightedIndex.value = -1;
   showList.value = false;
 }
 
 function focus() {
   inputEl.value?.focus();
+  if (props.reopenOnFocus && inputValue.value.trim()) showList.value = true;
 }
 defineExpose({ clear, focus });
 
@@ -186,6 +196,7 @@ onClickOutside(containerEl, () => {
     <span v-if="maxLength !== undefined" :id="maxLengthHintId" class="fr-hint-text">{{ maxLength }} caractères maximum</span>
     <input
       :id="optionIdPrefix"
+      :name="name"
       ref="inputEl"
       type="text"
       class="fr-input"

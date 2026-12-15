@@ -18,6 +18,7 @@ test.describe("Accueil & chrome", () => {
     expect(application).toBeTruthy();
     const chrome = new ChromePage(page);
     await chrome.open();
+    await chrome.navigateViaSpaToSearch();
     await chrome.expectQuickSearchLengthValidation(
       application!.label.slice(0, 4),
     );
@@ -145,7 +146,8 @@ test.describe("Accueil & chrome", () => {
 
     const chrome = new ChromePage(page);
     await chrome.open();
-    // Préfixe court d'un libellé réel → ramène des suggestions dans l'autocomplete du header.
+    await chrome.navigateViaSpaToSearch();
+    // Préfixe court d'un libellé réel → ramène des suggestions dans l'autocomplete du catalogue.
     await chrome.quickSearchToFiche(app!.label.slice(0, 4));
   });
 
@@ -158,6 +160,7 @@ test.describe("Accueil & chrome", () => {
 
     const chrome = new ChromePage(page);
     await chrome.open();
+    await chrome.navigateViaSpaToSearch();
     // Préfixe court d'un libellé réel : doit ramener ≥ 1 suggestion (garde la non-régression du
     // bug de racinisation française — l'index préfixe repose sur `document_simple`).
     await chrome.expectQuickSearchHasSuggestions(app!.label.slice(0, 4));
@@ -176,7 +179,7 @@ test.describe("Accueil & chrome", () => {
     await search.searchByLabel("zzqxwvkjno-aucune-correspondance");
     await search.expectEmptyState();
 
-    // … la recherche rapide du bandeau reste alimentée (indépendante des filtres, triée par pertinence).
+    // … la recherche rapide du catalogue reste alimentée (indépendante des filtres, triée par pertinence).
     const chrome = new ChromePage(page);
     await chrome.expectQuickSearchHasSuggestions(app!.label.slice(0, 4));
   });
@@ -188,6 +191,7 @@ test.describe("Accueil & chrome", () => {
     void data;
     const chrome = new ChromePage(page);
     await chrome.open();
+    await chrome.navigateViaSpaToSearch();
     await chrome.expectQuickSearchNoResult("zzqxwvkjno-aucune-correspondance");
   });
 
@@ -200,6 +204,7 @@ test.describe("Accueil & chrome", () => {
 
     const chrome = new ChromePage(page);
     await chrome.open();
+    await chrome.navigateViaSpaToSearch();
     await chrome.fillQuickSearch(app!.label.slice(0, 4));
     await chrome.expectQuickSearchExpanded();
     await chrome.quickSearchHighlightFirstOption(); // flèche bas → 1re option active
@@ -218,6 +223,7 @@ test.describe("Accueil & chrome", () => {
 
     const chrome = new ChromePage(page);
     await chrome.open();
+    await chrome.navigateViaSpaToSearch();
     // Non-régression : taper le nom COMPLET (avec sa ponctuation interne, ex. « O'Kon »,
     // « QA-GROUP-CHILD ») doit bien remonter cette application précise.
     await chrome.expectQuickSearchSuggestion(app!.label, app!.label);

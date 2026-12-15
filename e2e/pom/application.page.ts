@@ -132,6 +132,21 @@ export class ApplicationPage extends BasePage {
     await this.expectTabActive(tab);
   }
 
+  async returnToCatalogue(expected: string, changeTab = false): Promise<void> {
+    if (changeTab) {
+      await this.tabButton("Liens").click();
+      await this.expectTabActive("tab-links");
+    }
+    const link = this.page.getByRole("link", {
+      name: "Retour à la liste des applications",
+    });
+    await expect(link).toHaveAttribute("href", expected);
+    await link.focus();
+    await expect(link).toBeFocused();
+    await link.press("Enter");
+    await expect(this.page).toHaveURL(expected);
+  }
+
   async expectLoaded(): Promise<void> {
     await expect(this.root()).toBeVisible();
   }

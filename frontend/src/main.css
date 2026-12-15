@@ -151,3 +151,11 @@ body,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Hauteur de référence du bandeau hors navigation. Les accès rapides peuvent
+   passer sur plusieurs lignes, notamment au zoom. */
+@media (min-width: 62em) {
+  .fr-header__body-row {
+    min-height: 8.5rem;
+  }
+}
