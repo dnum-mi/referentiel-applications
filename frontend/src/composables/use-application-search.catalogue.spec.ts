@@ -1,6 +1,7 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { routeNames } from "@/router/route-names";
+import SearchHeader from "@/components/search/SearchHeader.vue";
 import ApplicationSearchPage from "@/views/ApplicationSearchPage.vue";
 
 const search = vi.hoisted(() =>
@@ -26,7 +27,13 @@ it("actualise une seule fois le catalogue déjà monté à la soumission puis au
     routes: [{ path: "/recherche-application", name: routeNames.SEARCHAPP, component: ApplicationSearchPage }],
   });
   await router.push({ name: routeNames.SEARCHAPP, query: { q: "Atlas", page: "2" } });
-  const page = mount(ApplicationSearchPage, { global: { plugins: [router], stubs: { AppLoader: true } } });
+  const page = mount(
+    {
+      components: { SearchHeader, ApplicationSearchPage },
+      template: "<header><SearchHeader /></header><ApplicationSearchPage />",
+    },
+    { global: { plugins: [router], stubs: { AppLoader: true } } },
+  );
   await flushPromises();
   const status = page.get('[data-testid="application-results-status"]');
   expect(search).toHaveBeenCalledOnce();

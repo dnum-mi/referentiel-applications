@@ -13,6 +13,7 @@ import { useUserStore } from "@/stores/userStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useNotificationPolling } from "./composables/use-notification-polling";
 import { configureClients } from "./api/init-clients";
+import SearchHeader from "./components/search/SearchHeader.vue";
 import NotificationBell from "./components/notification/NotificationBell.vue";
 import EmailPreviewModal from "./components/EmailPreviewModal.vue";
 import ImpersonationBanner from "./components/ImpersonationBanner.vue";
@@ -237,9 +238,7 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
   <DsfrSkipLinks
     @click="focusSkipLinkTarget"
     :links="[
-      ...(route.name === routeNames.SEARCHAPP && userStore.hasApplicationAccess && !userStore.isAuthDowngraded
-        ? [{ id: 'app-search-shortcut', text: 'Aller à la recherche' }]
-        : []),
+      ...(userStore.hasApplicationAccess ? [{ id: 'app-search-shortcut', text: 'Aller à la recherche' }] : []),
       ...(hasMainNavigation ? [{ id: 'header-nav', text: 'Aller à la navigation' }] : []),
       { id: 'main-content', text: 'Aller au contenu principal' },
       { id: 'footer', text: 'Aller au pied de page' },
@@ -255,6 +254,10 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
     :quick-links="quickLinks"
     data-testid="main-header"
   >
+    <div v-if="userStore.hasApplicationAccess" class="header-container">
+      <SearchHeader />
+    </div>
+
     <template v-if="environmentLabel" #before-quick-links>
       <DsfrBadge :label="environmentLabel" type="warning" data-testid="environment-badge" />
     </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import SearchHeader from "@/components/search/SearchHeader.vue";
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
@@ -8,8 +7,9 @@ import { useApplicationSearch } from "@/composables/use-application-search";
 import { useSearchAccessContext } from "@/composables/use-search-access-context";
 import { useStatisticsStore } from "@/stores/statisticsStore";
 import { useUserStore } from "@/stores/userStore";
-import { computed, onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
+const faqOpen = ref(false);
 const statsStore = useStatisticsStore();
 const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch({ syncFromRoute: true });
 const userStore = useUserStore();
@@ -76,13 +76,31 @@ const averageIqDisplay = computed(() => {
         :aria-busy="isLoading"
         tabindex="-1"
       >
-        <h2 id="application-results-title" class="fr-h4">Liste des applications</h2>
+        <div class="results-heading">
+          <h2 id="application-results-title" class="fr-h4 fr-mb-0">Liste des applications</h2>
+          <button
+            type="button"
+            class="fr-btn fr-btn--tertiary-no-outline fr-btn--sm fr-icon-question-line fr-btn--icon-left"
+            aria-haspopup="dialog"
+            @click="faqOpen = true"
+          >
+            Questions fréquentes
+          </button>
+        </div>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
-        <SearchHeader />
         <ApplicationTableView data-testid="application-table-view" />
       </section>
     </section>
   </div>
+
+  <DsfrModal :opened="faqOpen" title="Questions fréquentes" @close="faqOpen = false">
+    <h3 class="fr-h6">Comment retrouver une application&nbsp;?</h3>
+    <p>Saisissez les premières lettres de son nom puis sélectionnez une suggestion pour ouvrir sa fiche.</p>
+    <h3 class="fr-h6">Comment afficher tous les résultats&nbsp;?</h3>
+    <p>Saisissez un ou plusieurs mots entiers et validez avec Entrée ou la loupe. Utilisez ensuite les filtres pour affiner la liste.</p>
+    <h3 class="fr-h6">Pourquoi ma recherche ne donne-t-elle rien&nbsp;?</h3>
+    <p>Vérifiez l’orthographe et les filtres actifs. La liste dépend aussi de vos droits d’accès.</p>
+  </DsfrModal>
 </template>
 
 <style scoped>
@@ -176,9 +194,13 @@ const averageIqDisplay = computed(() => {
   border-radius: 0.5rem;
 }
 
-.application-results .search-header {
-  justify-content: flex-start;
-  margin: 0 0 1rem;
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
 }
 
 .application-results {

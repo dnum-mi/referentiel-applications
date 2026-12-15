@@ -1,7 +1,7 @@
 # Protocole de non-régression — Accueil & chrome global (`ACC-`)
 
 > Page d'accueil publique (`/`, `HomePage`) et **chrome global** défini dans `App.vue` (header,
-> navigation principale, recherche rapide du catalogue). Couvre le comportement **public vs connecté**.
+> navigation principale, recherche rapide du bandeau). Couvre le comportement **public vs connecté**.
 > Utilisateur par défaut connecté : `admin` / `pass`.
 
 | Légende           |                                           |
@@ -55,12 +55,10 @@
 - **Résultat attendu** : le raccourci « Admin » est présent pour l'administrateur, absent pour un
   utilisateur sans droit d'administration.
 
-La recherche est accessible dans « Applications », directement au-dessus du tableau. Elle ne figure plus dans l’en-tête commun.
-
 ### ACC-07 — Recherche rapide : suggestion puis navigation vers la fiche ✅
 
 - **Datafeature** : ≥ 1 application dans le jeu de données.
-- **Action** : connecté, saisir un terme dans la recherche rapide du catalogue et sélectionner une
+- **Action** : connecté, saisir un terme dans la recherche rapide du bandeau et sélectionner une
   suggestion.
 - **Résultat attendu** : une suggestion est proposée ; sa sélection ouvre la fiche application
   correspondante (`/applications/:id`).
@@ -69,7 +67,7 @@ La recherche est accessible dans « Applications », directement au-dessus du ta
 
 - **Datafeature** : aucune (session vierge).
 - **Action** : ouvrir `/` sans être authentifié.
-- **Résultat attendu** : la recherche rapide du catalogue n'est pas rendue (réservée aux utilisateurs
+- **Résultat attendu** : la recherche rapide du bandeau n'est pas rendue (réservée aux utilisateurs
   connectés).
 
 ### ACC-09 — Le footer affiche les liens obligatoires ✅
@@ -88,7 +86,7 @@ La recherche est accessible dans « Applications », directement au-dessus du ta
 ### ACC-11 — Recherche rapide : un préfixe court non lemmatisé ramène des suggestions ✅
 
 - **Datafeature** : ≥ 1 application dans le jeu de données.
-- **Action** : connecté, saisir dans la recherche rapide du catalogue le préfixe court (4 lettres)
+- **Action** : connecté, saisir dans la recherche rapide du bandeau le préfixe court (4 lettres)
   d'un libellé d'application réel.
 - **Résultat attendu** : au moins une suggestion est proposée. Non-régression du bug de recherche
   FTS : le dictionnaire `french` racinisait les libellés (« Application » → « appliqu ») et un
@@ -99,7 +97,7 @@ La recherche est accessible dans « Applications », directement au-dessus du ta
 
 - **Datafeature** : ≥ 1 application dans le jeu de données.
 - **Action** : sur `/recherche-application`, filtrer la liste jusqu'à un état vide (0 résultat),
-  puis saisir dans la recherche rapide du catalogue le préfixe d'un libellé réel.
+  puis saisir dans la recherche rapide du bandeau le préfixe d'un libellé réel.
 - **Résultat attendu** : la recherche rapide propose des suggestions malgré la page filtrée à vide —
   elle interroge l'API indépendamment des filtres de la page et trie par pertinence.
 
@@ -123,7 +121,7 @@ La recherche est accessible dans « Applications », directement au-dessus du ta
 - **Datafeature** : une application dont le libellé contient une ponctuation interne (ex. « O'Kon »,
   « QA-GROUP-CHILD »).
 - **Action** : connecté, saisir le **nom complet** de l'application (avec sa ponctuation) dans la
-  recherche rapide du catalogue.
+  recherche rapide du bandeau.
 - **Résultat attendu** : cette application précise apparaît dans les suggestions. Non-régression du
   bug de tokenisation : la ponctuation interne était supprimée puis collée (« O'Kon » → « OKon »),
   produisant un lexème absent de l'index et rendant l'application introuvable par son nom ; la
