@@ -8,6 +8,7 @@ test("le lien d’évitement place le focus dans la recherche sur ordinateur et 
   const input = search.getByRole("combobox", { name: "Recherche d’une application" });
   await expect(input).toBeVisible();
   await expect(search).toHaveCount(1);
+  await expect(input).toHaveAttribute("type", "search");
   await skipLink.press("Enter");
   await expect(input).toBeFocused();
 
@@ -17,6 +18,7 @@ test("le lien d’évitement place le focus dans la recherche sur ordinateur et 
   await expect(input).toBeHidden();
   await skipLink.press("Enter");
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("type", "search");
   await input.press("Escape");
   await expect(open).toBeFocused();
   await expect(input).toBeHidden();
@@ -49,4 +51,36 @@ test("sur mobile, la recherche du bandeau ouvre la liste filtrée depuis l’acc
   await expect(page).toHaveURL(/\/recherche-application\?q=gestion$/);
   await expect(page.getByTestId("open-search-btn")).toContainText("gestion");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Entrée ouvre uniquement la suggestion active de la barre DSFR", async ({ page }) => {
+  await gotoSearchPage(page);
+  const first = page.getByTestId("application-table").locator("tbody tr a").first();
+  const label = (await first.innerText()).trim();
+  const href = await first.evaluate((link: HTMLAnchorElement) => link.href);
+  const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
+  await input.fill(label);
+  const option = page.getByRole("listbox", { name: "Applications proposées" }).getByRole("option").first();
+  await expect(option).toContainText(label);
+  await input.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await expect(input).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id"))!);
+  await input.press("Enter");
+  await expect(page).toHaveURL(href);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recherche-application$/);
+});
+
+test("la loupe soumet les mots entiers même quand des suggestions sont ouvertes", async ({ page }) => {
+  await gotoSearchPage(page);
+  const first = page.getByTestId("application-table").locator("tbody tr a").first();
+  const label = (await first.innerText()).trim();
+  const search = page.getByRole("banner").getByRole("search");
+  const input = search.getByRole("combobox");
+  await input.fill(label);
+  await expect(page.getByRole("listbox", { name: "Applications proposées" })).toBeVisible();
+  await search.getByRole("button", { name: "Rechercher une application" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(label);
+  await expect(input).toHaveValue(label);
+  await expect(input).toHaveAttribute("aria-expanded", "false");
 });

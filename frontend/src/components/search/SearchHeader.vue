@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, watch } from "vue";
+import { computed, ref, nextTick, watch, type FunctionDirective } from "vue";
+import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
 import { useRoute, useRouter } from "vue-router";
 import { routeNames } from "@/router/route-names";
 import AccessibleAutocomplete from "../AccessibleAutocomplete.vue";
@@ -94,14 +95,26 @@ async function fetchSuggestions(searchQuery: string): Promise<ApplicationOption[
   return response.results.map((app): ApplicationOption => ({ id: app.id, label: app.label, shortName: app.shortName ?? undefined }));
 }
 
-// Entrée sur une suggestion est déjà interceptée par l’autocomplétion.
-function submitSearch(event: SubmitEvent) {
-  const form = event.currentTarget as HTMLFormElement;
-  const q = new FormData(form).get("q")?.toString().trim();
-  if ((!q && !appliedQuery.value) || (q && Array.from(q).length > 200)) {
-    searchRef.value?.focus?.();
-    return;
+// VueDSFR 8 applique les attributs supplémentaires au formulaire, pas au champ.
+const vCombobox: FunctionDirective<HTMLFormElement, Record<string, string | boolean | undefined>> = (form, { value }) => {
+  const input = form.querySelector("input");
+  if (!input) return;
+  for (const [name, attribute] of Object.entries(value)) {
+    if (attribute === undefined) input.removeAttribute(name);
+    else input.setAttribute(name, String(attribute));
   }
+};
+
+function keepMobileFocus(event: MouseEvent) {
+  if (isMobile.value && event.target instanceof Element && event.target.closest("button")) event.preventDefault();
+}
+
+// VueDSFR émet « search » dès la touche Entrée, avant la sélection éventuelle
+// d’une suggestion. Seule la soumission native confirme les mots entiers.
+function submitSearch(value: string) {
+  const q = value.trim();
+  searchRef.value?.focus?.();
+  if ((!q && !appliedQuery.value) || Array.from(q).length > 200) return;
   if (onCatalogue.value && q === appliedQuery.value && filters.value.page === 0) {
     // Une nouvelle tentative après erreur ne change pas l’URL.
     searchApplications().catch(() => {});
@@ -154,8 +167,7 @@ function onConfirm(selection: ApplicationOption | null) {
       <span id="app-search-mode" class="fr-hint-text">
         Recherche en texte intégral par mots entiers. <span :class="{ 'fr-sr-only': !isMobile }">Une suggestion ouvre la fiche.</span>
       </span>
-      <form role="search" :class="isMobile ? 'overlay-header' : 'fr-search-bar'" @submit.prevent="submitSearch">
-        <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
+      <div :class="{ 'overlay-header': isMobile }">
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
@@ -170,8 +182,21 @@ function onConfirm(selection: ApplicationOption | null) {
           :on-change="onConfirm"
           :display-no-result="true"
           reopen-on-focus
-          placeholder="Rechercher une application…"
         >
+          <template #input="{ id, attrs, value, updateValue, hideList }">
+            <DsfrSearchBar
+              v-combobox="attrs"
+              :id="id"
+              label="Recherche d’une application"
+              placeholder="Rechercher une application…"
+              :button-text="isMobile ? 'Rechercher par mots entiers' : 'Rechercher une application'"
+              :model-value="value"
+              @update:model-value="updateValue"
+              @blur.capture="hideList"
+              @mousedown="keepMobileFocus"
+              @submit.prevent="submitSearch(value)"
+            />
+          </template>
           <template #suggestion="{ item }">
             <div class="suggestion">
               <strong>{{ item.label }}</strong>
@@ -179,22 +204,6 @@ function onConfirm(selection: ApplicationOption | null) {
             </div>
           </template>
         </AccessibleAutocomplete>
-        <button
-          v-if="!isMobile"
-          type="submit"
-          class="fr-btn desktop-search-button"
-          aria-label="Rechercher une application"
-          title="Rechercher une application"
-          @click="searchRef?.focus?.()"
-        />
-
-        <button
-          v-if="isMobile"
-          type="submit"
-          @mousedown.prevent
-          class="fr-btn fr-icon-search-line mobile-submit"
-          aria-label="Rechercher par mots entiers"
-        />
         <button
           v-if="isMobile && showInput"
           ref="closeBtnRef"
@@ -206,7 +215,7 @@ function onConfirm(selection: ApplicationOption | null) {
         >
           <span class="fr-icon-close-line" aria-hidden="true" />
         </button>
-      </form>
+      </div>
     </component>
   </div>
 </template>
@@ -225,14 +234,9 @@ function onConfirm(selection: ApplicationOption | null) {
   width: 24rem;
 }
 
-.fr-search-bar :deep(.autocomplete) {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Les descriptions référencées par aria-describedby restent accessibles.
    Au focus, afficher le mode de recherche sans décaler le bandeau. */
-.fr-search-bar :deep(.fr-hint-text) {
+.search-field:not(.mobile-search-overlay) :deep(.autocomplete .fr-hint-text) {
   display: none;
 }
 
@@ -243,20 +247,6 @@ function onConfirm(selection: ApplicationOption | null) {
 
 .search-field:not(.mobile-search-overlay, :focus-within) #app-search-mode {
   visibility: hidden;
-}
-
-/* Dans l'overlay de recherche mobile, le champ occupe toute la largeur
-   disponible (surcharge la largeur fixe desktop ci-dessus). */
-.search-header .overlay-header {
-  width: 100%;
-  gap: 0.5rem;
-}
-.search-header .overlay-header :deep(.autocomplete) {
-  flex: 1;
-  width: auto;
-}
-.close-overlay {
-  flex-shrink: 0;
 }
 
 .search-field {
@@ -278,16 +268,6 @@ function onConfirm(selection: ApplicationOption | null) {
 .suggestion small {
   color: var(--text-mention-grey);
   font-size: 0.85rem;
-}
-
-@media (max-width: 768px) {
-  .search-header {
-    justify-content: flex-end;
-  }
-  .fr-input {
-    width: 100%;
-    max-width: 100%;
-  }
 }
 
 .mobile-search-overlay {
@@ -315,19 +295,19 @@ function onConfirm(selection: ApplicationOption | null) {
 
 .overlay-header {
   position: relative;
+  gap: 0.5rem;
   display: flex;
   align-items: flex-end;
 }
 
 .overlay-header :deep(.autocomplete) {
   position: static;
+  flex: 1;
   min-width: 0;
 }
 
-.overlay-header :deep(#app-search) {
-  margin-bottom: 0;
-  border-top-right-radius: 0;
-  box-shadow: inset 0 -2px 0 0 var(--border-action-high-blue-france);
+.search-field :deep(.fr-search-bar .fr-input) {
+  min-width: 0;
 }
 
 .search-header :deep(.autocomplete-list) {
@@ -340,7 +320,6 @@ function onConfirm(selection: ApplicationOption | null) {
   max-width: 34rem;
 }
 
-.overlay-header .mobile-submit,
 .overlay-header .close-overlay {
   flex-shrink: 0;
 }

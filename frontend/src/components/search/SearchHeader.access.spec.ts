@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { effectScope, nextTick } from "vue";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
+import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
 import SearchHeader from "./SearchHeader.vue";
 
 const { searchMock, pushMock } = vi.hoisted(() => ({ searchMock: vi.fn(), pushMock: vi.fn() }));
@@ -59,6 +60,17 @@ async function search(query = "technologie") {
   await flushPromises();
 }
 
+it("utilise le champ de recherche VueDSFR pour les suggestions de l’en-tête", () => {
+  const bar = wrapper.getComponent(DsfrSearchBar);
+  const input = bar.get('input[type="search"]');
+  expect(input.attributes("id")).toBe("app-search");
+  expect(input.attributes("role")).toBe("combobox");
+  expect(input.attributes("aria-autocomplete")).toBe("list");
+  expect(input.attributes("aria-expanded")).toBe("false");
+  expect(input.attributes("name")).toBe("q");
+  expect(wrapper.findAll("input")).toHaveLength(1);
+});
+
 it("soumet les mots entiers au catalogue même avant la première réponse des suggestions", async () => {
   await wrapper.get("input").setValue("  navettes  ");
   await wrapper.get("form").trigger("submit");
@@ -73,7 +85,7 @@ it("soumet la recherche depuis la loupe sur ordinateur et rend le focus au champ
   wrapper = mount(SearchHeader, { attachTo: document.body });
   const input = wrapper.get("input");
   await input.setValue("navettes");
-  const submit = wrapper.get<HTMLButtonElement>('button[type="submit"]');
+  const submit = wrapper.get<HTMLButtonElement>("form.fr-search-bar button");
   submit.element.focus();
   await submit.trigger("click");
   expect(input.element).toHaveFocus();
@@ -99,7 +111,7 @@ it("sur mobile, conserve le focus à la pression puis ferme le dialogue après s
     await nextTick();
     const input = wrapper.get("dialog input");
     await input.setValue("navettes");
-    const submit = wrapper.get('dialog button[type="submit"]');
+    const submit = wrapper.get("dialog form.fr-search-bar button");
     const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     submit.element.dispatchEvent(press);
     expect(press.defaultPrevented).toBe(true);
@@ -249,7 +261,7 @@ it("conserve le champ et ses suggestions lors d'un renouvellement avec les même
 });
 
 it("identifie la loupe et permet de rouvrir les suggestions au clavier", async () => {
-  const button = wrapper.get("button.desktop-search-button");
+  const button = wrapper.get("form.fr-search-bar button");
   expect(button.element).toHaveAccessibleName("Rechercher une application");
   await search("portail");
   await wrapper.get("input").trigger("keydown", { key: "Escape" });
@@ -257,5 +269,5 @@ it("identifie la loupe et permet de rouvrir les suggestions au clavier", async (
   await wrapper.get("input").trigger("keydown", { key: "ArrowDown" });
   expect(wrapper.find('[role="listbox"]').exists()).toBe(true);
   await wrapper.get("input").trigger("keydown", { key: "Enter" });
-  expect(pushMock).toHaveBeenCalledWith({ name: "application", params: { id: "Application liée à la technologie privée" } });
+  expect(pushMock).toHaveBeenCalledExactlyOnceWith({ name: "application", params: { id: "Application liée à la technologie privée" } });
 });
