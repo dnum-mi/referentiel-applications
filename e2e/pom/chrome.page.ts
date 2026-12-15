@@ -41,13 +41,22 @@ export class ChromePage extends BasePage {
     expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    if (width === 1440) {
-      expect(bounds!.height).toBeLessThanOrEqual(144);
+    if (width >= 992) {
+      expect(bounds!.height).toBe(136);
+      const bar = this.searchArea().getByRole("search");
+      const button = bar.getByRole("button", {
+        name: "Rechercher une application",
+      });
+      await expect(button).toBeVisible();
+      const barBox = await bar.boundingBox();
+      expect(barBox!.width).toBe(384);
+      expect(barBox!.height).toBe(40);
       const links = await body.locator(".fr-header__tools-links").boundingBox();
       expect(links!.x).toBeGreaterThan(logoBox!.x + logoBox!.width);
       expect(links!.x + links!.width).toBeLessThanOrEqual(width);
       expect(searchBox!.x).toBeGreaterThan(logoBox!.x + logoBox!.width);
       expect(searchBox!.y).toBeGreaterThanOrEqual(links!.y + links!.height);
+      expect(barBox!.x + barBox!.width).toBeCloseTo(links!.x + links!.width, 0);
     }
   }
 

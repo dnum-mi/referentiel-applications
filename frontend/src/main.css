@@ -162,11 +162,11 @@ body,
      Aligner la recherche sous les accès rapides dans la même colonne. */
   .fr-header__body > .fr-container:has(> .header-container) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) min(63%, 40rem);
-    row-gap: 0.25rem;
+    grid-template-columns: minmax(21rem, 1fr) minmax(24rem, max-content);
+    row-gap: 1.5rem;
     align-content: center;
     min-height: 8.5rem;
-    padding-block: 0.625rem;
+    align-items: center;
 
     .fr-header__body-row {
       display: contents;
@@ -174,11 +174,19 @@ body,
 
     .fr-header__brand {
       grid-row: span 2;
-      margin: 0 0 0 -1rem;
+      margin-left: -1rem;
+    }
+
+    .fr-header__brand-top {
+      flex-shrink: 0;
     }
 
     .fr-header__tools {
       padding: 0;
+    }
+
+    .fr-header__tools-links {
+      flex-wrap: wrap;
     }
 
     .search-header {

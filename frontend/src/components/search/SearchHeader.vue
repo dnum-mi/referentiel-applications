@@ -151,8 +151,10 @@ function onConfirm(selection: ApplicationOption | null) {
       @cancel.prevent="closeSearch"
       @keydown="onDialogKeydown"
     >
-      <span id="app-search-mode" class="fr-hint-text">Recherche en texte intégral par mots entiers. Une suggestion ouvre la fiche.</span>
-      <form role="search" :class="{ 'overlay-header': isMobile && showInput }" @submit.prevent="submitSearch">
+      <span id="app-search-mode" class="fr-hint-text">
+        Recherche en texte intégral par mots entiers. <span :class="{ 'fr-sr-only': !isMobile }">Une suggestion ouvre la fiche.</span>
+      </span>
+      <form role="search" :class="isMobile ? 'overlay-header' : 'fr-search-bar'" @submit.prevent="submitSearch">
         <label class="fr-sr-only" for="app-search">Recherche d’une application</label>
         <AccessibleAutocomplete
           ref="searchRef"
@@ -180,7 +182,7 @@ function onConfirm(selection: ApplicationOption | null) {
         <button
           v-if="!isMobile"
           type="submit"
-          class="fr-btn fr-icon-search-line desktop-search-button"
+          class="fr-btn desktop-search-button"
           aria-label="Rechercher une application"
           title="Rechercher une application"
           @click="searchRef?.focus?.()"
@@ -218,11 +220,29 @@ function onConfirm(selection: ApplicationOption | null) {
   align-items: center;
 }
 
-/* Le champ doit pouvoir rétrécir à côté de la loupe et des filtres. */
-.search-header :deep(.autocomplete) {
-  width: clamp(20rem, 38vw, 34rem);
-  max-width: 100%;
+/* Largeur de la recherche dans l’en-tête DSFR, loupe comprise. */
+.search-field:not(.mobile-search-overlay) {
+  width: 24rem;
+}
+
+.fr-search-bar :deep(.autocomplete) {
+  flex: 1;
   min-width: 0;
+}
+
+/* Les descriptions référencées par aria-describedby restent accessibles.
+   Au focus, afficher le mode de recherche sans décaler le bandeau. */
+.fr-search-bar :deep(.fr-hint-text) {
+  display: none;
+}
+
+.search-field:not(.mobile-search-overlay) #app-search-mode {
+  margin: -1.5rem 0 0.5rem;
+  line-height: 1rem;
+}
+
+.search-field:not(.mobile-search-overlay, :focus-within) #app-search-mode {
+  visibility: hidden;
 }
 
 /* Dans l'overlay de recherche mobile, le champ occupe toute la largeur
@@ -242,22 +262,6 @@ function onConfirm(selection: ApplicationOption | null) {
 .search-field {
   min-width: 0;
   max-width: 100%;
-}
-
-.search-field > :not(.overlay-header) {
-  display: flex;
-  align-items: flex-end;
-}
-
-.search-header :deep(#app-search) {
-  margin-bottom: 0;
-  border-top-right-radius: 0;
-  box-shadow: inset 0 -2px 0 0 var(--border-action-high-blue-france);
-}
-
-.desktop-search-button {
-  flex-shrink: 0;
-  border-radius: 0 0.25rem 0 0;
 }
 
 .loupe-button {
@@ -322,6 +326,8 @@ function onConfirm(selection: ApplicationOption | null) {
 
 .overlay-header :deep(#app-search) {
   margin-bottom: 0;
+  border-top-right-radius: 0;
+  box-shadow: inset 0 -2px 0 0 var(--border-action-high-blue-france);
 }
 
 .search-header :deep(.autocomplete-list) {
