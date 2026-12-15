@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
 import { reactive, ref } from "vue";
 import { FeatureId, Permission } from "@/client";
+import { routeNames } from "@/router/route-names";
 import type { Filters } from "@/composables/use-application-search";
 import { useColumnPreferences } from "@/composables/use-column-preferences";
 import ApplicationSearchActions from "./ApplicationSearchActions.vue";
@@ -22,7 +23,8 @@ const { hasPermissions, fetchUser, getConfig, user, downloadExcel, downloadHtml,
   }),
 );
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), resolve }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("vue-router", () => ({ useRouter: () => ({ push, resolve }) }));
 vi.mock("@/stores/toasterStore", () => ({
   useToasterStore: () => ({ addErrorMessage }),
 }));
@@ -76,6 +78,14 @@ beforeEach(() => {
   isSearchPending.value = false;
   error.value = null;
   useColumnPreferences().resetToDefaults();
+});
+
+it("ouvre le formulaire depuis « Ajouter une application » avec le droit de création", async () => {
+  await renderWith([Permission.CREATE_APPLICATION]);
+  const button = screen.getByRole("button", { name: "Ajouter une application" });
+  expect(button).toHaveTextContent("Ajouter une application");
+  await fireEvent.click(button);
+  expect(push).toHaveBeenCalledExactlyOnceWith({ name: routeNames.CREATEAPP });
 });
 
 describe("ApplicationSearchActions — synchronisation Grist", () => {
