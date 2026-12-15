@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, useId } from "vue";
+import { ref, useId, watch } from "vue";
 import type { Ref } from "vue";
+import { onClickOutside } from "@vueuse/core";
 import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/userStore";
 import { useApplicationStore } from "@/stores/applicationStore";
@@ -25,9 +26,27 @@ const { availableColumns, visibleColumns } = useColumnPreferences();
 const toaster = useToasterStore();
 const { canAccess, isBeta, authorize, refreshAccess } = useBetaFeatures();
 
+const actionsRoot = ref<HTMLElement | null>(null);
+const otherActionsId = `catalogue-actions-${useId()}`;
+const otherActionsButton = ref<{ focus: () => void } | null>(null);
+const otherActionsOpen = ref(false);
+
+function closeOtherActions() {
+  otherActionsOpen.value = false;
+  otherActionsButton.value?.focus();
+}
+
 const isReportMissingOpen = ref(false);
 const isCreateCampaignOpen = ref(false);
 const isGristSyncOpen = ref(false);
+
+function dismissOtherActions(event: MouseEvent | FocusEvent) {
+  if (isGristSyncOpen.value || isCreateCampaignOpen.value) return;
+  if (event instanceof FocusEvent && (!(event.relatedTarget instanceof Node) || actionsRoot.value?.contains(event.relatedTarget))) return;
+  otherActionsOpen.value = false;
+}
+
+onClickOutside(actionsRoot, dismissOtherActions, { ignore: ["a[download]"] });
 
 const reportStatusMessage = ref("");
 type ExportFormat = "Excel" | "ExcelView" | "HTML";
@@ -97,6 +116,8 @@ async function exportApplications(format: ExportFormat) {
 const hasExportPermissions = computed(() => {
   return userStore.hasPermissions([Permission.DATA_EXPORT]);
 });
+const canExportExcel = computed(() => hasExportPermissions.value && canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT));
+const canExportHtml = computed(() => hasExportPermissions.value && canAccess(FeatureId.CATALOGUE_HTML_EXPORT));
 const isSearchUpdating = computed(() => isSearchPending.value || isLoading.value);
 const canExportExcelView = computed(() => !isSearchUpdating.value && !error.value && visibleColumns.value.length > 0);
 const htmlExportLabel = computed(
@@ -107,26 +128,19 @@ const excelExportLabel = computed(
   () =>
     `Exporter la vue complète, un classeur de toutes les applications autorisées sans les filtres actuels${isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT) ? " — fonctionnalité bêta" : ""}`,
 );
-const excelViewTitle = computed(() => {
-  if (!visibleColumns.value.length) return "Sélectionnez au moins une colonne à exporter";
-  if (isSearchUpdating.value || error.value) return "Les résultats doivent être actualisés avant d’exporter la vue";
-  return "Exporter les colonnes affichées pour toutes les applications correspondant aux filtres actuels";
-});
 const excelViewText = "Exporter la vue filtrée";
 const excelViewLabel = computed(() => {
-  const count = isSearchUpdating.value || error.value ? "" : ` (${total.value} application${total.value === 1 ? "" : "s"})`;
+  const count = ` (${total.value} application${total.value === 1 ? "" : "s"})`;
   return `${excelViewText}${count}${isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT) ? " — fonctionnalité bêta" : ""}`;
 });
 
-const hasGristSyncPermissions = computed(() => {
-  return canAccess(FeatureId.GRIST_SYNC);
-});
-
-// La synchronisation utilise l'instance, la clé d'API et les documents du profil.
-const isGristConfigured = computed(
-  () => !!userStore.user?.gristUrl && !!userStore.user?.hasGristApiKey && (userStore.user?.gristDocIds?.length ?? 0) > 0,
+const canSyncGrist = computed(
+  () =>
+    canAccess(FeatureId.GRIST_SYNC) &&
+    !!userStore.user?.gristUrl &&
+    !!userStore.user.hasGristApiKey &&
+    !!userStore.user.gristDocIds?.length,
 );
-const gristSyncHintId = `grist-sync-${useId()}-hint`;
 
 const hasCreateApplicationsPermissions = computed(() => {
   return userStore.hasPermissions([Permission.CREATE_APPLICATION]);
@@ -145,10 +159,17 @@ const hasCreateGlobalReport = computed(() => {
 const hasQualityCampaignPermissions = computed(() => {
   return userStore.hasPermissions([Permission.QUALITY_CAMPAIGN_MANAGE]);
 });
+
+const hasOtherActions = computed(
+  () => canExportExcel.value || canExportHtml.value || canSyncGrist.value || hasQualityCampaignPermissions.value,
+);
+watch(hasOtherActions, (available) => {
+  if (!available) otherActionsOpen.value = false;
+});
 </script>
 
 <template>
-  <div class="fr-container-fluid" data-testid="application-search-actions">
+  <div data-testid="application-search-actions">
     <output aria-live="polite" class="sr-only">{{ reportStatusMessage }}</output>
     <output class="fr-sr-only" aria-live="polite" aria-atomic="true">{{
       exportFormatLabel ? `Préparation de l’export ${exportFormatLabel}…` : ""
@@ -156,10 +177,10 @@ const hasQualityCampaignPermissions = computed(() => {
 
     <div class="actions">
       <DsfrButton
+        v-if="hasCreateApplicationsPermissions"
         secondary
         icon="fr-icon-add-line"
         type="button"
-        :disabled="!hasCreateApplicationsPermissions"
         data-testid="create-application-btn"
         class="action-btn icon-left"
         @click="router.push({ name: routeNames.CREATEAPP })"
@@ -167,12 +188,12 @@ const hasQualityCampaignPermissions = computed(() => {
       />
 
       <DsfrButton
+        v-if="hasCreateGlobalReport"
         secondary
         icon="fr-icon-alert-line"
         aria-haspopup="dialog"
         :aria-controls="isReportMissingOpen ? 'fr-modal-1' : undefined"
         type="button"
-        :disabled="!hasCreateGlobalReport"
         data-testid="report-missing-app"
         class="action-btn icon-left report-btn"
         @click="openReport"
@@ -183,123 +204,131 @@ const hasQualityCampaignPermissions = computed(() => {
         Faire un signalement
       </DsfrButton>
 
-      <DsfrButton
-        v-if="canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT)"
-        icon="ri-file-excel-2-line"
-        secondary
-        data-testid="application-export-view-btn"
-        class="action-btn icon-left"
-        :disabled="!hasExportPermissions"
-        :aria-disabled="!hasExportPermissions || !!exportFormat || !canExportExcelView"
-        :aria-busy="exportFormat === 'ExcelView'"
-        @click="exportApplications('ExcelView')"
-        :aria-label="excelViewLabel"
-        :title="excelViewTitle"
-      >
-        {{ excelViewText }}
-        <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
-      </DsfrButton>
-
-      <DsfrButton
-        v-if="canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT)"
-        icon="ri-file-excel-2-line"
-        secondary
-        data-testid="application-export-btn"
-        class="action-btn icon-left hide-on-mobile"
-        :disabled="!hasExportPermissions"
-        :aria-disabled="!hasExportPermissions || !!exportFormat"
-        :aria-busy="!!exportFormat"
-        @click="exportApplications('Excel')"
-        :aria-label="excelExportLabel"
-        :title="excelExportLabel"
-      >
-        Exporter la vue complète
-        <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
-      </DsfrButton>
-
-      <DsfrButton
-        v-if="canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT)"
-        icon="ri-file-excel-2-line"
-        secondary
-        data-testid="application-export-btn-mobile"
-        class="action-btn icon-left show-on-mobile"
-        :disabled="!hasExportPermissions"
-        :aria-disabled="!hasExportPermissions || !!exportFormat"
-        :aria-busy="!!exportFormat"
-        @click="exportApplications('Excel')"
-        :aria-label="excelExportLabel"
-        :title="excelExportLabel"
-      >
-        Exporter la vue complète
-        <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
-      </DsfrButton>
-
-      <DsfrButton
-        v-if="canAccess(FeatureId.CATALOGUE_HTML_EXPORT)"
-        icon="fr-icon-download-line"
-        secondary
-        data-testid="applications-export-html-btn"
-        class="action-btn icon-left"
-        :disabled="!hasExportPermissions"
-        :aria-disabled="!hasExportPermissions || !!exportFormat"
-        :aria-busy="!!exportFormat"
-        @click="exportApplications('HTML')"
-        :aria-label="htmlExportLabel"
-        :title="htmlExportLabel"
-      >
-        Exporter en HTML
-        <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_HTML_EXPORT)" aria-hidden="true" />
-      </DsfrButton>
-
-      <DsfrButton
-        v-if="hasGristSyncPermissions"
-        icon="ri-refresh-line"
-        secondary
-        :disabled="!isGristConfigured"
-        data-testid="grist-sync-btn"
-        class="action-btn icon-left hide-on-mobile"
-        aria-haspopup="dialog"
-        @click="openGristSync"
-        :aria-describedby="!isGristConfigured ? gristSyncHintId : undefined"
-      >
-        Synchroniser avec Grist
-        <BetaBadge v-if="isBeta(FeatureId.GRIST_SYNC)" />
-      </DsfrButton>
-
-      <DsfrButton
-        v-if="hasGristSyncPermissions"
-        icon="ri-refresh-line"
-        secondary
-        :disabled="!isGristConfigured"
-        data-testid="grist-sync-btn-mobile"
-        class="action-btn icon-left show-on-mobile"
-        aria-haspopup="dialog"
-        @click="openGristSync"
-        :aria-describedby="!isGristConfigured ? gristSyncHintId : undefined"
-      >
-        Synchroniser avec Grist
-        <BetaBadge v-if="isBeta(FeatureId.GRIST_SYNC)" />
-      </DsfrButton>
-
-      <DsfrButton
-        label="Créer une campagne qualité"
-        icon="ri-mail-send-line"
-        secondary
-        :disabled="!hasQualityCampaignPermissions"
-        data-testid="create-quality-campaign-btn"
-        class="action-btn icon-left"
-        @click="openCreateCampaign"
-        title="Créer une campagne de mise en qualité à partir des filtres actuels"
-        aria-label="Créer une campagne qualité à partir des filtres actuels"
-      ></DsfrButton>
-
       <ColumnCustomization data-testid="column-customization" />
+      <div v-if="hasOtherActions" ref="actionsRoot" @keydown.esc="closeOtherActions" @focusout="dismissOtherActions">
+        <DsfrButton
+          ref="otherActionsButton"
+          type="button"
+          secondary
+          class="action-btn"
+          data-testid="catalogue-other-actions"
+          label="Autres actions"
+          :icon="otherActionsOpen ? 'fr-icon-arrow-up-s-line' : 'fr-icon-arrow-down-s-line'"
+          icon-right
+          :aria-expanded="otherActionsOpen"
+          :aria-controls="otherActionsId"
+          @click="otherActionsOpen = !otherActionsOpen"
+        />
+
+        <div v-show="otherActionsOpen" :id="otherActionsId" class="other-actions">
+          <DsfrButton
+            v-if="canExportExcel && canExportExcelView"
+            v-show="!exportFormat || exportFormat === 'ExcelView'"
+            icon="ri-file-excel-2-line"
+            secondary
+            data-testid="application-export-view-btn"
+            class="action-btn icon-left"
+            :aria-disabled="!!exportFormat"
+            :aria-busy="exportFormat === 'ExcelView'"
+            @click="exportApplications('ExcelView')"
+            :aria-label="excelViewLabel"
+            title="Exporter les colonnes affichées pour toutes les applications correspondant aux filtres actuels"
+          >
+            {{ excelViewText }}
+            <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="canExportExcel"
+            v-show="!exportFormat || exportFormat === 'Excel'"
+            icon="ri-file-excel-2-line"
+            secondary
+            data-testid="application-export-btn"
+            class="action-btn icon-left hide-on-mobile"
+            :aria-disabled="!!exportFormat"
+            :aria-busy="!!exportFormat"
+            @click="exportApplications('Excel')"
+            :aria-label="excelExportLabel"
+            :title="excelExportLabel"
+          >
+            Exporter la vue complète
+            <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="canExportExcel"
+            v-show="!exportFormat || exportFormat === 'Excel'"
+            icon="ri-file-excel-2-line"
+            secondary
+            data-testid="application-export-btn-mobile"
+            class="action-btn icon-left show-on-mobile"
+            :aria-disabled="!!exportFormat"
+            :aria-busy="!!exportFormat"
+            @click="exportApplications('Excel')"
+            :aria-label="excelExportLabel"
+            :title="excelExportLabel"
+          >
+            Exporter la vue complète
+            <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_EXCEL_EXPORT)" aria-hidden="true" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="canExportHtml"
+            v-show="!exportFormat || exportFormat === 'HTML'"
+            icon="fr-icon-download-line"
+            secondary
+            data-testid="applications-export-html-btn"
+            class="action-btn icon-left"
+            :aria-disabled="!!exportFormat"
+            :aria-busy="!!exportFormat"
+            @click="exportApplications('HTML')"
+            :aria-label="htmlExportLabel"
+            :title="htmlExportLabel"
+          >
+            Exporter en HTML
+            <BetaBadge v-if="isBeta(FeatureId.CATALOGUE_HTML_EXPORT)" aria-hidden="true" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="canSyncGrist"
+            icon="ri-refresh-line"
+            secondary
+            data-testid="grist-sync-btn"
+            class="action-btn icon-left hide-on-mobile"
+            aria-haspopup="dialog"
+            @click="openGristSync"
+          >
+            Synchroniser avec Grist
+            <BetaBadge v-if="isBeta(FeatureId.GRIST_SYNC)" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="canSyncGrist"
+            icon="ri-refresh-line"
+            secondary
+            data-testid="grist-sync-btn-mobile"
+            class="action-btn icon-left show-on-mobile"
+            aria-haspopup="dialog"
+            @click="openGristSync"
+          >
+            Synchroniser avec Grist
+            <BetaBadge v-if="isBeta(FeatureId.GRIST_SYNC)" />
+          </DsfrButton>
+
+          <DsfrButton
+            v-if="hasQualityCampaignPermissions"
+            label="Créer une campagne qualité"
+            icon="ri-mail-send-line"
+            secondary
+            data-testid="create-quality-campaign-btn"
+            class="action-btn icon-left"
+            @click="openCreateCampaign"
+            title="Créer une campagne de mise en qualité à partir des filtres actuels"
+            aria-label="Créer une campagne qualité à partir des filtres actuels"
+          ></DsfrButton>
+        </div>
+      </div>
     </div>
-    <p v-if="hasGristSyncPermissions && !isGristConfigured" :id="gristSyncHintId" class="fr-hint-text fr-mt-2v fr-mb-0">
-      Pour synchroniser, renseignez votre connexion et vos documents Grist dans l'onglet «
-      <RouterLink :to="{ name: routeNames.PROFILE, query: { tab: 'grist' } }">Synchronisation Grist</RouterLink>
-      » de votre profil.
-    </p>
   </div>
 
   <ReportModal
@@ -312,7 +341,7 @@ const hasQualityCampaignPermissions = computed(() => {
 
   <CreateQualityCampaignModal :opened="isCreateCampaignOpen" @close="closeCreateCampaign" />
 
-  <GristSyncModal v-if="hasGristSyncPermissions" :opened="isGristSyncOpen" @close="closeGristSync" />
+  <GristSyncModal v-if="canSyncGrist" :opened="isGristSyncOpen" @close="closeGristSync" />
 </template>
 
 <style scoped>
@@ -328,13 +357,36 @@ const hasQualityCampaignPermissions = computed(() => {
   margin: -1px;
 }
 
+.other-actions {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 100;
+  display: grid;
+  gap: 0.5rem;
+  width: min(22rem, 100%);
+  padding: 0.75rem;
+  background: var(--background-default-grey);
+  border: 1px solid var(--border-default-grey);
+  box-shadow: var(--raised-shadow);
+}
+
+.other-actions > .action-btn {
+  width: 100%;
+}
+
+.actions :deep(.column-customization > .fr-btn) {
+  min-height: 44px;
+  width: 100%;
+}
+
 .actions {
+  position: relative;
   display: flex;
   gap: 0.75rem 0.5rem;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  margin-top: 0.5rem;
 }
 
 :deep(.action-btn) {
@@ -374,7 +426,32 @@ const hasQualityCampaignPermissions = computed(() => {
   display: none;
 }
 
+@media (min-width: 421px) {
+  .actions > .action-btn,
+  .actions > div > .action-btn,
+  .actions :deep(.column-customization > .fr-btn) {
+    font-size: 0.875rem;
+    padding-inline: 0.75rem;
+  }
+
+  .actions .fr-btn--icon-left,
+  .actions .fr-btn--icon-right {
+    gap: 0;
+  }
+}
+
 @media (max-width: 420px) {
+  .other-actions {
+    position: static;
+    margin-top: 0.5rem;
+    width: 100%;
+  }
+
+  .actions :deep(.column-customization > .fr-btn) {
+    min-height: 48px;
+    font-size: 15px;
+  }
+
   .actions {
     flex-direction: column;
     align-items: stretch;
@@ -394,7 +471,7 @@ const hasQualityCampaignPermissions = computed(() => {
     display: none !important;
   }
   .show-on-mobile {
-    display: inline-flex !important;
+    display: inline-flex;
   }
 }
 

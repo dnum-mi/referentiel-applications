@@ -52,6 +52,10 @@ const averageIqDisplay = computed(() => {
     <section class="main-content" data-testid="main-content">
       <h1 class="fr-h1" data-testid="application-search-title">Applications</h1>
 
+      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
+        <ApplicationSearchActions />
+      </div>
+
       <div v-if="isLoading" class="loader" data-testid="application-loader" aria-hidden="true">
         <AppLoader />
       </div>
@@ -59,10 +63,6 @@ const averageIqDisplay = computed(() => {
       <output class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="application-results-status">
         {{ resultsStatus }}
       </output>
-
-      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
-        <ApplicationSearchActions />
-      </div>
 
       <p class="average-iq" data-testid="application-average-iq">
         <span class="average-iq__label">IQ moyen (Applications Filtrées) : </span>
@@ -121,6 +121,11 @@ const averageIqDisplay = computed(() => {
 
 .main-content {
   flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  column-gap: 1rem;
   min-width: 0;
   padding: 1rem 2rem;
   overflow-x: auto;
@@ -132,12 +137,21 @@ const averageIqDisplay = computed(() => {
   margin-top: 3rem;
 }
 
+.main-content > h1 {
+  flex: 1 1 min-content;
+  margin-bottom: 1.25rem;
+}
+
 .search-actions-wrapper {
-  margin: 1.25rem 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  max-width: 100%;
+  margin-bottom: 1.25rem;
+}
+
+.loader,
+.average-iq,
+.application-results {
+  flex-basis: 100%;
+  min-width: 0;
 }
 
 .average-iq {
@@ -178,6 +192,10 @@ const averageIqDisplay = computed(() => {
 @media (max-width: 768px) {
   .main-content {
     padding-inline: 1rem;
+  }
+
+  .search-actions-wrapper {
+    width: 100%;
   }
 
   .table-scroll-hint {

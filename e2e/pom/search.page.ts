@@ -202,6 +202,13 @@ export class SearchPage extends BasePage {
     );
   }
 
+  private async openOtherActions(): Promise<void> {
+    const toggle = this.byTestId("catalogue-other-actions");
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+      await toggle.click();
+    }
+  }
+
   // --- Personnalisation des colonnes (CAT-17 : colonnes avancées MOA/MOE/Plateforme/Fournisseur) ---
   async openColumnCustomization(): Promise<void> {
     await this.customizeColumnsButton().click();
@@ -864,6 +871,7 @@ export class SearchPage extends BasePage {
 
   // --- Export Excel (CAT-15) : renvoie le téléchargement déclenché ---
   async exportExcel({ mobile = false }: { mobile?: boolean } = {}) {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId(
@@ -874,6 +882,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportExcelView() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("application-export-view-btn").click(),
@@ -884,9 +893,15 @@ export class SearchPage extends BasePage {
   async expectExcelExport(available: boolean, mobile = false): Promise<void> {
     const desktopButton = this.byTestId("application-export-btn");
     const mobileButton = this.byTestId("application-export-btn-mobile");
-    await expect(desktopButton).toBeEnabled({ enabled: available });
-    await expect(mobileButton).toBeEnabled({ enabled: available });
+    if (!available) {
+      await expect(desktopButton).toHaveCount(0);
+      await expect(mobileButton).toHaveCount(0);
+      await expect(this.byTestId("application-export-view-btn")).toHaveCount(0);
+      return;
+    }
+    await this.openOtherActions();
     const button = mobile ? mobileButton : desktopButton;
+    await expect(button).toBeEnabled();
     await expect(button).toBeVisible();
     await expect(mobile ? desktopButton : mobileButton).toBeHidden();
     await expect(button.getByText("Bêta", { exact: true })).toHaveCount(0);
@@ -894,6 +909,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportHtml() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("applications-export-html-btn").click(),
@@ -901,17 +917,15 @@ export class SearchPage extends BasePage {
     return download;
   }
 
-  async expectHtmlBetaExport(
-    available: boolean,
-    enabled = true,
-  ): Promise<void> {
+  async expectHtmlBetaExport(available: boolean): Promise<void> {
     const button = this.byTestId("applications-export-html-btn");
     if (!available) {
       await expect(button).toHaveCount(0);
       return;
     }
+    await this.openOtherActions();
     await expect(button).toBeVisible();
-    await expect(button).toBeEnabled({ enabled });
+    await expect(button).toBeEnabled();
     await expect(button.getByText("Bêta", { exact: true })).toBeVisible();
     await expect(button).toHaveAccessibleName(/fonctionnalité bêta/i);
   }
@@ -929,6 +943,7 @@ export class SearchPage extends BasePage {
     format: "excel" | "html",
     mobile = false,
   ): Promise<void> {
+    await this.openOtherActions();
     const button = this.byTestId(
       format === "excel"
         ? mobile
@@ -962,7 +977,7 @@ export class SearchPage extends BasePage {
       expect(response.ok()).toBe(true);
       // Retirer BetaFeatures bloque HTML ; Excel reste autorisé avec DataExport.
       await this.expectExcelExport(format === "html", mobile);
-      await this.expectHtmlBetaExport(format === "excel", false);
+      await this.expectHtmlBetaExport(false);
       expect(exportRequests).toBe(0);
       expect(downloads).toBe(0);
     } finally {
