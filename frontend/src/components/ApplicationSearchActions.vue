@@ -332,21 +332,20 @@ const hasQualityCampaignPermissions = computed(() => {
 
 .actions {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.75rem 0.5rem;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   margin-top: 0.5rem;
 }
 
-.action-btn {
+:deep(.action-btn) {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding-left: 0.85rem;
-  padding-right: 0.85rem;
+  padding-inline: 0.75rem;
   white-space: normal;
   text-align: center;
   line-height: 1.2;
@@ -385,7 +384,7 @@ const hasQualityCampaignPermissions = computed(() => {
     gap: 0.45rem;
   }
 
-  .action-btn {
+  :deep(.action-btn) {
     width: 100%;
     min-height: 48px;
     padding-top: 0.5rem;
@@ -405,9 +404,8 @@ const hasQualityCampaignPermissions = computed(() => {
   .actions {
     gap: 0.3rem;
   }
-  .action-btn {
-    padding-left: 0.6rem;
-    padding-right: 0.6rem;
+  :deep(.action-btn) {
+    padding-inline: 0.6rem;
   }
 }
 </style>
