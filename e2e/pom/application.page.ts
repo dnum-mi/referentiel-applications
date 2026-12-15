@@ -141,6 +141,11 @@ export class ApplicationPage extends BasePage {
       name: "Retour à la liste des applications",
     });
     await expect(link).toHaveAttribute("href", expected);
+    const back = await link.boundingBox();
+    const title = await this.byTestId("application-title").boundingBox();
+    // Le lien en ligne peut finir sur un demi-pixel selon la police du navigateur.
+    const gap = title!.y - (back!.y + back!.height);
+    expect(Math.abs(gap - 16)).toBeLessThanOrEqual(1);
     await link.focus();
     await expect(link).toBeFocused();
     await link.press("Enter");

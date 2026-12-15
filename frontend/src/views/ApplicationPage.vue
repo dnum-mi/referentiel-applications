@@ -244,14 +244,10 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
     </div>
 
     <div v-else-if="application" class="application-profile" data-testid="application-profile" aria-labelledby="application-title">
-      <RouterLink
-        :to="catalogueLink"
-        class="fr-link fr-icon-arrow-left-line fr-link--icon-left fr-mb-2w"
-        data-testid="back-to-applications"
-      >
+      <RouterLink :to="catalogueLink" class="fr-link fr-icon-arrow-left-line fr-link--icon-left" data-testid="back-to-applications">
         Retour à la liste des applications
       </RouterLink>
-      <h1 id="application-title" data-testid="application-title" class="application-title">
+      <h1 id="application-title" data-testid="application-title" class="application-title fr-mt-2w">
         {{ application.label }}
       </h1>
 
