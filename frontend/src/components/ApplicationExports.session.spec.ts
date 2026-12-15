@@ -97,6 +97,7 @@ async function mountExports() {
   await flushPromises();
   render(host, { global: { plugins: [pinia], stubs } });
   await flushPromises();
+  await fireEvent.click(screen.getByTestId("catalogue-other-actions"));
   return store;
 }
 function expectAllHidden() {

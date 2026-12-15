@@ -51,6 +51,10 @@ const averageIqDisplay = computed(() => {
     <section class="main-content" data-testid="main-content">
       <h1 class="fr-h1" data-testid="application-search-title">Recherche d'applications</h1>
 
+      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
+        <ApplicationSearchActions />
+      </div>
+
       <div v-if="isLoading" class="loader" data-testid="application-loader" aria-hidden="true">
         <AppLoader />
       </div>
@@ -58,10 +62,6 @@ const averageIqDisplay = computed(() => {
       <output class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="application-results-status">
         {{ resultsStatus }}
       </output>
-
-      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
-        <ApplicationSearchActions />
-      </div>
 
       <p class="average-iq" data-testid="application-average-iq">
         <span class="average-iq__label">IQ moyen (Applications Filtrées) : </span>

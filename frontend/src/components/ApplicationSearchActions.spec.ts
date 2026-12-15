@@ -62,6 +62,7 @@ async function renderWith(permissions: Permission[]) {
     },
   });
   await flushPromises();
+  await fireEvent.click(screen.getByTestId("catalogue-other-actions"));
   return rendered;
 }
 

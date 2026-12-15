@@ -25,6 +25,17 @@ const { availableColumns, visibleColumns } = useColumnPreferences();
 const toaster = useToasterStore();
 const { canAccess, isBeta, authorize, refreshAccess } = useBetaFeatures();
 
+const otherActionsId = `catalogue-actions-${useId()}`;
+const otherActionsButton = ref<{ focus: () => void } | null>(null);
+const otherActionsOpen = ref(false);
+const hasExports = computed(() => canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT) || canAccess(FeatureId.CATALOGUE_HTML_EXPORT));
+
+function closeOtherActions(event: KeyboardEvent) {
+  if (!otherActionsOpen.value || (event.target instanceof Element && event.target.closest("dialog"))) return;
+  otherActionsOpen.value = false;
+  otherActionsButton.value?.focus();
+}
+
 const isReportMissingOpen = ref(false);
 const isCreateCampaignOpen = ref(false);
 const isGristSyncOpen = ref(false);
@@ -148,7 +159,7 @@ const hasQualityCampaignPermissions = computed(() => {
 </script>
 
 <template>
-  <div class="fr-container-fluid" data-testid="application-search-actions">
+  <div class="fr-container-fluid" data-testid="application-search-actions" @keydown.esc="closeOtherActions">
     <output aria-live="polite" class="sr-only">{{ reportStatusMessage }}</output>
     <output class="fr-sr-only" aria-live="polite" aria-atomic="true">{{
       exportFormatLabel ? `Préparation de l’export ${exportFormatLabel}…` : ""
@@ -185,6 +196,22 @@ const hasQualityCampaignPermissions = computed(() => {
         Faire un signalement
       </DsfrButton>
 
+      <DsfrButton
+        ref="otherActionsButton"
+        type="button"
+        secondary
+        class="action-btn"
+        data-testid="catalogue-other-actions"
+        :label="hasExports ? 'Exports, colonnes et autres actions' : 'Colonnes et autres actions'"
+        :icon="otherActionsOpen ? 'fr-icon-arrow-up-s-line' : 'fr-icon-arrow-down-s-line'"
+        icon-right
+        :aria-expanded="otherActionsOpen"
+        :aria-controls="otherActionsId"
+        @click="otherActionsOpen = !otherActionsOpen"
+      />
+    </div>
+
+    <div v-show="otherActionsOpen" :id="otherActionsId" class="actions">
       <DsfrButton
         v-if="canAccess(FeatureId.CATALOGUE_EXCEL_EXPORT)"
         icon="ri-file-excel-2-line"
@@ -297,7 +324,12 @@ const hasQualityCampaignPermissions = computed(() => {
 
       <ColumnCustomization data-testid="column-customization" />
     </div>
-    <p v-if="hasGristSyncPermissions && !isGristConfigured" :id="gristSyncHintId" class="fr-hint-text fr-mt-2v fr-mb-0">
+    <p
+      v-if="hasGristSyncPermissions && !isGristConfigured"
+      v-show="otherActionsOpen"
+      :id="gristSyncHintId"
+      class="fr-hint-text fr-mt-2v fr-mb-0"
+    >
       Pour synchroniser, renseignez votre connexion et vos documents Grist dans l'onglet «
       <RouterLink :to="{ name: routeNames.PROFILE, query: { tab: 'grist' } }">Synchronisation Grist</RouterLink>
       » de votre profil.
@@ -334,7 +366,7 @@ const hasQualityCampaignPermissions = computed(() => {
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
   margin-top: 0.5rem;
 }

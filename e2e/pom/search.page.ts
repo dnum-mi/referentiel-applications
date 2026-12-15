@@ -141,8 +141,16 @@ export class SearchPage extends BasePage {
     );
   }
 
+  private async openOtherActions(): Promise<void> {
+    const toggle = this.byTestId("catalogue-other-actions");
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+      await toggle.click();
+    }
+  }
+
   // --- Personnalisation des colonnes (CAT-17 : colonnes avancées MOA/MOE/Plateforme/Fournisseur) ---
   async openColumnCustomization(): Promise<void> {
+    await this.openOtherActions();
     await this.customizeColumnsButton().click();
     await expect(this.columnsDialog()).toBeVisible();
   }
@@ -799,6 +807,7 @@ export class SearchPage extends BasePage {
 
   // --- Export Excel (CAT-15) : renvoie le téléchargement déclenché ---
   async exportExcel({ mobile = false }: { mobile?: boolean } = {}) {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId(
@@ -809,6 +818,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportExcelView() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("application-export-view-btn").click(),
@@ -817,6 +827,7 @@ export class SearchPage extends BasePage {
   }
 
   async expectExcelExport(available: boolean, mobile = false): Promise<void> {
+    await this.openOtherActions();
     const desktopButton = this.byTestId("application-export-btn");
     const mobileButton = this.byTestId("application-export-btn-mobile");
     await expect(desktopButton).toBeEnabled({ enabled: available });
@@ -829,6 +840,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportHtml() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("applications-export-html-btn").click(),
@@ -840,6 +852,7 @@ export class SearchPage extends BasePage {
     available: boolean,
     enabled = true,
   ): Promise<void> {
+    await this.openOtherActions();
     const button = this.byTestId("applications-export-html-btn");
     if (!available) {
       await expect(button).toHaveCount(0);
@@ -864,6 +877,7 @@ export class SearchPage extends BasePage {
     format: "excel" | "html",
     mobile = false,
   ): Promise<void> {
+    await this.openOtherActions();
     const button = this.byTestId(
       format === "excel"
         ? mobile

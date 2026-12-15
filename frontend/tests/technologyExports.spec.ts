@@ -160,6 +160,7 @@ test("la vue filtrée conserve le filtre de fin de vie et la vue complète expor
   await expect(page).toHaveURL((url) => url.searchParams.get("technologyEolStatus") === "eoas-passed" && !url.searchParams.has("page"));
   await expect.poll(() => requests.applications.at(-1)?.searchParams.get("technologyEolStatus")).toBe("eoas-passed");
 
+  await page.getByTestId("catalogue-other-actions").click();
   const downloadPromise = page.waitForEvent("download");
   const completeButton = page.getByTestId("application-export-btn");
   await expect(completeButton).toContainText("Exporter la vue complète");
@@ -184,4 +185,27 @@ test("la vue filtrée conserve le filtre de fin de vie et la vue complète expor
   await expect(filter).toHaveValue("");
   await expect(page).toHaveURL((url) => !url.searchParams.has("technologyEolStatus"));
   await expect.poll(() => requests.applications.at(-1)?.searchParams.has("technologyEolStatus")).toBe(false);
+});
+
+test("sur mobile, Échap ferme la personnalisation puis le volet des exports et restitue le focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareSession(page, true, true);
+  await page.goto("/recherche-application");
+
+  const toggle = page.getByRole("button", { name: "Exports, colonnes et autres actions" });
+  const columns = page.getByTestId("customize-columns-button");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(columns).toBeHidden();
+  await toggle.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("application-export-view-btn")).toBeFocused();
+  await columns.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Personnaliser les colonnes" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId("close-dialog-button").press("Escape");
+  await expect(columns).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(columns).toBeHidden();
 });
