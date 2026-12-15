@@ -255,23 +255,26 @@ it("réserve l’onglet « Journal des actions » à GlobalAdminManage et le ref
   expect(screen.getByTestId("panel-action-logs")).toBeInTheDocument();
 });
 
-it("réserve l’onglet « Types de rôles » à GlobalAdminManage et le refuse aux profils non-admin et admin local (#3474)", () => {
+it.each([
+  ["Types de rôles", "role-types"],
+  ["Matrice des permissions", "app-perms-matrix"],
+])("réserve l’onglet « %s » à GlobalAdminManage, même en accès direct", (name, id) => {
   hasPermissionsMock.mockReturnValue(false);
-  render(AdminPage, { props: { initialTab: "tab-role-types" } });
-  expect(screen.queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
-  expect(screen.queryByTestId("panel-role-types")).not.toBeInTheDocument();
+  render(AdminPage, { props: { initialTab: `tab-${id}` } });
+  expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+  expect(screen.queryByTestId(`panel-${id}`)).not.toBeInTheDocument();
   cleanup();
 
   hasPermissionsMock.mockImplementation((permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE));
-  render(AdminPage, { props: { initialTab: "tab-role-types" } });
-  expect(screen.queryByRole("tab", { name: "Types de rôles" })).not.toBeInTheDocument();
-  expect(screen.queryByTestId("panel-role-types")).not.toBeInTheDocument();
+  render(AdminPage, { props: { initialTab: `tab-${id}` } });
+  expect(screen.queryByRole("tab", { name })).not.toBeInTheDocument();
+  expect(screen.queryByTestId(`panel-${id}`)).not.toBeInTheDocument();
   cleanup();
 
   hasPermissionsMock.mockImplementation(
     (permissions: string[]) => permissions.includes(Permission.ADMIN_PANEL_MANAGE) || permissions.includes(Permission.GLOBAL_ADMIN_MANAGE),
   );
-  render(AdminPage, { props: { initialTab: "tab-role-types" } });
-  expect(screen.getByRole("tab", { name: "Types de rôles" })).toBeInTheDocument();
-  expect(screen.getByTestId("panel-role-types")).toBeInTheDocument();
+  render(AdminPage, { props: { initialTab: `tab-${id}` } });
+  expect(screen.getByRole("tab", { name })).toBeInTheDocument();
+  expect(screen.getByTestId(`panel-${id}`)).toBeInTheDocument();
 });
