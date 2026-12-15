@@ -153,13 +153,20 @@ for (const viewport of [
       expect(listButton.x).toBeLessThan(graphButton.x);
       const graph = page.getByRole("region", { name: "Graphe des relations, zone défilante" });
       const graphBox = (await graph.boundingBox())!;
-      const filters = (await page.getByRole("spinbutton", { name: "Saisir la profondeur du réseau" }).boundingBox())!;
+      const filters = (await page.locator(".relation-graph-wrapper .sidebar").boundingBox())!;
+      const transcription = (await page.getByTestId("relations-graph-transcription").boundingBox())!;
       const title = (await page.getByRole("heading", { name: "Réseau de relations", exact: true }).boundingBox())!;
       const toolbar = (await page.locator(".network-toolbar").boundingBox())!;
       expect(graphBox.y - title.y - title.height - toolbar.height).toBeLessThan(64);
       expect(graphBox.y).toBeLessThan(viewport.height);
-      if (viewport.width < 992) expect(filters.y).toBeGreaterThan(graphBox.y + graphBox.height);
-      else expect(filters.x).toBeGreaterThan(graphBox.x + graphBox.width);
+      if (viewport.width <= 992) {
+        expect(filters.y).toBeGreaterThan(graphBox.y + graphBox.height);
+        expect(transcription.y).toBeGreaterThan(filters.y + filters.height);
+      } else {
+        expect(filters.x + filters.width).toBeLessThan(graphBox.x);
+        expect(transcription.x).toBe(graphBox.x);
+        expect(transcription.y).toBeGreaterThan(graphBox.y + graphBox.height);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const root = (await page.locator('svg a[data-node-id="root"]').boundingBox())!;
       expect(root.x).toBeGreaterThanOrEqual(graphBox.x);
