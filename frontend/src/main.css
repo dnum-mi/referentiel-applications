@@ -29,6 +29,11 @@ body,
   margin-bottom: 0.25rem;
 }
 
+/* La marge globale des libellés de formulaire décalerait le contour actif. */
+.fr-segmented .fr-label {
+  margin-bottom: 0;
+}
+
 .fr-input {
   margin-bottom: 0.5rem;
 }

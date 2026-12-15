@@ -27,11 +27,9 @@ vi.mock("@/api/index", () => ({
   },
 }));
 
-const buttons = { props: ["label", "disabled"], template: '<button :disabled="disabled">{{ label }}<slot /></button>' };
 const global = {
   plugins: [createPinia()],
   stubs: {
-    DsfrButton: buttons,
     DsfrInput: {
       props: ["modelValue", "label", "type"],
       emits: ["update:modelValue"],
@@ -116,12 +114,15 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     render(component, { global });
     await flushPromises();
     const canvas = screen.getByRole("img", { name });
-    const fallbackDescription = /Voir le tableau »\./;
+    const selector = screen.getByRole("group", { name: `Mode d’affichage – ${screen.getByRole("heading", { name }).textContent}` });
+    expect(within(selector).getByRole("radio", { name: "Graphique" })).toBeChecked();
+    expect(within(selector).getByRole("radio", { name: "Tableau" })).not.toBeChecked();
+    const fallbackDescription = /Sélectionnez « Tableau »/;
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     expect(screen.getByRole("table")).toBeVisible();
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Graphique" }));
     expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
   });
 
@@ -132,7 +133,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     const chartValues = await chartData("y");
     const canvas = screen.getByTestId("applications-iq-chart-canvas");
     expect(canvas).toHaveAccessibleName("Répartition des applications par IQ");
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     const table = screen.getByRole("table", { name: "Répartition des applications par tranche d’IQ arrondi" });
     const labels = Array.from(table.querySelectorAll('tbody th[scope="row"]')).map((cell) => cell.textContent);
     const values = Array.from(table.querySelectorAll("tbody td")).map((cell) => Number(cell.textContent));
@@ -140,8 +141,8 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(values).toEqual(chartValues);
     expect(values.reduce((a, b) => a + b, 0)).toBe(21);
     expect(container.querySelectorAll('thead th[scope="col"]')).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Voir le graphique" })).toHaveAttribute("aria-pressed", "true");
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le graphique" }));
+    expect(screen.getByRole("radio", { name: "Tableau" })).toBeChecked();
+    await fireEvent.click(screen.getByRole("radio", { name: "Graphique" }));
     await flushPromises();
     expect(canvas).toBeVisible();
   });
@@ -149,7 +150,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
   it("présente les mois et effectifs dans un tableau nommé identique au graphique", async () => {
     render(ApplicationsChart, { global });
     await flushPromises();
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     const table = screen.getByRole("table", { name: "Nombre d’applications référencées par mois" });
     expect(table).toHaveTextContent("janvier 2026");
     expect(table).toHaveTextContent("février 2026");
@@ -166,7 +167,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await flushPromises();
     expect(screen.getByRole("heading", { name: "Évolution de l’IQ moyen du 01/01/2025 au 31/12/2025" })).toBeInTheDocument();
     expect(fetchIq).toHaveBeenLastCalledWith({ query: { from: "2025-01-01", to: "2025-12-31", groupBy: "month" } });
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     const table = screen.getByRole("table", { name: "IQ moyen du 01/01/2025 au 31/12/2025" });
     await fireEvent.click(within(table).getByRole("button", { name: "IQ moyen (%) : trier par ordre croissant" }));
     expect(table.querySelectorAll("tbody td")[0]).toHaveTextContent("72,5");
@@ -219,7 +220,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(table).toBeVisible();
     expect(table.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
     expect(screen.getByTestId(canvas)).not.toBeVisible();
-    expect(screen.queryByRole("button", { name: /Voir le (tableau|graphique)/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("associe le canvas IQ à une figure nommée avec le texte exact de sa légende", async () => {
@@ -258,7 +259,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     finishOld({ response: { ok: true }, data: [{ label: "2025-01", moyenne: 7 }] });
     await flushPromises();
     expect(await chartData("y")).toEqual([95]);
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     expect(screen.getByRole("table")).toHaveTextContent("déc. 2025");
     expect(screen.getByRole("table").querySelector("tbody td")).toHaveTextContent("95");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -278,7 +279,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     await flushPromises();
     const labels = await chartData("x");
     expect(labels).toEqual(["05/01/2026", "12/01/2026"]);
-    await fireEvent.click(screen.getByRole("button", { name: "Voir le tableau" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Tableau" }));
     expect(screen.getByRole("columnheader", { name: /Semaine du/ })).toBeVisible();
     expect(Array.from(screen.getByRole("table").querySelectorAll("tbody th")).map((cell) => cell.textContent)).toEqual(labels);
   });

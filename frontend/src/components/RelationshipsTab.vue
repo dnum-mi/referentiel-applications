@@ -381,11 +381,6 @@ input[type="checkbox"] {
   justify-content: flex-end;
 }
 
-/* La marge globale des libellés de formulaire décalerait le contour actif. */
-.main-buttons-row :deep(.fr-segmented .fr-label) {
-  margin-bottom: 0;
-}
-
 @media (max-width: 48rem) {
   [data-testid="relations-header"] {
     gap: 1rem;

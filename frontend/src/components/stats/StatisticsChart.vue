@@ -19,7 +19,11 @@ const props = defineProps<{
   horizontal?: boolean;
 }>();
 
-const isTableView = ref(false);
+const viewMode = ref<"chart" | "table">("chart");
+const viewOptions = [
+  { label: "Graphique", value: "chart" },
+  { label: "Tableau", value: "table" },
+];
 const chartReady = ref(false);
 const chartFailed = ref(false);
 const container = ref<HTMLElement>();
@@ -52,17 +56,23 @@ onMounted(async () => {
     <div v-else-if="chartFailed" role="alert" :data-testid="`${id}-render-error`">
       Impossible d’afficher le graphique. Les données restent disponibles dans le tableau.
     </div>
-    <DsfrButton
+    <DsfrSegmentedSet
       v-if="!chartFailed"
-      class="fr-mb-2w"
-      :label="isTableView ? 'Voir le graphique' : 'Voir le tableau'"
-      :aria-pressed="isTableView"
-      :aria-controls="`${id}-figure ${id}-data`"
+      v-model="viewMode"
+      :name="`${id}-view`"
+      :legend="`Mode d’affichage – ${title}`"
+      :options="viewOptions"
+      class="fr-segmented--no-legend fr-mb-2w"
       :disabled="!hasData"
       :data-testid="`${id}-toggle-view`"
-      @click="isTableView = !isTableView"
     />
-    <figure v-show="hasData && !chartFailed && !isTableView" :id="`${id}-figure`" class="fr-m-0" role="figure" :aria-label="description">
+    <figure
+      v-show="hasData && !chartFailed && viewMode === 'chart'"
+      :id="`${id}-figure`"
+      class="fr-m-0"
+      role="figure"
+      :aria-label="description"
+    >
       <figcaption class="fr-sr-only">{{ description }}</figcaption>
       <div
         role="img"
@@ -71,7 +81,7 @@ onMounted(async () => {
         :aria-details="`${id}-data`"
         :data-testid="`${id}-canvas`"
       >
-        <span :id="`${id}-fallback`" class="fr-sr-only">Les valeurs sont disponibles en activant le bouton « Voir le tableau ».</span>
+        <span :id="`${id}-fallback`" class="fr-sr-only">Sélectionnez « Tableau » pour consulter les valeurs.</span>
         <component
           :is="type === 'bar' ? 'bar-chart' : 'line-chart'"
           v-if="chartReady && hasData && !chartFailed"
@@ -91,7 +101,7 @@ onMounted(async () => {
       </div>
     </figure>
     <StatisticsChartTable
-      v-show="hasData && (chartFailed || isTableView)"
+      v-show="hasData && (chartFailed || viewMode === 'table')"
       :id="`${id}-data`"
       :caption="caption"
       :columns="columns"
