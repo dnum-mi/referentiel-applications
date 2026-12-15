@@ -163,10 +163,8 @@ const hasQualityCampaignPermissions = computed(() => {
         data-testid="create-application-btn"
         class="action-btn icon-left"
         @click="router.push({ name: routeNames.CREATEAPP })"
-        title="Créer une application"
-      >
-        Créer une application
-      </DsfrButton>
+        label="Ajouter une application"
+      />
 
       <DsfrButton
         secondary

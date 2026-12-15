@@ -3,7 +3,7 @@ import { BASE_URL, gotoSearchPage, login } from "./utils";
 
 test("saisie en création : retour arrière, reprise et abandon", async ({ page }) => {
   await gotoSearchPage(page);
-  await page.getByRole("button", { name: "Créer une application", exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter une application", exact: true }).click();
   await page.getByTestId("application-label").fill("Saisie conservée");
   await page.evaluate(() => history.back());
   await expect(page.getByTestId("application-cancel-modal")).toBeVisible();
