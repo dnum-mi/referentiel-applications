@@ -85,6 +85,63 @@ export class SearchPage extends BasePage {
   }
 
   // --- Actions de filtrage ---
+  async submitFullTextSearch(text: string, expectedSuggestions?: number) {
+    const input = this.page.locator("#app-search");
+    await input.fill(text);
+    if (expectedSuggestions !== undefined) {
+      await expect(
+        this.page
+          .getByRole("listbox", { name: "Applications proposées" })
+          .getByRole("option"),
+      ).toHaveCount(expectedSuggestions);
+    }
+    await input.press("Enter");
+    await waitForSearchParams(this.page, (params) => params.get("q") === text);
+    await expect(input).toHaveValue(text);
+    await expect(input).toHaveAccessibleDescription(
+      /texte intégral par mots entiers/,
+    );
+    await expect(input).toHaveAttribute("aria-expanded", "false");
+  }
+
+  async saveSelection(name: string) {
+    const button = this.byTestId("save-filter-button");
+    await this.openAccordion("sidebar-accordion-saved-filters", button);
+    await button.click();
+    await this.page.getByRole("textbox", { name: /^Nom du filtre/ }).fill(name);
+    await this.byTestId("confirm-save-filter-button").click();
+    await expect(
+      this.byTestId("saved-filters-list").getByRole("button", {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  async restoreSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    await this.byTestId("saved-filters-list")
+      .getByRole("button", { name, exact: true })
+      .click();
+  }
+
+  async removeSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    const remove = this.page.getByRole("button", {
+      name: "Supprimer le filtre " + name,
+      exact: true,
+    });
+    this.page.once("dialog", (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  }
+
   async searchByLabel(value: string): Promise<void> {
     await this.openAccordion("sidebar-accordion-general", this.searchInput());
     await this.searchInput().fill(value);
@@ -112,7 +169,11 @@ export class SearchPage extends BasePage {
 
   async resetFilters(): Promise<void> {
     await expect(this.resetButton()).toBeVisible();
-    await this.resetButton().click();
+    await this.resetButton().press("Enter");
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(
+      this.sidebar().getByRole("heading", { name: "Filtres", exact: true }),
+    ).toBeFocused();
     await waitForSearchParams(this.page, (params) => params.toString() === "");
   }
 
@@ -343,7 +404,11 @@ export class SearchPage extends BasePage {
         ? "Alt+"
         : "";
     await toggle.press(`${tabModifier}Tab`);
-    await expect(this.byTestId("sidebar-reset-filters-button")).toBeFocused();
+    const firstFilter = filters.getByRole("button", {
+      name: "Filtres sauvegardés",
+    });
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(firstFilter).toBeFocused();
     await this.page.keyboard.press(`${tabModifier}Shift+Tab`);
     await expect(toggle).toBeFocused();
     await toggle.press("Space");
@@ -352,14 +417,14 @@ export class SearchPage extends BasePage {
 
     await toggle.click();
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await toggle.click();
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();
 
     await this.page.setViewportSize({ width: 1280, height: 900 });
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await this.page.setViewportSize({ width: 375, height: 900 });
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();

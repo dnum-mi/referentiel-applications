@@ -351,12 +351,12 @@ describe("ApplicationSearchActions — accès bêta de l'export Excel", () => {
 
 describe("ApplicationSearchActions — export Excel de la vue", () => {
   it("annonce le total et envoie les filtres et les colonnes visibles dans l'ordre du tableau", async () => {
-    const selection: Filters = { search: "fiches", tag: ["exemple"], order: "desc" };
+    const selection: Filters = { q: "navettes", search: "fiches", tag: ["exemple"], order: "desc" };
     const fullFilters: Filters = { ...selection, page: 2, pageSize: 5 };
     filters.value = fullFilters;
     useColumnPreferences().setVisibleColumns(["status", "businessDivision", "moa", "label", "quality"]);
-    const query = { search: "fiches", tag: "exemple", order: "desc" };
-    const cataloguePath = "/recherche-application?search=fiches&tag=exemple&order=desc";
+    const query = { q: "navettes", search: "fiches", tag: "exemple", order: "desc" };
+    const cataloguePath = "/recherche-application?q=navettes&search=fiches&tag=exemple&order=desc";
     filtersToQuery.mockReturnValue(query);
     resolve.mockReturnValue({ href: cataloguePath });
     await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES, Permission.COLUMN_READ]);

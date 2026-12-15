@@ -53,9 +53,7 @@ const { filters, setFilter } = useApplicationSearch();
 
 <style scoped>
 .filter-section {
-  margin-bottom: 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
 }
 </style>

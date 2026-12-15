@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { APPLICATION_SEARCH_TITLE_TEST_ID, BASE_URL, getSidebarTotalCount, gotoSearchPage, waitForSearchParams } from "./utils";
+import { APPLICATION_SEARCH_TITLE_TEST_ID, BASE_URL, getSidebarTotalCount, gotoSearchPage, login, waitForSearchParams } from "./utils";
 
 const SIDEBAR_TOTAL_COUNT = "sidebar-total-count";
 const SIDEBAR_RESET = "sidebar-reset-filters-button";
@@ -131,7 +131,7 @@ test.describe("ApplicationsView", () => {
 
     test("AV-01 - redirige vers login si non authentifie", async ({ page }) => {
       await page.goto(`${BASE_URL}/recherche-application`);
-      await page.waitForURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i);
+      await expect(page).toHaveURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i, { timeout: 30_000 });
     });
   });
 
@@ -405,6 +405,24 @@ test.describe("ApplicationsView", () => {
     await focusFirstTabStop(page);
     const tableFocus = await tabUntilFocused(page, page.getByTestId("application-table"), 300);
     expect(tableFocus).toBeTruthy();
+  });
+
+  test("la recherche quitte le bandeau et apparaît dans le catalogue avant le tableau", async ({ page }) => {
+    await login(page);
+    const search = page.locator("#app-search-shortcut");
+    const skipLink = page.locator('a[href="#app-search-shortcut"]');
+    await expect(search).toHaveCount(0);
+    await expect(skipLink).toHaveCount(0);
+
+    await page.goto(`${BASE_URL}/recherche-application`);
+    await expect(page.locator("#application-results #app-search-shortcut")).toBeVisible();
+    await expect(search).toHaveCount(1);
+    await expect(page.getByRole("banner").locator("#app-search-shortcut")).toHaveCount(0);
+    await expect(skipLink).toHaveCount(1);
+    const table = page.getByTestId("application-table");
+    await expect(table).toBeVisible();
+    const searchBottom = await search.evaluate((element) => element.getBoundingClientRect().bottom);
+    expect(await table.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(searchBottom);
   });
 
   test("AV-16 - verifications accessibilite de base", async ({ page }) => {

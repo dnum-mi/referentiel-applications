@@ -1,24 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { APPLICATION_SEARCH_PATH, BASE_URL, login } from "./utils";
+import { gotoSearchPage } from "./utils";
 
-test("la recherche et son lien d’évitement apparaissent uniquement dans le catalogue", async ({ page }) => {
-  await login(page);
+test("le lien d’évitement place le focus dans la recherche sur ordinateur et mobile", async ({ page }) => {
+  await gotoSearchPage(page);
   const search = page.locator("#app-search-shortcut");
   const skipLink = page.locator('a[href="#app-search-shortcut"]');
-  await expect(search).toHaveCount(0);
-  await expect(skipLink).toHaveCount(0);
-
-  await page.goto(`${BASE_URL}${APPLICATION_SEARCH_PATH}`);
-  const results = page.locator("#application-results");
-  const input = results.getByRole("combobox", { name: "Recherche d’une application" });
+  const input = search.getByRole("combobox", { name: "Recherche d’une application" });
   await expect(input).toBeVisible();
   await expect(search).toHaveCount(1);
-  await expect(page.getByRole("banner").locator("#app-search-shortcut")).toHaveCount(0);
   await skipLink.press("Enter");
   await expect(input).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const open = results.getByTestId("open-search-btn");
+  const open = search.getByTestId("open-search-btn");
   await expect(open).toBeVisible();
   await expect(input).toBeHidden();
   await skipLink.press("Enter");

@@ -118,3 +118,14 @@ it.each([320, 720, 1280])("conserve le tableau et ses commandes à une largeur C
   expect(wrapper.find('[data-testid="application-table-view"]').exists()).toBe(true);
   expect(wrapper.find('[data-testid="application-card-view"]').exists()).toBe(false);
 });
+
+it.each([0, 12])("nomme la page et la liste même avec %i résultat(s)", (total) => {
+  state.total.value = total;
+  const wrapper = mountPage();
+  expect(wrapper.findAll("h1").map((title) => title.text())).toEqual(["Applications"]);
+  const section = wrapper.get("#application-results");
+  const title = section.get("h2:first-child");
+  expect(title.text()).toBe("Liste des applications");
+  expect(section.attributes("aria-labelledby")).toBe(title.attributes("id"));
+  expect(section.find('[data-testid="application-table-view"]').exists()).toBe(true);
+});

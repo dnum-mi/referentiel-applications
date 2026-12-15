@@ -249,15 +249,19 @@ export class ChromePage extends BasePage {
       .allTextContents();
     const results = [];
     for (const destination of destinations) {
-      // Attendre la reprise du focus après le retour au plan. La navigation
-      // au clavier reste stable pendant le repositionnement de la page.
-      await expect(this.byTestId("page-title-announcer")).toBeFocused();
+      // L’annonceur reste monté entre les pages. Attendre le titre du plan
+      // et la reprise du focus avant d’activer le lien au clavier.
+      const announcer = this.byTestId("page-title-announcer");
+      await expect(announcer).toContainText("Plan du site");
+      await expect(announcer).toBeFocused();
       const link = siteMap.getByRole("link", {
         name: destination.name,
         exact: true,
       });
       await expect(link).toBeVisible();
-      await link.press("Enter");
+      await link.focus();
+      await expect(link).toBeFocused();
+      await this.page.keyboard.press("Enter");
       await expect
         .poll(() => new URL(this.page.url()).pathname)
         .toBe(destination.href);
@@ -635,7 +639,7 @@ export class ChromePage extends BasePage {
 
   /**
    * RGA-04 (RGAA 7.1) : le texte du `page-title-announcer` doit contenir le titre de page attendu
-   * (ex. `"Recherche d'applications"`), repris de `document.title` une fois la vue montée.
+   * (ex. `"Applications"`), repris de `document.title` une fois la vue montée.
    */
   async expectAnnouncerText(text: string | RegExp): Promise<void> {
     await expect(this.byTestId("page-title-announcer")).toContainText(text);

@@ -54,11 +54,18 @@ watch(isMobile, async (mobile) => {
 const route = useRoute();
 // Le sélecteur de campagne (millésime) ne concerne que le diagramme Time.
 const isTimeRoute = computed(() => route.path === "/time");
-const { total: applicationsTotal, resetFilters, filters, setFilter, TIME_DEFAULT_FILTERS } = useApplicationSearch();
+const { total: applicationsTotal, hasActiveFilters, resetFilters, filters, setFilter, TIME_DEFAULT_FILTERS } = useApplicationSearch();
 const { latestYear } = useMditCampaigns();
 
-function handleReset() {
-  resetFilters(isTimeRoute.value ? { ...TIME_DEFAULT_FILTERS, millesime: latestYear.value } : undefined);
+const titleRef = ref<HTMLElement | null>(null);
+const showReset = computed(() => hasActiveFilters(isTimeRoute.value ? latestYear.value : undefined, props.isLockMyPermission));
+
+async function handleReset() {
+  resetFilters(
+    isTimeRoute.value ? { ...TIME_DEFAULT_FILTERS, millesime: latestYear.value, myApplications: props.isLockMyPermission } : undefined,
+  );
+  await nextTick();
+  titleRef.value?.focus();
 }
 const statsStore = useStatisticsStore();
 const userStore = useUserStore();
@@ -122,11 +129,18 @@ const total = computed(() => {
       data-testid="sidebar-filter"
     >
       <div class="filters-wrapper">
-        <DsfrButton tertiary size="small" class="reset-link" data-testid="sidebar-reset-filters-button" @click="handleReset">
-          ✕ Réinitialiser
+        <DsfrButton
+          v-if="showReset"
+          tertiary
+          size="small"
+          class="reset-link"
+          data-testid="sidebar-reset-filters-button"
+          @click="handleReset"
+        >
+          Réinitialiser
         </DsfrButton>
 
-        <h2 :id="`${sidebarId}-title`" class="fr-h6">Filtres</h2>
+        <h2 ref="titleRef" tabindex="-1" :id="`${sidebarId}-title`" class="fr-h6">Filtres</h2>
 
         <DsfrAccordion v-if="userStore.user?.email" title="Filtres sauvegardés" data-testid="sidebar-accordion-saved-filters">
           <SavedFiltersPanel />
@@ -156,7 +170,7 @@ const total = computed(() => {
           @update:model-value="toggleSubscribedAppsFilter"
         />
 
-        <DsfrAccordion title="Portefeuille" data-testid="sidebar-accordion-portfolio" class="portfolio-accordion">
+        <DsfrAccordion title="Portefeuille" data-testid="sidebar-accordion-portfolio">
           <BusinessDivisionSearch
             label="Direction métier"
             tooltip-content="Recherche les applications rattachées à au moins une des directions de métier sélectionnées."
@@ -226,6 +240,12 @@ const total = computed(() => {
   transition: all 0.3s ease;
 }
 
+/* Chaque panneau conserve son trait inférieur. Le panneau précédent
+   fournit déjà la séparation haute de son voisin. */
+.filters-wrapper :deep(.fr-accordion + .fr-accordion::before) {
+  box-shadow: 0 1px 0 0 var(--border-default-grey);
+}
+
 .sidebar-toggle {
   position: fixed;
   top: 50%;
@@ -267,8 +287,21 @@ const total = computed(() => {
   align-self: flex-end;
 }
 
-.portfolio-accordion {
-  margin-bottom: 1rem;
+.filters-wrapper :deep(.fr-collapse > .filter-section),
+.filters-wrapper :deep(.fr-collapse > .filter-with-help) {
+  margin-bottom: 0;
+}
+
+.filters-wrapper :deep(.fr-collapse > * + :is(.filter-with-help, .filter-checkbox-set, .campaign-filter)) {
+  margin-top: 1rem;
+}
+
+.filters-wrapper :deep(:is(.filter-section, .hosting-filters, .relation-filters)) {
+  gap: 1rem;
+}
+
+.filters-wrapper :deep(.fr-label) {
+  overflow-wrap: anywhere;
 }
 
 .sidebar-header {
