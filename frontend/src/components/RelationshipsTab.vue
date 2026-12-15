@@ -83,27 +83,10 @@ onDeactivated(() => {
   viewMode.value = "list";
 });
 
-// --- Boutons principaux ---
-const mainButtons = computed(() => [
-  {
-    label: "Liste",
-    icon: "fr-icon-list-unordered",
-    iconOnly: false,
-    title: "Vue liste des relations",
-    onClick: () => (viewMode.value = "list"),
-    tertiary: viewMode.value !== "list",
-    "aria-pressed": viewMode.value === "list",
-  },
-  {
-    label: "Graphe",
-    icon: "fr-icon-eye-line",
-    iconOnly: false,
-    title: "Vue graphe des relations",
-    onClick: () => (viewMode.value = "graph"),
-    tertiary: viewMode.value !== "graph",
-    "aria-pressed": viewMode.value === "graph",
-  },
-]);
+const viewOptions = [
+  { label: "Liste", value: "list" },
+  { label: "Graphe", value: "graph" },
+];
 
 const addRelationButton = computed(() => ({
   label: "Ajouter une relation",
@@ -177,15 +160,8 @@ watch(
       <component :is="props.isMobile ? 'p' : 'h2'" class="fr-h3 fr-mb-0">Gestion des relations</component>
     </div>
     <div class="fr-col main-buttons-row">
-      <div>
-        <DsfrButtonGroup
-          :buttons="mainButtons"
-          class="fr-btns-group--inline fr-btns-group--icon-left"
-          inline-layout-when="always"
-          aria-label="Vue des relations"
-        />
-        <DsfrButton v-bind="addRelationButton" />
-      </div>
+      <DsfrSegmentedSet v-model="viewMode" legend="Vue des relations" :options="viewOptions" class="fr-segmented--no-legend fr-mb-0" />
+      <DsfrButton v-bind="addRelationButton" />
     </div>
   </div>
   <RelationshipGraph
@@ -396,32 +372,18 @@ input[type="checkbox"] {
 .relation-type-tag {
   display: inline-block;
 }
-.main-buttons-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  justify-content: flex-end;
-}
 
-.main-buttons-row > div {
+.main-buttons-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
+  justify-content: flex-end;
 }
 
-.main-buttons-row :deep(.fr-btns-group) {
-  display: flex;
-  flex-flow: row wrap;
-  gap: 0.5rem;
-  margin: 0;
-  align-items: center;
-}
-.main-buttons-row :deep(.fr-btns-group > li) {
-  padding: 0;
-}
-.main-buttons-row :deep(.fr-btns-group .fr-btn) {
-  margin: 0;
+/* La marge globale des libellés de formulaire décalerait le contour actif. */
+.main-buttons-row :deep(.fr-segmented .fr-label) {
+  margin-bottom: 0;
 }
 
 @media (max-width: 48rem) {

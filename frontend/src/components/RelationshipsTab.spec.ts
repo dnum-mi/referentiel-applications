@@ -1,7 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import { computed, defineComponent, type PropType } from "vue";
 import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
-import { DsfrButtonGroup } from "@gouvminint/vue-dsfr";
 import { RelationType, type RelationDto } from "@/client";
 import type { ApplicationWithPerms } from "@/models/Application";
 import { useRelationStore } from "@/stores/relationStore";
@@ -49,6 +48,8 @@ function renderTab(id = "app-a") {
     props: { application: application(id) },
     global: {
       stubs: {
+        DsfrSegmentedSet: false,
+        DsfrSegmented: false,
         RefAppTable: defineComponent({
           props: {
             items: { type: Array as PropType<{ originalRow: { id: string }; applicationCible: string }[]>, required: true },
@@ -70,18 +71,23 @@ describe("RelationshipsTab — vue principale", () => {
     fetchRelations.mockResolvedValueOnce(response("app-a", "Relation A"));
     const wrapper = renderTab();
     await flushPromises();
-    const buttons = wrapper.findComponent(DsfrButtonGroup).props("buttons");
-    expect(buttons?.map(({ label, iconOnly, "aria-pressed": pressed }) => ({ label, iconOnly, pressed }))).toEqual([
-      { label: "Liste", iconOnly: false, pressed: true },
-      { label: "Graphe", iconOnly: false, pressed: false },
-    ]);
+    const selector = wrapper.get("fieldset");
+    expect(selector.get("legend").text()).toBe("Vue des relations");
+    expect(selector.findAll("label").map((label) => label.text())).toEqual(["Liste", "Graphe"]);
+    const [list, network] = selector.findAll<HTMLInputElement>('input[type="radio"]');
+    expect(list.element.checked).toBe(true);
+    expect(network.element.checked).toBe(false);
     const graph = wrapper.findComponent(RelationshipGraph);
     expect(graph.props("viewMode")).toBe("list");
     expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(true);
-    buttons?.[1].onClick?.(new MouseEvent("click"));
-    await flushPromises();
+    await network.trigger("click");
+    expect(network.element.checked).toBe(true);
+    expect(list.element.checked).toBe(false);
     expect(graph.props("viewMode")).toBe("graph");
     expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(false);
+    await list.trigger("click");
+    expect(graph.props("viewMode")).toBe("list");
+    expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(true);
   });
 });
 

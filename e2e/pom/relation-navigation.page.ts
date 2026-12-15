@@ -51,7 +51,8 @@ export class RelationNavigationPage extends BasePage {
 
   private async selectRelationsList(): Promise<void> {
     await this.byTestId("relations-header")
-      .getByRole("button", { name: "Liste", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Liste", { exact: true })
       .click();
   }
 
