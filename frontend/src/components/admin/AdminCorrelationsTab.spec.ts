@@ -1,3 +1,4 @@
+import { mount, flushPromises } from "@vue/test-utils";
 import Aura from "@primevue/themes/aura";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import { createPinia } from "pinia";
@@ -311,5 +312,72 @@ describe("adminCorrelationsTab (#2286, actions)", () => {
     await waitFor(() => expect(findAllMock).toHaveBeenCalledTimes(2));
     await screen.findByTestId("accept-suggestion-sug-1");
     expect(filter).toHaveFocus();
+  });
+});
+
+describe("Navigation dans les suggestions", () => {
+  async function mountReview() {
+    const wrapper = mount(AdminCorrelationsTab, {
+      attachTo: document.body,
+      global: {
+        plugins: [makeRouter(), createPinia()],
+        stubs: {
+          DsfrModal: { props: ["opened"], template: '<div v-show="opened"><slot/><slot name="footer"/></div>' },
+          RefAppTable: {
+            name: "RefAppTable",
+            props: ["items", "sortOrder", "first"],
+            emits: ["sort", "page"],
+            template: '<section><div v-for="row in items"><slot name="body-actions" :data="row"/></div></section>',
+          },
+        },
+      },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+  beforeEach(() => {
+    findAllMock.mockReset().mockResolvedValue({ response: { ok: true }, data: { results: [suggestionFixture], total: 42 } });
+    acceptMock.mockReset().mockResolvedValue({ response: { ok: true }, data: suggestionFixture });
+  });
+  it("signale l’échec puis transmet la page et repart à zéro au tri", async () => {
+    findAllMock.mockRejectedValueOnce(new Error("réseau"));
+    const wrapper = await mountReview();
+    try {
+      expect(wrapper.get('[role="alert"]').text()).toContain("Erreur");
+      const table = () => wrapper.getComponent({ name: "RefAppTable" });
+      table().vm.$emit("page", { page: 1, rows: 25 });
+      await flushPromises();
+      expect(table().props("first")).toBe(25);
+      expect(findAllMock).toHaveBeenLastCalledWith({ query: expect.objectContaining({ page: 1, pageSize: 25 }) });
+      table().vm.$emit("sort", { sortField: "score", sortOrder: 1 });
+      await flushPromises();
+      expect(table().props("sortOrder")).toBe(1);
+      expect(findAllMock).toHaveBeenLastCalledWith({ query: expect.objectContaining({ page: 0, order: "asc", sortBy: "score" }) });
+      expect(wrapper.get('[role="alert"]').text()).toBe("");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each([true, false])("empêche une double validation quand la suggestion disparaît (démontage %s)", async (detach) => {
+    const wrapper = await mountReview();
+    const pending = Promise.withResolvers<{ response: { ok: true }; data: { results: never[]; total: number } }>();
+    try {
+      await wrapper.get('[data-testid="accept-suggestion-sug-1"]').trigger("click");
+      findAllMock.mockReturnValueOnce(pending.promise);
+      const confirm = wrapper.get<HTMLButtonElement>('[data-testid="correlation-confirm-btn"]');
+      confirm.element.click();
+      confirm.element.click();
+      await flushPromises();
+      expect(findAllMock).toHaveBeenCalledTimes(2);
+      if (detach) wrapper.unmount();
+      pending.resolve({ response: { ok: true }, data: { results: [], total: 0 } });
+      await flushPromises();
+      expect(acceptMock).toHaveBeenCalledOnce();
+      if (detach) expect(document.body).toHaveFocus();
+      else expect(wrapper.get("h2").element).toHaveFocus();
+    } finally {
+      if (!detach) wrapper.unmount();
+    }
   });
 });

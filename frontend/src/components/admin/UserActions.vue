@@ -138,11 +138,11 @@ async function openEditModal() {
   editingUser.value = props.user;
   editingUserRole.value = props.user.role;
   editingOrganizationId.value = props.user.organizationId || "";
-  editingAdditionalPermissions.value = props.user.additionalPermissions ? [...props.user.additionalPermissions] : [];
+  editingAdditionalPermissions.value = [...props.user.additionalPermissions];
   editingScopePermissions.value = props.user.scopeOrganizationId || "";
   maiaSuggestion.value = null;
   isEditModalOpen.value = true;
-  fetchMaiaSuggestion();
+  await fetchMaiaSuggestion();
 }
 
 async function fetchMaiaSuggestion() {
@@ -185,9 +185,9 @@ function closeEditModal() {
 const editBtn = ref<{ $el?: HTMLElement } | null>(null);
 const confirmationMessage = ref("");
 function focusOpener() {
-  nextTick(() => {
+  return nextTick(() => {
     const el = editBtn.value?.$el;
-    const btn = el instanceof HTMLButtonElement ? el : (el?.querySelector?.("button") ?? null);
+    const btn = el instanceof HTMLButtonElement ? el : el?.querySelector("button");
     btn?.focus();
   });
 }
@@ -226,7 +226,7 @@ async function saveUser() {
       if (target.id === userStore.user?.id) {
         await userStore.fetchUser();
       }
-      focusOpener();
+      await focusOpener();
     } else {
       const errorMessage = backendErrorMessage(response.error, "Une erreur est survenue lors de la mise à jour de l'utilisateur");
       editError.value = errorMessage;
@@ -272,10 +272,7 @@ const isNotValidated = computed(() => {
   return editingOrganizationId.value !== maiaSuggestion.value.organizationId;
 });
 
-const labelScope = computed(() => {
-  const scope = RolesScopes[editingUserRole.value];
-  return scope ? `${scope}` : "Organisation du périmètre";
-});
+const labelScope = computed(() => RolesScopes[editingUserRole.value]);
 const isScopeDisabled = computed(() => {
   return editingUserRole.value === Roles.VISITOR;
 });

@@ -25,6 +25,12 @@ import type { User } from "oidc-client-ts";
 import { computed, ref } from "vue";
 import { useToasterStore } from "./toasterStore";
 
+function normalizeScope(path: string) {
+  let end = path.length;
+  while (end && path[end - 1] === "/") end--;
+  return path.slice(0, end).toLowerCase();
+}
+
 function getOidcSessionKey(oidcUser: User | null) {
   if (!oidcUser || oidcUser.expired !== false) return undefined;
   const { iss, sub, sid } = oidcUser.profile;
@@ -113,15 +119,21 @@ export const useUserStore = defineStore("userStore", () => {
   });
 
   // Initialise l'état d'authentification au démarrage
-  USER_MANAGER.getUser().then((oidcUser) => {
-    if (sessionGeneration !== 0) return;
-    oidcSessionKey = getOidcSessionKey(oidcUser);
-    authenticated.value = !!oidcUser;
-    sessionInitialized.value = true;
-    if (oidcUser) {
-      fetchUser();
+  async function initializeSession() {
+    try {
+      const oidcUser = await USER_MANAGER.getUser();
+      if (sessionGeneration !== 0) return;
+      oidcSessionKey = getOidcSessionKey(oidcUser);
+      authenticated.value = !!oidcUser;
+      sessionInitialized.value = true;
+      if (oidcUser) await fetchUser();
+    } catch {
+      if (sessionGeneration !== 0) return;
+      accessRefreshFailed.value = true;
+      sessionInitialized.value = true;
     }
-  });
+  }
+  void initializeSession();
 
   const userRole = computed(() => {
     return user.value ? user.value.role : Roles.VISITOR;
@@ -201,13 +213,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration || sequence !== preferencesSequence) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("La mise à jour des préférences de notification a échoué.");
 
-    if (
-      generation === sessionGeneration &&
-      sequence === preferencesSequence &&
-      user.value &&
-      response.data?.id === user.value.id &&
-      isApiSuccess(response)
-    ) {
+    if (user.value?.id === response.data.id) {
       // Une réponse de mutation ne rafraîchit jamais les droits de la session.
       user.value.emailNotificationsEnabled = response.data.emailNotificationsEnabled;
     }
@@ -243,7 +249,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("L’abonnement à l’application a échoué.");
 
-    if (generation === sessionGeneration && user.value && response.data?.id === user.value.id && isApiSuccess(response)) {
+    if (user.value?.id === response.data.id) {
       user.value.followedApplications = response.data.followedApplications;
     }
   }
@@ -256,7 +262,7 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("Le désabonnement de l’application a échoué.");
 
-    if (generation === sessionGeneration && user.value && response.data?.id === user.value.id && isApiSuccess(response)) {
+    if (user.value?.id === response.data.id) {
       user.value.followedApplications = response.data.followedApplications;
     }
   }
@@ -279,16 +285,14 @@ export const useUserStore = defineStore("userStore", () => {
     if (generation !== sessionGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("La connexion sous cette identité a échoué.");
 
-    if (generation === sessionGeneration) {
-      invalidateSession();
-      setImpersonationState({
-        userId: target.id,
-        userEmail: target.email,
-        adminEmail,
-      });
-      impersonation.value = getImpersonationState();
-      globalThis.location.assign("/");
-    }
+    invalidateSession();
+    setImpersonationState({
+      userId: target.id,
+      userEmail: target.email,
+      adminEmail,
+    });
+    impersonation.value = getImpersonationState();
+    globalThis.location.assign("/");
   }
 
   // Arrête l'impersonation. L'appel part avec le header encore présent pour que le
@@ -316,8 +320,8 @@ export const useUserStore = defineStore("userStore", () => {
     const scopePath = user.value?.scopeOrganization?.path;
     if (!scopePath) return true;
     if (!targetOrganizationPath) return false;
-    const normalizedScope = scopePath.replace(/\/+$/, "").toLowerCase();
-    const normalizedTarget = targetOrganizationPath.replace(/\/+$/, "").toLowerCase();
+    const normalizedScope = normalizeScope(scopePath);
+    const normalizedTarget = normalizeScope(targetOrganizationPath);
     if (!normalizedScope) return false;
     return normalizedTarget === normalizedScope || normalizedTarget.startsWith(`${normalizedScope}/`);
   }

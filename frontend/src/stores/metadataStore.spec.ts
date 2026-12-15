@@ -166,3 +166,26 @@ describe("metadataStore — metadatas de fiche", () => {
     expect(store.total).toBe(0);
   });
 });
+
+it("vide le journal et ses bornes si l'API renvoie une réponse sans contenu", async () => {
+  setActivePinia(createPinia());
+  const store = useMetadataStore();
+  const response = { ok: true };
+  getFirstAndLastMock.mockResolvedValueOnce({ response });
+  findByApplicationMock.mockResolvedValueOnce({ response });
+  findGlobalMock
+    .mockResolvedValueOnce({ response, data: { results: [metadataOf("a@example.org")], total: 12 } })
+    .mockResolvedValueOnce({ response });
+  await store.getFirstAndLastMetadataByApplication("app");
+  expect(store.firstMetadata).toBeNull();
+  expect(store.lastMetadata).toBeNull();
+  await store.fetchMetadatasGlobal();
+  expect(store.total).toBe(12);
+  expect(store.metadatas).toHaveLength(1);
+  await store.fetchMetadatasByApplication("app");
+  expect(store.metadatas).toEqual([]);
+  expect(store.total).toBe(0);
+  await store.fetchMetadatasGlobal();
+  expect(store.metadatas).toEqual([]);
+  expect(store.total).toBe(0);
+});

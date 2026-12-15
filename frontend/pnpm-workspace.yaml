@@ -29,3 +29,4 @@ overrides:
   ws@8: 8.23.1
 patchedDependencies:
   "@gouvminint/vue-dsfr@8.15.0": patches/@gouvminint__vue-dsfr@8.15.0.patch
+  "@gouvfr/dsfr-chart@2.1.1": patches/@gouvfr__dsfr-chart@2.1.1.patch

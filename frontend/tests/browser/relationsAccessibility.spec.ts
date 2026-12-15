@@ -152,6 +152,9 @@ for (const viewport of [
       expect(listButton.y).toBe(graphButton.y);
       expect(listButton.x).toBeLessThan(graphButton.x);
       const graph = page.getByRole("region", { name: "Graphe des relations, zone défilante" });
+      await expect(graph.locator('a[data-node-id="root"]')).toHaveAccessibleName(
+        "Application de démonstration — En production — application racine",
+      );
       const graphBox = (await graph.boundingBox())!;
       const filters = (await page.locator(".relation-graph-wrapper .sidebar").boundingBox())!;
       const transcription = (await page.getByTestId("relations-graph-transcription").boundingBox())!;

@@ -55,7 +55,7 @@ Pile confirmée depuis les trois `package.json` (racine, `backend/`, `frontend/`
 | **Design system**           | DSFR (`@gouvfr/dsfr`, `@gouvminint/vue-dsfr`) + PrimeVue 4                           |
 | **Client HTTP / API**       | axios, client généré via `@hey-api/openapi-ts`                                       |
 | **Auth frontend**           | `oidc-client-ts` 3                                                                   |
-| **Visualisation**           | `d3`, `chart.js`, `mermaid`                                                          |
+| **Visualisation**           | `d3`, `@gouvfr/dsfr-chart`, `mermaid`                                                |
 | **Analytics**               | `vue-matomo` (Matomo)                                                                |
 | **Tests**                   | Backend : Jest. Frontend : Vitest + Playwright (`@axe-core/playwright` pour l'a11y)  |
 | **Mail (dev)**              | Mailpit                                                                              |
@@ -153,7 +153,7 @@ Point d'entrée : `frontend/src/main.ts` → `App.vue` (Vue 3, `<script setup la
 - **`stores/`** : stores Pinia en _setup syntax_ (`applicationStore`, `userStore`, `organizationStore`, `relationStore`, `reportStore`, `statisticsStore`, `toasterStore`…).
 - **`router/`** : configuration des routes (`meta.requiresAuth/requiresAdmin/title`, objet `routeNames`).
 - **`api/`** + **`client/`** : couche d'accès API ; `client/` est **généré** depuis l'OpenAPI (`pnpm gen`) et ne doit pas être édité à la main.
-- **`composables/`**, **`services/`** (dont `authentication.ts`), **`models/`**, **`types/`**, **`chart/`** (d3 / chart.js / mermaid), **`constants/`**, **`utils/`**.
+- **`composables/`**, **`services/`** (dont `authentication.ts`), **`models/`**, **`types/`**, **`chart/`** (d3 / DSFR Chart / mermaid), **`constants/`**, **`utils/`**.
 
 Les conventions frontend (auto-imports, stores, gestion des permissions et des appels API générés) sont détaillées dans [./09-architecture-frontend.md](./09-architecture-frontend.md).
 

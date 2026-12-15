@@ -161,6 +161,9 @@ describe("Export de fiche produit PowerPoint", () => {
     await htmlButton.trigger("click");
     await flushPromises();
     expect(downloadProductHtml).toHaveBeenCalledExactlyOnceWith("app-1");
+    config.betaFeatures.splice(config.betaFeatures.indexOf(FeatureId.PRODUCT_POWERPOINT_EXPORT), 1);
+    await flushPromises();
+    expect(wrapper.get('[data-testid="application-export-powerpoint-btn"]').text()).not.toContain("Bêta");
     wrapper.unmount();
   });
 

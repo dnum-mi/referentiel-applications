@@ -18,7 +18,6 @@ const statusMessage = computed(() =>
 );
 
 async function load() {
-  if (loading.value) return false;
   loading.value = true;
   error.value = null;
   try {

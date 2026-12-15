@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { removeSelection } from "./remove-selection";
 import { isApiSuccess } from "@/api/api-result";
 import type { TagDto } from "@/client";
 import api from "@/api";
-import { nextTick, ref, useId } from "vue";
+import { ref, useId } from "vue";
 
 defineOptions({ inheritAttrs: false });
 
@@ -46,18 +47,8 @@ function addTag(selection: TagDto) {
   }
 }
 
-async function removeTag(index: number) {
-  const previousFocus = document.activeElement;
-  const restoreFocus = previousFocus instanceof HTMLElement && !!fieldset.value?.contains(previousFocus);
-  emit(
-    "update:tags",
-    props.tags.filter((_, i) => i !== index),
-  );
-  await nextTick();
-  if (!restoreFocus || (document.activeElement !== previousFocus && document.activeElement !== document.body)) return;
-  const remaining = fieldset.value?.querySelectorAll<HTMLButtonElement>(".fr-tags-group button");
-  const target = remaining?.[Math.min(index, remaining.length - 1)] ?? fieldset.value?.querySelector<HTMLInputElement>('[role="combobox"]');
-  target?.focus();
+function removeTag(index: number) {
+  return removeSelection(fieldset.value, index, props.tags, (items) => emit("update:tags", items));
 }
 </script>
 <template>

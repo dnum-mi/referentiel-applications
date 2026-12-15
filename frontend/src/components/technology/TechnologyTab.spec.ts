@@ -1,6 +1,7 @@
 import Aura from "@primevue/themes/aura";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import PrimeVue from "primevue/config";
+import { mount, flushPromises } from "@vue/test-utils";
 import type { TechnologyDto } from "@/client/types.gen";
 import type { ApplicationWithPerms } from "@/models/Application";
 import TechnologyTab from "./TechnologyTab.vue";
@@ -323,7 +324,11 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
 
   // Le focus-trap de DsfrModal ne trouve aucun nœud focalisable dans jsdom : la modale est
   // remplacée par son contenu, ce qui suffit pour atteindre le formulaire et la confirmation.
-  const modalStub = { props: ["opened"], template: '<div v-if="opened"><slot /></div>' };
+  const modalStub = {
+    props: ["opened"],
+    emits: ["close"],
+    template: `<div v-if="opened"><button type="button" @click="$emit('close')">Fermer la fenêtre</button><slot/></div>`,
+  };
 
   function renderEditable(technologies: TechnologyDto[]) {
     findAllMock.mockResolvedValue({ response: { ok: true }, data: technologies });
@@ -450,6 +455,80 @@ describe("technologyTab — erreurs HTTP de sauvegarde et de suppression (#2512)
     await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Cette action est réservée aux administrateurs"));
     expect(addSuccessMessage).not.toHaveBeenCalled();
   });
+
+  it("annule sans supprimer puis recharge la liste après confirmation", async () => {
+    hasPermissions.mockReturnValue(true);
+    deleteMock.mockResolvedValue({ response: { ok: true } });
+    renderEditable([makeTechnology({ id: "t1" })]);
+    const remove = await screen.findByTestId("technology-delete-btn");
+    await fireEvent.click(remove);
+    await fireEvent.click(screen.getByTestId("delete-cancel-btn"));
+    expect(deleteMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("delete-confirm-btn")).toBeNull();
+    await fireEvent.click(remove);
+    findAllMock.mockResolvedValueOnce({ response: { ok: true } });
+    await fireEvent.click(screen.getByTestId("delete-confirm-btn"));
+    await screen.findByTestId("technology-empty-state");
+    expect(deleteMock).toHaveBeenCalledWith({ path: { applicationId: "app-1", id: "t1" } });
+    expect(addSuccessMessage).toHaveBeenCalledWith("Technologie supprimée avec succès !");
+  });
+
+  it.each(["réseau", "réponse"])("affiche l’échec de suppression sans détail (%s)", async (mode) => {
+    hasPermissions.mockReturnValue(true);
+    if (mode === "réseau") deleteMock.mockRejectedValueOnce(new Error("réseau"));
+    else deleteMock.mockResolvedValueOnce({ response: { ok: false } });
+    renderEditable([makeTechnology({ id: "t1" })]);
+    await fireEvent.click(await screen.findByTestId("technology-delete-btn"));
+    await fireEvent.click(screen.getByTestId("delete-confirm-btn"));
+    await waitFor(() => expect(addErrorMessage).toHaveBeenCalledWith("Erreur lors de la suppression de la technologie."));
+    expect(screen.getByTestId("technology-table")).toBeVisible();
+    expect(addSuccessMessage).not.toHaveBeenCalled();
+  });
+
+  it("garde la saisie après une erreur de réseau et recharge le catalogue au prochain essai", async () => {
+    hasPermissions.mockReturnValue(true);
+    listEolProductsMock.mockRejectedValueOnce(new Error("catalogue"));
+    createMock.mockRejectedValueOnce(new Error("réseau"));
+    renderEditable([]);
+    await screen.findByTestId("technology-empty-state");
+    await openCreateFormAndSubmit();
+    expect(await screen.findByText("Erreur lors de la sauvegarde de la technologie.")).toBeVisible();
+    expect(screen.getByTestId("technology-product-input")).toHaveValue("PostgreSQL");
+    await fireEvent.click(screen.getByText("Fermer la fenêtre"));
+    expect(screen.queryByTestId("technology-form-container")).toBeNull();
+    listEolProductsMock.mockResolvedValueOnce({ response: { ok: false } });
+    await fireEvent.click(screen.getByTestId("technology-add-btn"));
+    await fireEvent.click(screen.getByText("Fermer la fenêtre"));
+    listEolProductsMock.mockResolvedValueOnce({ response: { ok: true } });
+    await fireEvent.click(screen.getByTestId("technology-add-btn"));
+    expect(screen.getByTestId("technology-form-container")).toBeVisible();
+    expect(screen.queryByText("Erreur lors de la sauvegarde de la technologie.")).toBeNull();
+  });
+
+  it("n’envoie qu’une modification et revient sur Ajouter si la ligne a disparu", async () => {
+    hasPermissions.mockReturnValue(true);
+    const technology = makeTechnology({ id: "t1", eolDate: new Date("2031-02-02") });
+    renderEditable([technology]);
+    listEolProductsMock.mockResolvedValueOnce({ response: { ok: true }, data: [{ name: "python", label: "Python" }] });
+    let finish!: () => void;
+    updateMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ response: { ok: true } });
+        }),
+    );
+    await fireEvent.click(await screen.findByTestId("technology-edit-btn"));
+    const form = await screen.findByTestId("technology-form-container");
+    await fireEvent.submit(form);
+    await fireEvent.submit(form);
+    await fireEvent.click(screen.getByText("Fermer la fenêtre"));
+    expect(screen.getByTestId("technology-form-container")).toBeVisible();
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    expect(updateMock.mock.calls[0][0].body).not.toHaveProperty("manualEolDate");
+    findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [] });
+    finish();
+    await waitFor(() => expect(screen.getByTestId("technology-add-btn")).toHaveFocus());
+  });
 });
 
 // #2520 : le catalogue endoflife.date (≈ 40 Ko) n'est plus chargé au montage, mais à la première
@@ -538,15 +617,22 @@ describe("technologyTab — chargement en erreur, dates et liens (#2521, #2522, 
       makeResolvedTechnology({ id: "early", product: "Early", eolDate: new Date("2026-12-01T00:00:00.000Z") }),
     ]);
     await screen.findByTestId("technology-eol-link-late");
-    await fireEvent.click(screen.getByRole("button", { name: /^Fin de vie$/ }));
-    await waitFor(() => {
-      const products = screen
-        .getAllByRole("row")
-        .slice(1)
-        .map((row) => row.textContent ?? "");
-      expect(products[0]).toContain("Early");
-      expect(products[1]).toContain("Late");
-    });
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const position = window.scrollY;
+    try {
+      await fireEvent.click(screen.getByRole("button", { name: /^Fin de vie$/ }));
+      await waitFor(() => {
+        expect(scroll).toHaveBeenCalledWith(0, position);
+        const products = screen
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => row.textContent ?? "");
+        expect(products[0]).toContain("Early");
+        expect(products[1]).toContain("Late");
+      });
+    } finally {
+      scroll.mockRestore();
+    }
   });
 });
 
@@ -557,4 +643,38 @@ it("annonce la nouvelle fenêtre du lien de documentation (#3027)", async () => 
   expect(link).toHaveAttribute("title", "https://dev.mysql.com/doc/ - nouvelle fenêtre");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
   expect(link).toHaveAttribute("target", "_blank");
+});
+
+it("distingue la fin de support actif, les versions et les échéances lointaines", async () => {
+  renderWithTechnologies([
+    makeResolvedTechnology({ id: "clos", eoasDate: new Date(Date.now() - day), latestVersion: "8.2" }),
+    makeResolvedTechnology({ id: "futur", eolDate: new Date(Date.now() + 365 * day), latestVersion: "8" }),
+  ]);
+  expect(await screen.findByTestId("technology-eoas-badge-clos")).toHaveTextContent("Fin de support actif");
+  expect(screen.getByText("1 hors support actif")).toBeVisible();
+  expect(screen.getByTestId("technology-latest-version-clos")).toHaveTextContent("8.2");
+  expect(screen.queryByTestId("technology-latest-version-futur")).toBeNull();
+  expect(screen.getByTitle(/Fin de support prévue le/)).toBeVisible();
+});
+
+it("ignore une confirmation de suppression reçue après annulation", async () => {
+  hasPermissions.mockReturnValue(true);
+  findAllMock.mockResolvedValue({ response: { ok: true }, data: [makeTechnology({ id: "t1" })] });
+  const wrapper = mount(TechnologyTab, {
+    props: { application: { ...applicationFixture, myPerms: new Set(["TechnologyWrite"]) } as ApplicationWithPerms },
+    global: { plugins: [[PrimeVue, { theme: { preset: Aura } }]], stubs: { DeleteConfirmationModal: true, DsfrModal: true } },
+  });
+  try {
+    await flushPromises();
+    await wrapper.get('[data-testid="technology-delete-btn"]').trigger("click");
+    const confirmation = wrapper.getComponent({ name: "DeleteConfirmationModal" });
+    expect(confirmation.props("opened")).toBe(true);
+    confirmation.vm.$emit("cancel");
+    await flushPromises();
+    expect(confirmation.props("opened")).toBe(false);
+    confirmation.vm.$emit("confirm");
+    expect(deleteMock).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+  }
 });

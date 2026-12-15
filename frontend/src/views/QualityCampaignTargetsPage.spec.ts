@@ -13,7 +13,7 @@ const Table = defineComponent({
   emits: ["page", "sort"],
   template: `<div><div v-for="item in items" :key="item.applicationId">
     <slot name="body-label" :data="item" /><slot name="body-iqAtStart" :data="item" />
-    <slot name="body-iqCurrent" :data="item" /><slot name="body-delta" :data="item" />
+    <slot name="body-iqCurrent" :data="item" /><slot name="body-delta" :data="item" /><slot name="body-details" :data="item" />
     </div></div>`,
 });
 const rows = [
@@ -35,6 +35,7 @@ async function render(url = "/campaign/cibles") {
   const wrapper = mount(
     { template: "<RouterView />" },
     {
+      attachTo: document.body,
       global: {
         plugins: [router],
         stubs: {
@@ -189,4 +190,81 @@ it.each(["label", "iqAtStart", "iqCurrent"])("trie par %s et restaure ce tri dep
   expect(findTargets).toHaveBeenLastCalledWith(
     expect.objectContaining({ query: expect.objectContaining({ sortBy, page: 0, order: "asc" }) }),
   );
+});
+
+it.each([
+  { status: 404, text: "Campagne introuvable" },
+  { status: 400, text: "ne sont figées" },
+  { status: 200, text: "Impossible de charger" },
+  { status: 500, text: "Impossible de charger" },
+])("indique la cause d'une réponse sans cibles de statut $status", async ({ status, text }) => {
+  const result = { response: { ok: status === 200, status } };
+  findCampaign.mockResolvedValueOnce(result);
+  findTargets.mockResolvedValueOnce(result);
+  const { wrapper } = await render();
+  expect(wrapper.text()).toContain("Le nom et la date de la campagne");
+  expect(wrapper.get('[role="alert"]').text()).toContain(text);
+});
+
+it("affiche la baisse et l'IQ courant inconnu, puis retire le filtre depuis le sélecteur", async () => {
+  findTargets.mockResolvedValueOnce({
+    response: { ok: true },
+    data: {
+      results: [
+        { applicationId: "d", label: "En baisse", iqAtStart: 40, iqCurrent: 24, delta: -16 },
+        { applicationId: "e", label: "En attente", iqAtStart: 20, iqCurrent: null, delta: null },
+      ],
+      total: 2,
+    },
+  });
+  const { wrapper, router } = await render("/a/cibles?progression=positive");
+  expect(wrapper.get(".fr-badge--warning").text()).toBe("-16 points");
+  expect(wrapper.text()).toContain("20Inconnu");
+  expect(wrapper.findAll("quality-campaign-target-details-stub")).toHaveLength(2);
+  await wrapper.get("select").setValue("");
+  await flushPromises();
+  expect(router.currentRoute.value.query.progression).toBeUndefined();
+});
+
+it.each(["succès", "erreur"])("écarte un ancien retour de chargement après changement de campagne (%s)", async (outcome) => {
+  let finish!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const delayed = async () => {
+    await wait;
+    if (outcome === "erreur") throw new Error("ancienne campagne");
+    return { response: { ok: true }, data: { name: "Ancienne", results: [], total: 0 } };
+  };
+  findTargets.mockImplementationOnce(delayed);
+  findCampaign.mockImplementationOnce(delayed);
+  const { wrapper, router } = await render();
+  await router.push("/next/cibles");
+  await flushPromises();
+  finish();
+  await flushPromises();
+  expect(wrapper.get("h1").text()).toBe("Campagne novembre");
+  expect(wrapper.text()).toContain("Améliorée");
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain("n’ont pas pu être chargés");
+});
+
+it("ne reprend pas le focus déplacé pendant un réessai", async () => {
+  findTargets.mockRejectedValueOnce(new Error("réseau"));
+  let finish!: () => void;
+  findTargets.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ response: { ok: true }, data: { results: rows, total: 3 } });
+    }),
+  );
+  const { wrapper } = await render();
+  const retry = wrapper.get<HTMLButtonElement>('[role="alert"] button');
+  retry.element.focus();
+  await retry.trigger("click");
+  document.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  const filter = wrapper.get<HTMLSelectElement>("select");
+  filter.element.focus();
+  finish();
+  await flushPromises();
+  expect(document.activeElement).toBe(filter.element);
 });

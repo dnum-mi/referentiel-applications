@@ -36,10 +36,13 @@ const cases = [
 
 describe.each(cases)("Annonce du journal des $name", ({ component, apiMock, errorId, statusId, loading, message, empty }) => {
   function renderTab() {
-    return mount(defineComponent({ setup: () => () => h(KeepAlive, null, [h(component)]) }), {
-      attachTo: document.body,
-      global: { stubs: { RefAppTable: true } },
-    });
+    return mount(
+      { setup: () => () => h(KeepAlive, null, [h(component)]) },
+      {
+        attachTo: document.body,
+        global: { stubs: { RefAppTable: true } },
+      },
+    );
   }
 
   it("annonce le refus tardif dans une région existante sans reprendre le focus", async () => {
@@ -91,4 +94,93 @@ describe.each(cases)("Annonce du journal des $name", ({ component, apiMock, erro
     expect(status.text()).toBe(empty);
     expect(wrapper.get(`[data-testid="${errorId}"]`).element).toBeEmptyDOMElement();
   });
+});
+
+const LogTable = defineComponent({
+  props: { items: Array, first: Number, rows: Number },
+  emits: ["page"],
+  template:
+    '<section><div v-for="row in items">{{row.user}}<slot name="body-wasSent" :data="row"/><slot name="body-actions" :data="row"/></div></section>',
+});
+
+function withLogs(component: typeof AdminActionLogsTab | typeof AdminEmailLogsTab) {
+  const field = {
+    props: ["modelValue"],
+    emits: ["update:modelValue"],
+    template: '<input :value="modelValue" @input="$emit(\'update:modelValue\',$event.target.value)"/>',
+  };
+  return mount(
+    { setup: () => () => h(KeepAlive, null, [h(component)]) },
+    {
+      global: {
+        stubs: {
+          RefAppTable: LogTable,
+          DsfrInputGroup: field,
+          DsfrSearchBar: field,
+          DsfrBadge: { props: ["label"], template: "<span>{{label}}</span>" },
+          DsfrButton: { props: ["label"], template: "<button>{{label}}</button>" },
+          EmailPreviewModal: {
+            props: ["log", "opened"],
+            emits: ["close"],
+            template: '<button v-if="opened" class="preview" @click="$emit(\'close\')">{{log.subject}}</button>',
+          },
+        },
+      },
+    },
+  );
+}
+it("affiche les auteurs et réinitialise la pagination lors d’une recherche ou d’un changement de dates", async () => {
+  vi.useFakeTimers();
+  try {
+    const log = { id: "1", createdAt: "2026-05-01", user: { email: "membre@example.test" } };
+    const result = {
+      response: { ok: true },
+      data: { results: [log, { ...log, id: "2", impersonator: { email: "admin@example.test" } }], total: 22 },
+    };
+    actionLogs.mockResolvedValue(result);
+    const wrapper = withLogs(AdminActionLogsTab);
+    await flushPromises();
+    expect(wrapper.text()).toContain("22 actions journalisées");
+    expect(wrapper.text()).toContain("membre@example.test (via admin@example.test)");
+    wrapper.getComponent(LogTable).vm.$emit("page", { page: 1, rows: 20 });
+    await flushPromises();
+    expect(wrapper.getComponent(LogTable).props("first")).toBe(20);
+    const [search, from, to] = wrapper.findAll("input");
+    actionLogs.mockResolvedValue({ response: { ok: true }, data: { results: [log], total: 1 } });
+    await search.setValue("action");
+    await vi.advanceTimersByTimeAsync(310);
+    expect(wrapper.text()).toContain("1 action journalisée.");
+    await from.setValue("2026-05-01T10:00");
+    await to.setValue("2026-06-01T11:00");
+    await flushPromises();
+    expect(actionLogs).toHaveBeenLastCalledWith({
+      query: {
+        page: 0,
+        pageSize: 20,
+        search: "action",
+        createdAtGte: new Date("2026-05-01T10:00").toISOString(),
+        createdAtLte: new Date("2026-06-01T11:00").toISOString(),
+      },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("distingue les envois réussis et ouvre l’aperçu du message demandé", async () => {
+  const log = { id: "1", subject: "Bilan", sentAt: "2026-01-03", wasSent: true };
+  emailLogs
+    .mockResolvedValueOnce({ response: { ok: true }, data: { results: [log, { ...log, id: "2", wasSent: false }], total: 2 } })
+    .mockResolvedValue({ response: { ok: true }, data: { results: [log], total: 1 } });
+  const wrapper = withLogs(AdminEmailLogsTab);
+  await flushPromises();
+  expect(wrapper.text()).toContain("2 e-mails");
+  expect(wrapper.text()).toContain("Non envoyé");
+  await wrapper.get("button").trigger("click");
+  expect(wrapper.get(".preview").text()).toBe("Bilan");
+  await wrapper.get(".preview").trigger("click");
+  expect(wrapper.find(".preview").exists()).toBe(false);
+  wrapper.getComponent(LogTable).vm.$emit("page", { page: 0, rows: 25 });
+  await flushPromises();
+  expect(wrapper.text()).toContain("1 e-mail dans l'historique");
 });

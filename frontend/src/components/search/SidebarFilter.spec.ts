@@ -1,11 +1,19 @@
-import { enableAutoUnmount, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
+import { DsfrToggleSwitch } from "@gouvminint/vue-dsfr";
+import * as applicationSearch from "@/composables/use-application-search";
 import SidebarFilter from "./SidebarFilter.vue";
 
+const isMobile = ref(false);
+const route = { path: "/recherche-application" };
+vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import("@vueuse/core")>()), useMediaQuery: () => isMobile }));
 const canListTechnologies = ref(false);
 beforeEach(() => {
   canListTechnologies.value = false;
+  isMobile.value = false;
+  route.path = "/recherche-application";
 });
+afterEach(() => vi.restoreAllMocks());
 
 vi.mock("@/composables/use-application-search", () => ({
   DEFAULT_FILTERS: {},
@@ -21,7 +29,7 @@ vi.mock("@/stores/userStore", () => ({
     },
   }),
 }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/recherche-application" }) }));
+vi.mock("vue-router", () => ({ useRoute: () => route }));
 
 enableAutoUnmount(afterEach);
 
@@ -99,4 +107,52 @@ describe("SidebarFilter — vrais accordéons DSFR", () => {
     expect(technology.attributes("aria-expanded")).toBe("false");
     expect(quality.attributes("aria-expanded")).toBe("true");
   });
+});
+
+function renderFilteredSidebar() {
+  const search = {
+    ...applicationSearch.useApplicationSearch(),
+    filters: ref({ label: "Alpha" }),
+    hasActiveFilters: () => true,
+    TIME_DEFAULT_FILTERS: { page: 0, pageSize: 0, myApplications: false },
+  };
+  vi.spyOn(applicationSearch, "useApplicationSearch").mockReturnValueOnce(search);
+  return { wrapper: renderSidebar(), resetFilters: search.resetFilters, setFilter: search.setFilter };
+}
+
+it("rend le focus au bouton de filtres lors du passage en affichage mobile", async () => {
+  const { wrapper, resetFilters } = renderFilteredSidebar();
+  const toggle = wrapper.get(".sidebar-toggle");
+  const reset = wrapper.get<HTMLButtonElement>(".reset-link");
+  reset.element.focus();
+  isMobile.value = true;
+  await flushPromises();
+  expect(toggle.element).toHaveFocus();
+  expect(toggle.text()).toContain("Ouvrir");
+  await toggle.trigger("click");
+  expect(toggle.text()).toContain("Fermer");
+  expect(toggle.attributes("aria-expanded")).toBe("true");
+  isMobile.value = false;
+  await flushPromises();
+  expect(toggle.attributes("aria-expanded")).toBe("true");
+  await reset.trigger("click");
+  expect(resetFilters).toHaveBeenLastCalledWith(undefined);
+});
+
+it("réinitialise la vue TIME sur la campagne la plus récente et relaie les filtres de portefeuille", async () => {
+  route.path = "/time";
+  const { wrapper, resetFilters, setFilter } = renderFilteredSidebar();
+  await wrapper.setProps({ type: "technicalDebtPoints" });
+  expect(wrapper.get(".total-count").text()).toContain("0 application(s)");
+  await wrapper.get(".reset-link").trigger("click");
+  expect(resetFilters).toHaveBeenLastCalledWith({ page: 0, pageSize: 0, myApplications: false, millesime: 2026 });
+  const switches = wrapper.findAllComponents(DsfrToggleSwitch);
+  for (const [index, key] of ["myApplications", "subscribersEmail"].entries()) {
+    switches[index].vm.$emit("update:modelValue", true);
+    expect(setFilter).toHaveBeenLastCalledWith({ [key]: true, page: 0 });
+    switches[index].vm.$emit("update:modelValue", false);
+    expect(setFilter).toHaveBeenLastCalledWith({ [key]: undefined, page: 0 });
+  }
+  wrapper.getComponent({ name: "BusinessDivisionSearch" }).vm.$emit("update:businessDivisionIds", ["direction"]);
+  expect(setFilter).toHaveBeenLastCalledWith({ businessDivisionId: ["direction"], page: 0 });
 });

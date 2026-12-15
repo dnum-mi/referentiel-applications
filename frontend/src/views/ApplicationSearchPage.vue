@@ -14,17 +14,15 @@ const { isLoading, searchApplications, averageIq, total, page, pageSize, error }
 const userStore = useUserStore();
 const accessContext = useSearchAccessContext();
 
-onMounted(() => {
-  statsStore.countApplications();
-  searchApplications().catch(() => {});
-});
+// Le compteur global est indépendant des résultats. Le composable expose déjà les erreurs de recherche.
+onMounted(() => Promise.allSettled([statsStore.countApplications(), searchApplications()]));
 
 // Le composable purge immédiatement les données de l'ancien contexte. Seule la
 // page du catalogue relance ensuite sa recherche, avec les filtres conservés.
 watch(
   accessContext,
   () => {
-    if (userStore.hasApplicationAccess) searchApplications().catch(() => {});
+    if (userStore.hasApplicationAccess) return searchApplications().catch(() => undefined);
   },
   { flush: "post" },
 );

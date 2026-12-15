@@ -73,14 +73,14 @@ function togglePermission() {
     class="toggle-permission"
     tertiary
     small
-    :class="permDict[permOrder[permIndex]].class ?? 'permission-error'"
+    :class="permDict[permOrder[permIndex]].class"
     :title="toggleTitle"
     :aria-label="toggleTitle"
     data-testid="permission-toggle"
     :data-state="permOrder[permIndex]"
     @click="togglePermission"
   >
-    {{ permDict[permOrder[permIndex]].label ?? "?" }}
+    {{ permDict[permOrder[permIndex]].label }}
   </DsfrButton>
 </template>
 

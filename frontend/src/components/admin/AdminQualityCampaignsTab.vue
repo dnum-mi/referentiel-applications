@@ -51,8 +51,14 @@ const STATUS_LABELS: Record<QualityCampaignDto["status"], string> = {
   done: "Terminée",
 };
 
+const loadError = ref("");
 async function fetchCampaigns() {
-  await store.fetchCampaigns(currentPage.value, itemsPerPage.value, sortColumn.value, isSortDescending.value ? "desc" : "asc");
+  loadError.value = "";
+  try {
+    await store.fetchCampaigns(currentPage.value, itemsPerPage.value, sortColumn.value, isSortDescending.value ? "desc" : "asc");
+  } catch {
+    loadError.value = "Erreur lors du chargement des campagnes qualité.";
+  }
 }
 
 const tableRows = computed(() =>
@@ -72,13 +78,13 @@ function onSort(event: TableSortEvent) {
   sortColumn.value = event.sortField as (typeof headers)[number]["key"];
   isSortDescending.value = event.sortOrder === -1;
   currentPage.value = 0;
-  fetchCampaigns();
+  return fetchCampaigns();
 }
 
 function onPage(event: { page: number; rows: number }) {
   currentPage.value = event.page;
   itemsPerPage.value = event.rows;
-  fetchCampaigns();
+  return fetchCampaigns();
 }
 
 function openSponsorsModal(campaign: QualityCampaignDto) {
@@ -94,6 +100,7 @@ onMounted(fetchCampaigns);
 </script>
 
 <template>
+  <div role="alert">{{ loadError }}</div>
   <h2 class="fr-h1" data-testid="admin-quality-campaigns-title">Campagnes de mise en qualité</h2>
 
   <p class="fr-text--sm fr-hint-text fr-mb-3w" style="white-space: normal">

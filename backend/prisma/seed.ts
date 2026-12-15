@@ -354,7 +354,7 @@ async function seed({
     applicationId: app2.id,
   });
 
-  console.log("� Creating quality stats...");
+  console.log("📊 Creating quality stats...");
   await createQualityStats();
 
   console.log("✅ Database seeded successfully!");

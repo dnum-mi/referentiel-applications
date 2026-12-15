@@ -1,3 +1,4 @@
+import { samePermissions } from "./utils/permissions";
 import {
   IMPERSONATION_ADMIN_REQUIRED,
   IMPERSONATION_DIRECT_LOGIN_REQUIRED,
@@ -200,10 +201,10 @@ export class UserService {
     }
 
     const roleChanged = previousUser?.role !== user.role;
-    const permissionsChanged =
-      JSON.stringify(
-        [...(previousUser?.additionalPermissions ?? [])].sort(),
-      ) !== JSON.stringify([...user.additionalPermissions].sort());
+    const permissionsChanged = !samePermissions(
+      previousUser?.additionalPermissions ?? [],
+      user.additionalPermissions,
+    );
 
     if ((roleChanged || permissionsChanged) && user.email) {
       const emailLog =

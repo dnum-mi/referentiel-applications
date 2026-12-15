@@ -1,28 +1,38 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
+import { usePaginatedTable } from "@/composables/use-paginated-table";
 import api from "@/api/index";
-import type { ActionLogDto, PaginatedActionLogDto } from "@/client/types.gen";
+import type { ActionLogDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import { formatDateFR } from "@/composables/use-date";
 import type { TableColumn } from "@/types/table";
 import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
 import { watchDebounced } from "@vueuse/core";
-import type { DataTablePageEvent } from "primevue/datatable";
 
-const data = ref<PaginatedActionLogDto>({ results: [], total: 0 });
-const isLoading = ref(false);
-const hasLoadedOnce = ref(false);
-const errorMessage = ref("");
+const search = ref("");
+const createdAtGte = ref("");
+const createdAtLte = ref("");
+
+const { data, isLoading, hasLoadedOnce, errorMessage, itemsPerPage, firstIndex, onPage, refresh, resetPage } =
+  usePaginatedTable<ActionLogDto>(
+    20,
+    (query) =>
+      api.actionLogControllerFindAll({
+        query: {
+          ...query,
+          search: search.value || undefined,
+          createdAtGte: createdAtGte.value ? new Date(createdAtGte.value).toISOString() : undefined,
+          createdAtLte: createdAtLte.value ? new Date(createdAtLte.value).toISOString() : undefined,
+        },
+      }),
+    "Erreur lors du chargement du journal des actions.",
+  );
+
 const statusMessage = computed(() => {
   if (isLoading.value) return "Chargement du journal des actions…";
   if (!hasLoadedOnce.value || errorMessage.value) return "";
   if (data.value.total === 0) return "Aucune action journalisée.";
   return `${data.value.total} action${data.value.total > 1 ? "s" : ""} journalisée${data.value.total > 1 ? "s" : ""}.`;
 });
-const search = ref("");
-const createdAtGte = ref("");
-const createdAtLte = ref("");
-
 const columns: TableColumn[] = [
   { field: "date", header: "Date", sortable: false },
   { field: "method", header: "Méthode", sortable: false },
@@ -30,42 +40,6 @@ const columns: TableColumn[] = [
   { field: "statusCode", header: "Statut", sortable: false },
   { field: "user", header: "Utilisateur", sortable: false },
 ];
-
-const itemsPerPage = ref(20);
-const currentPage = ref(0);
-const firstIndex = computed(() => currentPage.value * itemsPerPage.value);
-
-function convertLocalToUTC(localDateTimeString: string): string {
-  if (!localDateTimeString) return "";
-  return new Date(localDateTimeString).toISOString();
-}
-
-async function fetchLogs() {
-  isLoading.value = true;
-  errorMessage.value = "";
-  try {
-    const response = await api.actionLogControllerFindAll({
-      query: {
-        page: currentPage.value,
-        pageSize: itemsPerPage.value,
-        search: search.value || undefined,
-        createdAtGte: createdAtGte.value ? convertLocalToUTC(createdAtGte.value) : undefined,
-        createdAtLte: createdAtLte.value ? convertLocalToUTC(createdAtLte.value) : undefined,
-      },
-    });
-    if (isApiSuccess(response) && response.data) {
-      data.value = response.data;
-      hasLoadedOnce.value = true;
-    } else {
-      throw new Error("Failed to fetch action logs");
-    }
-  } catch (error) {
-    console.error("Error fetching action logs:", error);
-    errorMessage.value = "Erreur lors du chargement du journal des actions.";
-  } finally {
-    isLoading.value = false;
-  }
-}
 
 // Signalement créé sous impersonation : afficher aussi l'admin réel (#2061), comme
 // pour les Modifications et les Signalements.
@@ -84,29 +58,12 @@ const tableRows = computed(() =>
   })),
 );
 
-function onPage(event: DataTablePageEvent) {
-  currentPage.value = event.page;
-  itemsPerPage.value = event.rows;
-  fetchLogs();
-}
-
-watchDebounced(
-  search,
-  () => {
-    currentPage.value = 0;
-    fetchLogs();
-  },
-  { debounce: 300 },
-);
-
-watch([createdAtGte, createdAtLte], () => {
-  currentPage.value = 0;
-  fetchLogs();
-});
+watchDebounced(search, resetPage, { debounce: 300 });
+watch([createdAtGte, createdAtLte], resetPage);
 
 // L'onglet est gardé en vie par le <KeepAlive> d'AdminPage : onMounted ne se déclenche
 // qu'une fois. onActivated couvre le montage initial ET chaque retour sur l'onglet.
-onActivated(fetchLogs);
+onActivated(refresh);
 </script>
 
 <template>

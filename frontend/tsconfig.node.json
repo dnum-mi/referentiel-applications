@@ -9,5 +9,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["vite.config.*", "vitest.config.*", "cypress.config.*", "nightwatch.conf.*", "playwright.config.*"]
+  "include": ["vite.config.*", "vite/**/*.ts", "vitest.config.*", "cypress.config.*", "nightwatch.conf.*", "playwright.config.*"]
 }

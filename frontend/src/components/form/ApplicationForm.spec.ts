@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/vue";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
+import { mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import type { ApplicationFormInitialData } from "@/models/Application";
 import { routeNames } from "@/router/route-names";
 import ApplicationForm from "./ApplicationForm.vue";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), syncContact: vi.fn(), fetchActorTypes: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actions: vi.fn(), save: vi.fn(), syncContact: vi.fn(), fetchActorTypes: vi.fn() }));
 const submission = {
   isSubmitting: ref(false),
   saveError: ref(""),
@@ -34,16 +35,19 @@ vi.mock("@/stores/organizationStore", () => ({
   }),
 }));
 vi.mock("./application/use-application-form-actions", () => ({
-  useApplicationFormActions: () => ({
-    cancelMaia: vi.fn(),
-    save: mocks.save,
-    syncContact: mocks.syncContact,
-    ...submission,
-    moaSyncing: ref(false),
-    moeSyncing: ref(false),
-    initialMoaOrganization: ref(null),
-    initialMoeOrganization: ref(null),
-  }),
+  useApplicationFormActions: (...args: unknown[]) => {
+    mocks.actions(...args);
+    return {
+      cancelMaia: vi.fn(),
+      save: mocks.save,
+      syncContact: mocks.syncContact,
+      ...submission,
+      moaSyncing: ref(false),
+      moeSyncing: ref(false),
+      initialMoaOrganization: ref(null),
+      initialMoeOrganization: ref(null),
+    };
+  },
 }));
 
 function renderForm(
@@ -408,4 +412,75 @@ it("ne redemande pas confirmation quand Annuler provoque une navigation", async 
   await router.push("/other/page");
   expect(router.currentRoute.value.path).toBe("/other/page");
   expect(screen.queryByTestId("application-cancel-modal")).not.toBeInTheDocument();
+});
+
+it("transmet au service le mode, la fiche et la visibilité réelle du dialogue", async () => {
+  const dialog = document.createElement("dialog");
+  document.body.append(dialog);
+  const { unmount } = renderForm("edit", { id: "fiche" }, dialog);
+  const [, mode, id, isVisible] = mocks.actions.mock.calls[0];
+  expect(mode()).toBe("edit");
+  expect(id()).toBe("fiche");
+  expect(isVisible()).toBe(false);
+  dialog.setAttribute("open", "");
+  expect(isVisible()).toBe(true);
+  dialog.setAttribute("aria-hidden", "true");
+  expect(isVisible()).toBe(false);
+  unmount();
+  expect(isVisible()).toBe(false);
+  dialog.remove();
+});
+
+it("reçoit les modèles de chaque étape et synchronise le contact correspondant", async () => {
+  const wrapper = mount(ApplicationForm, {
+    attachTo: document.body,
+    props: { initialData: {} },
+    global: { directives: { "use-mermaid": {} }, stubs: { BusinessDivisionSearch: true, TagSearchSelect: true, DsfrModal: true } },
+  });
+  try {
+    const [getData] = mocks.actions.mock.calls[0];
+    const main = wrapper.getComponent({ name: "ApplicationMainStep" });
+    main.vm.$emit("update:modelValue", { ...getData().application, label: "Test", description: "Description" });
+    await next();
+    const details = wrapper.getComponent({ name: "ApplicationDetailsStep" });
+    details.vm.$emit("update:modelValue", { ...getData().application, tags: ["Public"] });
+    await next();
+    const moa = wrapper.getComponent({ name: "ApplicationMoaStep" });
+    moa.vm.$emit("update:modelValue", { actorTypeId: "moa", email: "moa@example.fr", organizationId: "org", isGroup: true });
+    await nextTick();
+    await wrapper.get('[data-testid="application-moa-sync-maia-btn"]').trigger("click");
+    expect(mocks.syncContact).toHaveBeenLastCalledWith("moa");
+    await next();
+    await wrapper.get("form").trigger("submit");
+    await vi.waitFor(() => expect(screen.getByTestId("application-moe-email")).toHaveFocus());
+    const moe = wrapper.getComponent({ name: "ApplicationMoeStep" });
+    moe.vm.$emit("update:modelValue", { actorTypeId: "moe", email: "moe@example.fr", organizationId: "org", isGroup: true });
+    await nextTick();
+    await wrapper.get('[data-testid="application-moe-sync-maia-btn"]').trigger("click");
+    expect(mocks.syncContact).toHaveBeenLastCalledWith("moe");
+    expect(getData()).toMatchObject({
+      application: { label: "Test", tags: ["Public"] },
+      moa: { email: "moa@example.fr" },
+      moe: { email: "moe@example.fr" },
+    });
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("tabindex", "0");
+    wrapper.get("form").element.appendChild(icon);
+    icon.focus();
+    const cancel = wrapper.vm.requestCancel();
+    icon.remove();
+    await nextTick();
+    expect(wrapper.getComponent({ name: "DsfrModal" }).props("opened")).toBe(true);
+    wrapper.unmount();
+    await cancel;
+  } finally {
+    if (wrapper.exists()) wrapper.unmount();
+  }
+});
+
+it("focalise le champ invalide en édition sans ouvrir une autre étape", async () => {
+  renderForm("edit", { id: "fiche", myPerms: new Set(["AppWrite"]) });
+  await fireEvent.submit(screen.getByTestId("application-form"));
+  await waitFor(() => expect(screen.getByTestId("application-label")).toHaveFocus());
+  expect(mocks.save).not.toHaveBeenCalled();
 });

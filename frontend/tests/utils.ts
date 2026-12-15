@@ -39,6 +39,8 @@ const keycloakDataAdmin = {
 export async function login(page: Page, userData = keycloakDataAdmin) {
   await page.goto(`${BASE_URL}/`);
 
+  // L’en-tête est affiché avant la fin de la navigation initiale du routeur.
+  await expect(page.getByTestId("home-title")).toBeVisible();
   const signInLink = page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i });
   const profileOrLogoutLink = page
     .getByRole("banner")
@@ -50,7 +52,7 @@ export async function login(page: Page, userData = keycloakDataAdmin) {
   }
 
   await signInLink.click();
-  await page.waitForURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i);
+  await expect(page).toHaveURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i, { timeout: 30_000 });
 
   await page.locator('#username, #kc-username, input[name="username"]').first().fill(userData.user);
   await page.locator('#password, #kc-password, input[name="password"]').first().fill(userData.pass);

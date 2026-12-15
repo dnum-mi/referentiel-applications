@@ -261,3 +261,62 @@ describe("UserProfilePage — retrait de la permission Grist", () => {
     expect(screen.getByRole("tabpanel", { name: /Synchronisation Grist/ })).toHaveClass("fr-tabs__panel--selected");
   });
 });
+
+describe("Profil — changement d'onglet depuis le sélecteur de l'interface", () => {
+  it.each(["contenu", "extérieur", "aucun", "premier onglet", "extérieur sans déplacement", "extérieur retiré"])(
+    "maintient un focus cohérent après retrait de l'onglet actif (origine %s)",
+    async (origin) => {
+      const allowed = ref(true);
+      hasPermissions.mockImplementation(() => allowed.value);
+      const tabs = {
+        props: { modelValue: Number },
+        emits: ["update:modelValue"],
+        watch: {
+          modelValue(value: number) {
+            if (value === 0 && origin === "extérieur retiré") document.querySelector('[data-testid="outside"]')?.remove();
+            // Certaines présentations DSFR sélectionnent automatiquement le premier onglet.
+            if (value === 0 && origin !== "contenu" && origin !== "extérieur sans déplacement")
+              document.getElementById("informations")?.focus();
+          },
+        },
+        template: '<div><button @click="$emit(\'update:modelValue\',3)">Ouvrir Grist</button><slot name="tab-items"/><slot/></div>',
+      };
+      render(
+        {
+          components: { UserProfilePage },
+          template: '<button data-testid="outside">Aide</button><UserProfilePage/>',
+        },
+        {
+          global: {
+            stubs: {
+              DsfrTabs: tabs,
+              DsfrTabItem: { props: ["tabId"], template: '<button :id="tabId"><slot/></button>' },
+              DsfrTabContent: { props: ["panelId"], template: '<div :id="panelId"><slot/></div>' },
+              UserInfoTab: true,
+              UserTokensTab: true,
+              UserFollowTab: true,
+              UserGristSettings: { template: '<input aria-label="Document"/>' },
+            },
+          },
+        },
+      );
+      await flushPromises();
+      await fireEvent.click(screen.getByText("Ouvrir Grist"));
+      const documentField = screen.getByRole("textbox", { name: "Document" });
+      const outside = screen.getByTestId("outside");
+      if (origin === "contenu") documentField.focus();
+      if (origin.startsWith("extérieur")) outside.focus();
+      if (origin === "premier onglet") document.getElementById("informations")?.focus();
+      allowed.value = false;
+      await flushPromises();
+      expect(screen.queryByRole("textbox", { name: "Document" })).toBeNull();
+      const target =
+        origin === "contenu" || origin === "premier onglet" || origin === "extérieur retiré"
+          ? document.getElementById("informations")
+          : origin.startsWith("extérieur")
+            ? outside
+            : document.body;
+      expect(target).toHaveFocus();
+    },
+  );
+});

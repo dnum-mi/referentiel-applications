@@ -108,9 +108,7 @@ function formatBold(text: string): string {
   return DOMPurify.sanitize(bold, { ALLOWED_TAGS: ["strong"] });
 }
 
-onMounted(() => {
-  fetchMetadata();
-});
+onMounted(fetchMetadata);
 </script>
 
 <template>

@@ -181,11 +181,8 @@ watchDebounced(searchQuery, onQuery, { debounce: 300 });
         :description-id="errorId"
         :aria-invalid="errorMessage ? true : undefined"
         label-visible
-      >
-        <template v-if="searchQuery" #append>
-          <DsfrButton label="Effacer" size="sm" tertiary no-outline @click="clearSearch" />
-        </template>
-      </DsfrInputGroup>
+      />
+      <DsfrButton v-if="searchQuery" type="button" label="Effacer" size="sm" tertiary no-outline @click="clearSearch" />
     </div>
 
     <div v-if="selectOptions.length > 0" class="fr-mt-1w">

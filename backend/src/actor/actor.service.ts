@@ -1,3 +1,4 @@
+import { errorKind } from "../common/utils/error-kind";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { NotificationType, Prisma } from "@prisma/client";
 
@@ -433,7 +434,13 @@ export class ActorService {
   }
 
   startSyncActorsFromMaiaInBackground() {
-    this.syncAllActorsFromMaia();
+    this.syncAllActorsFromMaia().catch((error: unknown) => {
+      const cause = errorKind(error);
+      Logger.error(
+        `Échec du traitement de synchronisation MAIA des acteurs (${cause}).`,
+        ActorService.name,
+      );
+    });
     return {
       status: "queued" as const,
       message: "Tâche de synchronisation MAIA des acteurs lancée.",

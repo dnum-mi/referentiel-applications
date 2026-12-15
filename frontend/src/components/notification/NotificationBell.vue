@@ -17,13 +17,11 @@ const panelId = `notifications-${useId()}`;
 const isMarkingAllAsRead = ref(false);
 const operationStatus = ref("");
 
-function closePanel(event?: KeyboardEvent) {
-  if (event) {
-    event.preventDefault();
-    event.stopPropagation();
-  }
+function closePanel(event: KeyboardEvent) {
+  event.preventDefault();
+  event.stopPropagation();
   isOpen.value = false;
-  nextTick(() => buttonRef.value?.focus());
+  return nextTick(() => buttonRef.value?.focus());
 }
 
 onClickOutside(

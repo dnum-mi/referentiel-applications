@@ -281,6 +281,21 @@ describe("Anomalies de distribution", () => {
   ];
   beforeEach(() => jest.clearAllMocks());
   it.each(notifications)(
+    "conserve la trace de l’envoi réussi pour %s",
+    async (_name, send) => {
+      const { service, emailLogService } = makeService(true);
+      sendMail.mockResolvedValueOnce({ accepted: [contact.userEmail] });
+      await expect(send(service, contact.userEmail)).resolves.toMatchObject({
+        id: "email-log-1",
+        wasSent: true,
+      });
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      expect(emailLogService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ to: contact.userEmail, wasSent: true }),
+      );
+    },
+  );
+  it.each(notifications)(
     "ignore un destinataire absent et isole la panne SMTP pour %s",
     async (_name, send) => {
       const { service, logger, emailLogService } = makeService(true);

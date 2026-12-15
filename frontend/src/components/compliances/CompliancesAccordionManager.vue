@@ -38,7 +38,7 @@ const isLoading = ref(false);
 const isScanningEcoIndex = ref(false);
 
 const showModal = ref(false);
-const modalMode = ref<"create" | "edit">("create");
+
 const selectedType = ref<ManagedComplianceType | null>(null);
 
 const showDetailsModal = ref(false);
@@ -109,10 +109,6 @@ function hasComplianceInfo(type: ManagedComplianceType): boolean {
 
 const typesWithData = computed(() => types.filter(hasComplianceInfo));
 
-const isNewType = computed(() => {
-  return selectedType.value != null && !typesWithData.value.includes(selectedType.value);
-});
-
 function getDimaPreview(value: NonNullable<typeof compliance.value>): string {
   const parts: string[] = [];
   if (value.dima_duration_hours != null) parts.push(`${value.dima_duration_hours}H`);
@@ -153,12 +149,9 @@ function getRgpdPreview(value: NonNullable<typeof compliance.value>): string {
   return parts.join(" • ");
 }
 
-function getPreview(type: ManagedComplianceType): string {
-  const value = compliance.value;
-  if (!value) return "";
-
+function getPreview(type: ManagedComplianceType, value: ComplianceDto): string {
   if (type === "dima") return getDimaPreview(value);
-  if (type === "pdma") return `${value.pdma_duration_hours ?? ""}H`.trim();
+  if (type === "pdma") return value.pdma_duration_hours == null ? "" : `${value.pdma_duration_hours}H`;
   if (type === "homologation") return getHomologationPreview(value);
   if (type === "dsfr") return getDsfrPreview(value);
   if (type === "eco_index") return getEcoIndexPreview(value);
@@ -172,7 +165,7 @@ function formatFieldValue(key: string, value: unknown): string {
   if (key === "backup_storage") return backupStorageDict[value as keyof typeof backupStorageDict];
   if (key === "status") return homologationStatusDict[value as keyof typeof homologationStatusDict] ?? String(value);
   if (key === "is_hno" || key === "recovery_plan" || key === "implemented" || key === "has_aipd") return value ? "Oui" : "Non";
-  if (key === "last_test_date" || key === "date_end" || key === "audit_date") return formatDateFR(value as string | Date);
+  if (key === "last_test_date" || key === "date_end") return formatDateFR(value as string | Date);
   if (key === "score") return `${getEcoIndexGrade(value as number)} (${String(value)}/100)`;
   return String(value);
 }
@@ -181,7 +174,7 @@ const complianceRows = computed(() =>
   types.map((type) => {
     const label = labels[type];
     const hasInfo = hasComplianceInfo(type);
-    const preview = hasInfo ? getPreview(type) || NO_INFO_LABEL : NO_INFO_LABEL;
+    const preview = compliance.value && hasInfo ? getPreview(type, compliance.value) || NO_INFO_LABEL : NO_INFO_LABEL;
 
     return {
       type,
@@ -201,7 +194,8 @@ const typeOptions = computed(() =>
 
 const modalTitle = computed(() => {
   if (!selectedType.value) return "Sélectionner un type de conformité";
-  return isNewType.value ? `Créer ${labels[selectedType.value]}` : `Modifier ${labels[selectedType.value]}`;
+  const action = typesWithData.value.includes(selectedType.value) ? "Modifier" : "Créer";
+  return `${action} ${labels[selectedType.value]}`;
 });
 
 async function fetchCompliance() {
@@ -225,7 +219,6 @@ async function refresh() {
 onMounted(refresh);
 
 function onEditClick(type: ManagedComplianceType) {
-  modalMode.value = "edit";
   selectedType.value = type;
   showModal.value = true;
 }
@@ -270,7 +263,7 @@ function openDetails(type: ManagedComplianceType) {
     .filter(({ value }) => value != null && value !== "")
     .map(({ key, value }) => ({
       key,
-      label: complianceFieldLabels[key] || key,
+      label: complianceFieldLabels[key],
       value: formatFieldValue(key, value),
     }));
   detailsTitle.value = labels[type];
@@ -291,6 +284,13 @@ const hasComplianceEditPermission = useAppPermission(() => props.application.myP
     <div class="fr-col">
       <h3 class="fr-mb-0">Gestion des conformités</h3>
     </div>
+    <DsfrButton
+      v-if="isMobile && !isLoading && hasComplianceEditPermission && typesWithData.length < types.length"
+      type="button"
+      label="Ajouter une conformité"
+      data-testid="compliance-add-btn"
+      @click="showModal = true"
+    />
   </div>
 
   <AppLoader v-if="isLoading" data-testid="compliance-loader"></AppLoader>
@@ -376,7 +376,7 @@ const hasComplianceEditPermission = useAppPermission(() => props.application.myP
                 {{ row.preview }}
               </p>
 
-              <div v-if="row.preview" class="fr-card__end">
+              <div class="fr-card__end">
                 <DsfrTag :label="row.preview"></DsfrTag>
               </div>
             </div>
@@ -394,6 +394,7 @@ const hasComplianceEditPermission = useAppPermission(() => props.application.myP
                     tertiary
                     icon="ri-edit-line"
                     :aria-label="`Modifier ${row.label}`"
+                    :disabled="!hasComplianceEditPermission"
                     @click="() => onEditClick(row.type)"
                   >
                     Modifier
@@ -461,7 +462,7 @@ const hasComplianceEditPermission = useAppPermission(() => props.application.myP
         :application="application"
         :application-id="applicationId"
         :type="selectedType"
-        :mode="modalMode"
+        :mode="compliance ? 'edit' : 'create'"
         :initial-data="compliance"
         @saved="onSaved"
       ></ComplianceForm>

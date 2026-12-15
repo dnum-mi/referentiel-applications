@@ -83,16 +83,13 @@ async function refreshCampaigns() {
 function toScoreOrUndefined(value: string): number | undefined {
   const trimmed = value.trim();
   if (trimmed === "") return undefined;
-  const parsed = Number(trimmed);
-  return Number.isNaN(parsed) ? undefined : parsed;
+  return Number(trimmed);
 }
 
 // Un champ est valide s'il est vide (non noté) ou contient une valeur entre 1 et 5.
 function isValidScore(value: string): boolean {
-  const trimmed = value.trim();
-  if (trimmed === "") return true;
-  const parsed = Number(trimmed);
-  return !Number.isNaN(parsed) && parsed >= 1 && parsed <= 5;
+  const score = toScoreOrUndefined(value);
+  return score === undefined || (score >= 1 && score <= 5);
 }
 
 function isValidMillesime(value: string): boolean {

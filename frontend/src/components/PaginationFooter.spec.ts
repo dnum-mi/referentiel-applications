@@ -89,3 +89,11 @@ describe("PaginationFooter", () => {
     expect(two.find("nav").exists()).toBe(false);
   });
 });
+it("navigue par numéro et accepte la liste sans limite", async () => {
+  const w = renderFooter();
+  await w.get('button[aria-label="Page 2 sur 3"]').trigger("click");
+  expect(w.emitted("update:page")).toEqual([[1]]);
+  await w.setProps({ limit: 0 });
+  expect(w.find('button[aria-label="Page 2 sur 3"]').exists()).toBe(false);
+  w.unmount();
+});

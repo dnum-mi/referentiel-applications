@@ -67,8 +67,7 @@ async function loadActors(page = 0, rows = actorPageSize.value) {
 function openDetails(event: MouseEvent) {
   origin.value = event.currentTarget as HTMLElement;
   opened.value = true;
-  loadQuality();
-  loadActors();
+  return Promise.all([loadQuality(), loadActors()]);
 }
 </script>
 
