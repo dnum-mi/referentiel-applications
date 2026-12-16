@@ -178,7 +178,6 @@ watch(hasOtherActions, (available) => {
     <div class="actions">
       <DsfrButton
         v-if="hasCreateApplicationsPermissions"
-        secondary
         icon="fr-icon-add-line"
         type="button"
         data-testid="create-application-btn"
@@ -189,7 +188,6 @@ watch(hasOtherActions, (available) => {
 
       <DsfrButton
         v-if="hasCreateGlobalReport"
-        secondary
         icon="fr-icon-alert-line"
         aria-haspopup="dialog"
         :aria-controls="isReportMissingOpen ? 'fr-modal-1' : undefined"

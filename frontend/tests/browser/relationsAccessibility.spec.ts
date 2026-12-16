@@ -294,11 +294,15 @@ test("affiche la suppression groupée uniquement tant qu’une relation est sél
   const remove = page.getByTestId("relation-delete-selected-btn");
   await expect(checkbox).not.toBeChecked();
   await expect(remove).toHaveCount(0);
+  const rowTop = () => checkbox.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const initialTop = await rowTop();
   await checkbox.check();
   await expect(remove).toBeVisible();
   await expect(remove).toBeEnabled();
+  expect(await rowTop()).toBe(initialTop);
   await checkbox.uncheck();
   await expect(remove).toHaveCount(0);
+  expect(await rowTop()).toBe(initialTop);
 });
 
 test("donne un accès direct à la gestion et respecte les permissions", async ({ page }) => {
