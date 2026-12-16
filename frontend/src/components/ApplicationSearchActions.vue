@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId } from "vue";
+import { ref, useId, watch } from "vue";
 import type { Ref } from "vue";
 import { onClickOutside } from "@vueuse/core";
 import { useRouter } from "vue-router";
@@ -13,7 +13,6 @@ import { routeNames } from "@/router/route-names";
 import ReportModal from "@/components/modal/ReportModal.vue";
 import CreateQualityCampaignModal from "@/components/modal/CreateQualityCampaignModal.vue";
 import GristSyncModal from "@/components/modal/GristSyncModal.vue";
-import ColumnCustomization from "@/components/ColumnCustomization.vue";
 import { FeatureId, Permission, type GristColumnField } from "@/client";
 import { useBetaFeatures } from "@/composables/use-beta-features";
 import BetaBadge from "@/components/BetaBadge.vue";
@@ -31,8 +30,7 @@ const otherActionsId = `catalogue-actions-${useId()}`;
 const otherActionsButton = ref<{ focus: () => void } | null>(null);
 const otherActionsOpen = ref(false);
 
-function closeOtherActions(event: KeyboardEvent) {
-  if (event.target instanceof Element && event.target.closest("dialog")) return;
+function closeOtherActions() {
   otherActionsOpen.value = false;
   otherActionsButton.value?.focus();
 }
@@ -160,6 +158,13 @@ const hasCreateGlobalReport = computed(() => {
 const hasQualityCampaignPermissions = computed(() => {
   return userStore.hasPermissions([Permission.QUALITY_CAMPAIGN_MANAGE]);
 });
+
+const hasOtherActions = computed(
+  () => canExportExcel.value || canExportHtml.value || canSyncGrist.value || hasQualityCampaignPermissions.value,
+);
+watch(hasOtherActions, (available) => {
+  if (!available) otherActionsOpen.value = false;
+});
 </script>
 
 <template>
@@ -197,11 +202,18 @@ const hasQualityCampaignPermissions = computed(() => {
         Faire un signalement
       </DsfrButton>
 
-      <div ref="actionsRoot" @keydown.esc="closeOtherActions" @focusout="dismissOtherActions">
+      <div
+        v-if="hasOtherActions"
+        ref="actionsRoot"
+        class="actions-dropdown"
+        @keydown.esc="closeOtherActions"
+        @focusout="dismissOtherActions"
+      >
         <DsfrButton
           ref="otherActionsButton"
+          :id="`${otherActionsId}-button`"
           type="button"
-          secondary
+          tertiary
           class="action-btn"
           data-testid="catalogue-other-actions"
           label="Autres actions"
@@ -212,14 +224,19 @@ const hasQualityCampaignPermissions = computed(() => {
           @click="otherActionsOpen = !otherActionsOpen"
         />
 
-        <div v-show="otherActionsOpen" :id="otherActionsId" class="other-actions">
-          <ColumnCustomization data-testid="column-customization" />
-
+        <div
+          v-show="otherActionsOpen"
+          :id="otherActionsId"
+          role="group"
+          :aria-labelledby="`${otherActionsId}-button`"
+          class="other-actions"
+        >
           <DsfrButton
             v-if="canExportExcel && canExportExcelView"
             v-show="!exportFormat || exportFormat === 'ExcelView'"
             icon="ri-file-excel-2-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="application-export-view-btn"
             class="action-btn icon-left"
             :aria-disabled="!!exportFormat"
@@ -236,7 +253,8 @@ const hasQualityCampaignPermissions = computed(() => {
             v-if="canExportExcel"
             v-show="!exportFormat || exportFormat === 'Excel'"
             icon="ri-file-excel-2-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="application-export-btn"
             class="action-btn icon-left hide-on-mobile"
             :aria-disabled="!!exportFormat"
@@ -253,7 +271,8 @@ const hasQualityCampaignPermissions = computed(() => {
             v-if="canExportExcel"
             v-show="!exportFormat || exportFormat === 'Excel'"
             icon="ri-file-excel-2-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="application-export-btn-mobile"
             class="action-btn icon-left show-on-mobile"
             :aria-disabled="!!exportFormat"
@@ -269,8 +288,9 @@ const hasQualityCampaignPermissions = computed(() => {
           <DsfrButton
             v-if="canExportHtml"
             v-show="!exportFormat || exportFormat === 'HTML'"
-            icon="fr-icon-download-line"
-            secondary
+            icon="ri-download-line"
+            tertiary
+            no-outline
             data-testid="applications-export-html-btn"
             class="action-btn icon-left"
             :aria-disabled="!!exportFormat"
@@ -286,7 +306,8 @@ const hasQualityCampaignPermissions = computed(() => {
           <DsfrButton
             v-if="canSyncGrist"
             icon="ri-refresh-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="grist-sync-btn"
             class="action-btn icon-left hide-on-mobile"
             aria-haspopup="dialog"
@@ -299,7 +320,8 @@ const hasQualityCampaignPermissions = computed(() => {
           <DsfrButton
             v-if="canSyncGrist"
             icon="ri-refresh-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="grist-sync-btn-mobile"
             class="action-btn icon-left show-on-mobile"
             aria-haspopup="dialog"
@@ -313,8 +335,10 @@ const hasQualityCampaignPermissions = computed(() => {
             v-if="hasQualityCampaignPermissions"
             label="Créer une campagne qualité"
             icon="ri-mail-send-line"
-            secondary
+            tertiary
+            no-outline
             data-testid="create-quality-campaign-btn"
+            aria-haspopup="dialog"
             class="action-btn icon-left"
             @click="openCreateCampaign"
             title="Créer une campagne de mise en qualité à partir des filtres actuels"
@@ -351,27 +375,39 @@ const hasQualityCampaignPermissions = computed(() => {
   margin: -1px;
 }
 
+.actions-dropdown {
+  position: relative;
+}
+
+.actions-dropdown > .fr-btn[aria-expanded="true"] {
+  background-color: var(--background-open-blue-france);
+  --hover: var(--background-open-blue-france-hover);
+  --active: var(--background-open-blue-france-active);
+}
+
 .other-actions {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: 100%;
   right: 0;
   z-index: 100;
   display: grid;
-  gap: 0.5rem;
-  width: min(22rem, 100vw - 2rem);
-  padding: 0.75rem;
-  background: var(--background-default-grey);
-  border: 1px solid var(--border-default-grey);
-  box-shadow: var(--raised-shadow);
+  width: min(20rem, 100vw - 2rem);
+  background: var(--background-overlap-grey);
+  border-top: 1px solid var(--border-open-blue-france);
+  box-shadow: var(--overlap-shadow);
 }
 
-.other-actions > .action-btn,
-.other-actions :deep(.column-customization > .fr-btn) {
+.other-actions > .action-btn {
   width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.other-actions > .action-btn + .action-btn {
+  border-top: 1px solid var(--border-default-grey);
 }
 
 .actions {
-  position: relative;
   display: flex;
   gap: 0.75rem 0.5rem;
   align-items: center;
@@ -417,10 +453,8 @@ const hasQualityCampaignPermissions = computed(() => {
 }
 
 @media (min-width: 421px) {
-  .actions > .action-btn,
-  .actions > div > .action-btn {
+  :deep(.action-btn) {
     font-size: 0.875rem;
-    padding-inline: 0.75rem;
   }
 
   .actions .fr-btn--icon-left,
@@ -431,8 +465,6 @@ const hasQualityCampaignPermissions = computed(() => {
 
 @media (max-width: 420px) {
   .other-actions {
-    position: static;
-    margin-top: 0.5rem;
     width: 100%;
   }
 

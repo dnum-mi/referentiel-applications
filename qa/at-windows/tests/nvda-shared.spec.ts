@@ -253,9 +253,7 @@ test("AT-INT-U02 — vraie recherche/RefAppTable, tri, pagination, colonnes/larg
   );
 
   await focusDocumentStart(page, nvda);
-  await nextButtonTo(nvda, "Autres actions", info);
-  await activateCurrent(nvda, info, "catalogue-other-actions");
-  await tabTo(nvda, "Personnaliser les colonnes", info);
+  await nextButtonTo(nvda, "Personnaliser les colonnes", info);
   const columns = await activateCurrent(
     nvda,
     info,

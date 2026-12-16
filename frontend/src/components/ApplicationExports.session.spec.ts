@@ -66,7 +66,7 @@ const host = defineComponent({
   components: { ApplicationSearchActions, ApplicationProductExport },
   template: '<ApplicationSearchActions /><ApplicationProductExport application-id="app-1" />',
 });
-const stubs = { ReportModal: true, CreateQualityCampaignModal: true, ColumnCustomization: true, GristSyncModal: true };
+const stubs = { ReportModal: true, CreateQualityCampaignModal: true, GristSyncModal: true };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

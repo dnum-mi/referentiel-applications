@@ -20,6 +20,7 @@ vi.mock("@/composables/use-application-search", () => ({ useApplicationSearch: (
 vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ countApplications: vi.fn() }) }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => state.userStore }));
 vi.mock("@/components/ApplicationSearchActions.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/components/ColumnCustomization.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/components/ApplicationTableView.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/components/search/SidebarFilter.vue", () => ({ default: { template: "<div />" } }));
 enableAutoUnmount(afterEach);
@@ -125,6 +126,7 @@ it.each([0, 12])("nomme la page et la liste même avec %i résultat(s)", (total)
   const section = wrapper.get("#application-results");
   const title = section.get("h2:first-child");
   expect(title.text()).toBe("Liste des applications");
+  expect(section.get('[data-testid="column-customization"]').element.previousElementSibling).toBe(title.element);
   expect(section.attributes("aria-labelledby")).toBe(title.attributes("id"));
   expect(section.find('[data-testid="application-table-view"]').exists()).toBe(true);
 });

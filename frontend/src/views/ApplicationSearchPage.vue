@@ -2,6 +2,7 @@
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
+import ColumnCustomization from "@/components/ColumnCustomization.vue";
 import SidebarFilters from "@/components/search/SidebarFilter.vue";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { useSearchAccessContext } from "@/composables/use-search-access-context";
@@ -75,7 +76,10 @@ const averageIqDisplay = computed(() => {
         :aria-busy="isLoading"
         tabindex="-1"
       >
-        <h2 id="application-results-title" class="fr-h4 fr-mb-2w">Liste des applications</h2>
+        <div class="results-heading fr-mb-2w">
+          <h2 id="application-results-title" class="fr-h4 fr-mb-0">Liste des applications</h2>
+          <ColumnCustomization class="fr-ml-auto" data-testid="column-customization" />
+        </div>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
         <ApplicationTableView data-testid="application-table-view" />
       </section>
@@ -176,6 +180,13 @@ const averageIqDisplay = computed(() => {
 
 .application-results {
   margin-top: 0.5rem;
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
 }
 
 .table-scroll-hint {
