@@ -118,10 +118,24 @@ onMounted(loadStats);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
 }
+.indicators :deep(.fr-card__content) {
+  padding: 0;
+}
+.indicators :deep(.fr-card__title) {
+  padding: 1.5rem 1.5rem 1rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+}
+.indicators :deep(.fr-card__desc) {
+  margin-top: auto;
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid var(--border-default-grey);
+  background-color: var(--background-alt-blue-france);
+  line-height: 2.5rem;
+}
 .numeric-indicator :deep(.fr-card__desc) {
   color: var(--text-title-blue-france);
   font-size: 2rem;
-  line-height: 2.5rem;
   font-weight: 700;
 }
 </style>

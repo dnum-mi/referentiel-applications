@@ -93,6 +93,10 @@ test.describe("QualityPage e2e", () => {
       await expect(item).toContainText(/\d+/);
       await expect(item.locator(".fr-card__desc")).toHaveCSS("font-size", "32px");
     }
+
+    const values = page.getByTestId("global-stats-data").locator(".fr-card__desc");
+    const tops = await values.evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
   });
 
   test("QP-02 — Afficher un état de chargement pendant la récupération", async ({ page }) => {
