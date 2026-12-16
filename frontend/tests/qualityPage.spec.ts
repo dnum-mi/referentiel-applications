@@ -91,7 +91,12 @@ test.describe("QualityPage e2e", () => {
       const item = page.getByTestId(`global-stats-item-${i}`);
       await expect(item).toBeVisible();
       await expect(item).toContainText(/\d+/);
-      await expect(item.locator(".fr-card__desc")).toHaveCSS("font-size", "32px");
+      await expect(item.locator(".fr-card__title")).toHaveCSS("font-weight", "400");
+      const value = item.locator(".fr-card__desc");
+      await expect(value).toHaveCSS("font-size", "32px");
+      await expect(value).toHaveCSS("font-weight", "700");
+      await expect(value).toHaveCSS("border-top-width", "0px");
+      await expect(value).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     }
 
     const values = page.getByTestId("global-stats-data").locator(".fr-card__desc");

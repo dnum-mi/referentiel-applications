@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId, watch } from "vue";
+import { ref, useId } from "vue";
 import type { Ref } from "vue";
 import { onClickOutside } from "@vueuse/core";
 import { useRouter } from "vue-router";
@@ -31,7 +31,8 @@ const otherActionsId = `catalogue-actions-${useId()}`;
 const otherActionsButton = ref<{ focus: () => void } | null>(null);
 const otherActionsOpen = ref(false);
 
-function closeOtherActions() {
+function closeOtherActions(event: KeyboardEvent) {
+  if (event.target instanceof Element && event.target.closest("dialog")) return;
   otherActionsOpen.value = false;
   otherActionsButton.value?.focus();
 }
@@ -159,13 +160,6 @@ const hasCreateGlobalReport = computed(() => {
 const hasQualityCampaignPermissions = computed(() => {
   return userStore.hasPermissions([Permission.QUALITY_CAMPAIGN_MANAGE]);
 });
-
-const hasOtherActions = computed(
-  () => canExportExcel.value || canExportHtml.value || canSyncGrist.value || hasQualityCampaignPermissions.value,
-);
-watch(hasOtherActions, (available) => {
-  if (!available) otherActionsOpen.value = false;
-});
 </script>
 
 <template>
@@ -188,6 +182,7 @@ watch(hasOtherActions, (available) => {
 
       <DsfrButton
         v-if="hasCreateGlobalReport"
+        secondary
         icon="fr-icon-alert-line"
         aria-haspopup="dialog"
         :aria-controls="isReportMissingOpen ? 'fr-modal-1' : undefined"
@@ -202,8 +197,7 @@ watch(hasOtherActions, (available) => {
         Faire un signalement
       </DsfrButton>
 
-      <ColumnCustomization data-testid="column-customization" />
-      <div v-if="hasOtherActions" ref="actionsRoot" @keydown.esc="closeOtherActions" @focusout="dismissOtherActions">
+      <div ref="actionsRoot" @keydown.esc="closeOtherActions" @focusout="dismissOtherActions">
         <DsfrButton
           ref="otherActionsButton"
           type="button"
@@ -219,6 +213,8 @@ watch(hasOtherActions, (available) => {
         />
 
         <div v-show="otherActionsOpen" :id="otherActionsId" class="other-actions">
+          <ColumnCustomization data-testid="column-customization" />
+
           <DsfrButton
             v-if="canExportExcel && canExportExcelView"
             v-show="!exportFormat || exportFormat === 'ExcelView'"
@@ -362,19 +358,15 @@ watch(hasOtherActions, (available) => {
   z-index: 100;
   display: grid;
   gap: 0.5rem;
-  width: min(22rem, 100%);
+  width: min(22rem, 100vw - 2rem);
   padding: 0.75rem;
   background: var(--background-default-grey);
   border: 1px solid var(--border-default-grey);
   box-shadow: var(--raised-shadow);
 }
 
-.other-actions > .action-btn {
-  width: 100%;
-}
-
-.actions :deep(.column-customization > .fr-btn) {
-  min-height: 44px;
+.other-actions > .action-btn,
+.other-actions :deep(.column-customization > .fr-btn) {
   width: 100%;
 }
 
@@ -426,8 +418,7 @@ watch(hasOtherActions, (available) => {
 
 @media (min-width: 421px) {
   .actions > .action-btn,
-  .actions > div > .action-btn,
-  .actions :deep(.column-customization > .fr-btn) {
+  .actions > div > .action-btn {
     font-size: 0.875rem;
     padding-inline: 0.75rem;
   }
@@ -443,11 +434,6 @@ watch(hasOtherActions, (available) => {
     position: static;
     margin-top: 0.5rem;
     width: 100%;
-  }
-
-  .actions :deep(.column-customization > .fr-btn) {
-    min-height: 48px;
-    font-size: 15px;
   }
 
   .actions {

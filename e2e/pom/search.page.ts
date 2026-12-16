@@ -211,6 +211,7 @@ export class SearchPage extends BasePage {
 
   // --- Personnalisation des colonnes (CAT-17 : colonnes avancées MOA/MOE/Plateforme/Fournisseur) ---
   async openColumnCustomization(): Promise<void> {
+    await this.openOtherActions();
     await this.customizeColumnsButton().click();
     await expect(this.columnsDialog()).toBeVisible();
   }

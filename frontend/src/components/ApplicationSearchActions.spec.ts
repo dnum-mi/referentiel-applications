@@ -64,8 +64,7 @@ async function renderWith(permissions: Permission[]) {
     },
   });
   await flushPromises();
-  const toggle = screen.queryByTestId("catalogue-other-actions");
-  if (toggle) await fireEvent.click(toggle);
+  await fireEvent.click(screen.getByTestId("catalogue-other-actions"));
   return rendered;
 }
 
@@ -116,12 +115,12 @@ describe("ApplicationSearchActions — synchronisation Grist", () => {
     ["sans document", { gristDocIds: [] }],
     ["sans URL", { gristUrl: null }],
     ["sans clé d'API", { hasGristApiKey: false }],
-  ])("masque la synchronisation et le menu vide quand le profil est %s", async (_, missing) => {
+  ])("masque la synchronisation quand le profil est %s", async (_, missing) => {
     Object.assign(user, missing);
     await renderWith([Permission.BETA_FEATURES]);
     expect(screen.queryByTestId("grist-sync-btn")).toBeNull();
     expect(screen.queryByTestId("grist-sync-btn-mobile")).toBeNull();
-    expect(screen.queryByTestId("catalogue-other-actions")).toBeNull();
+    expect(screen.getByTestId("column-customization")).toBeVisible();
   });
 
   it("ouvre la modale de synchronisation", async () => {
@@ -136,15 +135,13 @@ describe("ApplicationSearchActions — synchronisation Grist", () => {
     expect(screen.getByTestId("grist-sync-modal")).toHaveAttribute("opened", "true");
   });
 
-  it("replie le menu quand sa dernière action disparaît", async () => {
+  it("garde la personnalisation accessible quand la synchronisation disparaît", async () => {
     await renderWith([Permission.BETA_FEATURES]);
     expect(screen.getByTestId("catalogue-other-actions")).toHaveAttribute("aria-expanded", "true");
     reactive(user).gristDocIds = [];
     await flushPromises();
-    expect(screen.queryByTestId("catalogue-other-actions")).toBeNull();
-    reactive(user).gristDocIds = ["doc1"];
-    await flushPromises();
-    expect(screen.getByTestId("catalogue-other-actions")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("grist-sync-btn")).toBeNull();
+    expect(screen.getByTestId("column-customization")).toBeVisible();
   });
 
   it.each(["grist-sync-btn", "grist-sync-btn-mobile"])("rend le focus au bouton %s après annulation", async (testId) => {
@@ -535,7 +532,7 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
     expect(screen.getByTestId("applications-export-html-btn")).toBeEnabled();
   });
 
-  it("propose la campagne seule dans Autres actions avec sa permission dédiée", async () => {
+  it("propose la campagne dans Autres actions avec sa permission dédiée", async () => {
     await renderWith([Permission.QUALITY_CAMPAIGN_MANAGE]);
     expect(screen.getByRole("button", { name: "Autres actions" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("create-quality-campaign-btn")).toBeVisible();

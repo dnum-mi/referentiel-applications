@@ -106,7 +106,7 @@
 ### CAT-17 — Colonnes avancées (MOA / MOE / Plateforme / Fournisseur) ✅
 
 - **Datafeature** : utilisateur disposant du droit `ColumnRead` (Lecteur ou plus).
-- **Action** : ouvrir `customize-columns-button`, cocher les colonnes MOA, MOE, Plateforme et
+- **Action** : ouvrir « Autres actions » puis « Personnaliser les colonnes », cocher les colonnes MOA, MOE, Plateforme et
   Fournisseur, fermer la boîte.
 - **Résultat attendu** : les quatre colonnes sont proposées dans la personnalisation et leurs en-têtes
   apparaissent dans le tableau.
