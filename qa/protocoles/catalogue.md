@@ -32,12 +32,12 @@
 
 ### CAT-04 — Filtre par statut ✅
 
-- **Action** : accordéon Statut → cocher `status-option-to_validate`.
+- **Action** : accordéon Statuts → cocher `status-option-to_validate`.
 - **Résultat attendu** : l'URL porte `currentStatus__in=to_validate` ; la liste se met à jour.
 
 ### CAT-05 — Filtre par organisation ✅
 
-- **Action** : accordéon Organisation → saisir un nom dans `organization-filter-input`.
+- **Action** : accordéon Organisations & Acteurs → saisir un nom dans `organization-filter-input`.
 - **Résultat attendu** : l'URL porte `organization=…` ; la liste se restreint.
 
 ### CAT-06 — Combinaison de filtres ✅

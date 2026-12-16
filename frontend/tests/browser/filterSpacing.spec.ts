@@ -20,6 +20,19 @@ for (const width of [390, 1440]) {
       if (width === 390) await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
       const panels = page.locator(".filters-wrapper > .fr-accordion");
       await expect(panels.first()).toBeVisible();
+      const portfolio = page.getByTestId("sidebar-accordion-portfolio");
+      const button = portfolio.getByRole("button", { name: "Portefeuilles", exact: true });
+      await expect(button).toBeVisible();
+      expect((await button.boundingBox())!.y - (await portfolio.boundingBox())!.y).toBe(12);
+      const reset = page.getByTestId("sidebar-reset-filters-button");
+      const panelTop = () => portfolio.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const initialTop = await panelTop();
+      await page.getByTestId("my-apps-filter-toggle-subscribed").locator("label").click();
+      await expect(reset).toBeVisible();
+      expect(await panelTop()).toBe(initialTop);
+      await reset.click();
+      await expect(reset).toHaveCount(0);
+      expect(await panelTop()).toBe(initialTop);
       async function expectRegularGaps() {
         const gaps = await panels.evaluateAll((nodes) =>
           nodes.slice(1).map((node, i) => Math.round(node.getBoundingClientRect().top - nodes[i].getBoundingClientRect().bottom)),

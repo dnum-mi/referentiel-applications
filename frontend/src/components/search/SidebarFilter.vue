@@ -129,18 +129,12 @@ const total = computed(() => {
       data-testid="sidebar-filter"
     >
       <div class="filters-wrapper">
-        <DsfrButton
-          v-if="showReset"
-          tertiary
-          size="small"
-          class="reset-link"
-          data-testid="sidebar-reset-filters-button"
-          @click="handleReset"
-        >
-          Réinitialiser
-        </DsfrButton>
-
-        <h2 ref="titleRef" tabindex="-1" :id="`${sidebarId}-title`" class="fr-h6">Filtres</h2>
+        <div class="sidebar-header">
+          <h2 ref="titleRef" tabindex="-1" :id="`${sidebarId}-title`" class="fr-h6 fr-mb-0">Filtres</h2>
+          <DsfrButton v-if="showReset" tertiary size="small" data-testid="sidebar-reset-filters-button" @click="handleReset">
+            Réinitialiser
+          </DsfrButton>
+        </div>
 
         <DsfrAccordion v-if="userStore.user?.email" title="Filtres sauvegardés" data-testid="sidebar-accordion-saved-filters">
           <SavedFiltersPanel />
@@ -172,7 +166,7 @@ const total = computed(() => {
           @update:model-value="toggleSubscribedAppsFilter"
         />
 
-        <DsfrAccordion title="Portefeuille" data-testid="sidebar-accordion-portfolio">
+        <DsfrAccordion title="Portefeuilles" class="fr-pt-3v" data-testid="sidebar-accordion-portfolio">
           <BusinessDivisionSearch
             label="Direction métier"
             tooltip-content="Recherche les applications rattachées à au moins une des directions de métier sélectionnées."
@@ -187,19 +181,19 @@ const total = computed(() => {
           <PriorityRestartFilter />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Statut" data-testid="sidebar-accordion-status">
+        <DsfrAccordion title="Statuts" data-testid="sidebar-accordion-status">
           <StatusFilter />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Organisation & Acteurs" data-testid="sidebar-accordion-organization">
+        <DsfrAccordion title="Organisations & Acteurs" data-testid="sidebar-accordion-organization">
           <ActorFilter />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Hébergement" data-testid="sidebar-accordion-hosting">
+        <DsfrAccordion title="Hébergements" data-testid="sidebar-accordion-hosting">
           <HostingFilter />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Conformité" data-testid="sidebar-accordion-compliance">
+        <DsfrAccordion title="Conformités" data-testid="sidebar-accordion-compliance">
           <ComplianceFilter />
         </DsfrAccordion>
 
@@ -211,7 +205,7 @@ const total = computed(() => {
           <DataFilter />
         </DsfrAccordion>
 
-        <DsfrAccordion title="Qualité" data-testid="sidebar-accordion-quality">
+        <DsfrAccordion title="Indices de qualité" data-testid="sidebar-accordion-quality">
           <QualityFilter />
         </DsfrAccordion>
 
@@ -285,10 +279,6 @@ const total = computed(() => {
   gap: 0.75rem;
 }
 
-.reset-link {
-  align-self: flex-end;
-}
-
 .filters-wrapper :deep(.fr-collapse > .filter-section),
 .filters-wrapper :deep(.fr-collapse > .filter-with-help) {
   margin-bottom: 0;
@@ -308,8 +298,9 @@ const total = computed(() => {
 
 .sidebar-header {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
   margin-bottom: 1rem;
 }
 
