@@ -29,7 +29,8 @@ const indicators = computed(() => [
     ? [
         {
           title: "Applications concernées par une fin de vie dans votre périmètre",
-          value: endOfLifeAppsNb.value ?? (endOfLifeError.value ? "Indisponible" : "Chargement…"),
+          value: endOfLifeAppsNb.value,
+          loading: endOfLifeAppsNb.value === null && !endOfLifeError.value,
         },
       ]
     : []),
@@ -98,10 +99,11 @@ onMounted(loadStats);
     <output v-if="isLoading" data-testid="global-stats-loading">Chargement…</output>
     <div v-else class="indicators" data-testid="global-stats-data">
       <DsfrCard
-        v-for="({ title, value }, index) in indicators"
+        v-for="({ title, value, loading }, index) in indicators"
         :key="title"
         :title="title"
-        :description="value?.toLocaleString('fr-FR') ?? 'Indisponible'"
+        :class="{ 'numeric-indicator': value != null }"
+        :description="loading ? 'Chargement…' : (value?.toLocaleString('fr-FR') ?? 'Indisponible')"
         no-arrow
         size="sm"
         :data-testid="`global-stats-item-${index}`"
@@ -116,9 +118,10 @@ onMounted(loadStats);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
 }
-.indicators :deep(.fr-card__desc) {
-  font-size: 1.5rem;
-  line-height: 2rem;
+.numeric-indicator :deep(.fr-card__desc) {
+  color: var(--text-title-blue-france);
+  font-size: 2rem;
+  line-height: 2.5rem;
   font-weight: 700;
 }
 </style>

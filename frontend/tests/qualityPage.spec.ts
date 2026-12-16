@@ -91,6 +91,7 @@ test.describe("QualityPage e2e", () => {
       const item = page.getByTestId(`global-stats-item-${i}`);
       await expect(item).toBeVisible();
       await expect(item).toContainText(/\d+/);
+      await expect(item.locator(".fr-card__desc")).toHaveCSS("font-size", "32px");
     }
   });
 
