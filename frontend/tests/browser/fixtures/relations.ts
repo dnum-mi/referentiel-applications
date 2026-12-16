@@ -11,6 +11,7 @@ import "@gouvfr/dsfr/dist/component/component.main.min.css";
 import "@gouvfr/dsfr/dist/utility/utility.main.min.css";
 import "@gouvfr/dsfr/dist/utility/icons/icons.main.min.css";
 import "@gouvminint/vue-dsfr/styles";
+import "../../../src/main.css";
 
 client.setConfig({ baseUrl: location.origin });
 const readOnly = new URLSearchParams(location.search).has("readOnly");

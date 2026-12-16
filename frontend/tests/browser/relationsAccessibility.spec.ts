@@ -24,6 +24,10 @@ const network: RelationGraphDto = {
   ],
 };
 
+function viewSelector(page: Page) {
+  return page.getByRole("group", { name: "Vue des relations", exact: true });
+}
+
 async function openRelations(page: Page, { empty = false, readOnly = false } = {}) {
   await page.route("**/api/v2/config", (route) =>
     route.fulfill({
@@ -62,11 +66,13 @@ async function openRelations(page: Page, { empty = false, readOnly = false } = {
     });
   });
   await page.goto(`/tests/browser/fixtures/relations.html${readOnly ? "?readOnly" : ""}`);
-  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(viewSelector(page).getByRole("radio", { name: "Liste" })).toBeChecked();
+  await expect(viewSelector(page).getByRole("radio", { name: "Graphe" })).not.toBeChecked();
 }
 
 async function showGraph(page: Page) {
-  await page.getByRole("button", { name: "Graphe", exact: true }).click();
+  await viewSelector(page).getByText("Graphe", { exact: true }).click();
+  await expect(viewSelector(page).getByRole("radio", { name: "Graphe" })).toBeChecked();
   await expect(page.getByRole("group", { name: /Relations de Application de démonstration/ })).toBeVisible();
 }
 
@@ -123,15 +129,27 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 320, height: 800 },
 ]) {
+  const editLabel = viewport.width <= 768 ? "Modifier" : "Modifier la relation";
   for (const empty of [false, true]) {
-    test(`tableau prioritaire à ${viewport.width}px, réseau ${empty ? "sans relation" : "avec relations"}`, async ({ page }, testInfo) => {
+    const state = empty ? "sans relation" : "avec relations";
+    test(`consultation en lecture seule à ${viewport.width}px, réseau ${state}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await openRelations(page, { readOnly: true, empty });
+      await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeDisabled();
+      if (!empty) await expect(page.getByRole("button", { name: editLabel, exact: true })).toBeDisabled();
+      await showGraph(page);
+      await expect(page.getByTestId("relations-graph-transcription")).toContainText(empty ? "Aucune relation à afficher" : "Alpha");
+    });
+
+    test(`tableau prioritaire à ${viewport.width}px, réseau ${state}`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
       const graphRequests: string[] = [];
       page.on("request", (request) => {
         if (new URL(request.url()).pathname.endsWith("/relations/graph")) graphRequests.push(request.url());
       });
       await openRelations(page, { empty });
-      await expect(page.getByRole("button", { name: "Graphe", exact: true })).toHaveAttribute("aria-pressed", "false");
+      await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeEnabled();
+      if (!empty) await expect(page.getByRole("button", { name: editLabel, exact: true })).toBeEnabled();
       const directRelations = empty ? "relations-empty" : viewport.width <= 768 ? "relation-card" : "relations-table";
       await expect(page.getByTestId(directRelations)).toBeVisible();
       await expect(page.getByTestId("relations-graph-transcription")).toHaveCount(0);
@@ -144,13 +162,15 @@ for (const viewport of [
       expect(graphRequests).toHaveLength(1);
       await expect(page.getByTestId(directRelations)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Gérer les relations directes", exact: true })).toHaveCount(0);
-      for (const label of ["Graphe", "Liste"]) {
-        await expect(page.getByRole("button", { name: label, exact: true }).getByText(label, { exact: true })).toBeInViewport();
-      }
-      const graphButton = (await page.getByRole("button", { name: "Graphe", exact: true }).boundingBox())!;
-      const listButton = (await page.getByRole("button", { name: "Liste", exact: true }).boundingBox())!;
-      expect(listButton.y).toBe(graphButton.y);
-      expect(listButton.x).toBeLessThan(graphButton.x);
+      const labels = viewSelector(page).locator("label");
+      await expect(labels).toHaveText(["Liste", "Graphe"]);
+      await expect(labels.first()).toBeInViewport();
+      await expect(labels.last()).toBeInViewport();
+      const listLabel = (await labels.first().boundingBox())!;
+      const graphLabel = (await labels.last().boundingBox())!;
+      expect(listLabel.y).toBe(graphLabel.y);
+      expect(listLabel.x + listLabel.width).toBeCloseTo(graphLabel.x);
+      expect(graphLabel.height).toBe((await viewSelector(page).boundingBox())!.height);
       const graph = page.getByRole("region", { name: "Graphe des relations, zone défilante" });
       const graphBox = (await graph.boundingBox())!;
       const filters = (await page.locator(".relation-graph-wrapper .sidebar").boundingBox())!;
@@ -185,14 +205,14 @@ for (const viewport of [
 
 test("permet de choisir la vue et de parcourir les liens du graphe au clavier", async ({ page }) => {
   await openRelations(page);
-  const listButton = page.getByRole("button", { name: "Liste", exact: true });
-  const graphButton = page.getByRole("button", { name: "Graphe", exact: true });
-  await listButton.focus();
-  await page.keyboard.press("Tab");
-  await expect(graphButton).toBeFocused();
-  await page.keyboard.press("Space");
-  await expect(graphButton).toHaveAttribute("aria-pressed", "true");
-  await expect(graphButton).toBeFocused();
+  const selector = viewSelector(page);
+  const list = selector.getByRole("radio", { name: "Liste" });
+  const network = selector.getByRole("radio", { name: "Graphe" });
+  await list.press("ArrowRight");
+  await expect(network).toBeFocused();
+  await expect(network).toBeChecked();
+  await expect(list).not.toBeChecked();
+  await expect(selector.getByText("Graphe", { exact: true })).toHaveCSS("outline-style", "solid");
 
   const graph = page.getByRole("group", { name: /Relations de Application de démonstration/ });
   await page.getByRole("region", { name: "Graphe des relations, zone défilante" }).focus();
@@ -203,14 +223,15 @@ test("permet de choisir la vue et de parcourir les liens du graphe au clavier", 
   const alpha = graph.getByRole("link", { name: "Alpha", exact: true });
   await expect(alpha).toBeFocused();
   await root.hover();
-  await graphButton.hover();
+  await selector.getByText("Graphe", { exact: true }).hover();
   await expect(alpha.locator("rect")).toHaveAttribute("stroke-width", "4");
   await expect(alpha).toHaveAttribute("href", "/applications/a");
 
-  await listButton.focus();
-  await page.keyboard.press("Enter");
-  await expect(listButton).toBeFocused();
-  await expect(listButton).toHaveAttribute("aria-pressed", "true");
+  await network.press("ArrowLeft");
+  await expect(list).toBeFocused();
+  await expect(list).toBeChecked();
+  await expect(network).not.toBeChecked();
+  await expect(selector.getByText("Liste", { exact: true })).toHaveCSS("outline-style", "solid");
   await expect(page.getByTestId("relations-table")).toBeVisible();
 });
 
@@ -224,10 +245,10 @@ test("conserve profondeur et filtres lors de l’aller-retour Graphe / Liste", a
   await filter.focus();
   await filter.press("Space");
   await expect(page.getByTestId("relations-graph-status")).toContainText("3 applications et 2 relations");
-  await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await viewSelector(page).getByRole("radio", { name: "Graphe" }).press("ArrowLeft");
   await expect(page.getByTestId("relations-table")).toBeVisible();
   await expect(page.getByTestId("relations-graph-transcription")).toHaveCount(0);
-  await showGraph(page);
+  await viewSelector(page).getByRole("radio", { name: "Liste" }).press("ArrowRight");
   await expect(page.getByRole("spinbutton")).toHaveValue("2");
   await expect(filter).not.toBeChecked();
   await expect(page.getByTestId("relations-graph-transcription").locator("tbody tr")).toHaveCount(2);
@@ -267,6 +288,23 @@ test("garde la racine visible dans un graphe de hauteur réduite en paysage", as
   expect(root.y + root.height).toBeLessThanOrEqual(graph.y + graph.height);
 });
 
+test("affiche la suppression groupée uniquement tant qu’une relation est sélectionnée", async ({ page }) => {
+  await openRelations(page);
+  const checkbox = page.getByTestId("relation-row-select-1");
+  const remove = page.getByTestId("relation-delete-selected-btn");
+  await expect(checkbox).not.toBeChecked();
+  await expect(remove).toHaveCount(0);
+  const rowTop = () => checkbox.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const initialTop = await rowTop();
+  await checkbox.check();
+  await expect(remove).toBeVisible();
+  await expect(remove).toBeEnabled();
+  expect(await rowTop()).toBe(initialTop);
+  await checkbox.uncheck();
+  await expect(remove).toHaveCount(0);
+  expect(await rowTop()).toBe(initialTop);
+});
+
 test("donne un accès direct à la gestion et respecte les permissions", async ({ page }) => {
   await openRelations(page);
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeEnabled();
@@ -278,5 +316,6 @@ test("donne un accès direct à la gestion et respecte les permissions", async (
   await openRelations(page, { readOnly: true });
   await expect(page.getByRole("button", { name: "Ajouter une relation" })).toBeDisabled();
   await expect(page.getByTestId("relation-edit-btn")).toBeDisabled();
-  await expect(page.getByTestId("relation-delete-selected-btn")).toBeDisabled();
+  await page.getByTestId("relation-row-select-1").check();
+  await expect(page.getByTestId("relation-delete-selected-btn")).toHaveCount(0);
 });

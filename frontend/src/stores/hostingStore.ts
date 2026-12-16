@@ -21,13 +21,11 @@ export const useHostingStore = defineStore("hostingStore", () => {
   const toaster = useToasterStore();
 
   async function countHostings() {
-    return (
-      (await callApi(() => api.hostingsControllerCountAllHostings(), {
-        isLoading,
-        toaster,
-        errorMessage: "Erreur lors de la récupération du nombre d'hébergements",
-      })) ?? 0
-    );
+    return callApi(() => api.hostingsControllerCountAllHostings(), {
+      isLoading,
+      toaster,
+      errorMessage: "Erreur lors de la récupération du nombre d'hébergements",
+    });
   }
 
   /**

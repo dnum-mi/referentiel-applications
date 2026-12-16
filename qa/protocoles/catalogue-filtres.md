@@ -14,19 +14,19 @@
 ### CSF-01 — Filtre Qualité IQ min/max reflété dans iqGte/iqLte ✅
 
 - **Datafeature** : aucune (propagation URL).
-- **Action** : accordéon Qualité → saisir IQ minimum puis maximum.
+- **Action** : accordéon Indices de qualité → saisir IQ minimum puis maximum.
 - **Résultat attendu** : l'URL porte `iqGte` et `iqLte` aux valeurs saisies.
 
 ### CSF-02 — Décocher « Sans statut » pose currentStatus\_\_isNull=false ✅
 
 - **Datafeature** : aucune (propagation URL).
-- **Action** : accordéon Statut → décocher « Sans statut » (cochée par défaut).
+- **Action** : accordéon Statuts → décocher « Sans statut » (cochée par défaut).
 - **Résultat attendu** : l'URL porte `currentStatus__isNull=false`.
 
 ### CSF-03 — Filtre « Sans hébergement » reflété dans missingHosting ✅
 
 - **Datafeature** : aucune (propagation URL).
-- **Action** : accordéon Hébergement → cocher « Sans hébergement ».
+- **Action** : accordéon Hébergements → cocher « Sans hébergement ».
 - **Résultat attendu** : l'URL porte `missingHosting=true`.
 
 ### CSF-04 — Filtre Priorité de redémarrage reflété dans priorityRestart ✅
@@ -38,7 +38,7 @@
 ### CSF-05 — Filtre Conformité « Présent » reflété dans compliancePresent\_\_in ✅
 
 - **Datafeature** : aucune (propagation URL).
-- **Action** : accordéon Conformité → mettre un critère (RGAA) sur « Présent ».
+- **Action** : accordéon Conformités → mettre un critère (RGAA) sur « Présent ».
 - **Résultat attendu** : l'URL porte `compliancePresent__in` contenant le critère.
 
 ### CSF-06 — Filtre Conformité « Absent » migre vers complianceAbsent\_\_in ✅
@@ -51,7 +51,7 @@
 ### CSF-07 — Filtre Email acteur reflété dans actorEmail ✅
 
 - **Datafeature** : aucune (propagation URL).
-- **Action** : accordéon Organisation & Acteurs → saisir un email d'acteur.
+- **Action** : accordéon Organisations & Acteurs → saisir un email d'acteur.
 - **Résultat attendu** : l'URL porte `actorEmail` à la valeur saisie.
 
 ### CSF-08 — Filtre « Sans MOA » reflété dans missingMoa ✅
@@ -94,13 +94,13 @@
 ### CSF-14 — Filtre Type d'acteur reflété dans actorType ✅
 
 - **Datafeature** : ≥ 1 type d'acteur (lu dans les options du select).
-- **Action** : accordéon Organisation & Acteurs → choisir un type d'acteur réel.
+- **Action** : accordéon Organisations & Acteurs → choisir un type d'acteur réel.
 - **Résultat attendu** : l'URL porte `actorType`. (Cas `skipped` si aucun type d'acteur.)
 
 ### CSF-15 — Filtre Hébergement par fournisseur reflété dans hostingProvider ✅
 
 - **Datafeature** : ≥ 1 option de fournisseur d'hébergement (lue dans le select).
-- **Action** : accordéon Hébergement → choisir un fournisseur.
+- **Action** : accordéon Hébergements → choisir un fournisseur.
 - **Résultat attendu** : l'URL porte `hostingProvider` à la valeur choisie. (Cas `skipped` si aucune
   option.)
 
@@ -113,7 +113,7 @@
 ### CSF-17 — Filtre Direction de métier reflété dans businessDivisionId ✅
 
 - **Datafeature** : ≥ 1 direction de métier (résolue via l'API).
-- **Action** : accordéon Organisation & Acteurs → saisir une direction de métier et sélectionner la
+- **Action** : accordéon Portefeuilles → saisir une direction de métier et sélectionner la
   suggestion.
 - **Résultat attendu** : l'URL porte `businessDivisionId`. (Cas `skipped` si aucune direction.)
 

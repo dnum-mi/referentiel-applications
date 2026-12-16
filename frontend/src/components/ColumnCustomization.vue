@@ -60,9 +60,9 @@ defineExpose({ showDialog });
   <div class="column-customization">
     <DsfrButton
       label="Personnaliser les colonnes"
-      icon="ri-settings-3-line"
-      size="sm"
-      secondary
+      icon="fr-icon-settings-5-line"
+      tertiary
+      aria-haspopup="dialog"
       @click="showDialog"
       data-testid="customize-columns-button"
     />

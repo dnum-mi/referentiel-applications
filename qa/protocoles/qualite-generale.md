@@ -17,7 +17,7 @@
 - **Datafeature** : aucune (session `admin`).
 - **Action** : ouvrir `/qualite-generale`.
 - **Résultat attendu** : le titre « Qualité générale » est visible ; le bloc de statistiques globales
-  est chargé et les 3 graphiques exposent leur bouton de bascule.
+  est chargé et les trois indicateurs proposent chacun un sélecteur « Graphique / Tableau ».
 
 ### QAL-02 — Statistiques globales affichées ✅
 
@@ -28,10 +28,8 @@
 ### QAL-03 — Répartition par IQ : bascule graphique / tableau ✅
 
 - **Datafeature** : ≥ 1 application dans le jeu de données.
-- **Action** : sur le widget « Répartition par IQ », cliquer « Voir le tableau » puis « Voir le
-  graphique ».
-- **Résultat attendu** : le graphique est affiché par défaut ; la bascule montre le tableau puis
-  revient au graphique.
+- Sélectionner « Tableau » puis « Graphique » dans la rubrique « Répartition des applications par IQ ».
+  Vérifier que la vue graphique est sélectionnée par défaut et que les deux autres indicateurs restent inchangés.
 
 ### QAL-04 — Applications par mois : bascule graphique / tableau ✅
 

@@ -13,7 +13,12 @@ import {
   simulatedNetwork,
   timeData,
 } from "./interactive-utils.js";
-import { activateCurrent, shiftTabTo, tabTo } from "./native-utils.js";
+import {
+  activateCurrent,
+  passKeyToApplication,
+  shiftTabTo,
+  tabTo,
+} from "./native-utils.js";
 
 test.use({ serviceWorkers: "block" });
 test.beforeEach(async ({}, info) => {
@@ -45,7 +50,7 @@ const charts = [
     id: "iq-chart",
     title: "Évolution de l’IQ moyen",
     caption: "IQ moyen",
-    columns: ["Date", "IQ moyen"],
+    columns: ["Mois", "IQ moyen"],
   },
 ];
 
@@ -61,30 +66,29 @@ for (const chart of charts) {
       page,
       `/src/components/stats/${chart.component}.vue`,
     );
-    const button = page.getByTestId(`${chart.id}-toggle-view`);
-    await expect(button).toBeEnabled();
+    const selector = page.getByTestId(`${chart.id}-toggle-view`);
+    const graphicOption = selector.getByRole("radio", { name: "Graphique" });
+    const tableOption = selector.getByRole("radio", { name: "Tableau" });
+    await expect(graphicOption).toBeEnabled();
     await attachIdentity(nvda, browser.version(), info);
     await focusDocumentStart(page, nvda);
-    const reach = await captureStep(
+    const reach = await tabTo(
       nvda,
-      "native-first-chart-button",
-      () =>
-        nvda.perform(nvda.keyboardCommands.moveToNextButton, { capture: true }),
+      /graphique.*(bouton radio|case d option)/,
       info,
     );
-    expect(reach.text).toContain("voir le tableau");
-    expect(reach.text).toMatch(/bouton/);
-    const shown = await activateCurrent(nvda, info, "table-button-activated");
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(reach.text).toMatch(/coche|selectionne/);
+    await expect(graphicOption).toBeFocused();
+    const shown = await captureStep(
+      nvda,
+      "table-view-selected",
+      () => passKeyToApplication(nvda, "ArrowRight"),
+      info,
+    );
+    expect(shown.text).toContain("tableau");
+    expect(shown.text).toMatch(/coche|selectionne/);
+    await expect(tableOption).toBeChecked();
     await expect(page.getByTestId(`${chart.id}-table`)).toBeVisible();
-    const buttonState = await captureStep(
-      nvda,
-      "table-view-pressed-state",
-      () => nvda.perform(nvda.keyboardCommands.reportCurrentFocus),
-      info,
-    );
-    expect(buttonState.text).toContain("voir le graphique");
-    expect(buttonState.text + shown.text).toMatch(/enfonce|appuye|presse/);
     await focusDocumentStart(page, nvda);
     const table = await captureStep(
       nvda,
@@ -103,29 +107,18 @@ for (const chart of charts) {
     expect(table.text).not.toContain("pas dans une cellule de tableau");
     for (const column of chart.columns)
       expect(table.text).toContain(normalizeSpeech(column));
-    // IQChart also has real sort buttons in its table headers. Walk the
-    // native virtual cursor backwards until the actual view toggle is heard.
-    // DOM presence alone never identifies a control as spoken or activated.
-    let returnControl: Awaited<ReturnType<typeof captureStep>> | undefined;
-    for (let previous = 0; previous < 10; previous++) {
-      const candidate = await captureStep(
-        nvda,
-        `table-previous-button-${previous}`,
-        () =>
-          nvda.perform(nvda.keyboardCommands.moveToPreviousButton, {
-            capture: true,
-          }),
-        info,
-      );
-      if (candidate.text.includes("voir le graphique")) {
-        returnControl = candidate;
-        break;
-      }
-    }
-    expect(returnControl?.text).toContain("voir le graphique");
-    expect(returnControl?.text).toContain("bouton");
-    await activateCurrent(nvda, info, "return-graphic-activated");
-    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await focusDocumentStart(page, nvda);
+    await tabTo(nvda, /tableau.*(bouton radio|case d option)/, info);
+    await expect(tableOption).toBeFocused();
+    const returned = await captureStep(
+      nvda,
+      "graphic-view-selected",
+      () => passKeyToApplication(nvda, "ArrowLeft"),
+      info,
+    );
+    expect(returned.text).toContain("graphique");
+    expect(returned.text).toMatch(/coche|selectionne/);
+    await expect(graphicOption).toBeChecked();
     await expect(page.getByTestId(`${chart.id}-canvas`)).toBeVisible();
     await focusDocumentStart(page, nvda);
     const image = await captureStep(
@@ -137,7 +130,8 @@ for (const chart of charts) {
     expect(image.text).toContain(normalizeSpeech(chart.title));
     const painted = await page
       .getByTestId(`${chart.id}-canvas`)
-      .evaluate((canvas) => {
+      .evaluate((graphic) => {
+        const canvas = graphic.querySelector("canvas");
         if (!(canvas instanceof HTMLCanvasElement))
           throw new Error("Canvas réel absent.");
         const pixels = canvas

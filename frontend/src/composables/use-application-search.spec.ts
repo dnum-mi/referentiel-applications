@@ -67,6 +67,29 @@ describe("useApplicationSearch — debounce partagé", () => {
     vi.useRealTimers();
   });
 
+  it("ignore pagination et tri mais conserve la sélection vide et la recherche après rechargement", () => {
+    routeMock.query = { page: "2", pageSize: "30", order: "desc", sortBy: "label", search: "Atlas" };
+    const search = scope.run(() => useApplicationSearch())!;
+    expect(search.hasActiveFilters()).toBe(true);
+    search.setFilter({ search: "" });
+    expect(search.hasActiveFilters()).toBe(false);
+    search.setFilter({ currentStatus__in: [] });
+    expect(search.hasActiveFilters()).toBe(true);
+    search.resetFilters();
+    expect(search.hasActiveFilters()).toBe(false);
+  });
+
+  it("conserve le millésime par défaut et le périmètre imposé de Time", () => {
+    const search = scope.run(() => useApplicationSearch())!;
+    search.setFilter({ millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(search.hasActiveFilters(2025, true)).toBe(true);
+    expect(search.hasActiveFilters(2026, false)).toBe(true);
+    search.resetFilters({ ...search.TIME_DEFAULT_FILTERS, millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { myApplications: "true" } });
+  });
+
   it("restaure, partage et réinitialise les filtres d’homologation", () => {
     routeMock.query = {
       homologationStatus: "dispensee",
@@ -84,6 +107,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(search.filters.value.homologationDateFrom).toBeUndefined();
     expect(search.filters.value.homologationDateTo).toBeUndefined();
     expect(replaceMock).toHaveBeenLastCalledWith({ query: {} });
+  });
+
+  it("restaure une recherche complète, la combine au nom et garde la sélection paginée dans le lien", async () => {
+    routeMock.query = { q: "navettes bleues", page: "2", pageSize: "5" };
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    expect(catalogue.filters.value).toMatchObject({ q: "navettes bleues", page: 2, pageSize: 5 });
+    catalogue.setFilter({ search: "portail", page: 0 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(searchMock).toHaveBeenCalledOnce();
+    expect(searchMock.mock.calls[0][0].query).toMatchObject({ q: "navettes bleues", search: "portail", page: 0, pageSize: 5 });
+    expect(searchMock.mock.calls[0][0].query).not.toHaveProperty("qPrefix");
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { q: "navettes bleues", search: "portail", pageSize: "5" } });
+    catalogue.setFilter({ q: undefined });
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { search: "portail", pageSize: "5" } });
+    catalogue.resetFilters();
+    expect(catalogue.filters.value.q).toBeUndefined();
   });
 
   it("regroupe la saisie de deux composants pendant 300 ms", async () => {
@@ -109,6 +148,20 @@ describe("useApplicationSearch — debounce partagé", () => {
     response.resolve(searchResponse());
     await vi.advanceTimersByTimeAsync(0);
     expect(first.isLoading.value).toBe(false);
+  });
+
+  it("relit le lien au retour dans le catalogue sans écraser un filtre en cours de saisie", () => {
+    routeMock.query = { label: "ancien" };
+    const first = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(first.filters.value.label).toBe("ancien");
+    scope.stop();
+    scope = effectScope();
+    routeMock.query = { label: "nouveau" };
+    const page = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(page.filters.value.label).toBe("nouveau");
+    page.setFilter({ label: "en cours" });
+    const child = scope.run(() => useApplicationSearch())!;
+    expect(child.filters.value.label).toBe("en cours");
   });
 
   it("une pagination lance une recherche unique et annule la saisie en attente", async () => {
@@ -286,6 +339,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(countTechnicalDebtPoints).toHaveBeenLastCalledWith(0);
     expect(search.filters.value).toEqual(filters);
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it("isole les erreurs des suggestions de celles du tableau", async () => {
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    searchMock.mockRejectedValueOnce(new Error("Indisponible"));
+    await expect(catalogue.searchApplications()).rejects.toThrow("Indisponible");
+    const tableError = catalogue.error.value;
+    expect(tableError).toBeTruthy();
+    const stale = deferred<ReturnType<typeof searchResponse>>();
+    searchMock.mockReturnValueOnce(stale.promise);
+    const suggestions = catalogue.searchApplications({ qPrefix: "nav" }, false, false);
+    expect(catalogue.error.value).toBe(tableError);
+    await catalogue.searchApplications({ q: "navettes" });
+    stale.resolve({ ...searchResponse(), response: { ok: false } });
+    await expect(suggestions).rejects.toThrow("Erreur lors de la recherche d'applications");
+    expect(catalogue.error.value).toBeNull();
   });
 
   it.each([true, false])("rejette la réponse de l'ancien contexte, recherche stockée = %s", async (store) => {

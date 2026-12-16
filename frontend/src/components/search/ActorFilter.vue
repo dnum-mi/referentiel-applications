@@ -85,7 +85,6 @@ watchDebounced(
       type="email"
       description-id="actor-email-tooltip-desc"
       data-testid="actor-email-filter-input"
-      class="fr-mb-2w"
       @update:model-value="setFilter({ actorEmail: $event ? String($event) : undefined, page: 0 })"
     >
       <template #label>Email</template>

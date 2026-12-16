@@ -247,3 +247,9 @@ watch(
     </DsfrAccordionsGroup>
   </div>
 </template>
+
+<style scoped>
+.fr-tabs {
+  box-shadow: none;
+}
+</style>

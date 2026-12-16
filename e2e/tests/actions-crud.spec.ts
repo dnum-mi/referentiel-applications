@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { createIsolatedBetaTester } from "../fixtures/beta-tester";
 import { expect, test } from "../fixtures/test";
 import { ApplicationPage, CreateApplicationPage, SearchPage } from "../pom";
-import { loginAs } from "../pom/auth";
 
 test.describe("Actions CRUD de base", () => {
   test("CRU-01 - modifier un acteur existant et vérifier la liste", async ({
@@ -82,6 +81,7 @@ test.describe("Actions CRUD de base", () => {
       const fiche = new ApplicationPage(page);
       await fiche.open(app!.id, "tab-actors");
       await fiche.expectActorsTabLoaded();
+      await fiche.expectActorSelectionKeyboard([a1!.id, a2!.id]);
       await fiche.bulkDeleteActors([`E2E-A-${ts}`, `E2E-B-${ts}`]);
     } finally {
       if (a1) await data.deleteActor(app!.id, a1.id).catch(() => {});
@@ -108,21 +108,19 @@ test.describe("Actions CRUD de base", () => {
 
   test("CRU-04 - droits d'écriture sur les acteurs (lecteur)", async ({
     data,
-    browser,
+    page,
   }) => {
-    const app = await data.firstApplication();
-    expect(app, "Aucune application dans le jeu de données").toBeTruthy();
-
-    const readerCtx = await browser.newContext();
+    const app = await data.applicationWithActors();
+    expect(app, "Aucune application avec acteurs").toBeTruthy();
+    const reader = await createIsolatedBetaTester(page, data, "READER");
     try {
-      const readerPage = readerCtx.newPage();
-      await loginAs(await readerPage, "user");
-      const fiche = new ApplicationPage(await readerPage);
+      await reader.impersonate();
+      const fiche = new ApplicationPage(page);
       await fiche.open(app!.id, "tab-actors");
       await fiche.expectActorsTabLoaded();
-      await fiche.expectActorAddDisabled();
+      await fiche.expectActorsReadOnly();
     } finally {
-      await readerCtx.close();
+      await reader.dispose();
     }
   });
 

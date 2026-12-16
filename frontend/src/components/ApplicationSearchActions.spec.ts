@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
 import { reactive, ref } from "vue";
 import { FeatureId, Permission } from "@/client";
+import { routeNames } from "@/router/route-names";
 import type { Filters } from "@/composables/use-application-search";
 import { useColumnPreferences } from "@/composables/use-column-preferences";
 import ApplicationSearchActions from "./ApplicationSearchActions.vue";
@@ -22,7 +23,8 @@ const { hasPermissions, fetchUser, getConfig, user, downloadExcel, downloadHtml,
   }),
 );
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), resolve }) }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock("vue-router", () => ({ useRouter: () => ({ push, resolve }) }));
 vi.mock("@/stores/toasterStore", () => ({
   useToasterStore: () => ({ addErrorMessage }),
 }));
@@ -50,7 +52,6 @@ async function renderWith(permissions: Permission[]) {
       stubs: {
         ReportModal: true,
         CreateQualityCampaignModal: true,
-        ColumnCustomization: true,
         RouterLink: { props: ["to"], template: '<a role="link"><slot /></a>' },
         GristSyncModal: {
           props: ["opened"],
@@ -62,6 +63,8 @@ async function renderWith(permissions: Permission[]) {
     },
   });
   await flushPromises();
+  const toggle = screen.queryByTestId("catalogue-other-actions");
+  if (toggle) await fireEvent.click(toggle);
   return rendered;
 }
 
@@ -76,6 +79,14 @@ beforeEach(() => {
   isSearchPending.value = false;
   error.value = null;
   useColumnPreferences().resetToDefaults();
+});
+
+it("ouvre le formulaire depuis « Ajouter une application » avec le droit de création", async () => {
+  await renderWith([Permission.CREATE_APPLICATION]);
+  const button = screen.getByRole("button", { name: "Ajouter une application" });
+  expect(button).toHaveTextContent("Ajouter une application");
+  await fireEvent.click(button);
+  expect(push).toHaveBeenCalledExactlyOnceWith({ name: routeNames.CREATEAPP });
 });
 
 describe("ApplicationSearchActions — synchronisation Grist", () => {
@@ -104,22 +115,12 @@ describe("ApplicationSearchActions — synchronisation Grist", () => {
     ["sans document", { gristDocIds: [] }],
     ["sans URL", { gristUrl: null }],
     ["sans clé d'API", { hasGristApiKey: false }],
-  ])("désactive le bouton tant que le profil est %s", async (_, missing) => {
+  ])("masque la synchronisation et le menu vide quand le profil est %s", async (_, missing) => {
     Object.assign(user, missing);
     await renderWith([Permission.BETA_FEATURES]);
-
-    const button = screen.getByTestId("grist-sync-btn");
-    expect(button).toBeDisabled();
-    for (const testId of ["grist-sync-btn", "grist-sync-btn-mobile"]) {
-      const gristButton = screen.getByTestId(testId);
-      expect(gristButton).toHaveAccessibleName("Synchroniser avec Grist Bêta");
-      expect(gristButton).not.toHaveAttribute("title");
-      expect(gristButton).not.toHaveAttribute("aria-label");
-      expect(gristButton).toHaveAccessibleDescription(
-        "Pour synchroniser, renseignez votre connexion et vos documents Grist dans l'onglet « Synchronisation Grist » de votre profil.",
-      );
-    }
-    expect(screen.getByRole("link", { name: "Synchronisation Grist" })).toBeVisible();
+    expect(screen.queryByTestId("grist-sync-btn")).toBeNull();
+    expect(screen.queryByTestId("grist-sync-btn-mobile")).toBeNull();
+    expect(screen.queryByTestId("catalogue-other-actions")).toBeNull();
   });
 
   it("ouvre la modale de synchronisation", async () => {
@@ -134,25 +135,15 @@ describe("ApplicationSearchActions — synchronisation Grist", () => {
     expect(screen.getByTestId("grist-sync-modal")).toHaveAttribute("opened", "true");
   });
 
-  it("retire et rétablit l'aide avec la configuration du profil", async () => {
-    user.hasGristApiKey = false;
+  it("replie le menu quand sa dernière action disparaît", async () => {
     await renderWith([Permission.BETA_FEATURES]);
-    expect(screen.getByTestId("grist-sync-btn")).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Synchronisation Grist" })).toBeVisible();
-
-    reactive(user).hasGristApiKey = true;
-    await flushPromises();
-    for (const testId of ["grist-sync-btn", "grist-sync-btn-mobile"]) {
-      expect(screen.getByTestId(testId)).toBeEnabled();
-      expect(screen.getByTestId(testId)).not.toHaveAttribute("aria-describedby");
-      expect(screen.getByTestId(testId)).toHaveAccessibleName("Synchroniser avec Grist Bêta");
-    }
-    expect(screen.queryByRole("link", { name: "Synchronisation Grist" })).toBeNull();
-
+    expect(screen.getByTestId("catalogue-other-actions")).toHaveAttribute("aria-expanded", "true");
     reactive(user).gristDocIds = [];
     await flushPromises();
-    expect(screen.getByTestId("grist-sync-btn")).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Synchronisation Grist" })).toBeVisible();
+    expect(screen.queryByTestId("catalogue-other-actions")).toBeNull();
+    reactive(user).gristDocIds = ["doc1"];
+    await flushPromises();
+    expect(screen.getByTestId("catalogue-other-actions")).toHaveAttribute("aria-expanded", "false");
   });
 
   it.each(["grist-sync-btn", "grist-sync-btn-mobile"])("rend le focus au bouton %s après annulation", async (testId) => {
@@ -186,6 +177,7 @@ describe("ApplicationSearchActions — synchronisation Grist", () => {
     expect(htmlButton).toHaveFocus();
     expect(htmlButton).toHaveAttribute("aria-disabled", "true");
     expect(htmlButton).toHaveAttribute("aria-busy", "true");
+    expect(excelButton).not.toBeVisible();
     expect(htmlButton).not.toHaveAttribute("disabled");
     await fireEvent.click(htmlButton);
     expect(downloadHtml).toHaveBeenCalledTimes(1);
@@ -295,8 +287,8 @@ describe("ApplicationSearchActions — accès bêta de l'export Excel", () => {
       await flushPromises();
       expect(fetchUser).toHaveBeenCalledOnce();
       expect(downloadExcel).not.toHaveBeenCalled();
-      expect(screen.getByTestId("application-export-btn")).toBeDisabled();
-      expect(screen.getByTestId("application-export-btn-mobile")).toBeDisabled();
+      expect(screen.queryByTestId("application-export-btn")).toBeNull();
+      expect(screen.queryByTestId("application-export-btn-mobile")).toBeNull();
     },
   );
 
@@ -351,12 +343,12 @@ describe("ApplicationSearchActions — accès bêta de l'export Excel", () => {
 
 describe("ApplicationSearchActions — export Excel de la vue", () => {
   it("annonce le total et envoie les filtres et les colonnes visibles dans l'ordre du tableau", async () => {
-    const selection: Filters = { search: "fiches", tag: ["exemple"], order: "desc" };
+    const selection: Filters = { q: "navettes", search: "fiches", tag: ["exemple"], order: "desc" };
     const fullFilters: Filters = { ...selection, page: 2, pageSize: 5 };
     filters.value = fullFilters;
     useColumnPreferences().setVisibleColumns(["status", "businessDivision", "moa", "label", "quality"]);
-    const query = { search: "fiches", tag: "exemple", order: "desc" };
-    const cataloguePath = "/recherche-application?search=fiches&tag=exemple&order=desc";
+    const query = { q: "navettes", search: "fiches", tag: "exemple", order: "desc" };
+    const cataloguePath = "/recherche-application?q=navettes&search=fiches&tag=exemple&order=desc";
     filtersToQuery.mockReturnValue(query);
     resolve.mockReturnValue({ href: cataloguePath });
     await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES, Permission.COLUMN_READ]);
@@ -398,7 +390,7 @@ describe("ApplicationSearchActions — export Excel de la vue", () => {
     await fireEvent.click(screen.getByTestId("application-export-view-btn"));
     await flushPromises();
     expect(downloadExcel).not.toHaveBeenCalled();
-    expect(screen.getByTestId("application-export-view-btn")).toBeDisabled();
+    expect(screen.queryByTestId("application-export-view-btn")).toBeNull();
   });
 
   it("garde la vue du clic si les filtres ou les colonnes changent pendant la revalidation", async () => {
@@ -441,31 +433,23 @@ describe("ApplicationSearchActions — export Excel de la vue", () => {
     expect(filters.value.tag).toEqual(["au clic", "ajouté ensuite"]);
   });
 
-  it("ne déclenche pas d’export sans colonne affichée", async () => {
+  it("masque seulement l’export de la vue sans colonne affichée", async () => {
     useColumnPreferences().setVisibleColumns(["moa"]);
     await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES]);
-    const button = screen.getByTestId("application-export-view-btn");
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAttribute("title", "Sélectionnez au moins une colonne à exporter");
-    await fireEvent.click(button);
-    await flushPromises();
-    expect(fetchUser).not.toHaveBeenCalled();
-    expect(downloadExcel).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("application-export-view-btn")).toBeNull();
+    expect(screen.getByTestId("application-export-btn")).toBeVisible();
   });
 
-  it("n’annonce aucun ancien total pendant l’attente d’une recherche différée", async () => {
+  it("attend les nouveaux résultats avant de proposer la vue filtrée", async () => {
     isSearchPending.value = true;
     await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES]);
-    const button = screen.getByTestId("application-export-view-btn");
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).not.toHaveAccessibleName(/42 applications/);
-    await fireEvent.click(button);
-    expect(fetchUser).not.toHaveBeenCalled();
-    expect(downloadExcel).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("application-export-view-btn")).toBeNull();
     total.value = 3;
     isSearchPending.value = false;
-    await vi.waitFor(() => expect(button).toHaveAccessibleName("Exporter la vue filtrée (3 applications) — fonctionnalité bêta"));
-    expect(button).toHaveAttribute("aria-disabled", "false");
+    await flushPromises();
+    expect(screen.getByTestId("application-export-view-btn")).toHaveAccessibleName(
+      "Exporter la vue filtrée (3 applications) — fonctionnalité bêta",
+    );
   });
 });
 
@@ -493,11 +477,7 @@ describe("ApplicationSearchActions — accès bêta de l'export HTML", () => {
     await fireEvent.click(screen.getByTestId("applications-export-html-btn"));
     await flushPromises();
     expect(downloadHtml).not.toHaveBeenCalled();
-    if (revoked === Permission.DATA_EXPORT) {
-      expect(screen.getByTestId("applications-export-html-btn")).toBeDisabled();
-    } else {
-      expect(screen.queryByTestId("applications-export-html-btn")).toBeNull();
-    }
+    expect(screen.queryByTestId("applications-export-html-btn")).toBeNull();
   });
 
   it("bloque un clic capturé après révocation réactive de Bêta", async () => {
@@ -529,7 +509,7 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
   it.each([
     { betaFeatures: [], permissions: [] },
     { betaFeatures: Object.values(FeatureId), permissions: [Permission.BETA_FEATURES] },
-  ])("affiche les actions accessibles mais les désactive sans leurs droits ($permissions)", async ({ betaFeatures, permissions }) => {
+  ])("masque les actions sans leurs droits ($permissions)", async ({ betaFeatures, permissions }) => {
     getConfig.mockResolvedValue({ betaFeatures });
     await renderWith(permissions);
 
@@ -542,9 +522,7 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
       "application-export-view-btn",
       "applications-export-html-btn",
     ]) {
-      const button = screen.getByTestId(testId);
-      expect(button).toBeDisabled();
-      await fireEvent.click(button);
+      expect(screen.queryByTestId(testId)).toBeNull();
     }
     expect(downloadExcel).not.toHaveBeenCalled();
     expect(downloadHtml).not.toHaveBeenCalled();
@@ -554,5 +532,12 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
     await flushPromises();
     expect(screen.getByTestId("application-export-btn")).toBeEnabled();
     expect(screen.getByTestId("applications-export-html-btn")).toBeEnabled();
+  });
+
+  it("propose la campagne seule dans Autres actions avec sa permission dédiée", async () => {
+    await renderWith([Permission.QUALITY_CAMPAIGN_MANAGE]);
+    expect(screen.getByRole("button", { name: "Autres actions" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("create-quality-campaign-btn")).toBeVisible();
+    expect(screen.queryByTestId("application-export-btn")).toBeNull();
   });
 });

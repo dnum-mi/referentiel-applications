@@ -73,8 +73,6 @@ const normalizedRows = computed(() =>
   })),
 );
 
-const isDeleteDisabled = computed(() => selectedRelationIds.value.length === 0);
-
 const pageSize = ref(10);
 const firstIndex = computed(() => currentPage.value * pageSize.value);
 
@@ -83,27 +81,10 @@ onDeactivated(() => {
   viewMode.value = "list";
 });
 
-// --- Boutons principaux ---
-const mainButtons = computed(() => [
-  {
-    label: "Liste",
-    icon: "fr-icon-list-unordered",
-    iconOnly: false,
-    title: "Vue liste des relations",
-    onClick: () => (viewMode.value = "list"),
-    tertiary: viewMode.value !== "list",
-    "aria-pressed": viewMode.value === "list",
-  },
-  {
-    label: "Graphe",
-    icon: "fr-icon-eye-line",
-    iconOnly: false,
-    title: "Vue graphe des relations",
-    onClick: () => (viewMode.value = "graph"),
-    tertiary: viewMode.value !== "graph",
-    "aria-pressed": viewMode.value === "graph",
-  },
-]);
+const viewOptions = [
+  { label: "Liste", value: "list" },
+  { label: "Graphe", value: "graph" },
+];
 
 const addRelationButton = computed(() => ({
   label: "Ajouter une relation",
@@ -171,21 +152,26 @@ watch(
 <template>
   <AppLoader v-if="isLoading" data-testid="relationship-loader" />
   <!-- Header avec boutons -->
-  <div v-else class="fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="relations-header">
-    <div class="fr-col">
+  <div v-else class="relations-header fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="relations-header">
+    <div class="fr-col-12 fr-col-xl">
       <!-- Sur mobile, le titre de l’accordéon Relations introduit déjà le contenu. -->
       <component :is="props.isMobile ? 'p' : 'h2'" class="fr-h3 fr-mb-0">Gestion des relations</component>
     </div>
-    <div class="fr-col main-buttons-row">
-      <div>
-        <DsfrButtonGroup
-          :buttons="mainButtons"
-          class="fr-btns-group--inline fr-btns-group--icon-left"
-          inline-layout-when="always"
-          aria-label="Vue des relations"
-        />
-        <DsfrButton v-bind="addRelationButton" />
-      </div>
+    <div class="main-buttons-row">
+      <DsfrButton
+        v-if="viewMode === 'list' && !props.isMobile && canEdit && selectedRelationIds.length > 0"
+        type="button"
+        tertiary
+        icon="fr-icon-delete-line"
+        data-testid="relation-delete-selected-btn"
+        title="Supprimer les relations sélectionnées"
+        aria-label="Supprimer la sélection"
+        @click="onDeleteSelectedClick"
+      >
+        Supprimer la sélection
+      </DsfrButton>
+      <DsfrSegmentedSet v-model="viewMode" legend="Vue des relations" :options="viewOptions" class="fr-segmented--no-legend fr-mb-0" />
+      <DsfrButton v-bind="addRelationButton" />
     </div>
   </div>
   <RelationshipGraph
@@ -198,22 +184,6 @@ watch(
 
   <!-- List View -->
   <div v-if="!isLoading && viewMode === 'list'">
-    <!-- Delete selected button -->
-    <div v-if="!props.isMobile" class="global-delete" data-testid="relations-delete-container">
-      <DsfrButton
-        type="button"
-        tertiary
-        icon="fr-icon-delete-line"
-        :disabled="isDeleteDisabled || !canEdit"
-        data-testid="relation-delete-selected-btn"
-        title="Supprimer les relations sélectionnées"
-        aria-label="Supprimer la sélection"
-        @click="onDeleteSelectedClick"
-      >
-        Supprimer la sélection
-      </DsfrButton>
-    </div>
-
     <!-- Empty state -->
     <div v-if="rows.length === 0" class="text-center" data-testid="relations-empty">
       <p>Aucune relation définie.</p>
@@ -396,38 +366,21 @@ input[type="checkbox"] {
 .relation-type-tag {
   display: inline-block;
 }
-.main-buttons-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  justify-content: flex-end;
+
+.relations-header {
+  row-gap: 1rem;
 }
 
-.main-buttons-row > div {
+.main-buttons-row {
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
-}
-
-.main-buttons-row :deep(.fr-btns-group) {
-  display: flex;
-  flex-flow: row wrap;
-  gap: 0.5rem;
-  margin: 0;
-  align-items: center;
-}
-.main-buttons-row :deep(.fr-btns-group > li) {
-  padding: 0;
-}
-.main-buttons-row :deep(.fr-btns-group .fr-btn) {
-  margin: 0;
+  justify-content: flex-end;
 }
 
 @media (max-width: 48rem) {
-  [data-testid="relations-header"] {
-    gap: 1rem;
-  }
   .main-buttons-row {
     flex-basis: 100%;
     justify-content: flex-start;

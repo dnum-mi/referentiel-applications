@@ -23,7 +23,7 @@ vi.mock("@/composables/use-application-search", async () => {
 
 const grantedPermissions = ref<Permission[]>([Permission.DATA_EXPORT]);
 const currentBetaFeatures = Object.values(FeatureId).filter((feature) => feature !== FeatureId.CATALOGUE_EXCEL_EXPORT);
-const stubs = { ReportModal: true, CreateQualityCampaignModal: true, ColumnCustomization: true, GristSyncModal: true };
+const stubs = { ReportModal: true, CreateQualityCampaignModal: true, GristSyncModal: true };
 
 afterEach(() => cleanup());
 beforeEach(() => {

@@ -50,14 +50,14 @@ modifient pas la durée maximale de session du fournisseur d'identité.
 ### RGA-03 — Focus sur l'annonceur de titre après navigation SPA ✅
 
 - **Datafeature** : aucune (chrome global, session `admin`).
-- **Action** : connecté depuis la page d'accueil, déclencher une navigation SPA via la navigation principale (ex. vers Recherche d'applications).
+- **Action** : connecté depuis la page d'accueil, déclencher une navigation SPA via la navigation principale (ex. vers Applications).
 - **Résultat attendu** : le composant `page-title-announcer` reçoit le focus programmatique après la navigation (RGAA 12.8).
 
 ### RGA-04 — Contenu de l'annonceur = titre de la nouvelle page ✅
 
 - **Datafeature** : aucune (chrome global, session `admin`).
-- **Action** : connecté depuis la page d'accueil, naviguer via la navigation principale vers Recherche d'applications.
-- **Résultat attendu** : le texte de l'annonceur correspond au titre de la page cible (« Recherche d'applications », RGAA 7.1).
+- **Action** : connecté depuis la page d'accueil, naviguer via la navigation principale vers Applications.
+- **Résultat attendu** : le texte de l'annonceur correspond au titre de la page cible (« Applications », RGAA 7.1).
 
 ### RGA-05 — Dialogue de recherche mobile ✅
 
@@ -110,8 +110,8 @@ modifient pas la durée maximale de session du fournisseur d'identité.
 ### RGA-14 — Un seul titre de niveau 1 par page ✅
 
 - **Datafeature** : aucune (chrome global, session `admin`).
-- **Action** : connecté depuis la page d'accueil, naviguer vers Recherche d'applications, puis recharger la page.
-- **Résultat attendu** : la page n'expose qu'un titre de niveau 1, « Recherche d'applications ». Ni le titre de service du bandeau ni l'annonceur de navigation ne sont des titres (RGAA 9.1).
+- **Action** : connecté depuis la page d'accueil, naviguer vers Applications, puis recharger la page.
+- **Résultat attendu** : la page n'expose qu'un titre de niveau 1, « Applications ». Ni le titre de service du bandeau ni l'annonceur de navigation ne sont des titres (RGAA 9.1).
 
 ### RGA-15 — Un seul titre de niveau 1 au premier chargement d'une fiche ✅
 
@@ -122,7 +122,7 @@ modifient pas la durée maximale de session du fournisseur d'identité.
 ### RGA-16 — Titre dynamique annoncé après navigation vers une fiche ✅
 
 - **Datafeature** : fixture `QA-GROUP-PARENT` (seed QA), session `admin`.
-- **Action** : depuis Recherche d'applications, rechercher l'application puis ouvrir sa fiche depuis la liste.
+- **Action** : depuis Applications, rechercher l'application puis ouvrir sa fiche depuis la liste.
 - **Résultat attendu** : l'annonceur reçoit le focus et annonce « Profil d'application : <nom> ». Il n'est pas un titre. La page n'expose qu'un titre de niveau 1, le nom de l'application (RGAA 9.1, 7.1, 12.8).
 
 ### Parcours complémentaires — Configuration et synchronisation Grist

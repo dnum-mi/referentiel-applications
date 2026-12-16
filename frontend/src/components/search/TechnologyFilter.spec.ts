@@ -8,7 +8,13 @@ const setFilter = vi.fn();
 const userStore = reactive({ canListTechnologies: true, user: null });
 
 vi.mock("@/composables/use-application-search", () => ({
-  useApplicationSearch: () => ({ filters, setFilter, total: ref(0), resetFilters: vi.fn() }),
+  useApplicationSearch: () => ({
+    filters,
+    setFilter,
+    total: ref(0),
+    hasActiveFilters: () => !!filters.value.technologyEolStatus,
+    resetFilters: vi.fn(),
+  }),
 }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ totalApplications: 0, technicalDebtPointTotal: 0 }) }));
