@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.110.1](https://github.com/dnum-mi/referentiel-applications/compare/v1.110.0...v1.110.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **search:** conserver « Sans statut » seul dans les filtres sauvegardés ([#1383](https://github.com/dnum-mi/referentiel-applications/issues/1383)) ([#3621](https://github.com/dnum-mi/referentiel-applications/issues/3621)) ([620694b](https://github.com/dnum-mi/referentiel-applications/commit/620694b0a59fe0f4d984bc657fbbd208cf687796))
+
 ## [1.110.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.109.1...v1.110.0) (2026-12-16)
 
 
