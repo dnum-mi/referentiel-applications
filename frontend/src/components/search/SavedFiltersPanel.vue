@@ -90,7 +90,10 @@ async function confirmSave(event: Event) {
   isSavingFilter.value = true;
   saveError.value = "";
   try {
-    const saved = await savedFilterStore.saveFilter(name, filters.value);
+    const criteria = { ...filters.value };
+    // Sans tableau vide, JSON omet le critère et la réapplication rétablit les statuts par défaut.
+    if (Object.hasOwn(criteria, "currentStatus__in")) criteria.currentStatus__in ??= [];
+    const saved = await savedFilterStore.saveFilter(name, criteria);
     if (saved) {
       closeSaveModal();
     } else {
