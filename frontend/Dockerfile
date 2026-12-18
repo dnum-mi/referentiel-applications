@@ -1,4 +1,4 @@
-FROM node:24-trixie-slim AS base
+FROM node:24.24.0-trixie-slim AS base
 
 ARG VERSION
 ENV VERSION=${VERSION:-main}
@@ -8,8 +8,8 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install --ignore-scripts -g npm@12.2.0 \
-    && npm install --ignore-scripts -g pnpm@10.34.7
+RUN npm install --ignore-scripts -g npm@12.2.3 \
+    && npm install --ignore-scripts -g pnpm@10.34.10
 
 # Copy necessary files
 # pnpm-workspace.yaml porte les overrides de sécurité (pnpm 10 ne les lit plus
@@ -35,8 +35,7 @@ RUN pnpm api:generate
 # Le type-check tourne via `pnpm type-check` (dev / job CI dédié), pas dans l'image.
 RUN pnpm build-only
 
-# nginx-unprivileged 1.30.6-alpine (nginx 1.30.6-r1)
-FROM nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS prod
+FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682 AS prod
 
 USER 0
 
@@ -45,19 +44,19 @@ USER 0
 # vers /usr/share/nginx/html à chaque démarrage : ces deux dossiers doivent donc
 # être inscriptibles par le groupe 0. On reste NON world-writable (Sonar S2612 OK).
 RUN apk upgrade --no-cache \
-    && chown -R 1001:0 /usr/share/nginx/html \
-    && chmod -R g=u /usr/share/nginx/html
+    && chown -R 1001:0 /usr/share/nginx/html /var/cache/nginx \
+    && chmod -R g=u /usr/share/nginx/html /var/cache/nginx
 COPY --chown=1001:0 --chmod=444 nginx.conf /etc/nginx/nginx.conf
 COPY --chown=1001:0 --chmod=775 --from=build /app/dist /app
 
 COPY --chown=1001:0 --chmod=775 entrypoint.sh /docker-entrypoint.d/entrypoint.sh
 
-USER 1001
+USER 1001:0
 
 ENV APP_ENV_PREFIX=VITE_RDA_
 ENV APP_DIST_DIR=/usr/share/nginx/html
 
-# EXPOSE 8080  # see https://hub.docker.com/r/nginxinc/nginx-unprivileged for doc about the base image
+EXPOSE 8080
 
 # startup script to set env vars then run nginx
 CMD [ "/docker-entrypoint.d/entrypoint.sh" ]
