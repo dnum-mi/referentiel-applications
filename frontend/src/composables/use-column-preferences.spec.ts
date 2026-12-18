@@ -19,7 +19,7 @@ describe("préférences de largeur des colonnes", () => {
     await nextTick();
     expect(useColumnPreferences().tableColumns.value).toEqual([
       { field: "label", header: "Nom", sortable: true, width: "425px" },
-      { field: "status", header: "Statut", sortable: true, width: "150px" },
+      { field: "status", header: "Statut", sortable: true, width: "200px" },
     ]);
     expect(JSON.parse(localStorage.getItem("app-table-column-preferences") ?? "{}")).toEqual({
       visibleColumns: ["label", "status"],
