@@ -35,7 +35,7 @@ RUN pnpm api:generate
 # Le type-check tourne via `pnpm type-check` (dev / job CI dédié), pas dans l'image.
 RUN pnpm build-only
 
-FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682 AS prod
+FROM nginx/nginx-unprivileged:1.30.9-alpine-slim@sha256:68069c02fe0c6c463c156022a2f082488504adef547c2423e94e01e1d92646fd AS prod
 
 USER 0
 
@@ -44,8 +44,8 @@ USER 0
 # vers /usr/share/nginx/html à chaque démarrage : ces deux dossiers doivent donc
 # être inscriptibles par le groupe 0. On reste NON world-writable (Sonar S2612 OK).
 RUN apk upgrade --no-cache \
-    && chown -R 1001:0 /usr/share/nginx/html /var/cache/nginx \
-    && chmod -R g=u /usr/share/nginx/html /var/cache/nginx
+    && chown -R 1001:0 /usr/share/nginx/html \
+    && chmod -R g=u /usr/share/nginx/html
 COPY --chown=1001:0 --chmod=444 nginx.conf /etc/nginx/nginx.conf
 COPY --chown=1001:0 --chmod=775 --from=build /app/dist /app
 
