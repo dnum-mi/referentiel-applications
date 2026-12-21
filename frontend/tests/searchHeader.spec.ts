@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { ApplicationSearchResultDto } from "../src/client/types.gen";
 import { gotoSearchPage, login } from "./utils";
 
 test("le lien d’évitement place le focus dans la recherche sur ordinateur et mobile", async ({ page }) => {
@@ -58,16 +59,28 @@ test("Entrée ouvre uniquement la suggestion active de la barre DSFR", async ({ 
   await gotoSearchPage(page);
   const first = page.getByTestId("application-table").locator("tbody tr a").first();
   const label = (await first.innerText()).trim();
-  const href = await first.evaluate((link: HTMLAnchorElement) => link.href);
   const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
-  await input.fill(label);
-  const option = page.getByRole("listbox", { name: "Applications proposées" }).getByRole("option").first();
-  await expect(option).toContainText(label);
+  // Le classement par pertinence tient aussi compte du nom court et peut différer de l'ordre du tableau.
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return response.request().method() === "GET" && url.pathname === "/api/v2/applications" && url.searchParams.get("qPrefix") === label;
+    }),
+    input.fill(label),
+  ]);
+  expect(response.ok()).toBe(true);
+  const { results }: ApplicationSearchResultDto = await response.json();
+  const [suggestion] = results;
+  expect(suggestion).toBeDefined();
+  const options = page.getByRole("listbox", { name: "Applications proposées" }).getByRole("option");
+  await expect(options.filter({ hasText: label }).first()).toBeVisible();
+  const option = options.first();
+  await expect(option).toContainText(suggestion.label);
   await input.press("ArrowDown");
   await expect(option).toHaveAttribute("aria-selected", "true");
   await expect(input).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id"))!);
   await input.press("Enter");
-  await expect(page).toHaveURL(href);
+  await expect(page).toHaveURL(`/applications/${suggestion.id}`);
   await page.goBack();
   await expect(page).toHaveURL(/\/recherche-application$/);
 });
