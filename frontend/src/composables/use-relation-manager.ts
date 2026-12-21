@@ -1,6 +1,7 @@
 import type { RelationDto } from "@/client/types.gen";
 import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import api from "@/api/index";
+import { isApiSuccess } from "@/api/api-result";
 import { RelationType } from "@/client/types.gen";
 import { useRelationStore } from "@/stores/relationStore";
 import { useToasterStore } from "@/stores/toasterStore";
@@ -33,6 +34,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
   const currentPage = ref(0);
 
   const showDeleteConfirmation = ref(false);
+  const isDeleting = ref(false);
+  const deleteError = ref("");
   const isAddRelationModalOpen = ref(false);
   const isCreating = ref(false);
   const successorForbidden = ref(false);
@@ -47,6 +50,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
     selectedRelationIds.value = [];
     currentPage.value = 0;
     showDeleteConfirmation.value = false;
+    isDeleting.value = false;
+    deleteError.value = "";
     isAddRelationModalOpen.value = false;
     isCreating.value = false;
     successorForbidden.value = false;
@@ -99,8 +104,9 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
   }
 
   function deleteSingleRelation(rel: RelationDto) {
+    if (isDeleting.value) return;
     selectedRelationIds.value = [rel.id];
-    showDeleteConfirmation.value = true;
+    removeSelectedRelations();
   }
 
   function createRow(rel: RelationDto & { isSource: boolean }): RelationRow {
@@ -135,19 +141,23 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
   const rows = computed<RelationRow[]>(() => (store.activeApplicationId === toValue(applicationId) ? store.relations.map(createRow) : []));
 
   function removeSelectedRelations() {
+    if (isDeleting.value) return;
     if (!selectedRelationIds.value.length) {
       toaster.addErrorMessage("Aucune sélection.");
       return;
     }
+    deleteError.value = "";
     showDeleteConfirmation.value = true;
   }
 
   async function confirmDelete() {
     const context = captureContext();
-    if (!isCurrent(context)) return;
+    if (isDeleting.value || !selectedRelationIds.value.length || !isCurrent(context)) return;
     const relationIds = [...selectedRelationIds.value];
+    isDeleting.value = true;
+    deleteError.value = "";
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         relationIds.map((id) =>
           api.relationControllerDelete({
             path: { applicationId: context.applicationId, id },
@@ -155,13 +165,40 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
         ),
       );
       if (!isCurrent(context)) return;
-      const published = await store.fetchRelationsByApplication(context.applicationId);
-      if (!published || !isCurrent(context)) return;
-      selectedRelationIds.value = [];
-      showDeleteConfirmation.value = false;
-      toaster.addSuccessMessage("Relations supprimées avec succès !");
-    } catch {
-      if (isCurrent(context)) toaster.addErrorMessage("Erreur lors de la suppression des relations.");
+      // Le SDK résout aussi les réponses HTTP en erreur. Une relecture en échec
+      // ne doit pas remettre les suppressions déjà confirmées dans la sélection.
+      const failedIds = relationIds.filter((_, index) => {
+        const result = results[index];
+        return result.status === "rejected" || !isApiSuccess(result.value);
+      });
+      selectedRelationIds.value = failedIds;
+      const deleted = relationIds.length - failedIds.length;
+      if (!failedIds.length) showDeleteConfirmation.value = false;
+
+      let refreshError = "";
+      if (deleted) {
+        try {
+          const published = await store.fetchRelationsByApplication(context.applicationId);
+          if (!published) return;
+        } catch {
+          refreshError = "La liste des relations n’a pas pu être actualisée.";
+        }
+        if (!isCurrent(context)) return;
+      }
+
+      if (failedIds.length) {
+        const result = deleted
+          ? `${deleted} ${deleted === 1 ? "relation supprimée" : "relations supprimées"} sur ${relationIds.length}.`
+          : "La suppression n’a pas pu être confirmée.";
+        deleteError.value = [result, refreshError, "Vous pouvez réessayer pour la sélection restante."].filter(Boolean).join(" ");
+        toaster.addErrorMessage(deleteError.value);
+      } else if (refreshError) {
+        toaster.addErrorMessage(`Suppression effectuée. ${refreshError}`);
+      } else {
+        toaster.addSuccessMessage("Relations supprimées avec succès !");
+      }
+    } finally {
+      if (isCurrent(context)) isDeleting.value = false;
     }
   }
 
@@ -231,6 +268,8 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
     selectedRelationIds,
     currentPage,
     showDeleteConfirmation,
+    isDeleting,
+    deleteError,
     isAddRelationModalOpen,
     isCreating,
     successorForbidden,
