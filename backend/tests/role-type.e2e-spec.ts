@@ -103,6 +103,22 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     }
   });
 
+  it.each([
+    { field: "code", body: { label: `Sans code ${suffix}` } },
+    { field: "label", body: { code: `NO_LABEL_${suffix}` } },
+  ])(
+    "refuse la création sans $field et ne persiste aucun rôle",
+    async ({ body }) => {
+      await request(app().getHttpServer())
+        .post("/role-types")
+        .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`)
+        .send(body)
+        .expect(400);
+
+      expect(await prisma.roleType.count({ where: body })).toBe(0);
+    },
+  );
+
   it("permet à un administrateur global de créer un rôle initialisé sans droit et refuse les codes en doublon (API et index PostgreSQL insensible à la casse)", async () => {
     const code = `CREATE_${suffix}`;
     const createRes = await request(app().getHttpServer())
@@ -128,6 +144,17 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     ).toBe(true);
     expect(createRes.body.permissions).not.toHaveProperty("AppWritePriority");
     expect(createRes.body.permissions).not.toHaveProperty("roleTypeId");
+
+    const persisted = await prisma.roleType.findUniqueOrThrow({
+      where: { code },
+      include: { permissions: true, actorTypes: true },
+    });
+    expect(persisted).toMatchObject({
+      id: createRes.body.id,
+      label: "Rôle créé via API",
+      permissions: initialRolePermissions,
+      actorTypes: [],
+    });
 
     // Doublon insensible à la casse via API -> 409 Conflict
     const conflictRes = await request(app().getHttpServer())
