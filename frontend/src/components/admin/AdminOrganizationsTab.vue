@@ -88,6 +88,7 @@ const tableRows = computed(() =>
         .join(", ") || "-";
 
     return {
+      id: organization.id,
       path: organization.path,
       maiaReferences,
       sigle: organization.sigle || "-",
@@ -134,6 +135,7 @@ onMounted(fetchOrganizations);
       :loading="isLoading"
       :items="tableRows"
       :columns="tableColumns"
+      data-key="id"
       :paginator="true"
       :lazy="true"
       :rows="itemsPerPage"

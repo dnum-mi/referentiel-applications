@@ -62,6 +62,7 @@ watchDebounced(searchQuery, resetAndFetch, { debounce: 300 });
 
 const tableRows = computed(() =>
   data.value.results.map((labelSource) => ({
+    id: labelSource.id,
     source: labelSource.source,
     count: labelSource._count?.Label ?? 0,
     actions: labelSource,
@@ -104,6 +105,7 @@ onMounted(fetchLabelSources);
       :loading="isLoading"
       :items="tableRows"
       :columns="tableColumns"
+      data-key="id"
       :paginator="true"
       :lazy="true"
       :rows="itemsPerPage"

@@ -59,6 +59,9 @@ test.describe("Admin - Label Sources", () => {
     const input = page.getByTestId("label-source-source");
     await expect(input).toHaveValue(source);
     await input.fill(updatedSource);
+    // Le filtre peut déplacer la ligne après le clic. La fenêtre doit conserver la saisie.
+    await expect(page.getByTestId("admin-label-sources-status")).toHaveText("Résultat 1 à 1 sur 1");
+    await expect(input).toHaveValue(updatedSource);
 
     const [response] = await Promise.all([
       page.waitForResponse((resp) => resp.url().includes("/api/v2/label-sources/") && resp.request().method() === "PATCH"),
@@ -72,6 +75,8 @@ test.describe("Admin - Label Sources", () => {
     await page.getByTestId("admin-label-source-search").locator("input").fill(updatedSource);
     const row = page.getByRole("row").filter({ has: page.getByText(updatedSource, { exact: true }) });
     await row.getByTestId("admin-label-source-delete-btn").click();
+    await expect(page.getByTestId("admin-label-sources-status")).toHaveText("Résultat 1 à 1 sur 1");
+    await expect(page.getByRole("dialog")).toContainText(updatedSource);
 
     const [response] = await Promise.all([
       page.waitForResponse((resp) => resp.url().includes("/api/v2/label-sources/") && resp.request().method() === "DELETE"),
@@ -83,7 +88,12 @@ test.describe("Admin - Label Sources", () => {
 
   test("filters label sources with search", async ({ page }) => {
     const [response] = await Promise.all([
-      page.waitForResponse((resp) => resp.request().method() === "GET" && resp.url().includes("/api/v2/label-sources")),
+      page.waitForResponse(
+        (resp) =>
+          resp.request().method() === "GET" &&
+          resp.url().includes("/api/v2/label-sources") &&
+          new URL(resp.url()).searchParams.get("source") === "E2E",
+      ),
       page.getByTestId("admin-label-source-search").locator("input").fill("E2E"),
     ]);
 

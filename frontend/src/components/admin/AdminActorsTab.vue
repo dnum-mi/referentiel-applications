@@ -67,6 +67,7 @@ function getActorTypeLabel(actorTypeId: string): string {
 
 const tableRows = computed(() =>
   data.value.results.map((actor: ActorRow) => ({
+    id: actor.id,
     email: actor.email || "-",
     firstname: actor.firstname || "-",
     lastname: actor.lastname || "-",
@@ -114,6 +115,7 @@ onMounted(async () => {
         :loading="isLoading"
         :items="tableRows"
         :columns="tableColumns"
+        data-key="id"
         :paginator="true"
         :lazy="true"
         :rows="itemsPerPage"

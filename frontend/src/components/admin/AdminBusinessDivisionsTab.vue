@@ -66,6 +66,7 @@ watchDebounced(searchQuery, resetAndFetch, { debounce: 300 });
 
 const tableRows = computed(() =>
   data.value.results.map((businessDivision) => ({
+    id: businessDivision.id,
     label: businessDivision.label,
     organizationsCount: businessDivision._count?.organizations ?? 0,
     applicationsCount: businessDivision._count?.applications ?? 0,
@@ -109,6 +110,7 @@ onMounted(fetchBusinessDivisions);
       :loading="isLoading"
       :items="tableRows"
       :columns="tableColumns"
+      data-key="id"
       :paginator="true"
       :lazy="true"
       :rows="itemsPerPage"

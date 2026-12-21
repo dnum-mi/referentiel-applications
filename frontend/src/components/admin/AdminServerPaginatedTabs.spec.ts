@@ -68,7 +68,7 @@ function mountTab(component: (typeof cases)[number]["component"]) {
         DsfrTooltip: { template: "<button>Aide</button>" },
         RefAppTable: {
           name: "RefAppTable",
-          props: ["items", "columns", "loading", "rows", "first", "totalRecords", "sortField", "sortOrder"],
+          props: ["items", "columns", "dataKey", "loading", "rows", "first", "totalRecords", "sortField", "sortOrder"],
           emits: ["sort", "page"],
           template: '<div><div v-for="row in items"><slot v-for="(_, name) in $slots" :name="name" :data="row"/></div></div>',
         },
@@ -105,6 +105,28 @@ describe.each(cases)("tableau admin $name", ({ component, name, method, filter, 
     expect(status.attributes("aria-live")).toBe("polite");
     expect(status.attributes("aria-atomic")).toBe("true");
     expect(status.text()).toBe("Aucune donnée ne correspond à votre recherche : Résultat 0 à 0");
+  });
+
+  it("conserve l’identité des lignes et de leurs actions quand un filtre déplace un résultat", async () => {
+    const first = { id: "a", additionalPermissions: [] };
+    const second = { id: "b", additionalPermissions: [] };
+    apiMock[method]
+      .mockResolvedValueOnce({ response: { ok: true }, data: { results: [first, second], total: 2 } })
+      .mockResolvedValueOnce({ response: { ok: true }, data: { results: [second], total: 1 } });
+    const wrapper = mountTab(component);
+    await flushPromises();
+    const table = wrapper.getComponent({ name: "RefAppTable" });
+    expect(table.props("dataKey")).toBe("id");
+    expect(table.props("items")).toMatchObject([
+      { id: "a", actions: first },
+      { id: "b", actions: second },
+    ]);
+
+    wrapper.getComponent({ name: "DsfrSearchBar" }).vm.$emit("update:modelValue", "filtre");
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(table.props("items")).toMatchObject([{ id: "b", actions: second }]);
   });
 
   it("transmet la pagination et ne recharge qu'une fois lors du changement de tri", async () => {
