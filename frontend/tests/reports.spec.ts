@@ -54,10 +54,13 @@ async function openFirstApplicationFromSearch(page: Page) {
 
 async function openReportsTabAndSubmitReport(page: Page, description: string) {
   await page.getByRole("tab", { name: "Signalements" }).click();
-  await expect(page.getByTestId("reports-report-issue")).toBeVisible();
-  await page.getByTestId("report-issue-textarea").fill(description);
+  const panel = page.getByRole("tabpanel", { name: "Signalements" });
+  // Le DSFR déplace le panneau à l’ouverture. Sous WebKit, le bouton peut être visible avant la fin de la transition.
+  await expect(panel).toHaveCSS("transform", "none");
+  await expect(panel.getByTestId("reports-report-issue")).toBeVisible();
+  await panel.getByTestId("report-issue-textarea").fill(description);
   const createReport = page.waitForResponse((response) => response.url().includes("/reports") && response.request().method() === "POST");
-  await page.getByTestId("report-issue-submit-btn").click();
+  await panel.getByTestId("report-issue-submit-btn").click();
   return createReport;
 }
 
