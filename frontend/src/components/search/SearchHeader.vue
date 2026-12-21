@@ -21,6 +21,7 @@ const onCatalogue = computed(() => route.name === routeNames.SEARCHAPP);
 const appliedQuery = computed(() => (onCatalogue.value ? filters.value.q : undefined));
 const searchRef = ref<{ clear?: (value?: string) => void; focus?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
+const navigationError = ref("");
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
 const isMobile = useMediaQuery("(max-width: 768px)");
@@ -50,15 +51,11 @@ async function focusSearch() {
   else searchRef.value?.focus?.();
 }
 
-function restoreLoupeFocus() {
-  nextTick(() => openBtnRef.value?.focus());
-}
-
 function closeSearch() {
   if (panelRef.value instanceof HTMLDialogElement && panelRef.value.open) panelRef.value.close();
   searchRef.value?.clear?.();
   showInput.value = false;
-  restoreLoupeFocus();
+  return nextTick(() => openBtnRef.value?.focus());
 }
 
 function onDialogKeydown(event: KeyboardEvent) {
@@ -68,8 +65,7 @@ function onDialogKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
-    closeSearch();
-    return;
+    return closeSearch();
   }
   if (event.key !== "Tab") return;
   const input = document.getElementById("app-search");
@@ -130,11 +126,16 @@ function displayLabel(application: ApplicationOption | null) {
   return application ? (application.label ?? application.shortName ?? "") : "";
 }
 
-function onConfirm(selection: ApplicationOption | null) {
+async function onConfirm(selection: ApplicationOption | null) {
   if (!selection || selection.id == null) return;
-  router.push({ name: "application", params: { id: selection.id } });
-  searchRef.value?.clear?.();
-  if (isMobile.value) closeSearch();
+  navigationError.value = "";
+  try {
+    await router.push({ name: "application", params: { id: selection.id } });
+    if (isMobile.value) await closeSearch();
+    else searchRef.value?.clear?.();
+  } catch {
+    navigationError.value = "Impossible d’ouvrir la fiche de l’application.";
+  }
 }
 </script>
 
@@ -168,6 +169,7 @@ function onConfirm(selection: ApplicationOption | null) {
         Recherche en texte intégral par mots entiers. <span :class="{ 'fr-sr-only': !isMobile }">Une suggestion ouvre la fiche.</span>
       </span>
       <div :class="{ 'overlay-header': isMobile }">
+        <p v-if="navigationError" role="alert">{{ navigationError }}</p>
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"

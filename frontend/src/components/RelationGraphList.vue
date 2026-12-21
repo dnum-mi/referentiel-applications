@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vScrollable } from "@/directives/scrollable";
 import type { RelationGraphDto } from "@/client";
 import { relationTypeLabels, statusApplicationDictionary } from "@/constants/dictionary";
 import { isDirectedRelation } from "@/composables/use-graph-style";
@@ -23,7 +24,7 @@ defineProps<{ graph: RelationGraphDto; depth: number; id: string; isMobile?: boo
         <span v-if="node.id === graph.rootId"> — application racine</span>
       </li>
     </ul>
-    <section v-if="graph.edges.length" class="fr-table graph-table" :aria-label="`Relations du réseau, profondeur ${depth}`" tabindex="0">
+    <section v-if="graph.edges.length" class="fr-table graph-table" :aria-label="`Relations du réseau, profondeur ${depth}`" v-scrollable>
       <table>
         <caption>
           Relations du réseau — profondeur

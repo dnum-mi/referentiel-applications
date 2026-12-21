@@ -1,6 +1,6 @@
 import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
-import type { LocationQueryValue } from "vue-router";
+import type { LocationQuery, LocationQueryValue } from "vue-router";
 import type {
   ApplicationControllerSearchData,
   ApplicationSearchItemDto,
@@ -294,13 +294,25 @@ function cleanFilters(filters: Filters): Filters {
   return cleaned;
 }
 
+// La recherche doit rester utilisable même si le routeur refuse la mise à jour de l’URL.
+function useFilterRouter() {
+  const router = useRouter();
+  return {
+    replace(location: { query: LocationQuery }) {
+      Promise.resolve(router.replace(location)).catch(() => {
+        console.warn("Impossible de synchroniser les filtres avec l’URL.");
+      });
+    },
+  };
+}
+
 function normalizeAverageIq(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 export function useApplicationSearch({ syncFromRoute = false } = {}) {
   const route = useRoute();
-  const router = useRouter();
+  const router = useFilterRouter();
   const accessContext = useSearchAccessContext();
   watch(accessContext, invalidateSearchAccess, { immediate: true, flush: "sync" });
 
@@ -401,10 +413,11 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
       statsStore.countApplications().catch(() => {});
 
       if (store && isCurrent()) {
-        statsStore.countTechnicalDebtPoints(response.data.technicalDebtPoints.length ?? 0);
+        const points = response.data.technicalDebtPoints ?? [];
+        statsStore.countTechnicalDebtPoints(points.length);
 
         results.value = response.data.results;
-        technicalDebtPoints.value = response.data.technicalDebtPoints;
+        technicalDebtPoints.value = points;
 
         total.value = response.data.total;
         averageIq.value = normalizeAverageIq(response.data.averageIq);

@@ -60,3 +60,30 @@ describe("useRgaaGlobalA11y", () => {
     }
   });
 });
+
+it("complète les liens de marque sans dupliquer la devise ni écraser un titre existant", async () => {
+  const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    callback(0);
+    return 1;
+  });
+  try {
+    const wrapper = mount(
+      {
+        setup() {
+          useRgaaGlobalA11y();
+        },
+        template:
+          '<div><a class="fr-footer__brand-link"><p class="fr-logo">Ministère<br/>de l’intérieur</p></a><a class="fr-footer__brand-link" title="Déjà renseigné">Accueil</a></div>',
+      },
+      { attachTo: document.body },
+    );
+    await flushPromises();
+    expect(wrapper.findAll("[data-rgaa-devise]")).toHaveLength(1);
+    expect(wrapper.get("br").attributes("role")).toBe("presentation");
+    const links = wrapper.findAll("a");
+    expect(links[0].attributes("title")).toContain("Accueil - Ministère");
+    expect(links[1].attributes("title")).toBe("Déjà renseigné");
+  } finally {
+    frame.mockRestore();
+  }
+});

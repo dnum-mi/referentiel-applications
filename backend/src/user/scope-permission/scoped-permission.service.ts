@@ -1,3 +1,4 @@
+import { samePermissions } from "../utils/permissions";
 import {
   ADMIN_REQUIRED,
   ORGANIZATION_NOT_FOUND,
@@ -104,9 +105,8 @@ export class ScopedPermissionService {
     }
 
     if (dto.additionalPermissions !== undefined) {
-      const current = [...currentUser.additionalPermissions].sort();
-      const requested = [...new Set(dto.additionalPermissions)].sort();
-      if (JSON.stringify(current) !== JSON.stringify(requested)) {
+      const requested = [...new Set(dto.additionalPermissions)];
+      if (!samePermissions(currentUser.additionalPermissions, requested)) {
         throw new ScopePermissionsException({
           code: "GLOBAL_ADMIN_PERMISSIONS_REQUIRED",
           message:

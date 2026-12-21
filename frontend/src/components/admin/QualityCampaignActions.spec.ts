@@ -3,15 +3,22 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import type { QualityCampaignDto } from "@/client/types.gen";
 import QualityCampaignActions from "./QualityCampaignActions.vue";
 
-const { updateCampaign, removeCampaign, successToast, errorToast } = vi.hoisted(() => ({
+const { updateCampaign, removeCampaign, updateStatus, sendReport, successToast, errorToast } = vi.hoisted(() => ({
   updateCampaign: vi.fn(),
   removeCampaign: vi.fn(),
+  updateStatus: vi.fn(),
+  sendReport: vi.fn(),
   successToast: vi.fn(),
   errorToast: vi.fn(),
 }));
 
 vi.mock("@/api/index", () => ({
-  default: { qualityCampaignControllerUpdate: updateCampaign, qualityCampaignControllerRemove: removeCampaign },
+  default: {
+    qualityCampaignControllerUpdate: updateCampaign,
+    qualityCampaignControllerRemove: removeCampaign,
+    qualityCampaignControllerUpdateStatus: updateStatus,
+    qualityCampaignControllerSendSponsorReport: sendReport,
+  },
 }));
 vi.mock("@/stores/toasterStore", () => ({
   useToasterStore: () => ({ addSuccessMessage: successToast, addErrorMessage: errorToast }),
@@ -53,6 +60,8 @@ function renderActions(persistModal = false) {
 beforeEach(() => {
   updateCampaign.mockReset().mockResolvedValue(success());
   removeCampaign.mockReset();
+  updateStatus.mockReset().mockResolvedValue(success());
+  sendReport.mockReset();
   successToast.mockReset();
   errorToast.mockReset();
 });
@@ -395,4 +404,75 @@ describe("QualityCampaignActions — erreurs associées aux champs (#3322)", () 
     expect(wrapper.get('input[data-testid="quality-campaign-name"]').element).not.toHaveAttribute("aria-invalid");
     expect(wrapper.get('input[data-testid="quality-campaign-name"]').element).toHaveValue(campaign.name);
   });
+});
+
+it("désactive la commande d’envoi jusqu’à la fin du rapport et la retire sans sponsor", async () => {
+  const request = Promise.withResolvers<unknown>();
+  sendReport.mockReturnValueOnce(request.promise);
+  const wrapper = renderActions();
+  const button = wrapper.get<HTMLButtonElement>('[data-testid="admin-quality-campaign-send-report-btn"]');
+  await button.trigger("click");
+  expect(button.element).toBeDisabled();
+  expect(button.text()).toContain("Envoi…");
+  expect(sendReport).toHaveBeenCalledExactlyOnceWith({ path: { id: campaign.id } });
+  request.resolve(success());
+  await flushPromises();
+  expect(button.element).toBeEnabled();
+  expect(successToast).toHaveBeenCalledWith("Rapport de résultats envoyé au sponsor.");
+  await wrapper.setProps({ campaign: { ...campaign, sponsorEmails: [] } });
+  expect(wrapper.find('[data-testid="admin-quality-campaign-send-report-btn"]').exists()).toBe(false);
+});
+
+it("ignore le statut courant et ne recharge qu’après une modification confirmée", async () => {
+  const wrapper = renderActions();
+  const status = wrapper.getComponent({ name: "DsfrSelect" });
+  status.vm.$emit("update:modelValue", campaign.status);
+  expect(updateStatus).not.toHaveBeenCalled();
+  updateStatus.mockRejectedValueOnce(new Error("réseau"));
+  status.vm.$emit("update:modelValue", "in_progress");
+  await flushPromises();
+  expect(wrapper.emitted("fetchCampaigns")).toBeUndefined();
+  expect(errorToast).toHaveBeenCalledWith("Erreur lors du changement de statut de la campagne.");
+  status.vm.$emit("update:modelValue", "done");
+  await flushPromises();
+  expect(updateStatus).toHaveBeenLastCalledWith({ path: { id: campaign.id }, body: { status: "done" } });
+  expect(wrapper.emitted("fetchCampaigns")).toHaveLength(1);
+});
+
+it("enregistre une date de fin une seule fois même lors de deux validations simultanées", async () => {
+  const wrapper = renderActions();
+  await wrapper.get('[data-testid="admin-quality-campaign-edit-btn"]').trigger("click");
+  await wrapper.get('[data-testid="quality-campaign-end-date"]').setValue("2027-01-03");
+  const save = wrapper
+    .findAllComponents({ name: "DsfrButton" })
+    .find((button) => button.attributes("data-testid") === "admin-quality-campaign-save-btn");
+  if (!save) throw new Error("Bouton Enregistrer introuvable");
+  save.vm.$emit("click", new MouseEvent("click"));
+  save.vm.$emit("click", new MouseEvent("click"));
+  await flushPromises();
+  expect(updateCampaign).toHaveBeenCalledExactlyOnceWith({
+    path: { id: campaign.id },
+    body: expect.objectContaining({ endDate: new Date("2027-01-03") }),
+  });
+  expect(wrapper.emitted("fetchCampaigns")).toHaveLength(1);
+});
+
+it("supprime une seule fois et replace le focus sur le titre après fermeture", async () => {
+  removeCampaign.mockResolvedValueOnce({ response: { ok: true } });
+  const title = document.createElement("h2");
+  title.dataset.testid = "admin-quality-campaigns-title";
+  document.body.append(title);
+  try {
+    const wrapper = renderActions();
+    await wrapper.get('[data-testid="admin-quality-campaign-delete-btn"]').trigger("click");
+    const button = wrapper.get<HTMLButtonElement>('[data-testid="admin-quality-campaign-delete-confirm-btn"]');
+    button.element.focus();
+    button.element.click();
+    button.element.click();
+    await flushPromises();
+    expect(removeCampaign).toHaveBeenCalledExactlyOnceWith({ path: { id: campaign.id } });
+    expect(title).toHaveFocus();
+  } finally {
+    title.remove();
+  }
 });

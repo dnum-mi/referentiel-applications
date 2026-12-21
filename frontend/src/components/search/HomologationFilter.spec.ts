@@ -35,3 +35,31 @@ it("expired enforces completed status", async () => {
   await fireEvent.update(screen.getByLabelText("Filtre temporel"), "expired");
   expect(setFilter).toHaveBeenCalledWith({ homologationDateMode: "expired", homologationStatus: "homologuee", page: 0 });
 });
+
+it("retire les bornes, le filtre d’expiration et le statut déclaré", async () => {
+  filters.value = { homologationDateMode: "expired", homologationStatus: "homologuee", homologationDateFrom: "2025-01-01" };
+  render(HomologationFilter);
+  await fireEvent.update(screen.getByLabelText("Statut déclaré"), "");
+  expect(setFilter).toHaveBeenLastCalledWith({ homologationStatus: undefined, homologationDateMode: undefined, page: 0 });
+  await fireEvent.update(screen.getByLabelText("Date de fin à partir du"), "");
+  await fireEvent.click(screen.getByRole("button", { name: "Appliquer les dates" }));
+  expect(setFilter).toHaveBeenLastCalledWith({
+    homologationDateFrom: undefined,
+    homologationDateTo: undefined,
+    homologationDateMode: undefined,
+    page: 0,
+  });
+  await fireEvent.update(screen.getByLabelText("Date de fin jusqu’au (inclus)"), "2027-01-01");
+  await fireEvent.click(screen.getByRole("button", { name: "Appliquer les dates" }));
+  expect(setFilter).toHaveBeenLastCalledWith({
+    homologationDateFrom: undefined,
+    homologationDateTo: "2027-01-01",
+    homologationDateMode: "range",
+    page: 0,
+  });
+  await fireEvent.update(screen.getByLabelText("Filtre temporel"), "");
+  expect(setFilter).toHaveBeenLastCalledWith({ homologationDateMode: undefined, page: 0 });
+  filters.value = { homologationDateMode: "missing" };
+  await fireEvent.update(screen.getByLabelText("Statut déclaré"), "homologuee");
+  expect(setFilter).toHaveBeenLastCalledWith({ homologationDateMode: "missing", homologationStatus: "homologuee", page: 0 });
+});

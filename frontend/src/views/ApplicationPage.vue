@@ -124,9 +124,7 @@ async function loadReplacementApplications() {
 // par" resterait affiché/masqué avec l'ancien statut après un changement fait depuis cet onglet.
 watch(
   () => application.value?.currentStatus?.status,
-  () => {
-    loadReplacementApplications();
-  },
+  () => loadReplacementApplications(),
 );
 
 // Les metadatas de fiche ne s'affichent que si le store porte bien CELLES de
@@ -187,7 +185,7 @@ async function copyToClipboard() {
 onMounted(async () => {
   await loadApplication();
   if (route.query.justCreated) {
-    router.replace({ query: { ...route.query, justCreated: undefined } });
+    await router.replace({ query: { ...route.query, justCreated: undefined } });
   }
 });
 
@@ -267,13 +265,13 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
         <div class="metadata-content">
           <p v-if="firstMetadata" class="subtitle" data-testid="application-created-at">
             Date de création de la fiche :
-            {{ formatDateFR(firstMetadata.createdAt) || "inconnue" }}
+            {{ firstMetadata.createdAt ? formatDateFR(firstMetadata.createdAt) : "inconnue" }}
             ({{ formatMetadataAuthor(firstMetadata) }})
           </p>
 
           <p v-if="lastMetadata" class="subtitle" data-testid="application-updated-at">
             Dernière modification de la fiche :
-            {{ formatDateFR(lastMetadata.createdAt) || "inconnue" }}
+            {{ lastMetadata.createdAt ? formatDateFR(lastMetadata.createdAt) : "inconnue" }}
             ({{ formatMetadataAuthor(lastMetadata) }})
           </p>
         </div>

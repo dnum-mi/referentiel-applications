@@ -128,3 +128,11 @@ it("retire badge et restriction en retirant uniquement la fonctionnalité du reg
   expect(beta.canAccess(FeatureId.PRODUCT_POWERPOINT_EXPORT)).toBe(false);
   expect(await beta.authorize(FeatureId.PRODUCT_HTML_EXPORT)).toBe(true);
 });
+
+it("annule une action dès le premier contrôle si le registre n'a pas encore répondu", async () => {
+  const feature = FeatureId.CATALOGUE_EXCEL_EXPORT;
+  const beta = useBetaFeatures();
+  expect(beta.isBeta(feature)).toBe(false);
+  await expect(beta.authorize(feature)).resolves.toBe(false);
+  expect(fetchUser).not.toHaveBeenCalled();
+});

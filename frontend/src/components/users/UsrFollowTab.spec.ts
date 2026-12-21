@@ -3,13 +3,14 @@ import { ref } from "vue";
 import type { UserFollowedApplicationDto } from "@/client/types.gen";
 import UsrFollowTab from "./UsrFollowTab.vue";
 
+const profile = ref("user-1");
 const followedApplications = ref<UserFollowedApplicationDto[]>([]);
 const unsubscribeFromApp = vi.fn();
 const fetchUser = vi.fn();
 vi.mock("@/stores/userStore", () => ({
   useUserStore: () => ({
     get user() {
-      return { id: "user-1", followedApplications: followedApplications.value };
+      return { id: profile.value, followedApplications: followedApplications.value };
     },
     unsubscribeFromApp,
     fetchUser,
@@ -17,6 +18,7 @@ vi.mock("@/stores/userStore", () => ({
 }));
 
 beforeEach(() => {
+  profile.value = "user-1";
   followedApplications.value = [
     { id: "app-1", label: "Application Alpha" },
     { id: "app-2", label: "Application Beta" },
@@ -87,4 +89,42 @@ describe("Applications suivies — noms et focus", () => {
     expect(followedApplications.value).toHaveLength(2);
     consoleError.mockRestore();
   });
+});
+
+it.each(["désabonnement", "rechargement", "échec"])("ne publie pas de résultat du compte précédent après %s", async (stage) => {
+  renderFollowedApplications();
+  fetchUser.mockClear();
+  const change = async () => {
+    profile.value = "autre";
+  };
+  if (stage === "désabonnement") unsubscribeFromApp.mockImplementationOnce(change);
+  if (stage === "rechargement") fetchUser.mockImplementationOnce(change);
+  if (stage === "échec")
+    unsubscribeFromApp.mockImplementationOnce(async () => {
+      await change();
+      throw new Error("session terminée");
+    });
+  await fireEvent.click(screen.getAllByTestId("user-unsubscribe-button")[0]);
+  expect(screen.queryByText(/Vous avez été désabonné/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Erreur lors du désabonnement/)).not.toBeInTheDocument();
+  expect(fetchUser).toHaveBeenCalledTimes(stage === "rechargement" ? 1 : 0);
+});
+
+it("utilise l’identifiant si le libellé est vide", async () => {
+  followedApplications.value = [{ id: "app-sans-nom", label: "" }];
+  renderFollowedApplications();
+  await fireEvent.click(screen.getByTestId("user-unsubscribe-button"));
+  expect(await screen.findByText(/désabonné.*app-sans-nom/)).toBeInTheDocument();
+});
+
+it("termine le désabonnement sans reprendre le focus après démontage", async () => {
+  const pending = Promise.withResolvers<void>();
+  unsubscribeFromApp.mockReturnValueOnce(pending.promise);
+  const { unmount } = renderFollowedApplications();
+  fetchUser.mockClear();
+  await fireEvent.click(screen.getAllByTestId("user-unsubscribe-button")[0]);
+  unmount();
+  pending.resolve();
+  await waitFor(() => expect(fetchUser).toHaveBeenCalledOnce());
+  expect(document.body).toHaveFocus();
 });

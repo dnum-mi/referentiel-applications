@@ -21,11 +21,11 @@ const emptyApplication = ref<ApplicationFormInitialData>({
 });
 
 function handleSuccess(application: ApplicationDto) {
-  router.push({ name: routeNames.PROFILEAPP, params: { id: application.id }, query: { justCreated: "true" } });
+  return router.push({ name: routeNames.PROFILEAPP, params: { id: application.id }, query: { justCreated: "true" } });
 }
 
 function handleCancel() {
-  router.push({ name: routeNames.SEARCHAPP });
+  return router.push({ name: routeNames.SEARCHAPP });
 }
 </script>
 

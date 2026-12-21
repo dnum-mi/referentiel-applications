@@ -46,7 +46,7 @@ function resetForm() {
   fieldErrors.value = {};
 }
 
-function validateForm(): boolean {
+function validateForm() {
   fieldErrors.value = {};
 
   if (!newToken.value.name.trim()) {
@@ -64,7 +64,7 @@ function validateForm(): boolean {
       "Veuillez saisir la date d'expiration, comprise entre demain et 1 an maximum, format attendu : JJ/MM/AAAA";
   }
 
-  return Object.keys(fieldErrors.value).length === 0;
+  return (["name", "description", "expiresAt"] as const).find((field) => fieldErrors.value[field]);
 }
 
 function resetMessages() {
@@ -101,10 +101,10 @@ async function fetchTokens() {
 
 async function createToken() {
   if (isLoading.value) return;
-  if (!validateForm()) {
+  const firstError = validateForm();
+  if (firstError) {
     await nextTick();
-    const firstError = (["name", "description", "expiresAt"] as const).find((field) => fieldErrors.value[field]);
-    if (firstError) tokenForm.value?.querySelector<HTMLInputElement>(`[id="token-${firstError}"]`)?.focus();
+    tokenForm.value?.querySelector<HTMLInputElement>(`[id="token-${firstError}"]`)?.focus();
     return;
   }
 
@@ -212,9 +212,7 @@ function dismissNewToken() {
   newlyCreatedToken.value = null;
 }
 
-onMounted(() => {
-  fetchTokens();
-});
+onMounted(fetchTokens);
 </script>
 
 <template>

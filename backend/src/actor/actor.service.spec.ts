@@ -272,6 +272,30 @@ describe("Administration des acteurs", () => {
     expect(new ActorController(service).syncFromMaia().status).toBe("queued");
     expect(sync).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    [new TypeError("lecture impossible"), "TypeError"],
+    ["lecture impossible", "string"],
+  ] as const)(
+    "signale un échec de lecture initiale sans bloquer le lancement MAIA (%s)",
+    async (error, cause) => {
+      const { service, actor } = setup();
+      const log = jest.spyOn(Logger, "error").mockImplementation();
+      try {
+        actor.findMany.mockRejectedValueOnce(error);
+        expect(service.startSyncActorsFromMaiaInBackground().status).toBe(
+          "queued",
+        );
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(log).toHaveBeenCalledWith(
+          `Échec du traitement de synchronisation MAIA des acteurs (${cause}).`,
+          ActorService.name,
+        );
+        expect(actor.update).not.toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
   it("gère un contact sans adresse et envoie même si le nom de l'application est indisponible", async () => {
     const { service, row, actor, application, email, user } = setup();
     actor.create

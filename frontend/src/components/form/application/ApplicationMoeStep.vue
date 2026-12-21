@@ -18,6 +18,6 @@ defineExpose({ focusField });
     <h3 tabindex="-1" class="fr-mb-3w" data-testid="application-step-title-4">
       Étape 4 sur {{ applicationFormSteps.length }} — MOE (Maîtrise d'Œuvre)
     </h3>
-    <ApplicationContactFields ref="contactFields" v-model="actor" v-bind="props" role="moe" @sync="emit('sync')" />
+    <ApplicationContactFields ref="contactFields" v-model="actor" v-bind="props" contact-role="moe" @sync="emit('sync')" />
   </div>
 </template>

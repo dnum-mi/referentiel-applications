@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusTarget } from "@/utils/focus-target";
 import { routeNames } from "@/router/route-names";
 import { useRouter } from "vue-router";
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
@@ -28,7 +29,7 @@ watch(
       restoreFocus();
       return;
     }
-    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    previousFocus = focusTarget();
     await nextTick();
     if (!props.active || !dialog.value) return;
     if (!dialog.value.open) dialog.value.showModal();
@@ -49,7 +50,7 @@ onBeforeUnmount(() => {
 });
 
 function logout() {
-  router.push({ name: routeNames.LOGOUT });
+  return router.push({ name: routeNames.LOGOUT });
 }
 </script>
 

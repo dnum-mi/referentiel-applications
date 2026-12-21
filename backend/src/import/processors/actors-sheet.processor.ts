@@ -14,9 +14,8 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  buildHeaderIndex,
-  insufficientRightsMessage,
-  makeCellReader,
+  assertApplicationAccess,
+  processSheetRows,
   validateImportDto,
 } from "../utils/excel.utils";
 
@@ -50,90 +49,30 @@ export class ActorsSheetProcessor {
     requestor: Requestor,
     report: ImportReportDto,
   ): Promise<void> {
-    const headerIndex = buildHeaderIndex(worksheet);
-    const missing = REQUIRED_HEADERS.filter((h) => !(h in headerIndex));
-    if (missing.length > 0) {
-      const message = `Onglet « ${this.sheetName} » non traité : colonnes manquantes (${missing.join(", ")}).`;
-      report.logs.push(message);
-      this.logger.warn(message);
-      return;
-    }
-
-    report.summary.processedSheets.push(this.sheetName);
-
-    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
-      const getCell = makeCellReader(headerIndex, worksheet.getRow(rowNumber));
-      const data = {
-        id: getCell(HEADERS.id),
-        applicationId: getCell(HEADERS.applicationId),
-        firstname: getCell(HEADERS.firstname),
-        lastname: getCell(HEADERS.lastname),
-        role: getCell(HEADERS.role),
-        type: getCell(HEADERS.type),
-        email: getCell(HEADERS.email),
-      };
-
-      // Ligne entièrement vide : ignorée silencieusement.
-      if (Object.values(data).every((v) => v === "")) continue;
-
-      try {
-        const entry = await this.processRow(rowNumber, data, requestor);
-        report.entries.push(entry);
-        if (entry.status === "created") report.summary.created++;
-        else report.summary.updated++;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        report.entries.push({
-          sheet: this.sheetName,
-          row: rowNumber,
-          status: "error",
-          identifier: data.id || data.email || undefined,
-          message,
-        });
-        report.summary.errors++;
-        this.logger.warn(
-          `Ligne ${rowNumber} (${this.sheetName}) en erreur : ${message}`,
-        );
-      }
-    }
+    return processSheetRows({
+      worksheet,
+      requiredHeaders: REQUIRED_HEADERS,
+      sheetName: this.sheetName,
+      report,
+      logger: this.logger,
+      columns: HEADERS,
+      save: (row, data) => this.processRow(row, data, requestor),
+      identify: (data) => data.id || data.email || undefined,
+    });
   }
 
   private async processRow(
     row: number,
-    data: {
-      id: string;
-      applicationId: string;
-      firstname: string;
-      lastname: string;
-      role: string;
-      type: string;
-      email: string;
-    },
+    data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
-    if (!data.applicationId) {
-      throw new Error("Colonne « ID Application » vide.");
-    }
-
-    const application = await this.prisma.application.findUnique({
-      where: { id: data.applicationId },
-      select: { id: true },
-    });
-    if (!application) {
-      throw new Error(`Application introuvable (id=${data.applicationId}).`);
-    }
-
-    // Droits applicatifs (portée incluse) sur CETTE application, comme l'API acteurs.
-    const allowed = await this.checkPermissions.can(
-      [Permission.ActorWrite],
+    await assertApplicationAccess(
+      this.prisma,
+      this.checkPermissions,
       requestor,
       data.applicationId,
+      Permission.ActorWrite,
     );
-    if (!allowed) {
-      throw new Error(
-        insufficientRightsMessage("ActorWrite", data.applicationId),
-      );
-    }
 
     const actorTypeId = await this.resolveActorTypeId(data.role, data.type);
     if (!actorTypeId) {

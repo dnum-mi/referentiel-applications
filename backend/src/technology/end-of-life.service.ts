@@ -1,12 +1,8 @@
-import {
-  INVALID_AUTH_SCOPE,
-  TECHNOLOGY_ROLE_REQUIRED,
-} from "src/common/http/error-responses";
-import { ForbiddenException, Injectable } from "@nestjs/common";
-import { Prisma, Roles, type TechnologyEolSource } from "@prisma/client";
+import { Injectable } from "@nestjs/common";
+import { Prisma, type TechnologyEolSource } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { PaginatedResponseDto } from "src/common/dto";
-import { organizationWithinScope } from "src/common/utils/organization-scope.utils";
+import { technologyScopeWhere } from "src/technology/technology-scope";
 import { ExcelBuilderService } from "src/common/service/excel-builder.service";
 import { technologyExportColumns } from "src/applications/columnLabels/application-export.columnLabels";
 import { sheetLabels } from "src/applications/constants/application-export.sheet-labels";
@@ -99,7 +95,7 @@ export class EndOfLifeService {
     requestor: Requestor,
     now: Date,
   ) {
-    const scopeWhere = this.buildScopeWhere(requestor);
+    const scopeWhere = technologyScopeWhere(requestor);
     const technologyWhere = eolStatusWhere(filters.status, now);
 
     const where: Prisma.ApplicationWhereInput = {
@@ -158,38 +154,6 @@ export class EndOfLifeService {
       },
       orderBy: this.buildOrderBy(filters),
     } satisfies Prisma.ApplicationFindManyArgs;
-  }
-
-  private buildScopeWhere(
-    requestor: Requestor,
-  ): Prisma.ApplicationWhereInput | undefined {
-    if (
-      requestor.role !== Roles.READER &&
-      requestor.role !== Roles.CONTRIBUTOR &&
-      requestor.role !== Roles.ADMIN
-    ) {
-      throw new ForbiddenException(TECHNOLOGY_ROLE_REQUIRED);
-    }
-
-    // AuthMiddleware fournit le principal effectif : en délégation, ce périmètre
-    // est déjà l'intersection de ceux de l'utilisateur et du service.
-    const scope = requestor.scopeOrganization?.path;
-    if (requestor.scopeOrganizationId && !scope) {
-      throw new ForbiddenException(INVALID_AUTH_SCOPE);
-    }
-    if (!scope) return undefined;
-
-    const organization = organizationWithinScope(scope);
-    return {
-      OR: [
-        { actors: { some: { organization } } },
-        {
-          businessDivisions: {
-            some: { organizations: { some: organization } },
-          },
-        },
-      ],
-    };
   }
 
   /**
@@ -255,7 +219,7 @@ export class EndOfLifeService {
           .map((actor) => actor.organization?.path)
           .filter((path): path is string => Boolean(path)),
       ),
-    ].sort();
+    ].sort((a, b) => a.localeCompare(b, "fr"));
 
     return {
       id: application.id,

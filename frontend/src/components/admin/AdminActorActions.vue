@@ -33,14 +33,13 @@ const availableApplications = ref<Array<{ id: string; label: string }>>([]);
 const isLoadingApplications = ref(false);
 const applicationsError = ref("");
 
-async function fetchApplicationsForEmail() {
-  if (!props.actor.email) return;
+async function fetchApplicationsForEmail(email: string) {
   availableApplications.value = [];
   applicationsError.value = "";
   isLoadingApplications.value = true;
   try {
     const response = await api.actorControllerFindApplicationsByEmail({
-      query: { email: props.actor.email },
+      query: { email },
     });
     if (!isApiSuccess(response) || !response.data) throw new Error("Application lookup refused");
     availableApplications.value = response.data as Array<{ id: string; label: string }>;
@@ -92,13 +91,10 @@ async function saveActor(formData: CreateActorDto) {
       path: { id: props.actor.id },
       body: formData as UpdateActorDto,
     });
-    if (isApiSuccess(response)) {
-      toaster.addSuccessMessage("Acteur mis à jour avec succès");
-      closeEditModal();
-      emit("updated");
-    } else {
-      editError.value = "Erreur lors de la mise à jour de l'acteur. Votre saisie est conservée.";
-    }
+    if (!isApiSuccess(response)) throw new Error("Échec de la modification");
+    toaster.addSuccessMessage("Acteur mis à jour avec succès");
+    closeEditModal();
+    emit("updated");
   } catch {
     editError.value = "Erreur lors de la mise à jour de l'acteur. Votre saisie est conservée.";
   } finally {
@@ -132,7 +128,7 @@ const editAllStatus = ref("");
 const editAllInitialOrganization = ref<OrganizationDto | null>(null);
 
 async function syncEditAllFromMaia() {
-  if (!isEditAllModalOpen.value || isSyncingFromMaia.value) return;
+  if (!isEditAllModalOpen.value) return;
   editAllError.value = "";
   editAllStatus.value = "";
   const email = editAllForm.value.email?.trim();
@@ -146,46 +142,35 @@ async function syncEditAllFromMaia() {
   try {
     const response = await api.userControllerSyncOrganizationFromMaiaByEmail({ path: { email } });
     if (!request.isCurrent()) return;
-    if (isApiSuccess(response) && response.data) {
-      const { organizationId: newOrgId, firstName, lastName } = response.data;
-      const org = replaceOrganization.value && newOrgId ? await organizationStore.getById(newOrgId) : null;
+    if (!isApiSuccess(response) || !response.data) throw new Error("Échec du chargement MAIA");
+    const { organizationId: newOrgId, firstName, lastName } = response.data;
+    if (replaceOrganization.value && newOrgId) {
+      const org = await organizationStore.getById(newOrgId);
       if (!request.isCurrent()) return;
-      contact.firstname = firstName;
-      contact.lastname = lastName;
-      if (replaceOrganization.value && newOrgId) {
-        editAllInitialOrganization.value = org ?? null;
-        contact.organizationId = newOrgId;
-      }
-      editAllStatus.value = "Synchronisation depuis MAIA effectuée";
-    } else {
-      if (isEditAllModalOpen.value) editAllError.value = "Erreur lors de la synchronisation MAIA. Votre saisie est conservée.";
-      else toaster.addErrorMessage("Erreur lors de la synchronisation MAIA");
+      editAllInitialOrganization.value = org ?? null;
+      contact.organizationId = newOrgId;
     }
+    contact.firstname = firstName;
+    contact.lastname = lastName;
+    editAllStatus.value = "Synchronisation depuis MAIA effectuée";
   } catch {
-    if (!request.isCurrent()) return;
-    if (isEditAllModalOpen.value) editAllError.value = "Erreur lors de la synchronisation MAIA. Votre saisie est conservée.";
-    else toaster.addErrorMessage("Erreur lors de la synchronisation MAIA");
+    // Une fermeture ou un changement d’acteur invalide aussi les erreurs tardives.
+    if (request.isCurrent()) editAllError.value = "Erreur lors de la synchronisation MAIA. Votre saisie est conservée.";
   } finally {
     request.finish();
   }
 }
 
-async function openEditAllModal() {
+async function openEditAllModal(email: string) {
   if (isLoadingApplications.value) return;
   editAllError.value = "";
   editAllStatus.value = "";
-  editAllForm.value = {
-    email: props.actor.email || "",
-    firstname: props.actor.firstname || "",
-    lastname: props.actor.lastname || "",
-    actorTypeId: props.actor.actorTypeId,
-    organizationId: props.actor.organizationId,
-    isGroup: props.actor.isGroup,
-  };
+  editAllForm.value = { ...editInitialData.value };
   replaceActorType.value = false;
   replaceOrganization.value = false;
   editAllInitialOrganization.value = null;
-  await fetchApplicationsForEmail();
+  await fetchApplicationsForEmail(email);
+  if (email !== props.actor.email) return;
   selectedEditAppIds.value = availableApplications.value.map((a) => a.id);
   isEditAllModalOpen.value = true;
 }
@@ -211,8 +196,8 @@ async function saveAllByEmail() {
     const updateData: UpdateActorDto = {
       ...restForm,
       email: restForm.email?.trim() || "",
-      firstname: !isEditAllGroup.value ? (restForm.firstname?.trim() ?? undefined) : undefined,
-      lastname: !isEditAllGroup.value ? (restForm.lastname?.trim() ?? undefined) : undefined,
+      firstname: isEditAllGroup.value ? undefined : restForm.firstname?.trim(),
+      lastname: isEditAllGroup.value ? undefined : restForm.lastname?.trim(),
       ...(replaceActorType.value ? { actorTypeId } : {}),
       ...(replaceOrganization.value ? { organizationId } : {}),
     };
@@ -221,17 +206,14 @@ async function saveAllByEmail() {
       body: {
         ...updateData,
         targetEmail: props.actor.email,
-        ...(!allSelected && selectedEditAppIds.value.length > 0 ? { applicationIds: selectedEditAppIds.value } : {}),
+        ...(allSelected ? {} : { applicationIds: selectedEditAppIds.value }),
       },
     });
-    if (isApiSuccess(response)) {
-      const count = response.data?.count ?? 0;
-      toaster.addSuccessMessage(`${count} acteur(s) mis à jour avec succès`);
-      closeEditAllModal();
-      emit("updated");
-    } else {
-      editAllError.value = "Erreur lors de la mise à jour des acteurs. Votre saisie est conservée.";
-    }
+    if (!isApiSuccess(response)) throw new Error("Échec de la modification groupée");
+    const count = response.data?.count ?? 0;
+    toaster.addSuccessMessage(`${count} acteur(s) mis à jour avec succès`);
+    closeEditAllModal();
+    emit("updated");
   } catch {
     editAllError.value = "Erreur lors de la mise à jour des acteurs. Votre saisie est conservée.";
   } finally {
@@ -260,14 +242,10 @@ async function confirmDelete() {
     const response = await api.actorControllerDeleteActor({
       path: { id: props.actor.id },
     });
-    if (isApiSuccess(response)) {
-      toaster.addSuccessMessage("Acteur supprimé avec succès");
-      closeDeleteModal();
-      emit("updated");
-    } else {
-      if (isDeleteModalOpen.value) deleteError.value = "Erreur lors de la suppression de l'acteur. Vous pouvez réessayer.";
-      else toaster.addErrorMessage("Erreur lors de la suppression de l'acteur");
-    }
+    if (!isApiSuccess(response)) throw new Error("Échec de la suppression");
+    toaster.addSuccessMessage("Acteur supprimé avec succès");
+    closeDeleteModal();
+    emit("updated");
   } catch {
     if (isDeleteModalOpen.value) deleteError.value = "Erreur lors de la suppression de l'acteur. Vous pouvez réessayer.";
     else toaster.addErrorMessage("Erreur lors de la suppression de l'acteur");
@@ -281,10 +259,11 @@ const isDeletingAll = ref(false);
 const deleteAllError = ref("");
 const selectedDeleteAppIds = ref<string[]>([]);
 
-async function openDeleteAllModal() {
+async function openDeleteAllModal(email: string) {
   if (isLoadingApplications.value) return;
   deleteAllError.value = "";
-  await fetchApplicationsForEmail();
+  await fetchApplicationsForEmail(email);
+  if (email !== props.actor.email) return;
   selectedDeleteAppIds.value = availableApplications.value.map((a) => a.id);
   isDeleteAllModalOpen.value = true;
 }
@@ -302,18 +281,14 @@ async function confirmDeleteAll() {
     const response = await api.actorControllerDeleteAllByEmail({
       body: {
         email: props.actor.email,
-        ...(!allSelected && selectedDeleteAppIds.value.length > 0 ? { applicationIds: selectedDeleteAppIds.value } : {}),
+        ...(allSelected ? {} : { applicationIds: selectedDeleteAppIds.value }),
       },
     });
-    if (isApiSuccess(response)) {
-      const count = response.data?.count ?? 0;
-      toaster.addSuccessMessage(`${count} acteur(s) supprimé(s) avec succès`);
-      closeDeleteAllModal();
-      emit("updated");
-    } else {
-      if (isDeleteAllModalOpen.value) deleteAllError.value = "Erreur lors de la suppression des acteurs. Votre sélection est conservée.";
-      else toaster.addErrorMessage("Erreur lors de la suppression des acteurs");
-    }
+    if (!isApiSuccess(response)) throw new Error("Échec de la suppression groupée");
+    const count = response.data?.count ?? 0;
+    toaster.addSuccessMessage(`${count} acteur(s) supprimé(s) avec succès`);
+    closeDeleteAllModal();
+    emit("updated");
   } catch {
     if (isDeleteAllModalOpen.value) deleteAllError.value = "Erreur lors de la suppression des acteurs. Votre sélection est conservée.";
     else toaster.addErrorMessage("Erreur lors de la suppression des acteurs");
@@ -355,7 +330,7 @@ const actorDisplayName = computed(() => {
       data-testid="admin-actor-edit-all-btn"
       :aria-disabled="isLoadingApplications"
       :aria-busy="isLoadingApplications"
-      @click="openEditAllModal"
+      @click="openEditAllModal(actor.email)"
     />
     <DsfrButton
       v-if="actor.email"
@@ -366,7 +341,7 @@ const actorDisplayName = computed(() => {
       data-testid="admin-actor-delete-all-btn"
       :aria-disabled="isLoadingApplications"
       :aria-busy="isLoadingApplications"
-      @click="openDeleteAllModal"
+      @click="openDeleteAllModal(actor.email)"
     />
   </div>
 

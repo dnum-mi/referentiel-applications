@@ -23,7 +23,7 @@ const { apiMock, fetchActorTypes } = vi.hoisted(() => ({
 
 vi.mock("@/api", () => ({ default: apiMock }));
 vi.mock("@/stores/actorTypeStore", () => ({
-  useActorTypeStore: () => ({ actorTypes: [], fetchAll: fetchActorTypes }),
+  useActorTypeStore: () => ({ actorTypes: [{ id: "type", label: "Produit" }], fetchAll: fetchActorTypes }),
 }));
 vi.mock("@/stores/userStore", () => ({
   useUserStore: () => ({ hasPermissions: () => false }),
@@ -57,12 +57,20 @@ function mountTab(component: (typeof cases)[number]["component"]) {
   const wrapper = shallowMount(component, {
     global: {
       stubs: {
-        RouterLink: true,
+        RouterLink: { props: ["to"], template: '<a :href="to"><slot/></a>' },
+        DsfrModal: {
+          props: ["opened", "title"],
+          emits: ["close"],
+          template: '<section v-show="opened" role="dialog">{{title}}<slot/><button @click="$emit(\'close\')">Fermer</button></section>',
+        },
+        DsfrButton: { props: ["label"], template: "<button>{{label}}</button>" },
+        DsfrTag: { props: ["label"], template: "<span>{{label}}</span>" },
+        DsfrTooltip: { template: "<button>Aide</button>" },
         RefAppTable: {
           name: "RefAppTable",
           props: ["items", "columns", "loading", "rows", "first", "totalRecords", "sortField", "sortOrder"],
           emits: ["sort", "page"],
-          template: "<div />",
+          template: '<div><div v-for="row in items"><slot v-for="(_, name) in $slots" :name="name" :data="row"/></div></div>',
         },
         DsfrSearchBar: { name: "DsfrSearchBar", props: ["modelValue"], emits: ["update:modelValue"], template: "<input />" },
       },
@@ -189,4 +197,142 @@ it("garde la même table utilisateurs pendant une actualisation puis une erreur 
   table.$emit("page", { page: 0, rows: 15 });
   await flushPromises();
   expect(wrapper.find('[data-testid="admin-users-error"]').exists()).toBe(false);
+});
+
+describe("Données des tableaux d’administration", () => {
+  const counts = { applications: 3, organizations: 2, Label: 4 };
+  it.each([
+    {
+      component: AdminTagsTab,
+      method: "tagsControllerFindAll",
+      row: { name: "tag", createdAt: "2026-03-01" },
+      expected: { count: 3 },
+      fallback: { count: 0 },
+    },
+    {
+      component: AdminLabelSourcesTab,
+      method: "labelSourceControllerFindAll",
+      row: { source: "site" },
+      expected: { count: 4 },
+      fallback: { count: 0 },
+    },
+    {
+      component: AdminBusinessDivisionsTab,
+      method: "businessDivisionControllerFindAll",
+      row: { label: "Service" },
+      expected: { applicationsCount: 3, organizationsCount: 2 },
+      fallback: { applicationsCount: 0, organizationsCount: 0 },
+    },
+    {
+      component: AdminHostingOptionsTab,
+      method: "hostingOptionControllerFindAll",
+      row: { building: "A", room: "10" },
+      expected: { building: "A", room: "10" },
+      fallback: { building: "-", room: "-" },
+    },
+    {
+      component: AdminOrganizationsTab,
+      method: "organizationsControllerFindAll",
+      row: {
+        maiaReferences: [{ maiaRef: "B" }, { maiaRef: "A" }],
+        sigle: "DIR",
+        businessDivision: { label: "Service" },
+        url: "https://example.test",
+      },
+      expected: { maiaReferences: "A, B", sigle: "DIR", businessDivision: "Service" },
+      fallback: { sigle: "-", businessDivision: "-", url: "-" },
+    },
+  ] as const)(
+    "affiche les champs optionnels et leurs valeurs absentes ($method)",
+    async ({ component, method, row, expected, fallback }) => {
+      apiMock[method].mockResolvedValueOnce({ response: { ok: true }, data: { results: [{ ...row, _count: counts }, {}], total: 2 } });
+      const wrapper = mountTab(component);
+      await flushPromises();
+      expect(wrapper.getComponent({ name: "RefAppTable" }).props("items")).toMatchObject([expected, fallback]);
+    },
+  );
+
+  it("affiche les liens, le type et le rattachement de l’acteur sans masquer les valeurs manquantes", async () => {
+    apiMock.actorControllerFindAll.mockResolvedValueOnce({
+      response: { ok: true },
+      data: {
+        results: [
+          {
+            id: "1",
+            email: "contact@example.test",
+            actorTypeId: "type",
+            organizationId: "org",
+            firstname: "Alix",
+            lastname: "Exemple",
+            isGroup: true,
+            application: { id: "app", label: "Catalogue" },
+          },
+          { id: "2", actorTypeId: "inconnu" },
+        ],
+        total: 2,
+      },
+    });
+    const wrapper = mountTab(AdminActorsTab);
+    await flushPromises();
+    expect(wrapper.get("a").attributes("href")).toBe("/applications/app");
+    expect(wrapper.text()).toContain("Produit");
+    expect(wrapper.getComponent({ name: "RefAppTable" }).props("items")).toMatchObject([
+      { isGroup: "Oui", organization: "org", actorType: "Produit" },
+      { isGroup: "Non", firstname: "-", lastname: "-", email: "-", actorType: "-", application: null },
+    ]);
+    await wrapper.get('button[aria-label*="rattachement"]').trigger("keydown", { key: "Enter" });
+    await wrapper.get('button[aria-label*="rattachement"]').trigger("keydown", { key: " " });
+  });
+
+  it("distingue les modifications déléguées, automatiques et absentes, puis ouvre et referme l’historique", async () => {
+    const user = { role: "READER", email: "lecture@example.test", isBlocked: false, additionalPermissions: [] };
+    const date = "2026-03-03T08:00:00Z";
+    apiMock.userControllerFindAll.mockResolvedValueOnce({
+      response: { ok: true },
+      data: {
+        results: [
+          {
+            ...user,
+            id: "1",
+            lastPermissionChangeAt: date,
+            lastPermissionChangedByEmail: "admin@example.test",
+            lastPermissionChangedByImpersonatorEmail: "via@example.test",
+            organization: { path: "Services" },
+            additionalPermissions: ["APP_READ"],
+          },
+          { ...user, id: "2", lastPermissionChangeAt: date, isBlocked: true },
+          { ...user, id: "3" },
+        ],
+        total: 3,
+      },
+    });
+    const wrapper = mountTab(AdminUsersTab);
+    await flushPromises();
+    for (const text of ["Bloqué", "Actif", "Système / utilisateur supprimé", "admin@example.test (via via@example.test)", "Jamais modifié"])
+      expect(wrapper.text()).toContain(text);
+    await wrapper.get('[data-testid="admin-user-connexions-btn"]').trigger("click");
+    expect(wrapper.get('[role="dialog"]').text()).toContain(user.email);
+    expect(wrapper.getComponent({ name: "UserConnexionLogHistory" }).props("userId")).toBe("1");
+    await wrapper.get('[role="dialog"] button').trigger("click");
+    expect(wrapper.get('[role="dialog"]').isVisible()).toBe(false);
+  });
+
+  it.each(cases.filter(({ name }) => ["users", "hosting-options", "business-divisions", "label-sources"].includes(name)))(
+    "absorbe les réponses sans données pour $name",
+    async ({ component, method, name }) => {
+      const wrapper = mountTab(component);
+      await flushPromises();
+      apiMock[method].mockResolvedValueOnce({ response: { ok: true } });
+      wrapper.getComponent({ name: "RefAppTable" }).vm.$emit("page", { page: 0, rows: 15 });
+      await flushPromises();
+      expect(wrapper.getComponent({ name: "RefAppTable" }).props("loading")).toBe(false);
+      if (name === "users" || name === "hosting-options") {
+        expect(wrapper.get(".fr-alert--error").text()).toContain("Erreur");
+        apiMock[method].mockResolvedValueOnce({ response: { ok: false }, error: { message: "Indisponible" } });
+        wrapper.getComponent({ name: "RefAppTable" }).vm.$emit("page", { page: 0, rows: 15 });
+        await flushPromises();
+        expect(wrapper.find(".fr-alert--error").exists()).toBe(true);
+      }
+    },
+  );
 });

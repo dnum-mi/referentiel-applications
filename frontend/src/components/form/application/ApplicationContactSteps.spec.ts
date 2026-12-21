@@ -41,6 +41,19 @@ describe.each([
     return { wrapper, model };
   }
 
+  it("transmet le contact sans créer de rôle ARIA métier ni déplacer le focus hors de l'étape", async () => {
+    const { wrapper, model } = renderStep();
+    const fields = wrapper.getComponent({ name: "ApplicationContactFields" });
+    expect(wrapper.find('[role="moa"], [role="moe"]').exists()).toBe(false);
+    const input = wrapper.get<HTMLInputElement>(`[data-testid="application-${role}-email"]`);
+    input.element.focus();
+    await wrapper.vm.focusField("description");
+    expect(input.element).toHaveFocus();
+    const changed = { ...model, email: "autre@example.fr" };
+    fields.vm.$emit("update:modelValue", changed);
+    expect(wrapper.emitted("update:modelValue")).toEqual([[changed]]);
+  });
+
   it("relie les erreurs à chaque champ et transmet le focus à travers l'étape", async () => {
     const errors: ApplicationFormErrors = {};
     for (const field of ["email", "organizationId", "firstname", "lastname"] as const) {

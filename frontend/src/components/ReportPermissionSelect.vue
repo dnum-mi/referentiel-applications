@@ -18,7 +18,7 @@ const canRead = ref(props.read || canManage.value);
 const canPost = ref(props.post || canManage.value);
 
 function updateSelectedValues() {
-  nextTick(() => {
+  return nextTick(() => {
     const selectedValues = [] as ReportPermissionValue[];
     if (canRead.value || canManage.value) {
       selectedValues.push("Read");

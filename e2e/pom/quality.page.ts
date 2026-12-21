@@ -63,14 +63,20 @@ export class QualityPage extends BasePage {
     table: Locator,
   ): Promise<void> {
     await expect(canvas).toBeVisible();
-    await expect(
-      toggle.getByRole("radio", { name: "Graphique" }),
-    ).toBeChecked();
-    await toggle.getByText("Tableau", { exact: true }).click();
-    await expect(toggle.getByRole("radio", { name: "Tableau" })).toBeChecked();
+    await expect(canvas).toHaveAccessibleName(/\S/);
+    await expect(canvas).toHaveAccessibleDescription(/Tableau/);
+    const graph = toggle.getByRole("radio", { name: "Graphique" });
+    const data = toggle.getByRole("radio", { name: "Tableau" });
+    await expect(graph).toBeChecked();
+    await graph.press("ArrowRight");
+    await expect(data).toBeFocused();
+    await expect(data).toBeChecked();
     await expect(table).toBeVisible();
+    await expect(table.getByRole("table")).toHaveAccessibleName(/\S/);
     await expect(canvas).toBeHidden();
-    await toggle.getByText("Graphique", { exact: true }).click();
+    await data.press("ArrowLeft");
+    await expect(graph).toBeFocused();
+    await expect(graph).toBeChecked();
     await expect(canvas).toBeVisible();
     await expect(table).toBeHidden();
   }

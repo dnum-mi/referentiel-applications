@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { ref } from "vue";
+import { computed } from "vue";
+import { mount, flushPromises } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import type { ApplicationWithPerms } from "@/models/Application";
 import ApplicationReportsTab from "./ApplicationReportsTab.vue";
@@ -12,7 +13,7 @@ const { find, create, successToast, errorToast } = vi.hoisted(() => ({
 }));
 vi.mock("@/api", () => ({ default: { applicationReportsControllerFindAll: find, applicationReportsControllerCreate: create } }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: successToast, addErrorMessage: errorToast }) }));
-vi.mock("@/composables/use-app-permission", () => ({ useAppPermission: () => ref(true) }));
+vi.mock("@/composables/use-app-permission", () => ({ useAppPermission: (getPerms: () => Set<string>) => computed(() => !!getPerms()) }));
 const failed = () => ({ error: { message: "Indisponible" }, response: { ok: false } });
 const success = () => ({ response: { ok: true } });
 function renderTab(stubTable = true) {
@@ -104,4 +105,50 @@ describe("ApplicationReportsTab — signalement et retour de focus", () => {
     expect(screen.getByTestId("reports-load-error")).toHaveAttribute("role", "alert");
     expect(screen.queryByTestId("reports-table")).not.toBeInTheDocument();
   });
+});
+it("affiche les auteurs directs et délégués, trie et pagine les signalements", async () => {
+  const results = [
+    { notifier: { email: "m@example.org" } },
+    {},
+    { notifier: { email: "n@example.org" }, impersonator: { email: "admin@example.org" } },
+    { impersonator: { email: "a@example.org" } },
+  ].map((r, index) => ({ ...r, description: "Description " + index, createdAt: "2026-03-10T12:00:00Z" }));
+  find.mockResolvedValueOnce({ response: { ok: true }, data: { results, total: results.length } });
+  const w = mount(ApplicationReportsTab, {
+    props: { application: { id: "a", myPerms: new Set() } as ApplicationWithPerms },
+    global: { plugins: [[PrimeVue, { unstyled: true }]], stubs: { AppLoader: true } },
+  });
+  try {
+    await flushPromises();
+    const table = w.getComponent({ name: "RefAppTable" });
+    expect(table.props("items").map((r: { Auteur: string }) => r.Auteur)).toEqual([
+      "m@example.org",
+      "Inconnu",
+      "n@example.org (via admin@example.org)",
+      "Inconnu (via a@example.org)",
+    ]);
+    expect(w.text()).toContain("10/03/2026");
+    for (const sortField of ["Auteur", ""]) {
+      table.vm.$emit("sort", { sortField, sortOrder: 1 });
+      await flushPromises();
+      expect(table.props("sortField")).toBe(sortField || "Date");
+      expect(table.props("sortOrder")).toBe(1);
+    }
+    table.vm.$emit("page", { page: 1, rows: 2 });
+    await flushPromises();
+    expect(table.props("first")).toBe(2);
+    expect(table.props("rows")).toBe(2);
+  } finally {
+    w.unmount();
+  }
+});
+it("conserve le texte sans effectuer l’envoi si l’identifiant manque", async () => {
+  const { rerender } = renderTab();
+  await rerender({ application: { id: "", myPerms: new Set() } });
+  const text = screen.getByRole("textbox");
+  await fireEvent.update(text, "À conserver");
+  await fireEvent.click(screen.getByTestId("report-issue-submit-btn"));
+  expect(create).not.toHaveBeenCalled();
+  expect(text).toHaveValue("À conserver");
+  expect(screen.getByTestId("report-issue-error")).toHaveTextContent("Votre saisie est conservée");
 });

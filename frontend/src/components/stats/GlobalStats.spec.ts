@@ -131,6 +131,8 @@ describe("GlobalStats — compteur des fins de vie", () => {
   });
 
   it.each([
+    ["sans données", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: true } })],
+    ["sans total", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: true }, data: {} })],
     ["HTTP", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: false }, error: {} })],
     ["réseau rejetée", () => findEndOfLife.mockRejectedValueOnce(new TypeError("Failed to fetch"))],
     ["réseau sans réponse HTTP", () => findEndOfLife.mockResolvedValueOnce({ error: new TypeError("Failed to fetch") })],
@@ -146,5 +148,30 @@ describe("GlobalStats — compteur des fins de vie", () => {
     expect(await screen.findByText("Indisponible")).toBeInTheDocument();
     expect(screen.getByTestId("global-stats-item-0")).toHaveTextContent("50");
     expect(screen.queryByTestId("global-stats-error")).not.toBeInTheDocument();
+  });
+
+  it("termine le chargement et conserve les compteurs disponibles après un échec partiel", async () => {
+    countApplications.mockRejectedValueOnce(new Error("Service indisponible"));
+    countActors.mockResolvedValueOnce({ response: { ok: false } });
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    expect(screen.queryByTestId("global-stats-loading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-item-1")).toHaveTextContent("Indisponible");
+    expect(screen.getByTestId("global-stats-item-2")).toHaveTextContent("7");
+    expect(screen.getByTestId("global-stats-item-3")).toHaveTextContent("8");
+  });
+
+  it("ignore une erreur tardive de l'ancien périmètre", async () => {
+    const pending = Promise.withResolvers<never>();
+    userStore.canListTechnologies = true;
+    findEndOfLife.mockReturnValueOnce(pending.promise);
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    userStore.user.scopeOrganizationId = "org-2";
+    await screen.findByText("3");
+    pending.reject(new Error("Ancienne requête"));
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("3");
+    expect(screen.queryByText("Indisponible")).not.toBeInTheDocument();
   });
 });

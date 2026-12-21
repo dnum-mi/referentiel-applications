@@ -56,7 +56,7 @@ const firstIndex = computed(() => currentPage.value * pageSize.value);
 const actorTypesList = computed(() => actorTypeStore.actorTypes);
 function getActorTypeLabel(typeId: string): string {
   const type = actorTypesList.value.find((t) => t.id === typeId);
-  return type ? type.label : "Type inconnu";
+  return type?.label || "Type inconnu";
 }
 
 const tableRows = computed(() =>
@@ -113,11 +113,8 @@ onBeforeMount(async () => {
   try {
     await actorTypeStore.fetchAll();
     await fetchActorsByApplication(props.application.id);
-    for (const actor of actors.value) {
-      if (actor.organizationId && !orgStore.organizations[actor.organizationId]) {
-        orgStore.fetchById(actor.organizationId);
-      }
-    }
+    const ids = new Set(actors.value.map((actor) => actor.organizationId));
+    await Promise.all([...ids].flatMap((id) => (id && !orgStore.organizations[id] ? [orgStore.fetchById(id)] : [])));
   } finally {
     loading.value = false;
   }
@@ -128,8 +125,13 @@ const statusMessage = ref("");
 const lastTrigger = ref<HTMLElement | null>(null);
 const actorActions = ref<HTMLDivElement | null>(null);
 const actorTable = ref<HTMLDivElement | null>(null);
-function rememberTrigger(event: Event) {
-  lastTrigger.value = (event.currentTarget as HTMLElement) ?? null;
+function rememberTrigger(event?: Event) {
+  lastTrigger.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+}
+
+function prepareCardAction(event?: Event) {
+  event?.stopPropagation?.();
+  rememberTrigger(event);
 }
 
 async function restoreActorFocus(actorId?: string) {
@@ -242,8 +244,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
       size: "sm",
       disabled: !canEdit.value,
       onClick: (event?: Event) => {
-        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
-        if (event) rememberTrigger(event);
+        prepareCardAction(event);
         actorModal.openModal(actor);
       },
     },
@@ -254,8 +255,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
       size: "sm",
       disabled: !canEdit.value,
       onClick: (event?: Event) => {
-        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
-        if (event) rememberTrigger(event);
+        prepareCardAction(event);
         selectedActorIds.value = [actor.id];
         deleteError.value = "";
         showDeleteConfirmation.value = true;
@@ -380,14 +380,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
         </template>
 
         <template #body-Type="{ data }">
-          <DsfrTag
-            v-if="data.Type"
-            :label="String(data.Type)"
-            small
-            class="actor-type-tag"
-            :data-testid="`actor-type-tag-${data.Type}`"
-          ></DsfrTag>
-          <template v-else> Type inconnu </template>
+          <DsfrTag :label="String(data.Type)" small class="actor-type-tag" :data-testid="`actor-type-tag-${data.Type}`"></DsfrTag>
         </template>
       </RefAppTable>
     </template>

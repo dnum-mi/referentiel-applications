@@ -2,7 +2,7 @@
 import { useMaiaRequest } from "@/composables/use-maia-request";
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index.js";
-import type { ActorTypeDto, CreateActorDto, OrganizationDto } from "@/client/types.gen.js";
+import type { ActorTypeDto, CreateActorDto, MaiaOrganizationSuggestionDto, OrganizationDto } from "@/client/types.gen.js";
 import type { Application } from "@/models/Application";
 import { useOrganizationStore } from "@/stores/organizationStore";
 import { useToasterStore } from "@/stores/toasterStore";
@@ -34,8 +34,21 @@ const organizationStore = useOrganizationStore();
 const toaster = useToasterStore();
 const initialOrganization = ref<OrganizationDto | null>(null);
 
+function applyMaiaSuggestion(contact: CreateActorDto, suggestion: MaiaOrganizationSuggestionDto, organization?: OrganizationDto) {
+  const { firstName, lastName, organizationId } = suggestion;
+  if (firstName) contact.firstname = firstName;
+  if (lastName) contact.lastname = lastName;
+  if (organizationId) {
+    initialOrganization.value = organization ?? null;
+    contact.organizationId = organizationId;
+    toaster.addSuccessMessage("Organisation synchronisée depuis MAIA");
+  } else if (!firstName && !lastName) {
+    toaster.addErrorMessage("Aucune personne trouvée dans MAIA pour cet email.");
+  }
+}
+
 async function syncFromMaiaByEmail() {
-  if (!props.opened || isSyncingFromMaia.value) return;
+  if (!props.opened) return;
   const email = form.value.email?.trim();
   if (!email) {
     toaster.addErrorMessage("L'email est requis pour synchroniser depuis MAIA");
@@ -47,27 +60,20 @@ async function syncFromMaiaByEmail() {
   try {
     const response = await api.userControllerSyncOrganizationFromMaiaByEmail({ path: { email } });
     if (!request.isCurrent()) return;
-    if (isApiSuccess(response) && response.data) {
-      const { organizationId: newOrgId, firstName, lastName } = response.data;
-      const org = newOrgId ? await organizationStore.getById(newOrgId) : null;
-      if (!request.isCurrent()) return;
-      if (firstName) contact.firstname = firstName;
-      if (lastName) contact.lastname = lastName;
-      if (newOrgId) {
-        initialOrganization.value = org ?? null;
-        contact.organizationId = newOrgId;
-        toaster.addSuccessMessage("Organisation synchronisée depuis MAIA");
-      } else if (!firstName && !lastName) {
-        toaster.addErrorMessage("Aucune personne trouvée dans MAIA pour cet email.");
-      }
-    } else {
-      const status = (response as { response?: { status?: number } }).response?.status;
+    if (!isApiSuccess(response) || !response.data) {
+      const status = response.response?.status;
       const fallback =
         typeof status === "number" && status >= 500
           ? "Le service MAIA est momentanément indisponible."
           : "Erreur lors de la synchronisation MAIA (email non trouvé)";
       toaster.addErrorMessage(backendErrorMessage(response.error, fallback));
+      return;
     }
+
+    const { organizationId } = response.data;
+    const organization = organizationId ? await organizationStore.getById(organizationId) : undefined;
+    if (!request.isCurrent()) return;
+    applyMaiaSuggestion(contact, response.data, organization);
   } catch (error) {
     if (!request.isCurrent()) return;
     console.error("Erreur lors de la synchronisation MAIA:", error);

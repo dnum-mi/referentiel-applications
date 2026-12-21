@@ -168,3 +168,11 @@ describe("useServerPaginatedTable", () => {
     expect(table.isLoading.value).toBe(false);
   });
 });
+
+it("reprend le tri initial et expose un message quand la requête échoue sans motif", async () => {
+  const fetchPage = vi.fn().mockRejectedValueOnce(undefined);
+  const { table } = createTable(fetchPage);
+  await table.onSort({ sortField: "", sortOrder: 1 });
+  expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ sortBy: "email", order: "asc" }));
+  expect(table.error.value).toEqual(new Error("Erreur lors du chargement du tableau"));
+});

@@ -43,5 +43,5 @@ self.addEventListener("activate", () => {
     await Promise.all(
       after.filter((client) => beforeIds.has(client.id)).map((client) => client.navigate(client.url).catch(() => undefined)),
     );
-  })();
+  })().catch((error) => console.warn("Rechargement automatique des anciennes fenêtres impossible.", error));
 });

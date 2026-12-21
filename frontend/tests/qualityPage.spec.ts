@@ -33,6 +33,7 @@ async function toggleChartTable(page: Page, tabKey: string, toggleTestId: string
   const table = page.getByTestId(tableTestId);
   const canvas = page.getByTestId(canvasTestId);
 
+  await expect(toggle).toBeVisible();
   const chart = toggle.getByRole("radio", { name: "Graphique" });
   const data = toggle.getByRole("radio", { name: "Tableau" });
   await expect(chart).toBeChecked();

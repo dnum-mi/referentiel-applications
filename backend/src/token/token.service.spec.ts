@@ -242,6 +242,27 @@ describe("TokenService — listes et création sans rôle explicite", () => {
     );
   });
 
+  it("convertit les dates des éléments de la page et conserve le total", async () => {
+    const { service, prisma, owner } = setup();
+    const expiresAt = new Date("2027-01-02T12:00:00Z");
+    prisma.token.findMany.mockResolvedValueOnce([
+      { id: "item", expiresAt, createdBy: owner, userImpersonate: owner },
+    ]);
+    prisma.token.count.mockResolvedValueOnce(11);
+    const page = await service.listPaginated({ page: 1, pageSize: 10 });
+    expect(page.total).toBe(11);
+    expect(page.results).toMatchObject([
+      {
+        id: "item",
+        expiresAt: expiresAt.toISOString(),
+        createdBy: { email: owner.email },
+      },
+    ]);
+    expect(prisma.token.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 10, take: 10 }),
+    );
+  });
+
   it("n'applique aucune limite quand pageSize vaut zéro", async () => {
     const { service, prisma } = setup();
     await expect(service.listPaginated({ pageSize: 0 })).resolves.toEqual({

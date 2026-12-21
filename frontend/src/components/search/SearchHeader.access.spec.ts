@@ -71,6 +71,28 @@ it("utilise le champ de recherche VueDSFR pour les suggestions de l’en-tête",
   expect(wrapper.findAll("input")).toHaveLength(1);
 });
 
+it("laisse la touche Entrée du bouton de recherche au formulaire et efface les suggestions si le champ est réinitialisé", async () => {
+  await search("Navettes");
+  const input = wrapper.get("input");
+  await input.trigger("keydown", { key: "ArrowDown" });
+  expect(wrapper.get('[role="option"]').attributes("aria-selected")).toBe("true");
+  await wrapper.get("form button").trigger("keydown", { key: "Enter" });
+  expect(pushMock).not.toHaveBeenCalled();
+  wrapper.getComponent(DsfrSearchBar).vm.$emit("update:modelValue", undefined);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(input.element.value).toBe("");
+  expect(input.attributes("aria-expanded")).toBe("false");
+  expect(searchMock).toHaveBeenCalledOnce();
+});
+
+it("accepte une barre de recherche temporairement sans champ", () => {
+  wrapper.unmount();
+  wrapper = mount(SearchHeader, { global: { stubs: { DsfrSearchBar: { template: '<form role="search" />' } } } });
+  expect(wrapper.get("form").attributes("role")).toBe("search");
+  expect(wrapper.find('[role="combobox"]').exists()).toBe(false);
+  expect(searchMock).not.toHaveBeenCalled();
+});
+
 it("soumet les mots entiers au catalogue même avant la première réponse des suggestions", async () => {
   await wrapper.get("input").setValue("  navettes  ");
   await wrapper.get("form").trigger("submit");
@@ -111,6 +133,9 @@ it("sur mobile, conserve le focus à la pression puis ferme le dialogue après s
     await nextTick();
     const input = wrapper.get("dialog input");
     await input.setValue("navettes");
+    const inputPress = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    input.element.dispatchEvent(inputPress);
+    expect(inputPress.defaultPrevented).toBe(false);
     const submit = wrapper.get("dialog form.fr-search-bar button");
     const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     submit.element.dispatchEvent(press);

@@ -36,11 +36,7 @@ const toaster = useToasterStore();
 
 async function updateStatus(newValue: ReportStatus) {
   try {
-    if (props.report.applicationId) {
-      await reportStore.updateReport(props.report.id, props.report.applicationId, newValue, true);
-    } else {
-      await reportStore.updateReport(props.report.id, "", newValue, true);
-    }
+    await reportStore.updateReport(props.report.id, props.report.applicationId ?? "", newValue, true);
   } catch (err) {
     console.error("Erreur lors de la mise à jour du statut :", err);
     statusValue.value = props.report.status;

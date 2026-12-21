@@ -616,6 +616,16 @@ describe("ApplicationService.deleteApplication — erreurs de suppression (#2542
 });
 
 describe("describeBlockingDependency", () => {
+  it.each([
+    ["History_app_id_fkey (index)", "History.app_id"],
+    ["History_fkey", "History_fkey"],
+    ["History__fkey", "History__fkey"],
+  ])(
+    "analyse la contrainte %s sans perdre le nom de champ",
+    (constraint, expected) => {
+      expect(describeBlockingDependency({ constraint })).toBe(expected);
+    },
+  );
   it("traduit le nom de contrainte Prisma en modèle.champ", () => {
     expect(
       describeBlockingDependency({

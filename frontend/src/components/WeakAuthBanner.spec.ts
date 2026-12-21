@@ -6,7 +6,7 @@ import WeakAuthBanner from "./WeakAuthBanner.vue";
 
 const { storeMock, configMock, signinStrongMock } = vi.hoisted(() => ({
   storeMock: { authLevel: undefined as AuthLevelDto | undefined, isAuthDowngraded: false },
-  configMock: { value: {} as Partial<ConfigDto> },
+  configMock: { value: {} as Partial<ConfigDto> | Error },
   signinStrongMock: vi.fn(),
 }));
 
@@ -48,6 +48,18 @@ describe("WeakAuthBanner (#1985)", () => {
     setReauthLoop(null);
   });
   afterEach(cleanup);
+  it("reste masqué sans détail de niveau si la configuration échoue", async () => {
+    storeMock.isAuthDowngraded = true;
+    configMock.value = new Error("configuration indisponible");
+    const { queryByTestId } = await renderLoaded();
+    expect(queryByTestId("weak-auth-banner")).toBeNull();
+  });
+  it("affiche le libellé de reconnexion par défaut lorsque la stratégie est absente", async () => {
+    downgraded("weak-method");
+    configMock.value = { authLevel: { reauth: { prompt: "login" } } } as Partial<ConfigDto>;
+    const { getByTestId } = await renderLoaded();
+    expect(getByTestId("weak-auth-reauth-btn")).toHaveTextContent("Se reconnecter");
+  });
 
   it("reste invisible tant que la session n'est pas rétrogradée", async () => {
     const { queryByTestId } = await renderLoaded();

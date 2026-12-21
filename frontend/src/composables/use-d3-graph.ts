@@ -41,10 +41,10 @@ function labelLines(label: string): string[] {
       line = line ? `${line} ${word}` : word;
     }
   }
-  if (line) lines.push(line);
-  return lines
+  const allLines = [...lines, line].filter(Boolean);
+  return allLines
     .slice(0, 3)
-    .map((value, index) => (value.length > 21 || (index === 2 && lines.length > 3) ? `${value.slice(0, 20)}…` : value));
+    .map((value, index) => (value.length > 21 || (index === 2 && allLines.length > 3) ? `${value.slice(0, 20)}…` : value));
 }
 
 export function useD3Graph() {
@@ -88,6 +88,10 @@ export function useD3Graph() {
         `${nodes.length} applications. ${edges.length} relations. ` +
           nodes
             .map((n) => {
+              // Même une valeur ajoutée par une API plus récente doit rester lisible dans le résumé.
+              if (n.status && !Object.hasOwn(statusApplicationDictionary, n.status)) {
+                return nodeName({ ...n, isRoot: n.id === rootId });
+              }
               const rootDescription = n.id === rootId ? " (application racine)" : "";
               const statusDescription = n.status ? `, ${statusApplicationDictionary[n.status]}` : "";
               return `${n.label}${statusDescription}${rootDescription}`;
@@ -231,7 +235,6 @@ export function useD3Graph() {
         );
       });
     node
-      .filter((d) => Boolean(d.status))
       .append("text")
       .attr("aria-hidden", "true")
       .attr("text-anchor", "middle")
@@ -302,9 +305,9 @@ export function useD3Graph() {
       moveNode,
       exportSVG: () => {
         const element = svg.node();
-        if (!element) return;
+        if (!element?.parentNode) return;
         const clone = element.cloneNode(true) as SVGSVGElement;
-        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        // XMLSerializer ajoute déjà le namespace du SVG. Un second attribut xmlns invalide le XML.
         clone.setAttribute("aria-describedby", `${prefix}-description`);
         clone.removeAttribute("aria-details");
         // Résoudre les couleurs du thème pour un SVG utilisable hors de l'application.

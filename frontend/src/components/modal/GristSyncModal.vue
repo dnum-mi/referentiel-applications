@@ -50,7 +50,7 @@ async function load() {
 watch(
   () => props.opened,
   (opened) => {
-    if (opened) load();
+    if (opened) return load();
   },
   { immediate: true },
 );

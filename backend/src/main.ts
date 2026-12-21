@@ -1,3 +1,4 @@
+import { errorKind } from "./common/utils/error-kind";
 import type { AppConfig } from "./config/configs/app.config";
 import type { OidcConfig } from "./config/configs/oidc.config";
 import { Logger } from "@nestjs/common";
@@ -54,4 +55,8 @@ async function bootstrap() {
     `Application is running on: http://${appConfig.host}:${appConfig.port}`,
   );
 }
-bootstrap();
+bootstrap().catch((error: unknown) => {
+  const cause = errorKind(error);
+  Logger.error(`Échec du démarrage de l’application (${cause}).`, "Bootstrap");
+  process.exit(1);
+});

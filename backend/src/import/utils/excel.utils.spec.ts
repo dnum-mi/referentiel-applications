@@ -1,3 +1,4 @@
+import { createEmptyReport } from "../dto/import-report.dto";
 import { Workbook, type CellValue } from "exceljs";
 import { IsString, ValidateNested } from "class-validator";
 import {
@@ -6,6 +7,7 @@ import {
   coerceDate,
   coerceNumber,
   coerceOuiNon,
+  processSheetRows,
   validateImportDto,
 } from "./excel.utils";
 
@@ -46,4 +48,43 @@ it("rapporte une erreur de validation imbriquée même sans contraintes sur le p
   await expect(validateImportDto(new Parent())).rejects.toThrow(
     "Validation échouée",
   );
+});
+
+it("attend chaque écriture et continue après un rejet sans message lisible", async () => {
+  const worksheet = new Workbook().addWorksheet("Feuille");
+  worksheet.addRows([["Nom"], ["Premier"], [""], ["Dernier"]]);
+  const report = createEmptyReport();
+  const logger = { warn: jest.fn() };
+  const save = jest
+    .fn()
+    .mockRejectedValueOnce({ code: 503 })
+    .mockResolvedValueOnce({ sheet: "Feuille", row: 4, status: "created" });
+  const result = processSheetRows({
+    worksheet,
+    columns: { name: "Nom" },
+    sheetName: "Feuille",
+    report,
+    logger,
+    save,
+    identify: (data) => data.name,
+    requiredHeaders: ["Nom"],
+  });
+  expect(save).toHaveBeenCalledTimes(1);
+  await result;
+  expect(save.mock.calls).toEqual([
+    [2, { name: "Premier" }],
+    [4, { name: "Dernier" }],
+  ]);
+  expect(report.entries).toEqual([
+    {
+      sheet: "Feuille",
+      row: 2,
+      status: "error",
+      identifier: "Premier",
+      message: "Échec de l’enregistrement de la ligne.",
+    },
+    { sheet: "Feuille", row: 4, status: "created" },
+  ]);
+  expect(report.summary).toMatchObject({ errors: 1, created: 1, updated: 0 });
+  expect(logger.warn).toHaveBeenCalledTimes(1);
 });

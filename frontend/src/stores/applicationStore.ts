@@ -91,7 +91,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
       body: payload,
     });
     if (!isApiSuccess(response) || !response.data) {
-      throw response.error;
+      throw response.error ?? new Error("Aucune fiche reçue après la mise à jour de l’application.");
     }
     const myPerms: Set<APP_PERMISSIONS> | undefined = applicationsById.value[app.id]?.myPerms ?? (await getMyPerms(app.id));
 
@@ -118,8 +118,12 @@ export const useApplicationStore = defineStore("applicationStore", () => {
       throw new Error(message, { cause: response.error });
     }
     useStatisticsStore().invalidateApplicationCount();
-    router.push({ name: routeNames.SEARCHAPP });
     toaster.addSuccessMessage("Application supprimée définitivement avec succès.");
+    try {
+      await router.push({ name: routeNames.SEARCHAPP });
+    } catch {
+      toaster.addErrorMessage("Impossible de revenir au catalogue des applications.");
+    }
   };
 
   const downloadExcel = async (filters: Filters, view?: ApplicationControllerExportExcelViewData["body"]): Promise<void> => {

@@ -72,7 +72,7 @@ export class UserinfoClaimsResolver {
     if (cached) this.cache.delete(key);
 
     const pending = this.inflight.get(key);
-    if (pending) return pending;
+    if (pending !== undefined) return pending;
 
     const request = this.fetchAndCache(key, accessToken, payload).finally(() =>
       this.inflight.delete(key),

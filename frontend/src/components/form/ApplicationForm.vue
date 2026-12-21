@@ -62,9 +62,7 @@ const moeStep = ref<ApplicationStepHandle | null>(null);
 const cancelModalOpen = ref(false);
 const cancelOrigin = ref<HTMLElement | null>(null);
 
-async function focusErrors(issues: ApplicationFormIssue[]) {
-  const first = issues[0];
-  if (!first) return;
+async function focusError(first: ApplicationFormIssue) {
   if (isCreateMode.value) currentStep.value = first.step;
   await nextTick();
   const step = first.step === 1 ? mainStep.value : first.step === 3 ? moaStep.value : moeStep.value;
@@ -79,18 +77,18 @@ async function changeStep(step: ApplicationFormStep) {
 
 async function nextStep() {
   const issues = validateStep(currentStep.value);
-  if (issues.length) return focusErrors(issues);
-  if (currentStep.value < 4) await changeStep((currentStep.value + 1) as ApplicationFormStep);
+  if (issues.length) return focusError(issues[0]);
+  await changeStep(Math.min(currentStep.value + 1, applicationFormSteps.length) as ApplicationFormStep);
 }
 
 async function previousStep() {
-  if (currentStep.value > 1) await changeStep((currentStep.value - 1) as ApplicationFormStep);
+  await changeStep(Math.max(currentStep.value - 1, firstEditableStep.value) as ApplicationFormStep);
 }
 
 async function handleSubmit() {
   if (isSubmitting.value || moaSyncing.value || moeSyncing.value || cancelModalOpen.value) return;
   const issues = validateAll();
-  if (issues.length) return focusErrors(issues);
+  if (issues.length) return focusError(issues[0]);
   const application = await save();
   if (application) {
     markSaved();

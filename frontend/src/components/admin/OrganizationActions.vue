@@ -41,6 +41,7 @@ const maiaReferences = ref<OrganizationMaiaReferenceDto[]>([]);
 // afin de préserver les restrictions des administrateurs concernés.
 const scopedAdmins = ref<OrganizationScopedAdminDto[]>([]);
 const newMaiaReference = ref("");
+const canAddReference = computed(() => !isCreateMode.value && !isAddingReference.value && !!newMaiaReference.value.trim());
 
 // "" = aucune direction métier (détachement à l'enregistrement).
 const selectedBusinessDivisionId = ref("");
@@ -59,9 +60,12 @@ async function loadBusinessDivisions() {
     query: { pageSize: 0, sortBy: "label", order: "asc" },
   });
 
-  if (isApiSuccess(response) && response.data) {
-    businessDivisions.value = response.data.results;
+  if (!isApiSuccess(response) || !response.data) {
+    businessDivisions.value = [];
+    toaster.addErrorMessage("Erreur lors du chargement des directions métier");
+    return;
   }
+  businessDivisions.value = response.data.results;
 }
 
 function getInitialForm(): CreateOrganizationDto {
@@ -84,9 +88,12 @@ async function loadMaiaReferences() {
     query: { organizationId: props.organization!.id },
   });
 
-  if (isApiSuccess(response) && response.data) {
-    maiaReferences.value = (response.data as PaginatedOrganizationMaiaReferenceDto).results;
+  if (!isApiSuccess(response) || !response.data) {
+    maiaReferences.value = [];
+    toaster.addErrorMessage("Erreur lors du chargement des références MAIA");
+    return;
   }
+  maiaReferences.value = (response.data as PaginatedOrganizationMaiaReferenceDto).results;
 }
 
 function resetForm() {
@@ -137,9 +144,7 @@ function toPayload(): CreateOrganizationDto | PatchOrganizationDto {
 }
 
 async function addMaiaReference() {
-  if (isCreateMode.value || !newMaiaReference.value.trim()) {
-    return;
-  }
+  if (!canAddReference.value) return;
 
   isAddingReference.value = true;
   referencesErrorMessage.value = "";
@@ -212,6 +217,7 @@ async function saveOrganization() {
 
 async function deleteOrganization() {
   if (isCreateMode.value) {
+    closeDeleteModal();
     return;
   }
 
@@ -323,7 +329,7 @@ async function deleteOrganization() {
             title="Ajouter la référence MAIA"
             aria-label="Ajouter la référence MAIA"
             size="sm"
-            :disabled="isAddingReference || !newMaiaReference.trim()"
+            :disabled="!canAddReference"
             data-testid="organization-maia-reference-add-btn"
             @click="addMaiaReference"
           />
