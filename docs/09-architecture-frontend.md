@@ -291,8 +291,7 @@ Les réponses du store utilisateur sont rattachées à une génération de sessi
   - **d3** : graphes de relations (`frontend/src/composables/use-d3-graph.ts`).
   - **mermaid** : diagrammes via la directive `v-use-mermaid`
     (`frontend/src/composables/use-mermaid.ts`, enregistrée dans `main.ts`).
-  - **chart.js** : graphiques statistiques (`frontend/src/utils/chart.ts`,
-    composants `frontend/src/components/stats/*.vue`).
+  - **DSFR Chart** fournit les barres et les courbes de `frontend/src/components/stats/StatisticsChart.vue`. Le tableau accessible utilise les mêmes données. Le patch de la version 2.1.1 synchronise le thème VueDsfr, libère les graphiques au démontage et signale les erreurs de rendu pour afficher le tableau.
 
 ## 8. Composables
 
@@ -394,7 +393,7 @@ revalidés) ; les assets hashés `/assets/` en `max-age=31536000, immutable`.
   d'authentification décidé par le backend (`authLevel` de `/users/me`), jamais
   lu dans le jeton côté front.
 - DSFR majoritaire + PrimeVue pour les tableaux (`RefAppTable`) ; d3 / mermaid /
-  chart.js pour les visualisations.
+  DSFR Chart pour les visualisations.
 
 **Chemins clés :**
 

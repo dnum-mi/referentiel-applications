@@ -26,7 +26,7 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
   const isLoading = ref(false);
   const error = ref<string | null>(null);
   const iqStats = ref<GetIqAvgGroupedDto[]>([]);
-  const totalCompliances = ref<number>(0);
+  const totalCompliances = ref<number>();
   let latestIqRequest = 0;
   let latestApplicationCountRequest = 0;
 
@@ -47,9 +47,14 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
     // le numérateur, lui, les compte : Y devenait plus petit que X (#2495).
     if (!force && totalApplications.value !== null) return;
     const request = ++latestApplicationCountRequest;
-    const response = await api.applicationControllerSearch({ query: { pageSize: 1, iq__isNull: true } });
-    if (request !== latestApplicationCountRequest) return;
-    totalApplications.value = response.data?.total ?? 0;
+    try {
+      const response = await api.applicationControllerSearch({ query: { pageSize: 1, iq__isNull: true } });
+      if (request !== latestApplicationCountRequest) return;
+      totalApplications.value = isApiSuccess(response) ? (response.data?.total ?? null) : null;
+    } catch (error) {
+      if (request === latestApplicationCountRequest) totalApplications.value = null;
+      throw error;
+    }
   }
 
   function countTechnicalDebtPoints(count: number) {
@@ -76,12 +81,12 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
   }
 
   // fetch total compliance count
-  const countCompliances = async (): Promise<number> => {
+  const countCompliances = async () => {
     const response = await api.complianceControllerCountAllCompliances();
     if (!isApiSuccess(response)) {
       throw new Error("Erreur lors du comptage des conformités.");
     }
-    totalCompliances.value = response.data ?? 0;
+    totalCompliances.value = response.data;
     return totalCompliances.value;
   };
 

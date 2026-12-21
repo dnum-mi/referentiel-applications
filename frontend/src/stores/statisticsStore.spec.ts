@@ -11,7 +11,7 @@ describe("statisticsStore — total des applications", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     searchMock.mockReset();
-    searchMock.mockResolvedValue({ data: { total: 2827 } });
+    searchMock.mockResolvedValue({ response: { ok: true }, data: { total: 2827 } });
   });
 
   // Non-régression de « X application(s) trouvée(s) sur Y » : sans `iq__isNull`, le
@@ -57,17 +57,17 @@ describe("statisticsStore — total des applications", () => {
     await previousCount;
     expect(store.totalApplications).toBeNull();
 
-    searchMock.mockResolvedValueOnce({ data: { total: 2826 } });
+    searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { total: 2826 } });
     await store.countApplications();
     expect(store.totalApplications).toBe(2826);
     expect(searchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("retombe sur zéro quand l'API ne renvoie pas de total", async () => {
+  it("laisse le total indisponible quand l'API ne renvoie pas de total", async () => {
     searchMock.mockResolvedValueOnce({ data: undefined });
     const store = useStatisticsStore();
     await store.countApplications();
 
-    expect(store.totalApplications).toBe(0);
+    expect(store.totalApplications).toBeNull();
   });
 });

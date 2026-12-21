@@ -8,22 +8,9 @@ import IqChart from "@/components/stats/IqChart.vue";
 <template>
   <div class="fr-container" data-testid="quality-page">
     <h1 data-testid="quality-page-title">Qualité générale</h1>
-    <section aria-labelledby="quality-indicators-title">
-      <h2 id="quality-indicators-title" class="fr-sr-only">Statistiques du référentiel et évolution de l’indice de qualité</h2>
-      <div class="fr-grid-row fr-grid-row--gutters">
-        <div class="fr-col-12 fr-col-md-6">
-          <GlobalStats data-testid="quality-global-stats" />
-        </div>
-        <div class="fr-col-12 fr-col-md-6">
-          <ApplicationsIqChart data-testid="quality-iq-chart" />
-        </div>
-        <div class="fr-col-12 fr-col-md-6">
-          <ApplicationsChart data-testid="quality-applications-chart" />
-        </div>
-        <div class="fr-col-12 fr-col-md-6">
-          <IqChart data-testid="quality-iq-trend-chart" />
-        </div>
-      </div>
-    </section>
+    <GlobalStats class="fr-mb-6w" data-testid="quality-global-stats" />
+    <ApplicationsIqChart class="fr-mb-6w" data-testid="quality-iq-chart" />
+    <ApplicationsChart class="fr-mb-6w" data-testid="quality-applications-chart" />
+    <IqChart data-testid="quality-iq-trend-chart" />
   </div>
 </template>

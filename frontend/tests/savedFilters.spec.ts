@@ -37,11 +37,13 @@ test.describe("Application search — filtres sauvegardés", () => {
     await expect(savedItem).toBeVisible();
 
     // Réinitialise : le filtre sauvegardé ne doit pas être affecté.
-    await page.getByTestId("sidebar-reset-filters-button").click();
+    await page.getByTestId("sidebar-reset-filters-button").press("Enter");
+    await expect(page.getByTestId("sidebar-reset-filters-button")).toHaveCount(0);
     await waitForSearchParams(page, (params) => !params.has("myApplications"));
 
     // Réapplique le filtre sauvegardé : le paramètre doit revenir dans l'URL.
     await savedItem.click();
+    await expect(page.getByTestId("sidebar-reset-filters-button")).toBeVisible();
     await waitForSearchParams(page, (params) => params.get("myApplications") === "true");
 
     // Supprime le filtre sauvegardé.

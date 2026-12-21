@@ -62,6 +62,26 @@ beforeEach(() => {
   currentFilters.value = { actorEmail: "personne@example.test" };
 });
 
+it.each([
+  { label: "Sans statut seul", statuses: undefined },
+  { label: "Sans statut et POC", statuses: ["poc"] },
+])("restaure $label après sauvegarde JSON (#1383)", async ({ label, statuses }) => {
+  currentFilters.value = { currentStatus__in: statuses, currentStatus__isNull: true };
+  create.mockImplementationOnce(async ({ body }) => ({
+    data: { id: "new-filter", ...JSON.parse(JSON.stringify(body)) },
+    response: { ok: true },
+  }));
+  const wrapper = await renderPanel();
+  await wrapper.get('[data-testid="save-filter-button"]').trigger("click");
+  await wrapper.get('[data-testid="save-filter-name-input"]').setValue(label);
+  await wrapper.get('[data-testid="confirm-save-filter-button"]').trigger("click");
+  await flushPromises();
+
+  currentFilters.value = { currentStatus__in: ["in_production"], currentStatus__isNull: false };
+  await wrapper.get('[data-testid="saved-filter-apply-new-filter"]').trigger("click");
+  expect(setFilter).toHaveBeenCalledWith({ currentStatus__in: statuses ?? [], currentStatus__isNull: true, page: 0 });
+});
+
 describe("SavedFiltersPanel — renommage indépendant des critères (#3095)", () => {
   it("renomme A sans remplacer ses critères ni appliquer la recherche courante B", async () => {
     currentFilters.value = { search: "B", tag: ["autre"] };

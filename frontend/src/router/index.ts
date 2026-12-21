@@ -73,7 +73,7 @@ const routes = [
     name: routeNames.SEARCHAPP,
     path: "/recherche-application",
     component: () => import("@/views/ApplicationSearchPage.vue"),
-    meta: { requiresAuth: true, title: "Recherche d'applications - Référentiel des applications" },
+    meta: { requiresAuth: true, title: "Applications - Référentiel des applications" },
   },
   {
     name: routeNames.CREATEAPP,

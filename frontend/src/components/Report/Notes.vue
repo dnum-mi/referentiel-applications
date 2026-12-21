@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { useNotesDialog } from "@/composables/report/use-notes-dialog";
-import { Textarea } from "primevue";
+import Textarea from "primevue/textarea";
 import { computed } from "vue";
 
 const props = defineProps<{

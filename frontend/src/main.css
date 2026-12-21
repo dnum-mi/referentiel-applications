@@ -29,6 +29,11 @@ body,
   margin-bottom: 0.25rem;
 }
 
+/* La marge globale des libellés de formulaire décalerait le contour actif. */
+.fr-segmented .fr-label {
+  margin-bottom: 0;
+}
+
 .fr-input {
   margin-bottom: 0.5rem;
 }
@@ -149,5 +154,48 @@ body,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Le bandeau peut grandir si les accès rapides passent sur plusieurs lignes. */
+@media (min-width: 62em) {
+  .fr-header__body-row {
+    min-height: 8.5rem;
+  }
+
+  /* DsfrHeader place son contenu personnalisé après la ligne du logo.
+     Aligner la recherche sous les accès rapides dans la même colonne. */
+  .fr-header__body > .fr-container:has(> .header-container) {
+    display: grid;
+    grid-template-columns: minmax(21rem, 1fr) minmax(24rem, max-content);
+    row-gap: 1.5rem;
+    align-content: center;
+    min-height: 8.5rem;
+    align-items: center;
+
+    .fr-header__body-row {
+      display: contents;
+    }
+
+    .fr-header__brand {
+      grid-row: span 2;
+      margin-left: -1rem;
+    }
+
+    .fr-header__brand-top {
+      flex-shrink: 0;
+    }
+
+    .fr-header__tools {
+      padding: 0;
+    }
+
+    .fr-header__tools-links {
+      flex-wrap: wrap;
+    }
+
+    .search-header {
+      margin: 0;
+    }
   }
 }

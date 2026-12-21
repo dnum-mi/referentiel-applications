@@ -132,6 +132,26 @@ export class ApplicationPage extends BasePage {
     await this.expectTabActive(tab);
   }
 
+  async returnToCatalogue(expected: string, changeTab = false): Promise<void> {
+    if (changeTab) {
+      await this.tabButton("Liens").click();
+      await this.expectTabActive("tab-links");
+    }
+    const link = this.page.getByRole("link", {
+      name: "Retour à la liste des applications",
+    });
+    await expect(link).toHaveAttribute("href", expected);
+    const back = await link.boundingBox();
+    const title = await this.byTestId("application-title").boundingBox();
+    // Le lien en ligne peut finir sur un demi-pixel selon la police du navigateur.
+    const gap = title!.y - (back!.y + back!.height);
+    expect(Math.abs(gap - 16)).toBeLessThanOrEqual(1);
+    await link.focus();
+    await expect(link).toBeFocused();
+    await link.press("Enter");
+    await expect(this.page).toHaveURL(expected);
+  }
+
   async expectLoaded(): Promise<void> {
     await expect(this.root()).toBeVisible();
   }
@@ -350,7 +370,8 @@ export class ApplicationPage extends BasePage {
 
   private async selectRelationsList(): Promise<void> {
     await this.tabContent("tab-relations")
-      .getByRole("button", { name: "Liste", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Liste", { exact: true })
       .click();
   }
 
@@ -382,7 +403,8 @@ export class ApplicationPage extends BasePage {
     targetLabel: string,
   ): Promise<void> {
     await this.tabContent("tab-relations")
-      .getByRole("button", { name: "Graphe", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Graphe", { exact: true })
       .click();
     const graph = this.tabContent("tab-relations").locator(
       ".graph-container svg",
@@ -821,6 +843,27 @@ export class ApplicationPage extends BasePage {
     ).toBeVisible();
   }
 
+  async expectActorSelectionKeyboard(actorIds: string[]): Promise<void> {
+    const remove = this.byTestId("actor-bulk-delete-btn");
+    const boxes = actorIds.map((id) => this.byTestId(`actor-row-select-${id}`));
+    await expect(remove).toHaveCount(0);
+    for (const box of boxes) {
+      await box.press("Space");
+      await expect(box).toBeFocused();
+      await expect(remove).toBeEnabled();
+    }
+    await remove.press("Enter");
+    const modal = this.byTestId("actor-delete-modal");
+    await modal.getByTestId("delete-cancel-btn").press("Enter");
+    await expect(modal).toBeHidden();
+    for (const box of boxes) {
+      await expect(box).toBeChecked();
+      await box.press("Space");
+      await expect(box).toBeFocused();
+    }
+    await expect(remove).toHaveCount(0);
+  }
+
   /**
    * Supprime par sélection multiple les acteurs dont les lignes contiennent `matches` —
    * jamais « les N premières lignes » : l'ordre n'est pas déterministe, et en parallèle
@@ -828,14 +871,17 @@ export class ApplicationPage extends BasePage {
    * suppression casserait.
    */
   async bulkDeleteActors(matches: string[]): Promise<void> {
+    const remove = this.byTestId("actor-bulk-delete-btn");
+    await expect(remove).toHaveCount(0);
     for (const match of matches) {
       await this.actorTable()
         .locator("tbody tr", { hasText: match })
         .first()
         .locator("input[type=checkbox]")
         .check();
+      await expect(remove).toBeEnabled();
     }
-    await this.byTestId("actor-bulk-delete-btn").click();
+    await remove.click();
     await expect(async () => {
       await expect(this.byTestId("actor-delete-modal")).toBeVisible();
       await this.byTestId("actor-delete-modal")
@@ -843,6 +889,7 @@ export class ApplicationPage extends BasePage {
         .click();
     }).toPass({ timeout: 5000 });
     await this.expectToaster(/supprimé|succès/i);
+    await expect(remove).toHaveCount(0);
   }
 
   async addGroupActor(actorType: string, organization: string): Promise<void> {
@@ -864,8 +911,14 @@ export class ApplicationPage extends BasePage {
     await this.expectToaster(/sauvegardé avec succès|enregistré/i);
   }
 
-  async expectActorAddDisabled(): Promise<void> {
+  async expectActorsReadOnly(): Promise<void> {
     await expect(this.byTestId("actor-add-btn")).toBeDisabled();
+    await expect(this.byTestId("actor-edit-btn").first()).toBeDisabled();
+    await this.actorTable()
+      .getByRole("checkbox", { name: /^Sélectionner / })
+      .first()
+      .check();
+    await expect(this.byTestId("actor-bulk-delete-btn")).toHaveCount(0);
   }
 
   async expectActorEmptyState(): Promise<void> {

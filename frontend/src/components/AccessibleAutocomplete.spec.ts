@@ -12,6 +12,26 @@ function renderAutocomplete(search: (query: string) => Promise<string[]>) {
 afterEach(() => vi.useRealTimers());
 
 describe("AccessibleAutocomplete", () => {
+  it("restaure la recherche appliquée sans demander de suggestions avant une nouvelle saisie", async () => {
+    vi.useFakeTimers();
+    const search = vi.fn(async () => ["Navettes"]);
+    const wrapper = renderAutocomplete(search);
+    const input = wrapper.get("input");
+    await input.setValue("brouillon");
+    await wrapper.setProps({ submittedValue: "navettes" });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(input.element.value).toBe("navettes");
+    expect(input.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.emitted("onInputValueChange")).toBeUndefined();
+    expect(search).not.toHaveBeenCalled();
+
+    await input.setValue("navette");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(search).toHaveBeenCalledExactlyOnceWith("navette");
+    expect(wrapper.get('[role="option"]').text()).toBe("Navettes");
+    wrapper.unmount();
+  });
+
   it("décrit le minimum visible et conserve les aides, sans rechercher avant le seuil", async () => {
     vi.useFakeTimers();
     const search = vi.fn(() => Promise.resolve(["Alpha"]));

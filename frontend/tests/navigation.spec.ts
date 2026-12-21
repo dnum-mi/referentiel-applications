@@ -1,7 +1,6 @@
-import type { Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL, login } from "./utils";
 
 async function expectHeaderLink(page: Page, name: RegExp, icon: string) {
@@ -11,10 +10,6 @@ async function expectHeaderLink(page: Page, name: RegExp, icon: string) {
   // Les pictogrammes DSFR sont fournis par la feuille de style, sans appel à Iconify.
   const mask = await link.evaluate((element) => getComputedStyle(element, "::before").maskImage);
   expect(mask).toMatch(/^url\(/);
-}
-
-function searchInput(page: Page) {
-  return page.getByRole("banner").locator('input[type="search"]');
 }
 
 test.describe("App.vue — Guest navigation", () => {
@@ -34,9 +29,11 @@ test.describe("App.vue — Guest navigation", () => {
     await expectHeaderLink(page, /Se connecter|Sign in/i, "fr-icon-lock-line");
   });
 
-  test("should hide header search input for guest", async ({ page }) => {
+  test("should hide application search and its skip link for guests", async ({ page }) => {
     await page.goto(`${BASE_URL}/`);
-    await expect(searchInput(page)).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
+    await expect(page.locator("#app-search-shortcut")).toHaveCount(0);
+    await expect(page.locator('a[href="#app-search-shortcut"]')).toHaveCount(0);
   });
 
   test("should show footer with links", async ({ page }) => {

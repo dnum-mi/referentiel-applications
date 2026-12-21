@@ -254,8 +254,8 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
     :quick-links="quickLinks"
     data-testid="main-header"
   >
-    <div class="header-container">
-      <SearchHeader v-if="userStore.hasApplicationAccess" />
+    <div v-if="userStore.hasApplicationAccess" class="header-container">
+      <SearchHeader />
     </div>
 
     <template v-if="environmentLabel" #before-quick-links>

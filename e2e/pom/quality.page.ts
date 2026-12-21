@@ -7,7 +7,7 @@ import { BasePage } from "./base.page";
  * La page agrège 4 widgets : statistiques globales (sans bascule) et 3 graphiques dataviz
  * (« Répartition par IQ », « Applications par mois », « Évolution de l'IQ moyen »). Pour les
  * graphiques, canvas et tableau coexistent dans le DOM en `v-show` : on asserte via la bascule
- * sémantique « Voir le tableau / Voir le graphique », jamais sur le rendu interne du canvas.
+ * segmentée « Graphique / Tableau », jamais sur le rendu interne du canvas.
  */
 export class QualityPage extends BasePage {
   private title = () => this.byTestId("quality-page-title");
@@ -57,20 +57,20 @@ export class QualityPage extends BasePage {
     await expect(this.firstGlobalStat()).toBeVisible();
   }
 
-  /**
-   * Bascule générique graphique ↔ tableau d'un widget : graphique par défaut, le bouton montre le
-   * tableau, puis re-bascule au graphique. Canvas/table sont pilotés par `v-show` (les deux dans le DOM).
-   */
   private async expectChartTogglesView(
     toggle: Locator,
     canvas: Locator,
     table: Locator,
   ): Promise<void> {
     await expect(canvas).toBeVisible();
-    await toggle.click();
+    await expect(
+      toggle.getByRole("radio", { name: "Graphique" }),
+    ).toBeChecked();
+    await toggle.getByText("Tableau", { exact: true }).click();
+    await expect(toggle.getByRole("radio", { name: "Tableau" })).toBeChecked();
     await expect(table).toBeVisible();
     await expect(canvas).toBeHidden();
-    await toggle.click();
+    await toggle.getByText("Graphique", { exact: true }).click();
     await expect(canvas).toBeVisible();
     await expect(table).toBeHidden();
   }
@@ -91,16 +91,12 @@ export class QualityPage extends BasePage {
     );
   }
 
-  /**
-   * Bascule de la frise « Évolution de l'IQ moyen ». La frise peut être vide selon la période par
-   * défaut (canvas de taille nulle), donc on valide la bascule via le tableau `RefAppTable`, qui
-   * reste rendu indépendamment des données.
-   */
-  async expectIqTrendTogglesView(): Promise<void> {
-    await this.trendToggle().click();
-    await expect(this.trendTable()).toBeVisible();
-    await this.trendToggle().click();
-    await expect(this.trendTable()).toBeHidden();
+  expectIqTrendTogglesView(): Promise<void> {
+    return this.expectChartTogglesView(
+      this.trendToggle(),
+      this.trendCanvas(),
+      this.trendTable(),
+    );
   }
 
   /**

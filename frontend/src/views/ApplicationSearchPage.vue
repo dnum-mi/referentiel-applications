@@ -2,6 +2,7 @@
 import AppLoader from "@/components/AppLoader.vue";
 import ApplicationSearchActions from "@/components/ApplicationSearchActions.vue";
 import ApplicationTableView from "@/components/ApplicationTableView.vue";
+import ColumnCustomization from "@/components/ColumnCustomization.vue";
 import SidebarFilters from "@/components/search/SidebarFilter.vue";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { useSearchAccessContext } from "@/composables/use-search-access-context";
@@ -10,7 +11,7 @@ import { useUserStore } from "@/stores/userStore";
 import { computed, onMounted, watch } from "vue";
 
 const statsStore = useStatisticsStore();
-const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch();
+const { isLoading, searchApplications, averageIq, total, page, pageSize, error } = useApplicationSearch({ syncFromRoute: true });
 const userStore = useUserStore();
 const accessContext = useSearchAccessContext();
 
@@ -49,7 +50,11 @@ const averageIqDisplay = computed(() => {
     <SidebarFilters data-testid="application-filters" />
 
     <section class="main-content" data-testid="main-content">
-      <h1 class="fr-h1" data-testid="application-search-title">Recherche d'applications</h1>
+      <h1 class="fr-h1" data-testid="application-search-title">Applications</h1>
+
+      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
+        <ApplicationSearchActions />
+      </div>
 
       <div v-if="isLoading" class="loader" data-testid="application-loader" aria-hidden="true">
         <AppLoader />
@@ -59,16 +64,22 @@ const averageIqDisplay = computed(() => {
         {{ resultsStatus }}
       </output>
 
-      <div class="search-actions-wrapper" data-testid="application-search-actions-wrapper">
-        <ApplicationSearchActions />
-      </div>
-
       <p class="average-iq" data-testid="application-average-iq">
         <span class="average-iq__label">IQ moyen (Applications Filtrées) : </span>
         <span class="average-iq__value">{{ averageIqDisplay }}</span>
       </p>
 
-      <section id="application-results" class="application-results" :aria-busy="isLoading" tabindex="-1">
+      <section
+        id="application-results"
+        class="application-results"
+        aria-labelledby="application-results-title"
+        :aria-busy="isLoading"
+        tabindex="-1"
+      >
+        <div class="results-heading fr-mb-2w">
+          <h2 id="application-results-title" class="fr-h4 fr-mb-0">Liste des applications</h2>
+          <ColumnCustomization class="fr-ml-auto" data-testid="column-customization" />
+        </div>
         <p class="table-scroll-hint fr-hint-text">Le tableau défile horizontalement pour consulter toutes les colonnes.</p>
         <ApplicationTableView data-testid="application-table-view" />
       </section>
@@ -112,6 +123,11 @@ const averageIqDisplay = computed(() => {
 
 .main-content {
   flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  column-gap: 1rem;
   min-width: 0;
   padding: 1rem 2rem;
   overflow-x: auto;
@@ -123,12 +139,21 @@ const averageIqDisplay = computed(() => {
   margin-top: 3rem;
 }
 
+.main-content > h1 {
+  flex: 1 1 min-content;
+  margin-bottom: 1.25rem;
+}
+
 .search-actions-wrapper {
-  margin: 1.25rem 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  max-width: 100%;
+  margin-bottom: 1.25rem;
+}
+
+.loader,
+.average-iq,
+.application-results {
+  flex-basis: 100%;
+  min-width: 0;
 }
 
 .average-iq {
@@ -157,6 +182,13 @@ const averageIqDisplay = computed(() => {
   margin-top: 0.5rem;
 }
 
+.results-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
 .table-scroll-hint {
   display: none;
 }
@@ -164,6 +196,10 @@ const averageIqDisplay = computed(() => {
 @media (max-width: 768px) {
   .main-content {
     padding-inline: 1rem;
+  }
+
+  .search-actions-wrapper {
+    width: 100%;
   }
 
   .table-scroll-hint {

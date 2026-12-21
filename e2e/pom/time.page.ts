@@ -28,14 +28,14 @@ export class TimePage extends BasePage {
       exact: true,
     });
   private empty = () => this.byTestId("technical-debt-empty");
-  // Sélecteur de campagne dette IT (millésime), dans l'accordéon « Portefeuille » de la sidebar.
+  // Sélecteur de campagne dette IT (millésime), dans l'accordéon « Portefeuilles » de la sidebar.
   // Le `data-testid` du DsfrSelect porte le <select>.
   private portfolioAccordion = () =>
     this.byTestId("sidebar-accordion-portfolio");
   private millesimeSelector = () => this.byTestId("time-millesime");
   private millesimeSelect = () => this.byTestId("time-millesime-select");
 
-  /** Déploie l'accordéon « Portefeuille » si le sélecteur de campagne n'est pas déjà visible. */
+  /** Déploie l'accordéon « Portefeuilles » si le sélecteur de campagne n'est pas déjà visible. */
   private async ensureCampaignVisible(): Promise<void> {
     if (await this.millesimeSelector().isVisible()) return;
     await this.portfolioAccordion().getByRole("button").first().click();
@@ -125,7 +125,7 @@ export class TimePage extends BasePage {
     await expect(this.filters()).toBeVisible();
   }
 
-  /** Le sélecteur de campagne dette IT (millésime) est présent (accordéon « Portefeuille »). */
+  /** Le sélecteur de campagne dette IT (millésime) est présent (accordéon « Portefeuilles »). */
   async expectMillesimeSelectorPresent(): Promise<void> {
     await this.ensureCampaignVisible();
     await expect(this.millesimeSelector()).toBeVisible();

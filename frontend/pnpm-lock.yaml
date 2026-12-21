@@ -28,6 +28,7 @@ overrides:
   minimatch@>=7.0.0 <11.0.1: 11.0.10
   picomatch@4: 4.0.4
   postcss: 8.5.23
+  '@hey-api/shared@0.5.0>semver': 7.8.6
   serialize-javascript: 7.1.3
   shell-quote: 1.11.0
   tar: 7.5.21
@@ -35,6 +36,9 @@ overrides:
   ws@8: 8.23.1
 
 patchedDependencies:
+  '@gouvfr/dsfr-chart@2.1.1':
+    hash: 9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea
+    path: patches/@gouvfr__dsfr-chart@2.1.1.patch
   '@gouvminint/vue-dsfr@8.15.0':
     hash: ee132f60e934cf980da4af13b6a29579a231c0cc0439c5295c613c8bef8a68e4
     path: patches/@gouvminint__vue-dsfr@8.15.0.patch
@@ -46,6 +50,9 @@ importers:
       '@gouvfr/dsfr':
         specifier: ~1.15.4
         version: 1.15.4
+      '@gouvfr/dsfr-chart':
+        specifier: 2.1.1
+        version: 2.1.1(patch_hash=9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea)
       '@gouvminint/vue-dsfr':
         specifier: ~8.15.0
         version: 8.15.0(patch_hash=ee132f60e934cf980da4af13b6a29579a231c0cc0439c5295c613c8bef8a68e4)(@iconify/vue@4.3.0(vue@3.5.47(typescript@5.8.3)))(vue-router@4.6.4(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
@@ -55,12 +62,6 @@ importers:
       '@vueuse/core':
         specifier: ^14.4.0
         version: 14.4.0(vue@3.5.47(typescript@5.8.3))
-      chart.js:
-        specifier: ^4.6.3
-        version: 4.6.3
-      chartjs-plugin-datalabels:
-        specifier: ^2.2.0
-        version: 2.2.0(chart.js@4.6.3)
       d3:
         specifier: ^7.9.2
         version: 7.9.2
@@ -972,6 +973,10 @@ packages:
     resolution: {integrity: sha512-Ca17apmTyAF2tMFwMcLwQN7fTlbfMFeyYSLUIUmjoSg1XVF4vDDkbvvKBpWJWaoTLDSFZBbvvHzcDyxw9wSkLA==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
 
+  '@gouvfr/dsfr-chart@2.1.1':
+    resolution: {integrity: sha512-+d31EVpxqfA/O5xrPZzOTF8C4usHCVmt+fk00twyMyDp8Tpcz8J7hP4s4a6M+OgkOwnOriRoV5ET55gJmWoIZA==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
   '@gouvfr/dsfr@1.15.4':
     resolution: {integrity: sha512-Yu+4TuR7wBI7bBuPMNH4fstwmMweve+lJhopLkPZJ7i4pygjEtzfq4zaniibH5QNd+xjTWb/fEJiqe8nmYqcxg==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
@@ -1045,9 +1050,6 @@ packages:
 
   '@jsdevtools/ono@7.1.3':
     resolution: {integrity: sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg==}
-
-  '@kurkle/color@0.6.6':
-    resolution: {integrity: sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==}
 
   '@lukeed/ms@2.0.2':
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
@@ -1794,15 +1796,6 @@ packages:
   chalk@4.1.2:
     resolution: {integrity: sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA==}
     engines: {node: '>=10'}
-
-  chart.js@4.6.3:
-    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
-    engines: {pnpm: '>=12'}
-
-  chartjs-plugin-datalabels@2.2.0:
-    resolution: {integrity: sha512-14ZU30lH7n89oq+A4bWaJPnAG8a7ZTk7dKf48YAzMvJjQtjrgg5Dpk9f+LbjCF6bpx3RAGTeL13IXpKQYyRvlw==}
-    peerDependencies:
-      chart.js: '>=3.0.0'
 
   chokidar@4.0.3:
     resolution: {integrity: sha512-Qgzu8kfBvo+cA4962jnP1KkS6Dop5NS6g7R5LFYJr4b8Ub94PPQXUksCw9PvXoeXPRRddRNC5C1JQUR2SMGtnA==}
@@ -3009,17 +3002,8 @@ packages:
   scule@1.3.0:
     resolution: {integrity: sha512-6FtHJEvt+pVMIB9IBY+IcCJ6Z5f1iQnytgyfKMhDKgmzYG+TeH/wx1y3l27rshSbLiSanrR9ffZDrEsmjlQF2g==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
-    hasBin: true
-
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
-    hasBin: true
-
-  semver@7.8.4:
-    resolution: {integrity: sha512-rUCObTnP32Q08R2uuIrt7r9PlEonuTmtuXYcW6s5kjdlj3xbnwe+21yXptAUYcMAABLkYYTtnmzb3w3EDZfueA==}
-    engines: {node: '>=10'}
     hasBin: true
 
   semver@7.8.6:
@@ -4321,7 +4305,7 @@ snapshots:
       babel-plugin-polyfill-corejs3: 0.14.2(@babel/core@7.29.6)
       babel-plugin-polyfill-regenerator: 0.6.8(@babel/core@7.29.6)
       core-js-compat: 3.50.0
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -4470,6 +4454,8 @@ snapshots:
 
   '@gouvfr/dsfr@1.14.4': {}
 
+  '@gouvfr/dsfr-chart@2.1.1(patch_hash=9a4bf47a5bbf8764d2394daa4faeb911da85dabd273b16135aa06d4ae6165fea)': {}
+
   '@gouvfr/dsfr@1.15.4': {}
 
   '@gouvminint/vue-dsfr@8.15.0(patch_hash=ee132f60e934cf980da4af13b6a29579a231c0cc0439c5295c613c8bef8a68e4)(@iconify/vue@4.3.0(vue@3.5.47(typescript@5.8.3)))(vue-router@4.6.4(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))':
@@ -4521,7 +4507,7 @@ snapshots:
       ansi-colors: 4.1.3
       cross-spawn: 7.1.1
       open: 11.0.0
-      semver: 7.8.4
+      semver: 7.8.6
     transitivePeerDependencies:
       - magicast
 
@@ -4571,8 +4557,6 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@jsdevtools/ono@7.1.3': {}
-
-  '@kurkle/color@0.6.6': {}
 
   '@lukeed/ms@2.0.2': {}
 
@@ -5356,14 +5340,6 @@ snapshots:
     dependencies:
       ansi-styles: 4.3.0
       supports-color: 7.2.0
-
-  chart.js@4.6.3:
-    dependencies:
-      '@kurkle/color': 0.6.6
-
-  chartjs-plugin-datalabels@2.2.0(chart.js@4.6.3):
-    dependencies:
-      chart.js: 4.6.3
 
   chokidar@4.0.3:
     dependencies:
@@ -6710,11 +6686,7 @@ snapshots:
 
   scule@1.3.0: {}
 
-  semver@6.3.1: {}
-
   semver@6.3.2: {}
-
-  semver@7.8.4: {}
 
   semver@7.8.6: {}
 
