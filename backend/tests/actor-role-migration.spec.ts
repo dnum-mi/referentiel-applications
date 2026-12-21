@@ -57,6 +57,17 @@ describe("Reprise iso-droits des types d'acteurs (#3484)", () => {
     await client.end();
   });
 
+  it("produit le rapport initial avant même la création de la colonne de rattachement", async () => {
+    await client.query('ALTER TABLE "ActorType" DROP COLUMN "roleTypeId"');
+    const results = (await client.query(report)) as unknown as {
+      rows: unknown[];
+    }[];
+    expect(results[0].rows).toEqual([
+      { actor_types: "5", linked_actor_types: "0", default_actor_types: "1" },
+    ]);
+    expect(results[2].rows).toHaveLength(5);
+  });
+
   it("conserve toutes les matrices, le défaut et les affectations, puis revient à l'état initial", async () => {
     const before = (await client.query('SELECT * FROM "ActorType" ORDER BY id'))
       .rows;
@@ -145,11 +156,11 @@ describe("Reprise iso-droits des types d'acteurs (#3484)", () => {
     ).toBe(4);
   });
 
-  it.each(["deleted", "shared"])(
+  it.each(["supprimé", "partagé", "renommé", "dont la description a changé"])(
     "refuse un rôle %s depuis la reprise",
     async (scenario) => {
       await client.query(migration);
-      if (scenario === "deleted") {
+      if (scenario === "supprimé") {
         await client.query(
           'UPDATE "ActorType" SET "roleTypeId" = NULL WHERE id = $1',
           ["legacy-a"],
@@ -157,12 +168,22 @@ describe("Reprise iso-droits des types d'acteurs (#3484)", () => {
         await client.query('DELETE FROM "RoleType" WHERE id = $1', [
           "legacy-3484-legacy-a",
         ]);
-      } else {
+      } else if (scenario === "partagé") {
         await client.query(
           'UPDATE "ActorType" SET "roleTypeId" = $1 WHERE id = $2',
           ["legacy-3484-legacy-a", "linked-type"],
         );
+      } else {
+        await client.query(
+          scenario === "renommé"
+            ? 'UPDATE "RoleType" SET label = $1 WHERE id = $2'
+            : 'UPDATE "RoleType" SET description = $1 WHERE id = $2',
+          ["Évolution métier", "legacy-3484-legacy-a"],
+        );
       }
+      expect((await client.query(audit)).rows).toEqual([
+        { actorTypeId: "legacy-a", roleTypeId: "legacy-3484-legacy-a" },
+      ]);
       await expect(client.query(rollback)).rejects.toThrow("Rollback refused");
       await client.query("ROLLBACK");
     },

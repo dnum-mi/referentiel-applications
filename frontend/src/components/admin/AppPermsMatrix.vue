@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onDeactivated, ref, watch } from "vue";
 import { useActorTypeStore } from "@/stores/actorTypeStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { AppPermsDto } from "@/client/types.gen";
@@ -123,6 +123,10 @@ function roleChanged() {
 
 const isHistoryModalOpen = ref(false);
 const selectedActorType = ref<string | null>(null);
+// Le lien vers le rôle change d’onglet sans démonter la matrice. Libérer le focus de sa modale.
+onDeactivated(() => {
+  selectedActorType.value = null;
+});
 
 const isCreateActorTypeModalOpen = ref(false);
 function openCreateActorTypeModal() {

@@ -697,6 +697,14 @@ export class ApplicationPage extends BasePage {
       .filter({ hasText: label });
   }
 
+  async expectHomologationReadOnly(): Promise<void> {
+    await expect(
+      this.complianceRow(ApplicationPage.HOMOLOGATION_LABEL).getByTestId(
+        "compliance-edit-btn",
+      ),
+    ).toBeDisabled();
+  }
+
   /** Ouvre le formulaire d'édition d'une conformité depuis sa ligne. */
   private async openComplianceEdit(label: string): Promise<void> {
     await this.complianceRow(label).getByTestId("compliance-edit-btn").click();
@@ -1056,6 +1064,13 @@ export class ApplicationPage extends BasePage {
         .or(this.byTestId("technology-empty-state"))
         .first(),
     ).toBeVisible();
+  }
+
+  async expectTechnologyCreationAllowed(allowed: boolean): Promise<void> {
+    await this.expectTechnologiesTabLoaded();
+    await expect(this.byTestId("technology-add-btn")).toBeEnabled({
+      enabled: allowed,
+    });
   }
 
   async editTechnologyProduct(

@@ -34,7 +34,9 @@ export async function setupApp(): Promise<INestApplication> {
       clientId: process.env.OIDC_CLIENT_ID,
     },
   );
-  await app.init();
+  // Une écoute par suite, y compris pour les tests qui utilisent setupApp directement.
+  // SuperTest réutilise le serveur au lieu de changer de port entre deux requêtes.
+  await app.listen(0, "127.0.0.1");
   return app;
 }
 
@@ -44,9 +46,6 @@ export function setupTestSuite() {
 
   beforeAll(async () => {
     app = await setupApp();
-    // Une seule écoute par suite. SuperTest peut alors réutiliser le même
-    // serveur sans ouvrir et fermer un port à chaque requête.
-    await app.listen(0, "127.0.0.1");
     prisma = getPrismaClient();
   });
 
