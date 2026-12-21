@@ -28,7 +28,8 @@ const Autocomplete = defineComponent({
       (this.$refs.entry as HTMLElement).focus();
     },
   },
-  template: '<div><input id="app-search" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
+  template:
+    '<div><input id="app-search" name="q" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
 });
 
 function openSearch(isMobile = false) {
@@ -52,6 +53,39 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
   Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+});
+
+it("applique les attributs de la liste de suggestions dès que le champ est rendu", async () => {
+  mobile.value = false;
+  const ready = ref(false);
+  const DsfrSearchBar = {
+    setup: () => ({ ready }),
+    template: '<form><input v-if="ready" /></form>',
+  };
+  const wrapper = mount(SearchHeader, { global: { stubs: { DsfrSearchBar } } });
+  expect(wrapper.get("form").attributes("role")).toBeUndefined();
+  expect(wrapper.find("input").exists()).toBe(false);
+  ready.value = true;
+  await nextTick();
+  const input = wrapper.get("input");
+  expect(input.attributes("role")).toBe("combobox");
+  expect(input.attributes("aria-expanded")).toBe("false");
+  expect(input.attributes("aria-describedby")).toContain("app-search-mode");
+});
+
+it.each([true, false])("ne bloque que la pression sur le bouton de recherche mobile (mobile %s)", async (isMobile) => {
+  mobile.value = isMobile;
+  const wrapper = mount(SearchHeader, { attachTo: document.body });
+  if (isMobile) {
+    await wrapper.get("[data-testid=open-search-btn]").trigger("click");
+    await nextTick();
+  }
+  const inputPress = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  wrapper.get("form input").element.dispatchEvent(inputPress);
+  expect(inputPress.defaultPrevented).toBe(false);
+  const buttonPress = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  wrapper.get("form button").element.dispatchEvent(buttonPress);
+  expect(buttonPress.defaultPrevented).toBe(isMobile);
 });
 
 it("ouvre le dialogue mobile, boucle le focus et le rend à la loupe avec Échap", async () => {
@@ -134,10 +168,14 @@ it("recherche le préfixe et distingue les applications sans sigle, les absences
 });
 
 it("rétablit la recherche du catalogue après changement des droits", async () => {
-  openSearch();
+  const wrapper = openSearch();
+  push.mockRejectedValueOnce(new Error("route"));
+  await wrapper.getComponent(Autocomplete).props("onChange")({ id: 42 });
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible d’ouvrir");
   access.value = "autre";
   await nextTick();
   expect(clear).toHaveBeenCalledExactlyOnceWith("gestion");
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });
 
 it.each([true, false])("conserve la saisie après erreur puis ouvre la sélection (mobile %s)", async (isMobile) => {
@@ -147,6 +185,7 @@ it.each([true, false])("conserve la saisie après erreur puis ouvre la sélectio
   const { onChange } = wrapper.getComponent(Autocomplete).props();
   push.mockRejectedValueOnce(new Error("route"));
   await onChange({ id: 42 });
+  expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
   expect(wrapper.get('[role="alert"]').text()).toContain("Impossible d’ouvrir");
   expect(clear).not.toHaveBeenCalled();
   await onChange({ id: 42 });
