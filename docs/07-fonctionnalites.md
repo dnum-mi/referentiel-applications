@@ -285,6 +285,8 @@ Les contributeurs et administrateurs consultent l'ensemble des signalements, les
 
 **Permission.** Tous les utilisateurs connectés (notifications scopées à l'utilisateur courant).
 
+**Choix des destinataires.** Pour les fins de vie (`TechnologyWrite`) et les nouveaux signalements (`ReportManage`), le service vérifie les droits du rôle fonctionnel actuel de chaque acteur individuel de l’application. Les anciens droits du type d’acteur s’appliquent uniquement en l’absence de rôle. Un rôle sans matrice de permissions n’accorde aucun droit. Les signalements sont aussi adressés aux contributeurs, aux administrateurs et aux utilisateurs disposant de la permission individuelle `ReportManage`. Le service retire les doublons et exclut l’auteur du signalement de cette alerte.
+
 **Fins de vie (#2236, #2519).** Le centre reçoit aussi les alertes `technology_end_of_life` : un cron propre (3 h 30, `TECHNOLOGY_EOL_NOTIFY_ENABLED`) prévient les acteurs porteurs de `TechnologyWrite` de chaque application dont une technologie franchit un palier (fin de vie, proche, hors support actif), une fois par technologie, statut et échéance (`NotificationLog`, cf. §2.9).
 
 ## 6. Historique global des modifications
