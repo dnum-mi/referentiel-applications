@@ -1,7 +1,7 @@
 import type { Requestor } from "./entities/user.entity";
 
 import { Test } from "@nestjs/testing";
-import { Roles } from "@prisma/client";
+import { Prisma, Roles } from "@prisma/client";
 import { EmailService } from "src/email/email.service";
 import { LoggerService } from "src/logger/logger.service";
 import { NotificationService } from "src/notification/notification.service";
@@ -234,6 +234,72 @@ describe("UserService — MAIA", () => {
     );
     expect(lookup).not.toHaveBeenCalled();
     expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  function prismaError(code: string, target?: string[]) {
+    return new Prisma.PrismaClientKnownRequestError("Échec de création", {
+      code,
+      clientVersion: Prisma.prismaVersion.client,
+      meta: { target },
+    });
+  }
+
+  it("relit le profil créé en parallèle sans le journaliser une seconde fois", async () => {
+    const { service, prisma, user, permissions } = await setup();
+    prisma.user.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(user);
+    prisma.user.create.mockRejectedValue(prismaError("P2002", ["email"]));
+    await expect(service.findOrCreateByEmail("NEW@example.com")).resolves.toBe(
+      user,
+    );
+    expect(prisma.user.findFirst).toHaveBeenLastCalledWith({
+      where: { email: { equals: user.email, mode: "insensitive" } },
+      include: {
+        organization: true,
+        followedApplications: true,
+        scopeOrganization: true,
+      },
+    });
+    expect(permissions.log).not.toHaveBeenCalled();
+  });
+
+  it("propage une erreur de journalisation même en cas de conflit", async () => {
+    const { service, prisma, user, permissions } = await setup();
+    const failure = prismaError("P2002", ["email"]);
+    permissions.log.mockRejectedValue(failure);
+    await expect(service.findOrCreateByEmail(user.email)).rejects.toBe(failure);
+    expect(prisma.user.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    new Error("database unavailable"),
+    prismaError("P2003", ["email"]),
+    prismaError("P2002"),
+    prismaError("P2002", ["id"]),
+    prismaError("P2002", ["email", "id"]),
+  ])(
+    "propage les erreurs autres qu'un conflit sur l'e-mail seul (%#)",
+    async (failure) => {
+      const { service, prisma, user, permissions } = await setup();
+      prisma.user.create.mockRejectedValue(failure);
+      await expect(service.findOrCreateByEmail(user.email)).rejects.toBe(
+        failure,
+      );
+      expect(prisma.user.findFirst).toHaveBeenCalledTimes(1);
+      expect(permissions.log).not.toHaveBeenCalled();
+    },
+  );
+
+  it("propage le conflit si le compte concurrent est introuvable", async () => {
+    const { service, prisma, user, permissions } = await setup();
+    const conflict = prismaError("P2002", ["email"]);
+    prisma.user.create.mockRejectedValue(conflict);
+    await expect(service.findOrCreateByEmail(user.email)).rejects.toBe(
+      conflict,
+    );
+    expect(prisma.user.findFirst).toHaveBeenCalledTimes(2);
+    expect(permissions.log).not.toHaveBeenCalled();
   });
 
   it("ne masque pas une erreur de création d'organisation", async () => {
