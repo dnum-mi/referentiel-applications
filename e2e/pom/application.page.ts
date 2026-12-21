@@ -868,6 +868,8 @@ export class ApplicationPage extends BasePage {
     const modal = this.byTestId("actor-delete-modal");
     await modal.getByTestId("delete-cancel-btn").press("Enter");
     await expect(modal).toBeHidden();
+    // Le DSFR rend le focus au bouton après la fermeture de la modale.
+    await expect(remove).toBeFocused();
     for (const box of boxes) {
       await expect(box).toBeChecked();
       await box.press("Space");
@@ -1300,29 +1302,38 @@ export class ApplicationPage extends BasePage {
     await this.expectToaster(/succès|enregistré|créé/i);
   }
 
-  async editFirstRelationType(typeLabel: string): Promise<void> {
-    await this.selectRelationsList();
-    await this.byTestId("relation-edit-btn").first().click();
-    await expect(this.byTestId("relation-edit-modal")).toBeVisible();
-    await this.byTestId("edit-relation-type-select").selectOption({
-      label: typeLabel,
-    });
-    await this.byTestId("edit-relation-save-btn").click();
-    await this.expectToaster(/succès|enregistré|mis à jour/i);
+  private relationRow(id: string): Locator {
+    return this.byTestId("relations-table")
+      .locator("tbody tr")
+      .filter({ has: this.byTestId(`relation-row-select-${id}`) });
   }
 
-  async deleteSelectedRelations(): Promise<void> {
+  async editRelationType(id: string, typeLabel: string): Promise<void> {
     await this.selectRelationsList();
-    const rows = this.byTestId("relations-table").locator("tbody tr");
-    await rows.first().locator("input[type=checkbox]").check();
+    const row = this.relationRow(id);
+    await row.getByTestId("relation-edit-btn").click();
+    const modal = this.byTestId("relation-edit-modal");
+    await modal
+      .getByRole("combobox", { name: "Type de relation" })
+      .selectOption({ label: typeLabel });
+    await modal.getByTestId("edit-relation-save-btn").click();
+    await this.expectToaster(/relation mise à jour/i);
+    await expect(row).toContainText(typeLabel);
+  }
+
+  async deleteRelationById(id: string): Promise<void> {
+    await this.selectRelationsList();
+    const row = this.relationRow(id);
+    await row.getByRole("checkbox").check();
+    await expect(
+      this.byTestId("relations-table").getByRole("checkbox", { checked: true }),
+    ).toHaveCount(1);
     await this.byTestId("relation-delete-selected-btn").click();
-    await expect(async () => {
-      await expect(this.byTestId("relation-delete-modal")).toBeVisible();
-      await this.byTestId("relation-delete-modal")
-        .getByRole("button", { name: /supprimer|confirmer/i })
-        .click();
-    }).toPass({ timeout: 5000 });
-    await this.expectToaster(/supprimé|succès/i);
+    const modal = this.byTestId("relation-delete-modal");
+    await modal.getByTestId("delete-confirm-btn").click();
+    await this.expectToaster(/relations supprimées/i);
+    await expect(modal).toBeHidden();
+    await expect(row).toHaveCount(0);
   }
 
   async expectRelationsTableContains(text: string): Promise<void> {
