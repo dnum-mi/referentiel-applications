@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { BASE_URL, login } from "./utils";
+import { BASE_URL, isMacWebKit, login, tabKey } from "./utils";
 
 function iqGroupBySelect(page: Page) {
   return page.locator("select[data-testid='iq-chart-groupby-select'], [data-testid='iq-chart-groupby-select'] select").first();
@@ -52,7 +52,7 @@ async function toggleChartTable(page: Page, id: string) {
   // Seul un tableau qui déborde doit ajouter une étape de tabulation.
   const scrollable = await table.evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
   await expect(table).toHaveAttribute("tabindex", scrollable ? "0" : "-1");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   await expect(scrollable ? table : nextChartControl(page, id)).toBeFocused();
   const accessibleTable = table.getByRole("table");
   await expect(accessibleTable).toHaveAccessibleName(/.+/);
@@ -61,18 +61,23 @@ async function toggleChartTable(page: Page, id: string) {
   const [values] = JSON.parse((await plot.getAttribute("y"))!) as number[][];
   await expect(accessibleTable.locator("tbody th")).toHaveText(labels);
   await expect(accessibleTable.locator("tbody td")).toHaveText(values.map((value) => value.toLocaleString("fr-FR")));
-  await page.keyboard.press("Shift+Tab");
-  await expect(data).toBeFocused();
-  if (id === "applications-iq-chart" && !scrollable) {
-    // Les 21 tranches tiennent normalement dans la page. Réduire la hauteur
-    // de la région permet aussi de vérifier le défilement au clavier.
-    await table.evaluate((el) => el.style.setProperty("max-height", "8rem"));
+  // Le champ date natif de WebKit sur macOS ignore Option en revenant en arrière.
+  // Dans ce cas, vérifier le retour au bouton radio depuis le tableau défilant.
+  const nativeDate = id === "applications-chart" && !scrollable && isMacWebKit(page);
+  if (!nativeDate) {
+    await page.keyboard.press(tabKey(page, true));
+    await expect(data).toBeFocused();
+  }
+  if ((id === "applications-iq-chart" || id === "applications-chart") && !scrollable) {
+    // Forcer le débordement pour vérifier le défilement et le retour au bouton au clavier.
+    await table.evaluate((el) => el.style.setProperty("max-height", "4rem"));
     await expect(table).toHaveAttribute("tabindex", "0");
-    await page.keyboard.press("Tab");
+    await data.press(tabKey(page));
     await expect(table).toBeFocused();
-    await page.keyboard.press("ArrowDown");
+    // WebKit sur macOS peut ignorer la flèche si elle est relâchée avant le premier rendu.
+    await page.keyboard.press("ArrowDown", { delay: 100 });
     await expect.poll(() => table.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press(tabKey(page, true));
     await expect(data).toBeFocused();
     await table.evaluate((el) => el.style.removeProperty("max-height"));
     await expect(table).toHaveAttribute("tabindex", "-1");
@@ -223,7 +228,7 @@ test.describe("QualityPage e2e", () => {
       for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
         const toggle = page.getByTestId(`${id}-toggle-view`).getByRole("radio", { name: "Graphique" });
         for (let i = 0; i < 80 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
-          await page.keyboard.press("Tab");
+          await page.keyboard.press(tabKey(page));
         }
         await expect(toggle).toBeFocused();
         await toggleChartTable(page, id);

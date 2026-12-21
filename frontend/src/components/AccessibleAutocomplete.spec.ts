@@ -32,6 +32,31 @@ describe("AccessibleAutocomplete", () => {
     wrapper.unmount();
   });
 
+  it("ignore Échap sur le bouton d’effacement et accepte une valeur absente sans lancer de recherche", async () => {
+    vi.useFakeTimers();
+    const search = vi.fn(async () => ["Gestion"]);
+    const wrapper = mount(AccessibleAutocomplete<string>, {
+      props: { submittedValue: "gestion", search, displayLabel: (item: string) => item },
+      slots: {
+        input: `<template #input="{ value, updateValue }">
+          <input :value="value" />
+          <button type="button" @click="updateValue(undefined)">Effacer</button>
+        </template>`,
+      },
+    });
+    const button = wrapper.get("button");
+    const input = wrapper.get("input");
+    expect(input.element.value).toBe("gestion");
+    await button.trigger("keydown", { key: "Escape" });
+    expect(wrapper.emitted("close")).toBeUndefined();
+    await button.trigger("click");
+    expect(input.element.value).toBe("");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.emitted("onInputValueChange")).toEqual([[""]]);
+    expect(search).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it("décrit le minimum visible et conserve les aides, sans rechercher avant le seuil", async () => {
     vi.useFakeTimers();
     const search = vi.fn(() => Promise.resolve(["Alpha"]));
