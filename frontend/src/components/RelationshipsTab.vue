@@ -28,6 +28,8 @@ const {
   selectedRelationIds,
   currentPage,
   showDeleteConfirmation,
+  isDeleting,
+  deleteError,
   isAddRelationModalOpen,
   isCreating,
   successorForbidden,
@@ -152,6 +154,7 @@ watch(
         tertiary
         icon="fr-icon-delete-line"
         data-testid="relation-delete-selected-btn"
+        :disabled="isDeleting"
         title="Supprimer les relations sélectionnées"
         aria-label="Supprimer la sélection"
         @click="removeSelectedRelations"
@@ -194,6 +197,7 @@ watch(
           <input
             v-model="selectedRelationIds"
             type="checkbox"
+            :disabled="isDeleting"
             :value="data.selection"
             :aria-label="`Sélectionner la relation ${data.applicationSource} - ${data.applicationCible} (${data.relation})`"
             :data-testid="`relation-row-select-${data.selection}`"
@@ -272,7 +276,7 @@ watch(
               icon: 'fr-icon-delete-line',
               tertiary: true,
               size: 'sm',
-              disabled: !canEdit,
+              disabled: !canEdit || isDeleting,
               onClick: (event?: Event) => {
                 event?.stopPropagation();
                 row.Actions.delete();
@@ -331,6 +335,8 @@ watch(
   />
   <DeleteConfirmationModal
     :opened="showDeleteConfirmation"
+    :error-message="deleteError"
+    :is-submitting="isDeleting"
     item-name="les relations sélectionnées"
     data-testid="relation-delete-modal"
     @confirm="confirmDelete"

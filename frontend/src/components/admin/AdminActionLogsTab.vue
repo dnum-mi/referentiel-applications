@@ -57,12 +57,12 @@ const statusMessage = computed(() => {
 const hasActiveFilters = computed(() =>
   Boolean(
     search.value ||
-      method.value ||
-      userEmail.value ||
-      impersonatorEmail.value ||
-      createdAtGte.value ||
-      createdAtLte.value ||
-      impersonatedOnly.value,
+    method.value ||
+    userEmail.value ||
+    impersonatorEmail.value ||
+    createdAtGte.value ||
+    createdAtLte.value ||
+    impersonatedOnly.value,
   ),
 );
 

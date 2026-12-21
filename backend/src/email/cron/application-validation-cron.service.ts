@@ -18,9 +18,7 @@ function subtractMonths(baseDate: Date, monthsAmount: number): Date {
 }
 
 @Injectable()
-export class ApplicationValidationCronService
-  implements OnApplicationBootstrap
-{
+export class ApplicationValidationCronService implements OnApplicationBootstrap {
   private readonly cronEnabled: boolean;
 
   constructor(

@@ -140,6 +140,7 @@ it.each([0, 12])("nomme la page et la liste même avec %i résultat(s)", (total)
 });
 
 it("affiche un score arrondi puis une valeur inconnue et borne le numéro de page hors pagination", async () => {
+  state.page.value = 1;
   state.pageSize.value = 0;
   state.total.value = 9;
   state.averageIq.value = 87.55;

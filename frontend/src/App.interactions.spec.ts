@@ -49,9 +49,9 @@ beforeEach(() => {
 async function render() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/:id?", name: routeNames.ACCUEIL, component: { template: "<h1>Page</h1>" } }],
+    routes: [{ path: "/recherche-application", name: routeNames.SEARCHAPP, component: { template: "<h1>Page</h1>" } }],
   });
-  await router.push("/fiche");
+  await router.push({ name: routeNames.SEARCHAPP });
   const wrapper = shallowMount(App, {
     attachTo: document.body,
     global: {
@@ -66,8 +66,8 @@ async function render() {
         DsfrNavigation: { template: '<nav><a href="/profil">Profil</a></nav>' },
         DsfrSkipLinks: {
           name: "DsfrSkipLinks",
-          template:
-            '<nav><a href="#app-search-shortcut">Rechercher</a><a href="#header-nav"><span>Navigation</span></a><a href="#footer">Pied de page</a></nav>',
+          props: ["links"],
+          template: `<nav><a v-for="link in links" :key="link.id" :href="'#' + link.id"><span>{{ link.text }}</span></a></nav>`,
         },
       },
     },
@@ -85,6 +85,7 @@ it("présente les commandes d'administration, la recherche, la cloche et la vers
   expect(wrapper.get('[data-testid="environment-badge"]').attributes("label")).toBe("Recette");
   expect(wrapper.findComponent({ name: "NotificationBell" }).exists()).toBe(true);
   expect(wrapper.findComponent({ name: "SearchHeader" }).exists()).toBe(true);
+  expect(wrapper.get('a[href="#app-search-shortcut"]').text()).toBe("Aller à la recherche");
   const options = configure.mock.calls[0][1];
   expect(options.isAuthDowngraded()).toBe(false);
   wrapper.getComponent({ name: "EmailPreviewModal" }).vm.$emit("close");
@@ -101,6 +102,8 @@ it("propose une nouvelle vérification du profil et explique l'indisponibilité 
   const wrapper = await render();
   await wrapper.get('[data-testid="access-verification"] button').trigger("click");
   expect(profile.fetchUser).toHaveBeenCalledOnce();
+  expect(wrapper.findComponent({ name: "SearchHeader" }).exists()).toBe(false);
+  expect(wrapper.find('a[href="#app-search-shortcut"]').exists()).toBe(false);
   expect(notify.addErrorMessage).toHaveBeenCalledWith(expect.stringContaining("configuration"));
 });
 
@@ -149,13 +152,13 @@ it("dirige les raccourcis vers la commande mobile ou le premier lien de navigati
   skip.vm.$emit("click", new MouseEvent("click"));
   expect(click('a[href="#app-search-shortcut"]')).toBe(true);
   expect(click('a[href="#footer"]')).toBe(false);
-  expect(click("span")).toBe(true);
+  expect(click('a[href="#header-nav"] span')).toBe(true);
   expect(document.activeElement).toBe(wrapper.get("#header-nav a").element);
   const menu = wrapper.get("#button-menu").element;
   vi.spyOn(menu, "getClientRects").mockReturnValue([new DOMRect(0, 0, 100, 30)] as unknown as DOMRectList);
-  expect(click("span")).toBe(true);
+  expect(click('a[href="#header-nav"] span')).toBe(true);
   expect(document.activeElement).toBe(menu);
   wrapper.get("#header-nav").element.remove();
   menu.remove();
-  expect(click("span")).toBe(false);
+  expect(click('a[href="#header-nav"] span')).toBe(false);
 });

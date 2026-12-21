@@ -148,8 +148,7 @@ export class NotificationService {
   private async findActorUsers(
     applicationId: string,
     permission:
-      | typeof Permission.TechnologyWrite
-      | typeof Permission.ReportManage,
+      typeof Permission.TechnologyWrite | typeof Permission.ReportManage,
   ) {
     const required = { [permission]: true };
     const actors = await this.prisma.actor.findMany({

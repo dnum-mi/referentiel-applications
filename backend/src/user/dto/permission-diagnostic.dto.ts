@@ -30,8 +30,7 @@ export class DiagnosticAssignmentDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: ["individual", "group"] }) kind: "individual" | "group";
   @ApiProperty({ type: String, nullable: true }) organizationPath:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: DiagnosticActorTypeDto, nullable: true })
   actorType: DiagnosticActorTypeDto | null;
 }
@@ -67,8 +66,7 @@ export class PermissionDecisionDto {
   permission: Permission;
   @ApiProperty() label: string;
   @ApiProperty({ enum: ["application", "global"] }) scope:
-    | "application"
-    | "global";
+    "application" | "global";
   @ApiProperty() granted: boolean;
   @ApiProperty({ type: [PermissionSourceDto] }) sources: PermissionSourceDto[];
 }
@@ -80,8 +78,7 @@ export class DiagnosticUserDto {
   @ApiProperty({ enum: UserType, enumName: "UserType" }) type: UserType;
   @ApiProperty() isBlocked: boolean;
   @ApiProperty({ type: String, nullable: true }) scopeOrganizationPath:
-    | string
-    | null;
+    string | null;
 }
 
 export class DiagnosticApplicationDto {

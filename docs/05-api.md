@@ -126,9 +126,7 @@ Les grosses listes (catalogue d'environ 2 700 applications) **doivent** être pa
 
 ```json
 {
-  "results": [
-    /* … */
-  ],
+  "results": [/* … */],
   "total": 0
 }
 ```

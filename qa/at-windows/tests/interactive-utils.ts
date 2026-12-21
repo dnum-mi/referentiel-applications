@@ -348,9 +348,9 @@ export async function mountProductionScene(
       const stores = (await import(userStorePath)) as {
         useUserStore(pinia: unknown): BrowserUserStore;
       };
-      const root = document.getElementById("app") as
-        | (HTMLElement & { __vue_app__?: BrowserApplication })
-        | null;
+      const root = document.querySelector<
+        HTMLElement & { __vue_app__?: BrowserApplication }
+      >("#app");
       root?.__vue_app__?.unmount();
       window.__rgaaAtHost?.app.unmount();
       document.getElementById("at-live-scene")?.remove();

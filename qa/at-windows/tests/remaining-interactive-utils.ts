@@ -313,10 +313,7 @@ export async function mountRemainingScene(
       const directive = (await import(pathsToLoad.mermaid)) as {
         vUseMermaid: unknown;
       };
-      const app = window.__rgaaAtHost?.app as unknown as
-        | { directive(name: string, value: unknown): unknown }
-        | undefined;
-      app?.directive("use-mermaid", directive.vUseMermaid);
+      window.__rgaaAtHost?.app.directive("use-mermaid", directive.vUseMermaid);
     }
   }, scene);
 }

@@ -138,7 +138,7 @@ it("rend le focus au bouton de filtres lors du passage en affichage mobile", asy
   expect(toggle.attributes("aria-expanded")).toBe("true");
   await reset.trigger("click");
   expect(resetFilters).toHaveBeenLastCalledWith(undefined);
-  expect(wrapper.get("h2").element).toHaveFocus();
+  expect(wrapper.get(".sidebar-header h2").element).toHaveFocus();
 });
 
 it("réinitialise la vue TIME sur la campagne la plus récente et relaie les filtres de portefeuille", async () => {

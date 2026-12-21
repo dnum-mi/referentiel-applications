@@ -19,9 +19,7 @@ const APPLICATION_INCLUDE = {
 const SORTABLE_FIELDS = ["score", "createdAt", "status"] as const;
 
 @Injectable()
-export class CorrelationSuggestionRepository
-  implements ICorrelationSuggestionRepository
-{
+export class CorrelationSuggestionRepository implements ICorrelationSuggestionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   public async findAllPaginated({

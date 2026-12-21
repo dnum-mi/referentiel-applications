@@ -135,6 +135,23 @@ describe("useApplicationSearch — debounce partagé", () => {
     }
   });
 
+  it("réinitialise les filtres et relance la recherche même si la navigation est refusée", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      routeMock.query = { search: "Atlas", page: "3" };
+      const search = scope.run(useApplicationSearch)!;
+      replaceMock.mockRejectedValueOnce(new Error("navigation refusée"));
+      search.resetFilters();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(replaceMock).toHaveBeenCalledExactlyOnceWith({ query: {} });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("synchroniser"));
+      expect(search.filters.value).toMatchObject({ page: 0, search: undefined });
+      expect(searchMock).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("conserve les fiches si le total secondaire échoue et neutralise les indicateurs absents", async () => {
     countApplications.mockRejectedValueOnce(new Error("compteur indisponible"));
     const search = scope.run(useApplicationSearch)!;

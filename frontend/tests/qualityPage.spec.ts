@@ -39,6 +39,7 @@ async function toggleChartTable(page: Page, id: string) {
   const table = page.getByTestId(`${id}-table`);
   const canvas = page.getByTestId(`${id}-canvas`);
 
+  await expect(toggle).toBeVisible();
   const chart = toggle.getByRole("radio", { name: "Graphique" });
   const data = toggle.getByRole("radio", { name: "Tableau" });
   await expect(chart).toBeChecked();
@@ -266,13 +267,28 @@ test.describe("QualityPage e2e", () => {
     await expect(page.getByTestId("iq-chart-toggle-view").getByRole("radio", { name: "Tableau" })).toBeDisabled();
   });
 
-  test("QP-07 — Vérifier l’accessibilité (Axe) sans violation critique", async ({ page }) => {
+  test("QP-07 — Vérifier l’accessibilité de tous les indicateurs avec Axe", async ({ page }) => {
     await waitQualityDataLoaded(page);
 
-    const accessibilityScanResults = await new AxeBuilder({ page }).include("[data-testid='quality-page']").analyze();
-
-    const criticalViolations = accessibilityScanResults.violations.filter((violation) => violation.impact === "critical");
-    expect(criticalViolations).toEqual([]);
+    const quality = page.getByTestId("quality-page");
+    for (const name of [
+      /^Informations au /,
+      /^Répartition des applications par IQ$/,
+      /^Nombre d'applications référencées$/,
+      /^Évolution de l’IQ moyen /,
+    ]) {
+      await expect(quality.getByRole("region", { name }).getByRole("heading", { name, level: 2 })).toBeVisible();
+    }
+    const indicators = quality.getByTestId("global-stats-data");
+    await expect(indicators.getByRole("heading", { level: 3 })).toHaveText([
+      "Nombre d'applications",
+      "Nombre d'acteurs",
+      "Nombre de conformités",
+      "Nombre d'hébergements",
+      "Applications concernées par une fin de vie dans votre périmètre",
+    ]);
+    const results = await new AxeBuilder({ page }).include("[data-testid='quality-page']").analyze();
+    expect(results.violations).toEqual([]);
   });
 
   test("QP-08 — Les trois tableaux restent lisibles si le navigateur ne peut pas dessiner", async ({ page }) => {

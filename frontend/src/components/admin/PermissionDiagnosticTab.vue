@@ -148,8 +148,8 @@ onBeforeUnmount(() => {
     <section v-if="diagnostic" aria-label="Résultat du diagnostic" data-testid="diagnostic-result" class="fr-mt-3w">
       <h3 class="fr-h4">{{ diagnostic.user.email }} — {{ diagnostic.application.label }}</h3>
       <p>
-        Rôle global : <strong>{{ RolesWording[diagnostic.user.role] }}</strong
-        >. Périmètre : {{ diagnostic.user.scopeOrganizationPath ?? "Tout le référentiel" }}.
+        Rôle global : <strong>{{ RolesWording[diagnostic.user.role] }}</strong>. Périmètre :
+        {{ diagnostic.user.scopeOrganizationPath ?? "Tout le référentiel" }}.
       </p>
       <p class="fr-text--sm">
         Instantané du {{ formatDateFR(diagnostic.generatedAt) }}. Relancez la consultation après une modification des habilitations.

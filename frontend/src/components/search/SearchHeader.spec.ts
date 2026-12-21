@@ -28,7 +28,8 @@ const Autocomplete = defineComponent({
       (this.$refs.entry as HTMLElement).focus();
     },
   },
-  template: '<div><input id="app-search" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
+  template:
+    '<div><input id="app-search" name="q" ref="entry"/><slot name="suggestion" :item="{label:\'Nom long\',shortName:\'Sigle\'}"/></div>',
 });
 
 function openSearch(isMobile = false) {
@@ -167,10 +168,14 @@ it("recherche le préfixe et distingue les applications sans sigle, les absences
 });
 
 it("rétablit la recherche du catalogue après changement des droits", async () => {
-  openSearch();
+  const wrapper = openSearch();
+  push.mockRejectedValueOnce(new Error("route"));
+  await wrapper.getComponent(Autocomplete).props("onChange")({ id: 42 });
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible d’ouvrir");
   access.value = "autre";
   await nextTick();
   expect(clear).toHaveBeenCalledExactlyOnceWith("gestion");
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });
 
 it.each([true, false])("conserve la saisie après erreur puis ouvre la sélection (mobile %s)", async (isMobile) => {
@@ -180,6 +185,7 @@ it.each([true, false])("conserve la saisie après erreur puis ouvre la sélectio
   const { onChange } = wrapper.getComponent(Autocomplete).props();
   push.mockRejectedValueOnce(new Error("route"));
   await onChange({ id: 42 });
+  expect(wrapper.findAll('[role="alert"]')).toHaveLength(1);
   expect(wrapper.get('[role="alert"]').text()).toContain("Impossible d’ouvrir");
   expect(clear).not.toHaveBeenCalled();
   await onChange({ id: 42 });

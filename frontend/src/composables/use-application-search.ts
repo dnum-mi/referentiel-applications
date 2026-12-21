@@ -1,6 +1,6 @@
 import { backendErrorMessage } from "@/utils/api-error";
 import { isApiSuccess } from "@/api/api-result";
-import type { LocationQueryValue } from "vue-router";
+import type { LocationQuery, LocationQueryValue } from "vue-router";
 import type {
   ApplicationControllerSearchData,
   ApplicationSearchItemDto,
@@ -225,7 +225,7 @@ function filtersToQuery(filters: Filters): Record<string, string> {
   return query;
 }
 
-function queryToFilters(query: Record<string, LocationQueryValue | LocationQueryValue[]>): Filters {
+function queryToFilters(query: LocationQuery): Filters {
   return {
     ...DEFAULT_FILTERS,
     label: parseQueryParam(query.label),
@@ -324,7 +324,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
   });
 
   // La recherche reste utilisable même si le routeur refuse la mise à jour de l’URL.
-  function syncQuery(query: Record<string, LocationQueryValue | LocationQueryValue[]>) {
+  function syncQuery(query: LocationQuery) {
     Promise.resolve(router.replace({ query })).catch(() => {
       console.warn("Impossible de synchroniser les filtres avec l’URL.");
     });
@@ -334,7 +334,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
     Object.assign(filters.value, values);
 
     // Avoid keeping stale filter params in the URL when a filter is cleared.
-    const nextQuery: Record<string, LocationQueryValue | LocationQueryValue[]> = { ...route.query };
+    const nextQuery: LocationQuery = { ...route.query };
     for (const key of Object.keys(DEFAULT_FILTERS)) {
       delete nextQuery[key];
     }

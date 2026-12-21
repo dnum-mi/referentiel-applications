@@ -258,10 +258,13 @@ it("crée un type rattaché à un rôle après refus et incident réseau sans pe
   await form.trigger("submit");
   await flushPromises();
   expect(create).toHaveBeenLastCalledWith({ body: { code: "MET", label: "Métier", description: undefined, roleTypeId: role.id } });
-  expect(wrapper.get('[data-testid="create-actor-type-error"]').text()).toContain("saisie est conservée");
+  const alert = wrapper.get('[data-testid="create-actor-type-error"]');
+  expect(alert.attributes("role")).toBe("alert");
+  expect(alert.text()).toContain("saisie est conservée");
   await wrapper.get('[data-testid="create-actor-type-description-input"]').setValue(" Équipe ");
   await form.trigger("submit");
   await flushPromises();
+  expect(alert.text()).toContain("saisie est conservée");
   expect(wrapper.get("form select").element).toHaveValue(role.id);
   expect(wrapper.emitted("reload")).toBeUndefined();
   await form.trigger("submit");

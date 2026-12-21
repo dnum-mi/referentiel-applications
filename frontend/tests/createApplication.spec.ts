@@ -9,36 +9,20 @@ async function openCreatePage(page: Page) {
   await expect(page.getByTestId("application-form")).toBeVisible();
 }
 
-async function selectFirstOrganization(page: Page, testId: string, search?: string) {
+async function selectFirstOrganization(page: Page, testId: string) {
   const root = page.getByTestId(testId);
-  const searchTerms = search ? [search] : ["min", "dir", "ser", "dep", "inf", "sys", "app", "com", "org", "ent"];
   const select = root.locator("select");
 
+  // La recherche porte aussi sur l’URL, renseignée par le jeu de données même quand les noms sont aléatoires.
+  await root.getByRole("textbox").fill("http");
   await expect(select).toBeVisible();
-
-  for (const searchValue of searchTerms) {
-    await root.getByRole("textbox").fill(searchValue);
-
-    let hasOption: boolean;
-    try {
-      await expect.poll(async () => (await root.locator("select option:not([value=''])").count()) > 0, { timeout: 4000 }).toBeTruthy();
-      hasOption = true;
-    } catch {
-      hasOption = false;
-    }
-
-    if (!hasOption) continue;
-
-    const option = root.locator("select option:not([value=''])").first();
-    const value = await option.getAttribute("value");
-    expect(value, `Aucune organisation trouvée pour ${testId}`).not.toBeNull();
-
-    await expect(select).toBeEnabled();
-    await select.selectOption(value ?? "");
-    return;
-  }
-
-  throw new Error(`Aucune organisation trouvée pour ${testId} (termes testés: ${searchTerms.join(", ")})`);
+  const option = select.locator("option[value]:not([value='']):enabled").first();
+  await expect(option).toBeAttached();
+  const id = await option.getAttribute("value");
+  if (!id) throw new Error(`Organisation sans identifiant pour ${testId}`);
+  await expect(select).toBeEnabled();
+  await select.selectOption(id);
+  await expect(select).toHaveValue(id);
 }
 
 async function fillRequiredFields(page: Page, { label, moaEmail, moeEmail }: { label: string; moaEmail?: string; moeEmail?: string }) {
