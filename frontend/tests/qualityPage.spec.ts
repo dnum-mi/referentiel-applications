@@ -28,7 +28,7 @@ async function waitQualityDataLoaded(page: Page) {
   await expect(page.getByTestId("iq-chart-canvas")).toBeVisible();
 }
 
-async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: string, canvasTestId: string) {
+async function toggleChartTable(page: Page, tabKey: string, toggleTestId: string, tableTestId: string, canvasTestId: string) {
   const toggle = page.getByTestId(toggleTestId);
   const table = page.getByTestId(tableTestId);
   const canvas = page.getByTestId(canvasTestId);
@@ -41,7 +41,7 @@ async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: s
   await expect(table).toBeVisible();
   await expect(canvas).toBeHidden();
   await expect(data).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey);
   await expect(table).toBeFocused();
   const accessibleTable = table.getByRole("table");
   await expect(accessibleTable).toHaveAccessibleName(/.+/);
@@ -50,7 +50,7 @@ async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: s
   const [values] = JSON.parse((await plot.getAttribute("y"))!) as number[][];
   await expect(accessibleTable.locator("tbody th")).toHaveText(labels);
   await expect(accessibleTable.locator("tbody td")).toHaveText(values.map((value) => value.toLocaleString("fr-FR")));
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tabKey}`);
   await expect(data).toBeFocused();
   await expect(toggle.getByText("Tableau", { exact: true })).toHaveCSS("outline-style", "solid");
   await data.press("ArrowLeft");
@@ -181,7 +181,9 @@ test.describe("QualityPage e2e", () => {
     { width: 1440, height: 960 },
     { width: 390, height: 844 },
   ]) {
-    test(`QP-05 — Lire les trois graphiques au clavier à ${viewport.width} px`, async ({ page }, testInfo) => {
+    test(`QP-05 — Lire les trois graphiques au clavier à ${viewport.width} px`, async ({ page, browserName }, testInfo) => {
+      // Sur macOS, Option + Tab inclut les boutons radio dans le parcours clavier de WebKit.
+      const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
       await page.setViewportSize(viewport);
       await waitQualityDataLoaded(page);
       const pageContent = page.getByTestId("quality-page");
@@ -198,15 +200,15 @@ test.describe("QualityPage e2e", () => {
       for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
         const toggle = page.getByTestId(`${id}-toggle-view`).getByRole("radio", { name: "Graphique" });
         for (let i = 0; i < 80 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
-          await page.keyboard.press("Tab");
+          await page.keyboard.press(tabKey);
         }
         await expect(toggle).toBeFocused();
-        await toggleChartTable(page, `${id}-toggle-view`, `${id}-table`, `${id}-canvas`);
+        await toggleChartTable(page, tabKey, `${id}-toggle-view`, `${id}-table`, `${id}-canvas`);
       }
       await iqGroupBySelect(page).selectOption("week");
       await iqEndDateInput(page).fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
       await expect(page.locator("line-chart")).toHaveAttribute("x", /\d{2}\/\d{2}\/\d{4}/);
-      await toggleChartTable(page, "iq-chart-toggle-view", "iq-chart-table", "iq-chart-canvas");
+      await toggleChartTable(page, tabKey, "iq-chart-toggle-view", "iq-chart-table", "iq-chart-canvas");
       const screenshot = testInfo.outputPath("qualite-generale.png");
       await pageContent.screenshot({ path: screenshot });
       await testInfo.attach("Qualité générale", { path: screenshot, contentType: "image/png" });
