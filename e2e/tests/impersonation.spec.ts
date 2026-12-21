@@ -316,6 +316,9 @@ test.describe("Impersonation", () => {
       await expect(table).toContainText("qa-target@example.com");
       await expect(table).toContainText("(via admin@example.com)");
 
+      await expect(page.getByTestId("admin-action-logs-status")).toHaveText(
+        /^\d+ actions? journalisées?\.$/,
+      );
       const firstDetailBtn = table
         .getByTestId("admin-action-log-detail-btn")
         .first();

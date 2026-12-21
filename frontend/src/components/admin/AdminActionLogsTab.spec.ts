@@ -232,8 +232,11 @@ describe("AdminActionLogsTab — filtres combinés et modale de détail (#2228)"
 
     // Ouvrir le détail de l'action sous impersonation : aucune requête supplémentaire, filtres et page conservés.
     findAllMock.mockClear();
-    detailButtons[0].element.focus();
+    // Comme dans WebKit, le clic seul ne donne pas le focus au bouton.
+    const triggerFocused = vi.fn();
+    detailButtons[0].element.addEventListener("focus", triggerFocused);
     await detailButtons[0].trigger("click");
+    expect(triggerFocused).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(100);
     await flushPromises();
 
