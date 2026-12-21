@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { BASE_URL, login } from "./utils";
+import { BASE_URL, isMacWebKit, login, tabKey } from "./utils";
 
 function iqGroupBySelect(page: Page) {
   return page.locator("select[data-testid='iq-chart-groupby-select'], [data-testid='iq-chart-groupby-select'] select").first();
@@ -28,10 +28,16 @@ async function waitQualityDataLoaded(page: Page) {
   await expect(page.getByTestId("iq-chart-canvas")).toBeVisible();
 }
 
-async function toggleChartTable(page: Page, tabKey: string, toggleTestId: string, tableTestId: string, canvasTestId: string) {
-  const toggle = page.getByTestId(toggleTestId);
-  const table = page.getByTestId(tableTestId);
-  const canvas = page.getByTestId(canvasTestId);
+function nextChartControl(page: Page, id: string) {
+  if (id === "applications-iq-chart") return page.getByTestId("applications-chart-toggle-view").getByRole("radio", { name: "Graphique" });
+  if (id === "applications-chart") return iqStartDateInput(page);
+  return page.getByTestId("iq-chart-table").getByRole("button", { name: /^(Mois|Semaine du) : trier/ });
+}
+
+async function toggleChartTable(page: Page, id: string) {
+  const toggle = page.getByTestId(`${id}-toggle-view`);
+  const table = page.getByTestId(`${id}-table`);
+  const canvas = page.getByTestId(`${id}-canvas`);
 
   await expect(toggle).toBeVisible();
   const chart = toggle.getByRole("radio", { name: "Graphique" });
@@ -42,8 +48,13 @@ async function toggleChartTable(page: Page, tabKey: string, toggleTestId: string
   await expect(table).toBeVisible();
   await expect(canvas).toBeHidden();
   await expect(data).toBeFocused();
-  await page.keyboard.press(tabKey);
-  await expect(table).toBeFocused();
+  await expect(canvas).toHaveAttribute("aria-details", `${id}-data`);
+  await expect(table).toHaveAttribute("id", `${id}-data`);
+  // Seul un tableau qui déborde doit ajouter une étape de tabulation.
+  const scrollable = await table.evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+  await expect(table).toHaveAttribute("tabindex", scrollable ? "0" : "-1");
+  await page.keyboard.press(tabKey(page));
+  await expect(scrollable ? table : nextChartControl(page, id)).toBeFocused();
   const accessibleTable = table.getByRole("table");
   await expect(accessibleTable).toHaveAccessibleName(/.+/);
   const plot = canvas.locator("bar-chart, line-chart");
@@ -51,8 +62,27 @@ async function toggleChartTable(page: Page, tabKey: string, toggleTestId: string
   const [values] = JSON.parse((await plot.getAttribute("y"))!) as number[][];
   await expect(accessibleTable.locator("tbody th")).toHaveText(labels);
   await expect(accessibleTable.locator("tbody td")).toHaveText(values.map((value) => value.toLocaleString("fr-FR")));
-  await page.keyboard.press(`Shift+${tabKey}`);
-  await expect(data).toBeFocused();
+  // Le champ date natif de WebKit sur macOS ignore Option en revenant en arrière.
+  // Dans ce cas, vérifier le retour au bouton radio depuis le tableau défilant.
+  const nativeDate = id === "applications-chart" && !scrollable && isMacWebKit(page);
+  if (!nativeDate) {
+    await page.keyboard.press(tabKey(page, true));
+    await expect(data).toBeFocused();
+  }
+  if ((id === "applications-iq-chart" || id === "applications-chart") && !scrollable) {
+    // Forcer le débordement pour vérifier le défilement et le retour au bouton au clavier.
+    await table.evaluate((el) => el.style.setProperty("max-height", "4rem"));
+    await expect(table).toHaveAttribute("tabindex", "0");
+    await data.press(tabKey(page));
+    await expect(table).toBeFocused();
+    // WebKit sur macOS peut ignorer la flèche si elle est relâchée avant le premier rendu.
+    await page.keyboard.press("ArrowDown", { delay: 100 });
+    await expect.poll(() => table.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press(tabKey(page, true));
+    await expect(data).toBeFocused();
+    await table.evaluate((el) => el.style.removeProperty("max-height"));
+    await expect(table).toHaveAttribute("tabindex", "-1");
+  }
   await expect(toggle.getByText("Tableau", { exact: true })).toHaveCSS("outline-style", "solid");
   await data.press("ArrowLeft");
   await expect(chart).toBeChecked();
@@ -182,9 +212,7 @@ test.describe("QualityPage e2e", () => {
     { width: 1440, height: 960 },
     { width: 390, height: 844 },
   ]) {
-    test(`QP-05 — Lire les trois graphiques au clavier à ${viewport.width} px`, async ({ page, browserName }, testInfo) => {
-      // Sur macOS, Option + Tab inclut les boutons radio dans le parcours clavier de WebKit.
-      const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    test(`QP-05 — Lire les trois graphiques au clavier à ${viewport.width} px`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
       await waitQualityDataLoaded(page);
       const pageContent = page.getByTestId("quality-page");
@@ -201,15 +229,15 @@ test.describe("QualityPage e2e", () => {
       for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
         const toggle = page.getByTestId(`${id}-toggle-view`).getByRole("radio", { name: "Graphique" });
         for (let i = 0; i < 80 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
-          await page.keyboard.press(tabKey);
+          await page.keyboard.press(tabKey(page));
         }
         await expect(toggle).toBeFocused();
-        await toggleChartTable(page, tabKey, `${id}-toggle-view`, `${id}-table`, `${id}-canvas`);
+        await toggleChartTable(page, id);
       }
       await iqGroupBySelect(page).selectOption("week");
       await iqEndDateInput(page).fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
       await expect(page.locator("line-chart")).toHaveAttribute("x", /\d{2}\/\d{2}\/\d{4}/);
-      await toggleChartTable(page, tabKey, "iq-chart-toggle-view", "iq-chart-table", "iq-chart-canvas");
+      await toggleChartTable(page, "iq-chart");
       const screenshot = testInfo.outputPath("qualite-generale.png");
       await pageContent.screenshot({ path: screenshot });
       await testInfo.attach("Qualité générale", { path: screenshot, contentType: "image/png" });

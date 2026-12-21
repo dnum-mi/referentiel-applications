@@ -93,16 +93,6 @@ export class DataFeature {
     return created ? app : null;
   }
 
-  /** Une application possédant au moins une relation inter-applications. */
-  async applicationWithRelations(probe = 15): Promise<AppRef | null> {
-    const list = await this.api.applications(`pageSize=${probe}&page=0`);
-    for (const app of list?.results ?? []) {
-      const detail = await this.api.application(app.id);
-      if (detail && hasNonEmptyRelations(detail)) return app;
-    }
-    return null;
-  }
-
   /** Une application sur laquelle l'utilisateur courant a des droits contextuels (`my-perms`). */
   async applicationWithMyPerms(probe = 15): Promise<AppRef | null> {
     const list = await this.api.applications(`pageSize=${probe}&page=0`);
@@ -252,8 +242,7 @@ export class DataFeature {
   /**
    * Une application possédant ≥ 1 tag, avec la valeur du premier, pour vérifier que le clic sur un
    * tag dans l'onglet « Informations générales » navigue vers `/recherche-application?tag=<valeur>`
-   * (FIC-21). Lecture API d'abord (`probe` premières applications, détail par détail comme
-   * `applicationWithRelations`) ; à défaut, sème « create-if-absent » sur la première application.
+   * (FIC-21). Lecture API d'abord (`probe` premières applications, détail par détail) ; à défaut, sème « create-if-absent » sur la première application.
    *
    * Le `PATCH /applications/{id}` fait un `set:` complet sur la relation tags côté backend
    * (`TagsService.findByNames`, voir `application.service.ts:131-133`) : on **ajoute** donc le tag
@@ -932,18 +921,4 @@ export class DataFeature {
   ): Promise<PermsMatrixEntry[] | null> {
     return this.api.updatePermsMatrix(body);
   }
-}
-
-/** Détecte une liste de relations non vide quel que soit le nom du champ dans le DTO. */
-function hasNonEmptyRelations(detail: Record<string, unknown>): boolean {
-  const candidates = [
-    "relations",
-    "relationsAsSource",
-    "relationsAsTarget",
-    "relationships",
-  ];
-  return candidates.some(
-    (key) =>
-      Array.isArray(detail[key]) && (detail[key] as unknown[]).length > 0,
-  );
 }

@@ -352,7 +352,7 @@ test.describe("Administration des référentiels", () => {
       const admin = new AdminPage(page);
       await admin.open();
       await admin.openActorsTab();
-      await admin.editActorAndSave(email, newLastname);
+      await admin.editActorAndSave(email, newLastname, orgId!);
     } finally {
       if (seeded) await data.deleteActor(app!.id, seeded.id).catch(() => {});
     }

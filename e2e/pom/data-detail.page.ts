@@ -40,9 +40,7 @@ export class DataDetailPage extends BasePage {
   /** Le bouton « Retour à la liste » revient sur la fiche application. */
   async goBackToFiche(applicationId: string): Promise<void> {
     await this.back().click();
-    await expect(this.page).toHaveURL(
-      new RegExp(`/applications/${applicationId}(?:/|$)`),
-    );
+    await this.expectRedirectedToDataTab(applicationId);
   }
 
   // --- Édition / détachement depuis la page de détail (DAT-11, DAT-12) ---
@@ -59,23 +57,6 @@ export class DataDetailPage extends BasePage {
     await this.expectToaster(/succès/i);
   }
 
-  /** Valeur actuellement sélectionnée du select statut open data, modal d'édition déjà ouvert (DAT-11). */
-  currentOpenDataStatusValue(): Promise<string> {
-    return this.byTestId("data-application-open-data-select").inputValue();
-  }
-
-  /**
-   * Rouvre le modal d'édition et applique un statut open data donné (par sa valeur d'option) — sert
-   * à restaurer l'état initial en `finally` (DAT-11).
-   */
-  async setOpenDataStatus(value: string): Promise<void> {
-    await this.openEdit();
-    await this.byTestId("data-application-open-data-select").selectOption(
-      value,
-    );
-    await this.submitEdit();
-  }
-
   /**
    * Sélectionne, dans le modal d'édition déjà ouvert, un statut open data DIFFÉRENT de la valeur
    * actuelle et renvoie `{ value, label }`. L'énumération `OpenDataStatus` est fixe (3 valeurs +
@@ -87,7 +68,7 @@ export class DataDetailPage extends BasePage {
   }> {
     const select = this.byTestId("data-application-open-data-select");
     const current = await select.inputValue();
-    const options = await select.locator("option").evaluateAll(
+    const options = await select.locator("option:enabled").evaluateAll(
       (els, exclude) =>
         els
           .map((el) => ({
@@ -104,6 +85,7 @@ export class DataDetailPage extends BasePage {
     }
     const [chosen] = options;
     await select.selectOption(chosen.value);
+    await expect(select).toHaveValue(chosen.value);
     return chosen;
   }
 
@@ -147,13 +129,6 @@ export class DataDetailPage extends BasePage {
       .click();
   }
 
-  /** La navigation a redirigé vers la fiche de l'application `applicationId` (DAT-16). */
-  async expectOnApplicationProfile(applicationId: string): Promise<void> {
-    await expect(this.page).toHaveURL(
-      new RegExp(`/applications/${applicationId}(?:/|$)`),
-    );
-  }
-
   /** Détache la donnée depuis la page de détail et confirme le modal DSFR (DAT-12). */
   async deleteFromDetail(): Promise<void> {
     await this.byTestId("data-application-detail-delete-btn").click();
@@ -161,10 +136,13 @@ export class DataDetailPage extends BasePage {
     await this.byTestId("delete-confirm-btn").click();
   }
 
-  /** Après détachement, la page redirige vers l'onglet Données de la fiche application (DAT-12). */
+  /** Retour à la liste ou détachement : la fiche affiche son onglet Données (DAT-04 et DAT-12). */
   async expectRedirectedToDataTab(applicationId: string): Promise<void> {
     await expect(this.page).toHaveURL(
-      new RegExp(`/applications/${applicationId}/tab-data`),
+      (url) => url.pathname === `/applications/${applicationId}/tab-data`,
     );
+    await expect(
+      this.byTestId("application-tab-content-tab-data"),
+    ).toBeVisible();
   }
 }

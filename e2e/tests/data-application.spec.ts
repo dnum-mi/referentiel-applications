@@ -11,7 +11,7 @@ import { ApplicationPage, DataDetailPage } from "../pom";
  * édition, détachement) livré depuis l'onglet Données de la fiche et depuis la page de détail.
  * Résolveurs dédiés : `provisionUnattachedDataDescription` (description non rattachée, à rattacher
  * dans le test) et `provisionAttachedData` (description créée ET rattachée, jetable pour les cas qui
- * suppriment).
+ * la modifient ou la suppriment).
  *
  * DAT-13/DAT-14 couvrent les familles métier multiples (une donnée peut appartenir à plusieurs
  * familles) ; DAT-15/DAT-16 couvrent les applications sources (tags cliquables redirigeant vers la
@@ -105,7 +105,7 @@ test.describe("Détail d'une donnée applicative", () => {
   }) => {
     // Application dédiée et jetable (pas `firstApplication()`/`applicationWithData()`) : évite
     // qu'une ligne transitoirement rattachée ici ne devienne, le temps du test, la « première »
-    // donnée d'une application lue en parallèle par un cas concurrent (ex. DAT-09/DAT-11).
+    // donnée d'une application lue en parallèle par un cas concurrent (ex. DAT-01/DAT-02).
     const { applicationId, description } =
       await data.provisionUnattachedDataDescription();
 
@@ -157,6 +157,7 @@ test.describe("Détail d'une donnée applicative", () => {
       await fiche.addNewDescriptionTag(tag!.name);
       dataApplicationId = await fiche.submitNewDataAttachment();
       await fiche.expectDataRowContainsAll(uniqueName, [familyPath]);
+      await fiche.expectDataRowTag(dataApplicationId, tag!.name);
     } finally {
       // Le formulaire ne restitue pas les ids de la description et de la famille créées inline :
       // on les retrouve par leur nom unique (timestampé) pour les supprimer — sans quoi elles
@@ -174,27 +175,28 @@ test.describe("Détail d'une donnée applicative", () => {
     page,
     data,
   }) => {
-    const ref = await data.applicationWithData();
-    skipIfOptionalDataMissing(!ref, "Aucune application avec données");
-
+    // Comme pour DAT-11, éditer une ligne dédiée évite de modifier les
+    // données partagées ou de restaurer un champ vide via le placeholder DSFR.
+    const { applicationId, dataApplicationId, descriptionId } =
+      await data.provisionAttachedData();
     const fiche = new ApplicationPage(page);
-    await fiche.open(ref!.appId, "tab-data");
-    await fiche.expectDataSourcesTabLoaded();
-    await fiche.openEditDataModal(ref!.dataId);
-    await fiche.expectDataSearchLocked();
-
-    const originalValue = await fiche.currentSensibilityValue();
-    const chosen = await fiche.selectDifferentSensibility(originalValue);
-    expect(
-      chosen,
-      "Le référentiel n'expose aucune sensibilité alternative",
-    ).toBeTruthy();
-
     try {
+      await fiche.open(applicationId, "tab-data");
+      await fiche.expectDataSourcesTabLoaded();
+      await fiche.openEditDataModal(dataApplicationId);
+      await fiche.expectDataSearchLocked();
+      const originalValue = await fiche.currentSensibilityValue();
+      const chosen = await fiche.selectDifferentSensibility(originalValue);
+      expect(
+        chosen,
+        "Le référentiel n'expose aucune sensibilité alternative",
+      ).toBeTruthy();
       await fiche.submitDataEdit();
-      await fiche.expectDataRowSensibility(ref!.dataId, chosen!.label);
+      await fiche.expectDataRowSensibility(dataApplicationId, chosen!.label);
     } finally {
-      await fiche.setDataSensibility(ref!.dataId, originalValue);
+      await data.detachDataFromApplication(applicationId, dataApplicationId);
+      await data.deleteDataDescription(descriptionId);
+      await data.removeApplication(applicationId);
     }
   });
 
@@ -223,21 +225,20 @@ test.describe("Détail d'une donnée applicative", () => {
     page,
     data,
   }) => {
-    const ref = await data.applicationWithData();
-    skipIfOptionalDataMissing(!ref, "Aucune application avec données");
-
+    const { applicationId, dataApplicationId, descriptionId } =
+      await data.provisionAttachedData();
     const detail = new DataDetailPage(page);
-    await detail.open(ref!.appId, ref!.dataId);
-    await detail.expectLoaded();
-    await detail.openEdit();
-    const originalValue = await detail.currentOpenDataStatusValue();
-    const chosen = await detail.selectDifferentOpenDataStatus();
-
     try {
+      await detail.open(applicationId, dataApplicationId);
+      await detail.expectLoaded();
+      await detail.openEdit();
+      const chosen = await detail.selectDifferentOpenDataStatus();
       await detail.submitEdit();
       await detail.expectUsageOpenDataStatus(chosen.label);
     } finally {
-      await detail.setOpenDataStatus(originalValue);
+      await data.detachDataFromApplication(applicationId, dataApplicationId);
+      await data.deleteDataDescription(descriptionId);
+      await data.removeApplication(applicationId);
     }
   });
 
@@ -368,7 +369,7 @@ test.describe("Détail d'une donnée applicative", () => {
         dataApplicationId!,
         sourceApp.label,
       );
-      await fiche.expectOnApplicationProfile(sourceApp.id);
+      await fiche.expectOnApplicationProfile(sourceApp.id, sourceApp.label);
     } finally {
       if (dataApplicationId) {
         await data.detachDataFromApplication(consumerApp.id, dataApplicationId);
@@ -399,6 +400,7 @@ test.describe("Détail d'une donnée applicative", () => {
       description.id,
     );
 
+    const fiche = new ApplicationPage(page);
     const detail = new DataDetailPage(page);
     try {
       await detail.open(consumerApp.id, dataApplication.id);
@@ -407,11 +409,12 @@ test.describe("Détail d'une donnée applicative", () => {
       await detail.expectSourceApplication(sourceApp.label);
 
       await detail.clickUsageApplication();
-      await detail.expectOnApplicationProfile(consumerApp.id);
+      await fiche.expectOnApplicationProfile(consumerApp.id, consumerApp.label);
 
       await detail.open(consumerApp.id, dataApplication.id);
+      await detail.expectLoaded();
       await detail.clickSourceApplication(sourceApp.label);
-      await detail.expectOnApplicationProfile(sourceApp.id);
+      await fiche.expectOnApplicationProfile(sourceApp.id, sourceApp.label);
     } finally {
       await data.detachDataFromApplication(consumerApp.id, dataApplication.id);
       await data.deleteDataDescription(description.id);

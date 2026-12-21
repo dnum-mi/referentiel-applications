@@ -231,15 +231,30 @@ test.describe("Permissions & rôles", () => {
       const admin = new AdminPage(page);
       await admin.open();
       await admin.openPermsMatrixTab();
+      const api = await ApiClient.fromPage(page);
+      const matrixEntry = async () => {
+        const log = await api.metadatas("pageSize=100&page=0");
+        if (!log) throw new Error("Historique des modifications inaccessible");
+        return log.results.find(
+          ({ description }) =>
+            description?.startsWith("Modification de la matrice des droits") &&
+            description.includes(label),
+        );
+      };
+      const previous = await matrixEntry();
       await admin.editMatrixAndSave(snapshot.actorTypeId);
 
+      // Les autres parcours peuvent écrire dans l'historique entre la sauvegarde et la consultation.
+      const current = await matrixEntry();
+      if (!current || current.id === previous?.id)
+        throw new Error("Nouvelle modification de la matrice introuvable");
       const history = new HistoryPage(page);
       await history.open();
-      await history.expectHasRows();
-      await history.expectFirstRowContains(
+      await history.openModificationByAuthor(
+        `/metadatas/${current.id}`,
+        "admin@example.com",
         "Modification de la matrice des droits",
       );
-      await history.openFirstDetail();
 
       const detail = new MetadataDetailPage(page);
       await detail.expectDetailLoaded();

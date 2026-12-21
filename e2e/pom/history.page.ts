@@ -64,18 +64,17 @@ export class HistoryPage extends BasePage {
     await expect(this.rows().first()).toBeVisible();
   }
 
-  /** Vérifie que la première ligne de l'historique contient le texte attendu. */
-  async expectFirstRowContains(text: string | RegExp): Promise<void> {
-    await expect(this.rows().first()).toContainText(text);
-  }
-
   /** Ouvre le détail de la première ligne via « Voir plus » et attend la page de détail. */
   async openFirstDetail(): Promise<void> {
     await this.seeMore().first().click();
     await expect(this.page).toHaveURL(/\/metadatas\//);
   }
 
-  async openModificationByAuthor(path: string, author: string): Promise<void> {
+  async openModificationByAuthor(
+    path: string,
+    author: string,
+    description?: string,
+  ): Promise<void> {
     const row = this.rows().filter({
       has: this.page.locator(`a[href^="${path}?"]`),
     });
@@ -90,6 +89,7 @@ export class HistoryPage extends BasePage {
     await expect(
       row.getByRole("cell", { name: author, exact: true }),
     ).toBeVisible();
+    if (description) await expect(row).toContainText(description);
     await row.getByTestId("history-see-more-button").click();
     await expect(this.page).toHaveURL((url) => url.pathname === path);
   }

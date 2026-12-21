@@ -4,6 +4,9 @@ import { BASE_URL, login } from "./utils";
 test.describe("Admin - Label Sources", () => {
   test.describe.configure({ mode: "serial" });
 
+  const source = `E2E_TEST_SOURCE_${Date.now()}`;
+  const updatedSource = `E2E_UPDATED_SOURCE_${Date.now()}`;
+
   test.beforeEach(async ({ page }) => {
     await login(page);
     await page.goto(`${BASE_URL}/administration`);
@@ -38,7 +41,6 @@ test.describe("Admin - Label Sources", () => {
     await expect(sourceInput).toBeFocused();
     await page.clock.resume();
 
-    const source = `E2E_TEST_SOURCE_${Date.now()}`;
     await sourceInput.fill(source);
     await expect(sourceInput).toHaveValue(source);
 
@@ -51,12 +53,15 @@ test.describe("Admin - Label Sources", () => {
   });
 
   test("edits a label source", async ({ page }) => {
-    const firstEditBtn = page.getByTestId("admin-label-source-edit-btn").first();
+    await page.getByTestId("admin-label-source-search").locator("input").fill(source);
+    const row = page.getByRole("row").filter({ has: page.getByText(source, { exact: true }) });
+    await row.getByTestId("admin-label-source-edit-btn").click();
+    const input = page.getByTestId("label-source-source");
+    await expect(input).toHaveValue(source);
+    await input.fill(updatedSource);
 
     const [response] = await Promise.all([
       page.waitForResponse((resp) => resp.url().includes("/api/v2/label-sources/") && resp.request().method() === "PATCH"),
-      firstEditBtn.click(),
-      page.getByTestId("label-source-source").fill(`E2E_UPDATED_SOURCE_${Date.now()}`),
       page.getByTestId("admin-save-perms-btn").click(),
     ]);
 
@@ -64,11 +69,12 @@ test.describe("Admin - Label Sources", () => {
   });
 
   test("deletes a label source", async ({ page }) => {
-    const firstDeleteBtn = page.getByTestId("admin-label-source-delete-btn").first();
+    await page.getByTestId("admin-label-source-search").locator("input").fill(updatedSource);
+    const row = page.getByRole("row").filter({ has: page.getByText(updatedSource, { exact: true }) });
+    await row.getByTestId("admin-label-source-delete-btn").click();
 
     const [response] = await Promise.all([
       page.waitForResponse((resp) => resp.url().includes("/api/v2/label-sources/") && resp.request().method() === "DELETE"),
-      firstDeleteBtn.click(),
       page.getByTestId("admin-delete-confirm-btn").click(),
     ]);
 
