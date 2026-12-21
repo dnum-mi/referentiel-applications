@@ -202,6 +202,9 @@ for (const viewport of [
       expect(listLabel.x + listLabel.width).toBeCloseTo(graphLabel.x);
       expect(graphLabel.height).toBe((await viewSelector(page).boundingBox())!.height);
       const graph = page.getByRole("region", { name: "Graphe des relations, zone défilante" });
+      await expect(graph.locator('a[data-node-id="root"]')).toHaveAccessibleName(
+        "Application de démonstration — En production — application racine",
+      );
       const graphBox = (await graph.boundingBox())!;
       const filters = (await page.locator(".relation-graph-wrapper .sidebar").boundingBox())!;
       const transcription = (await page.getByTestId("relations-graph-transcription").boundingBox())!;
