@@ -4,7 +4,7 @@ import { AdminPage, loginAs } from "../pom";
 import { ActorTypeRoleForm } from "../pom/actor-type-role.form";
 import { dbQuery } from "../support/db";
 
-test("rattache un nouveau type d'acteur au rôle prévisualisé, sans matrice propre (#3479)", async ({
+test("rattache un nouveau type d'acteur au rôle prévisualisé, puis consulte ses droits hérités et son rôle source (#3479, #3481)", async ({
   page,
 }) => {
   const id = randomUUID();
@@ -39,6 +39,17 @@ test("rattache un nouveau type d'acteur au rôle prévisualisé, sans matrice pr
         actorId,
       ]),
     ).toEqual([]);
+    await page.reload();
+    // Le même lien doit rester utilisable au retour sur la matrice.
+    for (let visit = 0; visit < 2; visit++) {
+      await admin.openPermsMatrixTab();
+      await admin.expectInheritedRights(
+        actorId,
+        { label: "E2E Sécurité", code },
+        "Lecture et écriture",
+        true,
+      );
+    }
   } finally {
     await dbQuery(`DELETE FROM "ActorType" WHERE code=$1`, [actorCode]);
     await dbQuery(`DELETE FROM "RoleType" WHERE id=$1`, [id]);

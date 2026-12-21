@@ -94,7 +94,7 @@ describe("Diagnostic des droits (#3486)", () => {
     expect(wrapper.get('[data-testid="diagnostic-submit"]').attributes("disabled")).toBeDefined();
     await selectBoth();
     expect(users).toHaveBeenCalledWith({ query: { search: "alice", pageSize: 20, type: ["human", "bot"] } });
-    expect(applications).toHaveBeenCalledWith({ query: { search: "Application A", pageSize: 20 } });
+    expect(applications).toHaveBeenCalledWith({ query: { search: "Application A", pageSize: 20, iq__isNull: true } });
     await submit();
     expect(inspect).toHaveBeenLastCalledWith({ query: { userId: person.id, applicationId: applicationA.id } });
     const first = wrapper.get('[data-testid="diagnostic-result"]');

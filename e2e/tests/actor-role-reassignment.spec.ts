@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { AdminPage, loginAs } from "../pom";
+import { loginAs } from "../pom";
+import { FunctionalRolesPage } from "../pom/functional-roles.page";
 import { dbQuery } from "../support/db";
 
 test("prévisualise, annule puis confirme le remplacement des droits sur deux applications (#3480)", async ({
@@ -36,54 +37,31 @@ test("prévisualise, annule puis confirme le remplacement des droits sur deux ap
       );
     }
     await loginAs(page, "admin");
-    const admin = new AdminPage(page);
+    const admin = new FunctionalRolesPage(page);
     await admin.open();
     await admin.openPermsMatrixTab();
-    const dialog = page.getByRole("dialog", {
-      name: "Modifier le rôle d’un type d’acteur",
-    });
-    async function preview() {
-      await page
-        .getByRole("button", { name: "Modifier le rôle d’un type d’acteur" })
-        .click();
-      await dialog.getByLabel("Type d’acteur").selectOption(type);
-      await dialog.getByLabel("Nouveau rôle").selectOption(technology);
-      await dialog.getByRole("button", { name: "Prévisualiser" }).click();
-      await expect(
-        dialog.getByText("Technologie - Écriture", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        dialog.getByText("Conformités - Écriture", { exact: true }),
-      ).toBeVisible();
-      for (const index of [1, 2])
-        await expect(
-          dialog.getByText(`E2E Architecture ${index} — 1 affectation`, {
-            exact: true,
-          }),
-        ).toBeVisible();
-    }
-    await preview();
-    await dialog.getByRole("button", { name: "Annuler" }).click();
-    await expect(dialog).toBeHidden();
+    const preview = {
+      change:
+        /Droits gagnés\s*Technologie - Écriture\s*Droits perdus\s*Conformités - Écriture\s*Affectations concernées/,
+      assignments: [
+        "E2E Architecture 1 — 1 affectation",
+        "E2E Architecture 2 — 1 affectation",
+      ],
+    };
+    await admin.reassignRole(type, technology, { ...preview, cancel: true });
     expect(await role()).toEqual([{ roleTypeId: compliance }]);
-    const row = page.getByTestId(`app-perms-row-${type}`);
-    await expect(row.getByTestId("inherited-Compliance")).toHaveText("RW");
-    await preview();
-    await dialog
-      .getByRole("button", { name: "Confirmer le changement de rôle" })
-      .click();
-    await expect(dialog).toBeHidden();
-    await expect(row.getByTestId("inherited-Compliance")).toHaveText("RO");
-    await expect(row.getByTestId("inherited-Technology")).toHaveText("RW");
+    await admin.expectMatrixRight(type, "Compliance", "RW");
+    await admin.reassignRole(type, technology, { ...preview, cancel: false });
+    await admin.expectMatrixRight(type, "Compliance", "RO");
+    await admin.expectMatrixRight(type, "Technology", "RW");
     expect(await role()).toEqual([{ roleTypeId: technology }]);
-    await page.getByTestId("app-perms-history-btn").click();
-    const audit = page
-      .getByTestId("app-perms-matrix-history-table")
-      .getByRole("row")
-      .filter({ hasText: type });
-    await expect(audit).toContainText("Rattachement du type d’acteur");
-    await expect(audit).toContainText("E2E Architecte technique");
-    await expect(audit).toContainText("Conformité → Technologies");
+    await admin.openPermissionHistory();
+    await admin.expectPermissionEvent(
+      type,
+      "Rattachement du type d’acteur",
+      "Conformité → Technologies",
+      { object: "E2E Architecte technique" },
+    );
   } finally {
     await dbQuery('DELETE FROM "Application" WHERE id = ANY($1)', [
       applications,

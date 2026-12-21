@@ -233,8 +233,8 @@ export class ApiClient {
 
   // --- Écriture (provisioning pour les tests de permissions) ---
 
-  private async patch<T>(path: string, body: unknown): Promise<T | null> {
-    const res = await this.page.request.patch(`/api/v2${path}`, {
+  private patchResponse(path: string, body: unknown) {
+    return this.page.request.patch(`/api/v2${path}`, {
       headers: {
         Authorization: `Bearer ${this.token}`,
         Accept: "application/json",
@@ -242,6 +242,10 @@ export class ApiClient {
       },
       data: body,
     });
+  }
+
+  private async patch<T>(path: string, body: unknown): Promise<T | null> {
+    const res = await this.patchResponse(path, body);
     if (!res.ok()) return null;
     return (await res.json()) as T;
   }
@@ -713,6 +717,12 @@ export class ApiClient {
   // --- Conformités (provisioning éco-index / homologation, requiert ComplianceWrite) ---
   compliance(appId: string): Promise<ComplianceShape | null> {
     return this.get<ComplianceShape>(`/applications/${appId}/compliances`);
+  }
+
+  async complianceUpdateStatus(appId: string, body: Partial<ComplianceShape>) {
+    return (
+      await this.patchResponse(`/applications/${appId}/compliances`, body)
+    ).status();
   }
 
   setCompliance(

@@ -123,9 +123,7 @@ Les régressions sont couvertes par `delegated-auth.spec.ts`, `auth.middleware.s
 
 ## 2. Modèle d'autorisation à trois couches
 
-L'autorisation combine **trois sources de permissions cumulatives**. La fusion et la décision sont centralisées dans `backend/src/common/service/check-permissions.service.ts`, méthode `can()`.
-
-> **Permission effective = (permissions de rôle) ∪ (permissions individuelles) ∪ (permissions de type d'acteur sur cette application)**
+Pour une session ordinaire, [`CheckPermissions.effectivePermissions`](../backend/src/common/service/check-permissions.service.ts) réunit les permissions du rôle global, les permissions individuelles et, si un `applicationId` est fourni, les droits sur cette application. Le rôle global du compte et les rôles fonctionnels de ses types d’acteurs sont deux sources distinctes.
 
 ```mermaid
 flowchart TD
@@ -140,25 +138,7 @@ flowchart TD
   U -->|aucune| KO[403 Forbidden]
 ```
 
-Extrait du cœur de décision (`check-permissions.service.ts:36-44`) :
-
-```ts
-const userPermissions = new Set([
-  ...user.permissions,
-  ...user.additionalPermissions,
-  ...(user.appPerms ?? []),
-]);
-const hasPermissions = Array.from(userPermissions).some((userPermission) =>
-  permissions.includes(userPermission),
-);
-return hasPermissions;
-```
-
-Points clés :
-
-- Si aucune permission n'est requise (`!permissions?.length`), l'accès est **accordé** sans contrôle (`can():24`).
-- La **couche 3 n'est calculée que si un `applicationId` est fourni** (`can():25-35`). Elle agrège deux sous-ensembles : les permissions d'acteur (`getUserAppPermissions`) et le rôle projeté sur l'application en tenant compte du scope (`getUserRolePermissions`), affectés à `user.appPerms`.
-- La sémantique est un **OU logique** (`.some(...)`) : posséder une seule des permissions requises suffit.
+La méthode `can()` autorise l’accès si aucune permission n’est demandée ou si l’utilisateur possède au moins une des permissions demandées. Le calcul déduplique les droits dans un `Set` sans modifier le compte.
 
 ### Couche 1 — Rôle global cumulatif
 
@@ -172,18 +152,17 @@ Le mapping rôle → permissions est défini dans `backend/src/permissions/role-
 
 Le champ `User.additionalPermissions` (`backend/prisma/schema/users.prisma:41`, type `Permission[]`) permet d'accorder des permissions **supplémentaires** à un utilisateur précis, indépendamment de son rôle (anciennement nommé _capabilities_). Toute modification est **auditée** via `UserPermissionLog` (`backend/prisma/schema/user-log.prisma:2-10`), qui conserve `userId`, `changedById`, le `role` et les `additionalPermissions` au moment du changement, ainsi que `createdAt`.
 
-Depuis #2498, cette couche est **bornée** : `UpdateUserDto` n'accepte que les permissions **déléguables** (`DELEGABLE_PERMISSIONS` dans `backend/src/permissions/role-to-permissions.ts` : `CreateApplication`, `CreateGlobalReport`, `DataExport`, `MDITList`, `QualityCampaignManage`, `MditCampaignManage`, `TechnologyList`, soit la liste proposée par le panneau d'administration) — `AdminPanelManage`, `DeleteApplication` ou une permission applicative sont refusées (400). Depuis #2608, `QualityCampaignManage` et `MditCampaignManage` font exception au reste du socle Administrateur (`ADMIN_PERMISSIONS`) : elles **ne sont jamais accordées par le rôle**, y compris à un `ADMIN` global — elles doivent systématiquement transiter par cette couche 2, exactement comme pour un utilisateur délégué non-admin. En complément, l'**administration des utilisateurs** (édition des droits, blocage, impersonation, périmètre d'un compte de service) exige le **rôle** `ADMIN` et pas seulement la permission `AdminPanelManage` (`ScopedPermissionService.assertIsAdministrator`, `UserService.startImpersonation` #2505), et un administrateur ne peut pas modifier ses **propres** rôle, périmètre ou permissions déléguées. Côté jetons API, le plafonnement du rôle par le jeton s'applique aussi aux `additionalPermissions` du compte impersonné (#2504) : un jeton émis plus faible que son compte ne les porte pas.
+Le DTO `UpdateUserDto` n’accepte que les capacités de `DELEGABLE_PERMISSIONS` dans [le catalogue des permissions](../backend/src/permissions/role-to-permissions.ts). Cette liste inclut `AppWritePriority`. Une tentative d’attribution individuelle de `GlobalAdminManage`, `DeleteApplication` ou `ComplianceWrite` est refusée (`400`). Les capacités `QualityCampaignManage` et `MditCampaignManage` doivent être attribuées explicitement, même à un administrateur global (#2608).
+
+L’administration des utilisateurs exige le rôle `ADMIN` (#2505). Les [règles de périmètre](#62-effet-sur-ladministration-des-utilisateurs) s’appliquent également aux modifications de son propre compte. Côté jetons API, le plafonnement du rôle par le jeton s'applique aussi aux `additionalPermissions` du compte impersonné (#2504) : un jeton émis plus faible que son compte ne les porte pas.
 
 ### Couche 3 — Permissions par type d'acteur sur une application
 
-Un utilisateur peut être déclaré **acteur** d'une application via son `ActorType` (MOA, MOE, RSSI, etc.). Il hérite alors de la matrice `AppPermissions` associée à ce type d'acteur, **uniquement pour l'application concernée**. La résolution se fait dans `getUserAppPermissions(applicationId, user)` (`check-permissions.service.ts:47-83`) selon **deux canaux** :
+Pour un compte humain, `getUserAppPermissions` recherche les affectations sur **l’application demandée**. Il retient les acteurs individuels dont l’adresse de courriel correspond à celle du compte, sans distinction de casse, et les acteurs de groupe dont l’organisation est celle du compte ou l’une de ses organisations parentes.
 
-- **Canal email** : un `Actor` de l'application dont l'`email` est celui de l'utilisateur **sans tenir compte de la casse** (#2501 : e-mails d'acteurs et d'utilisateurs stockés en minuscules, comparaison `mode: "insensitive"`, migration de rattrapage `20260904090000_lowercase_emails`) et `isGroup = false` (`check-permissions.service.ts:51-55`).
-- **Canal organisation de groupe** : si l'utilisateur a une organisation (`user.organization.path`), une requête SQL (`QueryBuilderGroupActor.buildByApplication`) retrouve les acteurs **de groupe** (`isGroup = true`) dont l'organisation est un **ancêtre** de celle de l'utilisateur, via une comparaison de chemins matérialisés : `lower('<path utilisateur>') LIKE lower(o.path) || '%'` (`backend/src/common/service/prisma-query-builder.service.ts`).
+En l’absence de toute affectation sur cette application, le moteur utilise le type par défaut (`isDefault`). Une affectation historique sans type ne confère aucun droit et exclut le recours au type par défaut.
 
-Pour chaque type d'acteur retenu, la matrice `AppPermissions` est convertie en liste de permissions par `transformAppPermissionsObjectToArray` (`backend/src/common/utils/types.ts:38-47`), qui ne conserve que les champs booléens à `true` correspondant à une valeur de l’énumération `Permission`, à l’exception de `AppWritePriority`, réservée à la capacité individuelle.
-
-S'ajoute à cette couche le **rôle projeté sur l'application** (`getUserRolePermissions`, `check-permissions.service.ts:85-126`) : sans scope, l'utilisateur dispose de toutes les permissions applicatives de son rôle (`roleToAppPermissions(user.role)`) ; avec un scope, ces permissions ne sont accordées que si l'application relève bien de ce périmètre (voir [section 6](#6-scope-administratif-périmètre-organisationnel)).
+Le moteur cumule les [droits des types retenus](#5-permissions-par-type-dacteur) et ceux du rôle global projeté sur l’application dans les limites du [périmètre organisationnel](#6-scope-administratif-périmètre-organisationnel). Si deux rôles accordent la lecture des conformités et qu’un seul accorde l’écriture sur les technologies, retirer ce dernier conserve la lecture. L’écriture disparaît si aucune autre source ne l’accorde. Le [diagnostic des droits](#76-diagnostic-des-droits-dun-compte-3486) permet de retrouver chaque source.
 
 ## 3. Rôles et mapping des permissions
 
@@ -195,10 +174,14 @@ Le tableau ci-dessous restitue les **permissions globales** attribuées à chaqu
 | `AppList`            |    ✓    |   ✓    |      ✓      |   ✓   |
 | `ReportRead`         |    ✓    |   ✓    |      ✓      |   ✓   |
 | `ReportPost`         |    ✓    |   ✓    |      ✓      |   ✓   |
+| `DataRead`           |    ✓    |   ✓    |      ✓      |   ✓   |
+| `ColumnRead`         |         |   ✓    |      ✓      |   ✓   |
 | `MDITList`           |         |   ✓    |      ✓      |   ✓   |
 | `CreateApplication`  |         |        |      ✓      |   ✓   |
 | `CreateGlobalReport` |         |        |      ✓      |   ✓   |
 | `ReportManage`       |         |        |      ✓      |   ✓   |
+| `DataWrite`          |         |        |      ✓      |   ✓   |
+| `TechnologyList`     |         |        |             |   ✓   |
 | `OrganizationManage` |         |        |             |  ✓\*  |
 | `ActorTypeManage`    |         |        |             |  ✓\*  |
 | `ActorTypeDelete`    |         |        |             |  ✓\*  |
@@ -213,18 +196,14 @@ Le tableau ci-dessous restitue les **permissions globales** attribuées à chaqu
 de périmètre garde `AdminPanelManage`, qui ne lui ouvre plus que l'administration des utilisateurs
 et des acteurs de son périmètre (cf. [section 6.4](#64-effet-sur-les-onglets-dadministration)).
 
-Symétriquement, `roleToAppPermissions(role)` projette un rôle en **permissions applicatives** (utilisé par la couche 3 lorsqu'aucun scope ne restreint l'utilisateur) :
+La couche 3 utilise `roleToAppPermissions(role)` pour déterminer les **permissions applicatives** du rôle global sur les applications de son périmètre.
 
 - **VISITOR** : aucune permission applicative (`[]`).
-- **READER** : `ActorRead`, `ComplianceRead`, `HostingRead`, `RelationRead`, `LinkRead`, `MetadataRead`.
-- **CONTRIBUTOR** : les lectures READER + `AppWrite`, `ActorWrite`, `ComplianceWrite`, `HostingWrite`, `RelationWrite`, `LinkWrite`.
+- **READER** : `ActorRead`, `ComplianceRead`, `HostingRead`, `RelationRead`, `LinkRead`, `MetadataRead`, `DataRead`, `TechnologyRead`.
+- **CONTRIBUTOR** : les lectures READER + `AppWrite`, `ActorWrite`, `ComplianceWrite`, `HostingWrite`, `RelationWrite`, `LinkWrite`, `DataWrite`, `TechnologyWrite`.
 - **ADMIN** : identique à CONTRIBUTOR au niveau applicatif (`ADMIN_APP_PERMISSIONS = WRITE_APP_PERMISSIONS`).
 
-> **Deux niveaux d'administration.** Le rôle `ADMIN` ci-dessus est le niveau _global_ (sans
-> scope → droits de rôle sur **toutes** les applications) ou _de périmètre_ (avec `scopeOrganization` →
-> sur les apps du périmètre, cf. [section 6](#6-scope-administratif-périmètre-organisationnel)). Les
-> droits d'un acteur sur son application proviennent exclusivement de la matrice `AppPermissions`
-> configurée pour son type d'acteur.
+> **Deux niveaux d’administration.** Un administrateur global dispose des droits de son rôle sur toutes les applications. Pour un administrateur de périmètre, la projection du rôle se limite aux applications de son périmètre. Le moteur évalue séparément ses affectations comme acteur de chaque application.
 
 ## 4. Catalogue de l'énumération Permission
 
@@ -242,9 +221,9 @@ L'énumération `Permission` (`backend/prisma/schema/permissions.prisma:59-105`)
 | `DataExport`            | Exporter les données (export Excel)                                                                                                    |
 | `AdminPanelManage`      | Administrer les utilisateurs et les acteurs (dans son périmètre s'il en a)                                                             |
 | `GlobalAdminManage`     | Administrer les réglages transverses — administrateur sans périmètre uniquement                                                        |
-| `ActorTypePost`         | Créer un type d'acteur                                                                                                                 |
-| `ActorTypeManage`       | Éditer un type d'acteur                                                                                                                |
-| `ActorTypeDelete`       | Supprimer un type d'acteur                                                                                                             |
+| `ActorTypePost`         | Capacité historique de création d’un type d’acteur. L’API exige `GlobalAdminManage`                                                    |
+| `ActorTypeManage`       | Capacité historique de modification d’un type d’acteur. L’API exige `GlobalAdminManage`                                                |
+| `ActorTypeDelete`       | Capacité historique de suppression d’un type d’acteur. L’API exige `GlobalAdminManage`                                                 |
 | `OrganizationManage`    | Gérer les organisations (créer, modifier, supprimer)                                                                                   |
 | `ColumnRead`            | Voir les colonnes de synthèse (socle Lecteur)                                                                                          |
 | `QualityCampaignManage` | Gérer les campagnes de mise en qualité (jamais par défaut, même pour un ADMIN global — déléguable, #2608)                              |
@@ -337,7 +316,15 @@ Cette première version ne prend pas en charge la vue pour les utilisateurs stan
 
 ## 5. Permissions par type d'acteur
 
-La matrice `AppPermissions` (`backend/prisma/schema/permissions.prisma:5-52`) est en relation **1:1** avec `ActorType` (champ `actorTypeId @unique`, `onDelete: Cascade`). Chaque type d'acteur (MOA, MOE, RSSI, Architecte applicatif/technique, TMA, Exploitation, RSIMM, CPD, ProductOwner, ProductManager, Hébergement, Autre…) porte ainsi son propre jeu de booléens : `AppRead`, `AppWrite`, `ActorRead`/`ActorWrite`, `ComplianceRead`/`ComplianceWrite`, `HostingRead`/`HostingWrite`, `MetadataRead`, `RelationRead`/`RelationWrite`, `LinkRead`/`LinkWrite`, `ReportRead`/`ReportPost`/`ReportManage`.
+Pour chaque type d’acteur retenu, y compris le type par défaut, [`actorTypePermissions`](../backend/src/common/utils/actor-type-permissions.ts) applique les règles suivantes.
+
+| Rattachement du type | Droits apportés par ce type                                                    |
+| -------------------- | ------------------------------------------------------------------------------ |
+| Rôle avec matrice    | Permissions activées dans `RolePermissions` du rôle                            |
+| Rôle sans matrice    | Aucun droit, même s’il reste une matrice historique                            |
+| Aucun rôle           | Permissions activées dans `AppPermissions`, ou aucun droit si elle est absente |
+
+Seuls les booléens à `true` correspondant à une permission sont retenus. `AppWritePriority` reste exclusivement individuelle. Une valeur à `false` ne retire aucun droit accordé par une autre source.
 
 Le catalogue des types d’acteur est partagé entre toutes les organisations. Ses opérations d’administration ne sont pas délégables.
 
@@ -347,25 +334,21 @@ Le catalogue des types d’acteur est partagé entre toutes les organisations. S
 | Administrateur de périmètre       | Non   | Non      | Non       | Non                 |
 | Administrateur global             | Oui   | Oui      | Oui       | Oui                 |
 
-Les routes d’écriture exigent `GlobalAdminManage` et renvoient `403 Forbidden` aux autres profils. À la création, le type hérite des droits du rôle choisi. Renommer le type conserve ces droits.
+Les routes d’écriture exigent `GlobalAdminManage` et renvoient `403 Forbidden` aux autres profils. Les permissions historiques `ActorTypePost`, `ActorTypeManage` et `ActorTypeDelete` ne suffisent pas. À la création, le type hérite des droits du rôle choisi. Renommer le type conserve ces droits.
 
 La suppression d'un type d'acteur encore utilisé est refusée avec `409 Conflict`, même pour
 un acteur de groupe ou sans application. Il faut d'abord réaffecter ou retirer les acteurs
 concernés. La clé étrangère `Actor.actorTypeId` est restrictive pour empêcher également un
 détachement lors d'un rattachement concurrent. Le refus conserve les acteurs et la matrice
-de permissions du type. Un administrateur global peut supprimer un type inutilisé et sa
-ligne `AppPermissions` est supprimée en cascade ; le type système `isDefault` reste protégé.
-
-Ces permissions ne s'appliquent **qu'à l'application** dont l'utilisateur est acteur, via les deux canaux décrits en [couche 3](#couche-3--permissions-par-type-dacteur-sur-une-application) :
-
-- **Canal email** — l'utilisateur est directement nommé acteur de l'application (`Actor.email` égal à l'e-mail de l'utilisateur, insensible à la casse depuis #2501, `isGroup = false`).
-- **Canal organisation de groupe** — l'utilisateur appartient (par chemin organisationnel) à une organisation déclarée **acteur de groupe** de l'application (`isGroup = true`).
+de permissions du type. La suppression d’un type inutilisé entraîne celle de son éventuelle matrice historique `AppPermissions`. Son rôle reste disponible. Le type système `isDefault` est protégé.
 
 > Pour la définition des entités `Actor`, `ActorType`, `RoleType` et `Organization` (chemins matérialisés, codes d'acteur, mutualisation des matrices de permissions par type de rôle fonctionnel), se reporter au [Modèle de données](./04-modele-de-donnees.md).
 
 ### 5.1. Types de rôles fonctionnels (#3437, #3474, #3475)
 
-Le modèle `RoleType` (et sa table 1:1 `RolePermissions`, `backend/prisma/schema/role-type.prisma`) pose le socle permettant à plusieurs `ActorType` (`ActorType.roleTypeId`, `onDelete: Restrict`) de partager une même définition d'habilitations applicatives, tout en autorisant l'existence de rôles libres (`actorTypesCount = 0`). La consultation de la liste et du détail des rôles (`GET /role-types`, `GET /role-types/:id`) ainsi que la création d'un rôle initialisé sans aucun droit activé (`POST /role-types`) sont réservées aux administrateurs globaux (`GlobalAdminManage`). Le calcul de couche 3 utilise les `RolePermissions` du rôle associé (#3482), pour les affectations individuelles et les groupes. La même résolution alimente la garde API et les droits renvoyés à l'interface. Un rôle sans matrice ne donne aucun droit. Les types historiques sans rôle conservent provisoirement `AppPermissions` ; le type par défaut suit la même règle. Les contrôles de périmètre, de session rétrogradée, d'impersonation et de délégation restent prioritaires. La reprise iso-droits est portée par #3484.
+Seul un administrateur global peut consulter ou gérer les rôles fonctionnels. Un rôle créé par l’API démarre sans droit. Modifier sa matrice change les droits hérités par **tous les types rattachés**. Pour isoler le changement à un type, réaffecter ce type à un autre rôle. Seul un rôle libre et non système peut être supprimé.
+
+La garde API et `my-perms` utilisent la même résolution des permissions applicatives. Les restrictions de session, d’impersonation et de délégation continuent de s’appliquer. La [migration des types historiques](./operations-migration-roles.md) conserve les droits existants sans mutualiser les rôles.
 
 ## 6. Scope administratif (périmètre organisationnel)
 
@@ -373,9 +356,9 @@ Le champ `User.scopeOrganizationId` (`backend/prisma/schema/users.prisma:16-18`)
 
 ### 6.1. Effet sur les permissions applicatives
 
-Dans `getUserRolePermissions` (`check-permissions.service.ts:85-126`) :
+La méthode `CheckPermissions.getUserRolePermissions` détermine quelles applications bénéficient de la projection du rôle global.
 
-- **Sans scope** (`scopeOrganization.path` absent) → l'utilisateur est traité comme administrateur global et obtient toutes les permissions applicatives de son rôle.
+- **Sans scope** (`scopeOrganization.path` absent) → les permissions applicatives du rôle s’appliquent à toutes les applications.
 - **Avec scope** → les permissions de rôle ne sont projetées sur l'application que si celle-ci relève du périmètre, c'est-à-dire :
   - s'il existe un acteur de l'application dont l'organisation est **dans le périmètre**, **ou**
   - si l'application a une `businessDivision` dont l'une des organisations rattachées (`BusinessDivision.organizations`) est dans le périmètre (`hasBusinessDivisionScope`).
@@ -391,7 +374,7 @@ Dans `getUserRolePermissions` (`check-permissions.service.ts:85-126`) :
 - Un requestor `ADMIN` **sans scope** est super-administrateur : aucun contrôle de périmètre.
 - Sinon, toute cible et toute organisation manipulée doivent être **dans le périmètre** au sens de §6.1 (`assertWithinScope` : égalité ou descendant à une frontière de segment). Une cible **sans organisation** n'est dans le périmètre de personne (#2371).
 - Aucun verrou dédié n'interdit à un administrateur de modifier son **propre** rôle ou son **propre** périmètre : ces champs suivent exactement les mêmes règles que pour un tiers. Un admin global peut donc changer son propre rôle librement (`assertNoPrivilegeEscalation` ne bloque que la **promotion** vers `ADMIN` d'une cible qui ne l'est pas déjà). Un admin **scopé** qui retire son propre périmètre reste bloqué, mais pour la même raison que pour un tiers : `assertScopeOrganizationAction` réserve toute suppression de périmètre à un administrateur global. Pour `additionalPermissions` (#2608), bornées à la liste fermée `DELEGABLE_PERMISSIONS` et donc sans risque d'escalade, un **admin global** peut se les accorder ou se les retirer lui-même ; un admin **scopé** reste bloqué sur ce champ pour lui comme pour un tiers, `assertNoPrivilegeEscalation` réservant toute modification d'`additionalPermissions` à un administrateur global (#2371).
-- Les permissions déléguables (couche 2) forment une liste fermée (`DELEGABLE_PERMISSIONS`, #2498) : `CreateApplication`, `CreateGlobalReport`, `DataExport`, `MDITList`, `QualityCampaignManage`, `MditCampaignManage`, `TechnologyList`.
+- Seules les [capacités individuelles de la couche 2](#couche-2--permissions-individuelles) peuvent être déléguées.
 - Règle dédiée : **seul un administrateur global peut supprimer le périmètre d'un utilisateur** (`assertScopeOrganizationAction`, action `REMOVE` → exception), et seul un administrateur global peut attribuer le rôle `ADMIN`.
 
 Dans **Gestion des utilisateurs → Modifier**, un administrateur local voit les capacités supplémentaires en lecture seule. Le formulaire grise le rôle **Administrateur** lorsque l’utilisateur ne le possède pas déjà. Le sélecteur de périmètre indique la restriction et permet de conserver la valeur actuelle ou de choisir une organisation dans le périmètre de l’administrateur.
@@ -421,7 +404,7 @@ Depuis #2446, le panneau d'administration distingue deux familles d'objets :
   `AdminPanelManage`, la liste comme les écritures étant filtrées par le périmètre du requêteur
   (`UserService.findAll` #2370, `ActorService.scopeFilter`/`assertWithinScope` #2446) ;
 - ceux qui sont **transverses** — tags, sources, tokens, batchs (import Excel, synchronisations
-  MAIA, recalcul de qualité), matrice des permissions, options d'hébergement, directions métier,
+  MAIA, recalcul de qualité), matrice des permissions, types de rôles, diagnostic des droits, options d'hébergement, directions métier,
   journal des actions, historique des e-mails, historique global des modifications, revue
   datasteward — exigent `GlobalAdminManage`, que seul un administrateur **sans périmètre** possède.
   Aucune organisation ne les porte : aucun périmètre ne peut les découper.
@@ -469,24 +452,15 @@ La sémantique reste **OU** : la liste passée à `@RequiredPermissions` représ
 
 ### 7.2. Exposition au frontend — `my-perms`
 
-Le frontend connaît les droits de l'utilisateur **sur une application** via `GET /applications/:applicationId/my-perms` (`backend/src/applications/application.controller.ts:151-176`). L'endpoint est lui-même protégé par `@RequiredPermissions([Permission.AppRead])` ; son handler résout **explicitement** les permissions applicatives (couche 3) via `CheckPermissions.resolveAppPermissions(applicationId, requestor)` (#2510) — le même point d'entrée que la garde, qui ne dépend plus d'un effet de bord (`requestor.appPerms`) du passage dans `PermissionGuard`.
+Le frontend connaît les droits de l'utilisateur **sur une application** via `GET /applications/:applicationId/my-perms` (`ApplicationController.getMyPerms`). L'endpoint est lui-même protégé par `@RequiredPermissions([Permission.AppRead])` ; son handler résout **explicitement** les permissions applicatives (couche 3) via `CheckPermissions.resolveAppPermissions(applicationId, requestor)` (#2510) — le même point d'entrée que la garde, qui ne dépend plus d'un effet de bord (`requestor.appPerms`) du passage dans `PermissionGuard`.
 
 Côté Vue, `hasFullReadAppPermissions(myPerms)` (`frontend/src/models/Application.ts`) compare ces droits à `FULL_READ_APP_PERMISSIONS` (miroir des permissions de lecture accordées par défaut par un rôle, `role-to-permissions.ts`) pour déterminer si l'utilisateur a une lecture **complète** de la fiche ou seulement partielle (cas typique : admin scopé hors périmètre de l'application, cf. §7.4).
 
 ### 7.3. Frontend — `userStore.hasPermissions`
 
-Le contrôle d'affichage côté Vue est centralisé dans `frontend/src/stores/userStore.ts`. La fonction `hasPermissions(permissions, userApplicationPerms?)` reproduit fidèlement la logique backend (`userStore.ts:79-87`) :
+Le contrôle d’affichage côté Vue est centralisé dans [`userStore.hasPermissions`](../frontend/src/stores/userStore.ts). La fonction accepte une liste vide de permissions requises. Sinon, elle vérifie qu’au moins l’une d’elles figure dans les droits du rôle global, les permissions individuelles ou les permissions de l’application.
 
-```ts
-const userPermissions = new Set([
-  ...(user.value?.permissions ?? []),
-  ...(user.value?.additionalPermissions ?? []),
-  ...Array.from(userApplicationPerms ?? []),
-]);
-return Array.from(userPermissions).some((p) => permissions.includes(p));
-```
-
-Les composants passent en second argument les permissions applicatives obtenues via `my-perms` pour affiner l'affichage par application. Ce contrôle frontend est purement ergonomique : l'autorisation **réelle** est toujours appliquée côté backend par le `PermissionGuard`.
+Les composants lui passent en second argument les permissions applicatives obtenues via `my-perms` pour affiner l'affichage par application. Ce contrôle frontend est purement ergonomique : l'autorisation **réelle** est toujours appliquée côté backend par le `PermissionGuard`.
 
 **Niveau d'authentification (#1985).** Le store déduit le refus de la réponse `403 strongAuthRequired` du backend et invalide le profil, les requêtes de session en cours et l'impersonation. `App.vue` ne monte aucune vue du référentiel tant que `/users/me` n'a pas réussi pour la session courante. Recherche, navigation, profil, cloche et aperçu des notifications sont retirés en cas de refus ; le polling des notifications s'arrête. Le composant `WeakAuthBanner.vue` sert désormais d'écran de reconnexion dans le contenu principal. Le bouton appelle `signinStrong()` avec `prompt=login` et les paramètres éventuellement servis par `/config`. Si la reconnexion reste faible, l'écran propose une déconnexion SSO complète ; cette bascule survit au rechargement. Un refus associé à un ancien jeton ne bloque pas la nouvelle session. Le navigateur ne lit jamais les claims OIDC pour décider du niveau.
 
@@ -534,7 +508,7 @@ L'onglet **Utilisateurs & droits → Diagnostic des droits**, réservé à `Glob
 
 Le diagnostic affiche les affectations individuelles et de groupe applicables, leur organisation, les types d'acteurs et leurs rôles fonctionnels. Chaque permission du catalogue indique la décision et toutes ses sources : rôle global, permission individuelle, projection du rôle dans le périmètre, rôle hérité d'un acteur, matrice historique ou type par défaut. Un droit accordé deux fois conserve ses deux explications ; une affectation propre à A n'apparaît pas sur B. Les acteurs sans type restent visibles et empêchent le recours au type par défaut, comme dans le moteur. Les comptes machines ne reçoivent pas de droits de leurs acteurs ni du type par défaut.
 
-Les décisions proviennent de `CheckPermissions.effectivePermissions`. La projection et le périmètre SQL des groupes sont partagés avec le moteur ; une divergence entre les sources et son résultat produit un 409 invitant à relancer. Le diagnostic décrit le **compte enregistré**, sans simuler les restrictions propres à une session, une impersonation ou un jeton. Pour un compte bloqué, tous les accès sont indiqués refusés et les sources restent affichées comme configuration. Aucune clé Grist ni donnée de jeton n'est renvoyée.
+Les décisions proviennent de `CheckPermissions.effectivePermissions`. La projection et le périmètre SQL des groupes sont partagés avec le moteur ; une divergence entre les sources et son résultat produit un 409 invitant à relancer. Le diagnostic décrit le **compte enregistré**, sans simuler les restrictions propres à une session, une impersonation ou un jeton. Des permissions individuelles historiques peuvent donc apparaître parmi les sources même si l’interface ne permet plus de les attribuer. Pour un compte bloqué, tous les accès sont indiqués refusés et les sources restent affichées comme configuration. Aucune clé Grist ni donnée de jeton n'est renvoyée.
 
 Changer ou retaper une sélection efface immédiatement le résultat. Une réponse arrivée après un changement de sélection ou d'onglet est ignorée. L'instantané est daté et doit être relancé après une modification des habilitations. Aucun contrôle de modification des droits n'est présent dans cet écran.
 
@@ -552,25 +526,25 @@ Changer ou retaper une sélection efface immédiatement le résultat. Une répon
 
 ### Récapitulatif des mécanismes confirmés
 
-| Mécanisme                                                    | Emplacement vérifié                                                                                 |
-| :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
-| Fusion des 3 couches + décision OU (`Set` + `.some()`)       | `backend/src/common/service/check-permissions.service.ts:36-44`                                     |
-| Calcul couche 3 conditionné à `applicationId`                | `check-permissions.service.ts:25-35`                                                                |
-| Canaux email / organisation de groupe                        | `check-permissions.service.ts:47-83` + `backend/src/common/service/prisma-query-builder.service.ts` |
-| Rôle projeté + effet du scope sur l'app                      | `check-permissions.service.ts:85-126`                                                               |
-| Mapping rôle → permissions (cumulatif)                       | `backend/src/permissions/role-to-permissions.ts`                                                    |
-| Enum `Roles` (VISITOR<READER<CONTRIBUTOR<ADMIN)              | `backend/prisma/schema/users.prisma:46-52`                                                          |
-| `User.additionalPermissions` + scope                         | `backend/prisma/schema/users.prisma:16-18,41`                                                       |
-| Audit permissions / connexions                               | `backend/prisma/schema/user-log.prisma:2-21`                                                        |
-| Enum `Permission` (globales + applicatives)                  | `backend/prisma/schema/permissions.prisma:59-105`                                                   |
-| Matrice `AppPermissions` (1:1 ActorType)                     | `backend/prisma/schema/permissions.prisma:5-52`                                                     |
-| `AppWritePriority` individuelle uniquement (OU sur handler)  | `permissions.prisma:11-12` + `application.controller.ts:338`                                        |
-| Transformation matrice → permissions                         | `backend/src/common/utils/types.ts:38-47`                                                           |
-| Garde + décorateur, param `applicationId`                    | `backend/src/common/guards/permission.guard.ts:28-29` + `required-permissions.decorator.ts`         |
-| Endpoint `my-perms`                                          | `backend/src/applications/application.controller.ts:151-176` + `application.service.ts:361-369`     |
-| Endpoint `contact-admin` (#2593)                             | `application.controller.ts:179-201` + `common/service/contact-admin.service.ts`                     |
-| Front `userStore.hasPermissions`                             | `frontend/src/stores/userStore.ts:79-87`                                                            |
-| Auth backend (JWKS, modes token/JWT, pivot email)            | `backend/src/middlewares/auth.middleware.ts:37-68`                                                  |
-| Config OIDC obligatoire (générique, sans fournisseur en dur) | `backend/src/config/configs/oidc.config.ts`                                                         |
-| Front OIDC (oidc-client-ts, config dynamique)                | `frontend/src/services/authentication.ts`                                                           |
-| Scope administratif utilisateurs                             | `backend/src/user/scope-permission/scoped-permission.service.ts`                                    |
+| Mécanisme                                                    | Emplacement vérifié                                                                         |
+| :----------------------------------------------------------- | :------------------------------------------------------------------------------------------ |
+| Fusion des 3 couches et décision                             | `CheckPermissions.effectivePermissions` et `can`                                            |
+| Calcul des droits sur une application                        | `CheckPermissions.resolveAppPermissions`                                                    |
+| Affectations individuelles, groupes et type par défaut       | `CheckPermissions.getUserAppPermissions` et `QueryBuilderGroupActor.buildByApplication`     |
+| Rôle projeté et effet du périmètre                           | `CheckPermissions.getUserRolePermissions`                                                   |
+| Mapping rôle → permissions (cumulatif)                       | `backend/src/permissions/role-to-permissions.ts`                                            |
+| Enum `Roles` (VISITOR<READER<CONTRIBUTOR<ADMIN)              | `backend/prisma/schema/users.prisma:46-52`                                                  |
+| `User.additionalPermissions` + scope                         | `backend/prisma/schema/users.prisma:16-18,41`                                               |
+| Audit permissions / connexions                               | `backend/prisma/schema/user-log.prisma:2-21`                                                |
+| Enum `Permission` (globales + applicatives)                  | `backend/prisma/schema/permissions.prisma:59-105`                                           |
+| Matrices des rôles et des types historiques                  | `backend/prisma/schema/role-type.prisma` et `backend/prisma/schema/permissions.prisma`      |
+| `AppWritePriority` individuelle uniquement (OU sur handler)  | `permissions.prisma:11-12` + `application.controller.ts:338`                                |
+| Transformation matrice → permissions                         | `backend/src/common/utils/actor-type-permissions.ts` et `backend/src/common/utils/types.ts` |
+| Garde + décorateur, param `applicationId`                    | `backend/src/common/guards/permission.guard.ts:28-29` + `required-permissions.decorator.ts` |
+| Endpoint `my-perms`                                          | `ApplicationController.getMyPerms` et `ApplicationService.getMyPerms`                       |
+| Endpoint `contact-admin` (#2593)                             | `application.controller.ts:179-201` + `common/service/contact-admin.service.ts`             |
+| Front `userStore.hasPermissions`                             | `frontend/src/stores/userStore.ts`                                                          |
+| Auth backend (JWKS, modes token/JWT, pivot email)            | `backend/src/middlewares/auth.middleware.ts:37-68`                                          |
+| Config OIDC obligatoire (générique, sans fournisseur en dur) | `backend/src/config/configs/oidc.config.ts`                                                 |
+| Front OIDC (oidc-client-ts, config dynamique)                | `frontend/src/services/authentication.ts`                                                   |
+| Scope administratif utilisateurs                             | `backend/src/user/scope-permission/scoped-permission.service.ts`                            |
