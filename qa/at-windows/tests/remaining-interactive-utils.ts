@@ -314,8 +314,7 @@ export async function mountRemainingScene(
         vUseMermaid: unknown;
       };
       const app = window.__rgaaAtHost?.app as unknown as
-        | { directive(name: string, value: unknown): unknown }
-        | undefined;
+        { directive(name: string, value: unknown): unknown } | undefined;
       app?.directive("use-mermaid", directive.vUseMermaid);
     }
   }, scene);
