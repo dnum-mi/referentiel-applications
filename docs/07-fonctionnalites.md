@@ -304,7 +304,7 @@ Les contributeurs et administrateurs consultent l'ensemble des signalements, les
 
 Les cartes présentent les nombres d’applications, d’acteurs, de conformités et d’hébergements à la date affichée. Les utilisateurs habilités à consulter les technologies voient aussi le nombre d’applications concernées par une fin de vie dans leur périmètre. Une donnée indisponible est signalée sur sa carte.
 
-Trois graphiques présentent la répartition des applications par indice de qualité, le nombre d’applications référencées par mois et l’évolution de l’IQ moyen. Le bouton « Voir le tableau » donne accès aux mêmes valeurs. La période et le regroupement choisis pour l’IQ moyen s’appliquent aux deux vues.
+Trois graphiques présentent la répartition des applications par indice de qualité, le nombre d’applications référencées par mois et l’évolution de l’IQ moyen. Chaque indicateur propose un sélecteur « Graphique / Tableau » pour consulter les mêmes valeurs dans les deux vues. La période et le regroupement choisis pour l’IQ moyen s’appliquent aux deux vues.
 
 **Où c'est dans le code.**
 

@@ -10,7 +10,7 @@ import { useUserStore } from "@/stores/userStore";
 import { watchDebounced } from "@vueuse/core";
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 
-const { searchApplications, setFilter, filters } = useApplicationSearch();
+const { searchApplications, setFilter, filters } = useApplicationSearch({ syncFromRoute: true });
 const { loadActiveCampaigns, latestYear } = useMditCampaigns();
 const userStore = useUserStore();
 const toaster = useToasterStore();

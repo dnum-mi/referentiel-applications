@@ -10,6 +10,7 @@ import type { Ref } from "vue";
 import { computed, ref, shallowRef, watch } from "vue";
 import { watchDebounced } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
+import { routeNames } from "@/router/route-names";
 import api from "@/api/index.js";
 import { APPLICATION_STATUSES } from "@/constants/dictionary";
 import { NEUTRAL_RELATION_FILTERS } from "@/types/relation-type-filter";
@@ -53,6 +54,7 @@ export const DEFAULT_FILTERS: Filters = {
   iqGte: 0,
   iqLte: 100,
   iq__isNull: true,
+  q: undefined,
   search: undefined,
   missingMoa: undefined,
   missingMoe: undefined,
@@ -132,7 +134,7 @@ let currentAccessContext: string | undefined;
 let accessGeneration = 0;
 
 function invalidateSearchAccess(context: string) {
-  // Le composable est partagé entre le bandeau, la page et ses filtres : une seule
+  // Le composable est partagé entre la page, ses filtres et les suggestions : une seule
   // invalidation par contexte, même lorsque plusieurs instances l'observent.
   if (context === currentAccessContext) return;
   currentAccessContext = context;
@@ -259,6 +261,7 @@ function queryToFilters(query: Record<string, LocationQueryValue | LocationQuery
     iqGte: parseQueryParamNumber(query.iqGte) ?? 0,
     iqLte: parseQueryParamNumber(query.iqLte) ?? 100,
     iq__isNull: parseQueryParamBoolean(query.iq__isNull) ?? DEFAULT_FILTERS.iq__isNull,
+    q: parseQueryParam(query.q),
     search: parseQueryParam(query.search),
     missingMoa: parseQueryParamBoolean(query.missingMoa),
     missingMoe: parseQueryParamBoolean(query.missingMoe),
@@ -307,7 +310,7 @@ function normalizeAverageIq(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export function useApplicationSearch() {
+export function useApplicationSearch({ syncFromRoute = false } = {}) {
   const route = useRoute();
   const router = useFilterRouter();
   const accessContext = useSearchAccessContext();
@@ -354,15 +357,28 @@ export function useApplicationSearch() {
     setFilter({ order: ascending ? "asc" : "desc" });
   }
 
+  function hasActiveFilters(latestYear?: number, lockedMyApplications = false) {
+    // Réutiliser la normalisation de l’URL, notamment pour les tableaux et
+    // la sélection explicite d’aucun statut.
+    const query = filtersToQuery(filters.value);
+    delete query.page;
+    delete query.pageSize;
+    delete query.sortBy;
+    delete query.order;
+    if (lockedMyApplications) delete query.myApplications;
+    if (latestYear != null && filters.value.millesime === latestYear) delete query.millesime;
+    return Object.keys(query).length > 0;
+  }
+
   function resetFilters(defaults: Filters = DEFAULT_FILTERS) {
     filters.value = { ...defaults };
-    router.replace({ query: {} });
+    router.replace({ query: defaults.myApplications ? { myApplications: "true" } : {} });
     // Annule une éventuelle recherche débouncée en attente avant de relancer.
     scheduleSearch(true);
   }
 
   // `mergeCurrentFilters = false` : recherche indépendante des filtres de la page
-  // courante (utilisée par la recherche globale du header, qui ne doit hériter ni
+  // courante (utilisée pour les suggestions, qui ne doivent hériter ni
   // des filtres ni du tri de la page de recherche).
   async function searchApplications(customFilters?: Partial<Filters>, store = true, mergeCurrentFilters = true) {
     invalidateSearchAccess(accessContext.value);
@@ -374,8 +390,8 @@ export function useApplicationSearch() {
 
     if (store) {
       isLoading.value = true;
+      error.value = null;
     }
-    error.value = null;
 
     try {
       const currentFilters = { ...(mergeCurrentFilters ? filters.value : DEFAULT_FILTERS), ...customFilters };
@@ -409,7 +425,7 @@ export function useApplicationSearch() {
 
       return response.data;
     } catch (err: unknown) {
-      if (isCurrent()) {
+      if (store && isCurrent()) {
         error.value = backendErrorMessage(err, "Erreur inconnue");
       }
       throw err;
@@ -427,10 +443,11 @@ export function useApplicationSearch() {
     return response.data ?? [];
   }
 
-  // Auto-search when filters change
+  // Seule la page relit son lien au montage. Un filtre monté ensuite ne
+  // doit pas écraser une saisie dont la navigation est encore en cours.
   watch(
-    () => route.query,
-    (q) => {
+    () => [route.name, route.query] as const,
+    ([name, q], previous) => {
       const nextFilters = queryToFilters(q);
       const currentQuery = filtersToQuery(filters.value);
       const nextQuery = filtersToQuery(nextFilters);
@@ -445,7 +462,11 @@ export function useApplicationSearch() {
       }
 
       filters.value = nextFilters;
+      // Sur le catalogue déjà monté, une soumission du formulaire ou un retour
+      // historique ne passe ni par setFilter, ni par onMounted.
+      if (name === routeNames.SEARCHAPP && previous?.[0] === name) scheduleSearch(true);
     },
+    { immediate: syncFromRoute },
   );
 
   return {
@@ -466,6 +487,7 @@ export function useApplicationSearch() {
     fetchTechnicalDebtPoints,
     setFilter,
     setOrder,
+    hasActiveFilters,
     resetFilters,
   };
 }

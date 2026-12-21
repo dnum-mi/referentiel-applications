@@ -7,7 +7,7 @@ const excelContentType = "application/vnd.openxmlformats-officedocument.spreadsh
 // que la réponse binaire HTTP arrive intacte dans le téléchargement navigateur.
 const excelBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0x80, 0x01]);
 
-async function prepareSession(page: Page, canExport = true, beta = false) {
+async function prepareSession(page: Page, canExport = true, beta = false, permissions: string[] = []) {
   await page.addInitScript(
     ({ authority }) => {
       sessionStorage.setItem(
@@ -51,7 +51,7 @@ async function prepareSession(page: Page, canExport = true, beta = false) {
           email: "technologies@example.test",
           role: "READER",
           type: "human",
-          permissions: ["AppRead", "AppList"],
+          permissions: ["AppRead", "AppList", ...permissions],
           additionalPermissions: ["TechnologyList", ...(canExport ? ["DataExport"] : []), ...(beta ? ["BetaFeatures"] : [])],
           scopeOrganizationId: null,
           scopeOrganization: null,
@@ -160,6 +160,7 @@ test("la vue filtrée conserve le filtre de fin de vie et la vue complète expor
   await expect(page).toHaveURL((url) => url.searchParams.get("technologyEolStatus") === "eoas-passed" && !url.searchParams.has("page"));
   await expect.poll(() => requests.applications.at(-1)?.searchParams.get("technologyEolStatus")).toBe("eoas-passed");
 
+  await page.getByTestId("catalogue-other-actions").click();
   const downloadPromise = page.waitForEvent("download");
   const completeButton = page.getByTestId("application-export-btn");
   await expect(completeButton).toContainText("Exporter la vue complète");
@@ -184,4 +185,86 @@ test("la vue filtrée conserve le filtre de fin de vie et la vue complète expor
   await expect(filter).toHaveValue("");
   await expect(page).toHaveURL((url) => !url.searchParams.has("technologyEolStatus"));
   await expect.poll(() => requests.applications.at(-1)?.searchParams.has("technologyEolStatus")).toBe(false);
+});
+
+test("à 1 440 px, les actions restent au niveau du titre et le menu se déroule sans déplacer les résultats", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await prepareSession(page, true, true, ["CreateApplication", "CreateGlobalReport", "QualityCampaignManage"]);
+  await page.goto("/recherche-application");
+  const title = page.getByTestId("application-search-title");
+  const toggle = page.getByTestId("catalogue-other-actions");
+  const results = page.getByTestId("application-average-iq");
+  await expect(toggle).toHaveAccessibleName("Autres actions");
+  await expect(toggle).toHaveClass(/fr-btn--tertiary\b/);
+  await page.evaluate(() => document.fonts.ready);
+  const center = (element: Element) => {
+    const { top, height } = element.getBoundingClientRect();
+    return top + height / 2;
+  };
+  const titleCenter = await title.evaluate(center);
+  const create = page.getByTestId("create-application-btn");
+  const report = page.getByTestId("report-missing-app");
+  await expect(create).not.toHaveClass(/fr-btn--secondary/);
+  await expect(report).toHaveClass(/fr-btn--secondary/);
+  for (const action of [create, report, toggle]) {
+    expect(Math.abs((await action.evaluate(center)) - titleCenter)).toBeLessThan(1);
+  }
+  await expect(page.getByTestId("create-quality-campaign-btn")).toBeHidden();
+  const columns = page.getByTestId("customize-columns-button");
+  const listTitle = page.getByRole("heading", { name: "Liste des applications", level: 2 });
+  await expect(columns).toBeVisible();
+  expect(Math.abs((await columns.evaluate(center)) - (await listTitle.evaluate(center)))).toBeLessThan(1);
+  const right = (element: Element) => element.getBoundingClientRect().right;
+  expect(await columns.evaluate(right)).toBeCloseTo(await page.locator("#application-results").evaluate(right), 1);
+  const position = await results.evaluate(center);
+  await toggle.click();
+  const dropdown = page.getByRole("group", { name: "Autres actions" });
+  await expect(dropdown).toBeVisible();
+  await expect(dropdown.getByTestId("customize-columns-button")).toHaveCount(0);
+  for (const action of await dropdown.getByRole("button").all()) {
+    await expect(action).toHaveClass(/fr-btn--tertiary-no-outline/);
+  }
+  await expect(page.getByTestId("application-export-view-btn")).toBeVisible();
+  await expect(page.getByTestId("create-quality-campaign-btn")).toBeVisible();
+  await expect(page.getByTestId("grist-sync-btn")).toHaveCount(0);
+  expect(await results.evaluate(center)).toBe(position);
+  await title.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test("sans autre action disponible, la personnalisation reste accessible près du tableau", async ({ page }) => {
+  await prepareSession(page, false);
+  await page.goto("/recherche-application");
+  await expect(page.getByTestId("application-table")).toBeVisible();
+  await expect(page.getByTestId("catalogue-other-actions")).toHaveCount(0);
+  const results = page.getByRole("region", { name: "Liste des applications" });
+  await expect(results.getByRole("button", { name: "Personnaliser les colonnes" })).toBeVisible();
+});
+
+test("sur mobile, le menu et la personnalisation des colonnes se ferment indépendamment avec Échap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareSession(page, true, true);
+  await page.goto("/recherche-application");
+
+  const toggle = page.getByRole("button", { name: "Autres actions", exact: true });
+  const columns = page.getByTestId("customize-columns-button");
+  await expect(columns).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const top = await columns.evaluate((el) => el.getBoundingClientRect().top);
+  await toggle.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("application-export-view-btn")).toBeFocused();
+  expect(await columns.evaluate((el) => el.getBoundingClientRect().top)).toBe(top);
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+  await page.keyboard.press("Tab");
+  await expect(columns).toBeFocused();
+  await columns.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Personnaliser les colonnes" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId("close-dialog-button").press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(columns).toBeFocused();
 });

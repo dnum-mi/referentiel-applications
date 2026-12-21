@@ -5,6 +5,8 @@ import { useAsyncSearch } from "@/composables/use-async-search";
 
 export interface Props<T> {
   id?: string;
+  name?: string;
+  submittedValue?: string;
   search: (query: string) => Promise<T[]>;
   displayLabel: (item: T) => string;
   placeholder?: string;
@@ -12,6 +14,7 @@ export interface Props<T> {
   maxLength?: number;
   descriptionId?: string;
   displayNoResult?: boolean;
+  reopenOnFocus?: boolean;
   /** Étiquette visible du champ (rendue en `title` — RGAA 11.1). */
   title?: string;
   /** Nom accessible de la liste de suggestions (`aria-label` du listbox — RGAA 7.1). */
@@ -22,7 +25,7 @@ export interface Props<T> {
 const props = withDefaults(defineProps<Props<T>>(), { minLength: 1 });
 const emit = defineEmits(["onChange", "onInputValueChange", "close"]);
 
-const inputValue = ref("");
+const inputValue = ref(props.submittedValue ?? "");
 const {
   results,
   isLoading: loading,
@@ -33,7 +36,6 @@ const {
 } = useAsyncSearch<T>((query) => props.search(query), { minLength: props.minLength, maxLength: props.maxLength });
 const highlightedIndex = ref(-1);
 const showList = ref(false);
-const inputEl = ref<HTMLInputElement | null>(null);
 const containerEl = ref<HTMLElement | null>(null);
 
 // Ids propres à l'instance : évite les collisions d'id d'options (et
@@ -45,9 +47,8 @@ const hintId = computed(() => `${optionIdPrefix.value}-hint`);
 const maxLengthHintId = computed(() => `${optionIdPrefix.value}-maxlength-hint`);
 const optionId = (index: number) => `${optionIdPrefix.value}-item-${index}`;
 
-function onInput(event: Event) {
-  const value = (event.target as HTMLInputElement).value;
-  inputValue.value = value;
+function updateValue(value: string | number | undefined) {
+  inputValue.value = String(value ?? "");
   showList.value = true;
 }
 
@@ -59,9 +60,15 @@ watch(
   },
   { flush: "sync" },
 );
+// Restaurer le texte du lien ou d'un filtre enregistré sans ouvrir la liste.
+watch(
+  () => props.submittedValue,
+  (value) => clear(value),
+);
 watchDebounced(
   inputValue,
   (newLabel) => {
+    if (!showList.value && newLabel === props.submittedValue) return;
     emit("onInputValueChange", newLabel);
     return onQuery(newLabel);
   },
@@ -76,7 +83,7 @@ function select(item: T) {
   highlightedIndex.value = -1;
   props.onChange?.(item);
   emit("onChange", item);
-  return nextTick(() => inputEl.value?.focus());
+  return nextTick(focusInput);
 }
 
 async function scrollHighlightedIntoView() {
@@ -85,6 +92,7 @@ async function scrollHighlightedIntoView() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (!(e.target instanceof HTMLInputElement)) return;
   if (e.key === "Escape") {
     // Liste déjà fermée : on remonte la demande de fermeture au parent
     // (ex. overlay de recherche mobile).
@@ -116,15 +124,20 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
-function clear() {
+function clear(value = "") {
   reset();
-  inputValue.value = "";
+  inputValue.value = value;
   highlightedIndex.value = -1;
   showList.value = false;
 }
 
+function focusInput() {
+  containerEl.value?.querySelector("input")?.focus();
+}
+
 function focus() {
-  inputEl.value?.focus();
+  focusInput();
+  if (props.reopenOnFocus && inputValue.value.trim()) showList.value = true;
 }
 defineExpose({ clear, focus });
 
@@ -163,6 +176,25 @@ const ariaDescribedBy = computed(() =>
     .join(" "),
 );
 
+const inputAttrs = computed(
+  () =>
+    ({
+      name: props.name,
+      title: props.title,
+      autocomplete: "off",
+      role: "combobox",
+      "aria-autocomplete": "list",
+      "aria-controls": isListRendered.value ? listId.value : undefined,
+      "aria-activedescendant": ariaActiveDescendant.value,
+      "aria-expanded": isListRendered.value,
+      "aria-describedby": ariaDescribedBy.value,
+    }) as const,
+);
+
+function hideList() {
+  showList.value = false;
+}
+
 const liveRegionText = computed(() => {
   if (!showList.value) return "";
   const remaining = props.minLength - inputValue.value.length;
@@ -175,33 +207,25 @@ const liveRegionText = computed(() => {
   return `${n} suggestion${n > 1 ? "s" : ""} disponible${n > 1 ? "s" : ""}, utilisez les flèches haut et bas pour naviguer, Entrée pour sélectionner.`;
 });
 
-onClickOutside(containerEl, () => {
-  showList.value = false;
-});
+onClickOutside(containerEl, hideList);
 </script>
 
 <template>
   <div ref="containerEl" class="autocomplete" @keydown="onKeydown">
     <span v-if="minLength > 1" :id="hintId" class="fr-hint-text">Saisissez au moins {{ minLength }} caractères</span>
     <span v-if="maxLength !== undefined" :id="maxLengthHintId" class="fr-hint-text">{{ maxLength }} caractères maximum</span>
-    <input
-      :id="optionIdPrefix"
-      ref="inputEl"
-      type="text"
-      class="fr-input"
-      :placeholder="placeholder"
-      :title="title"
-      v-model="inputValue"
-      @input="onInput"
-      @blur="showList = false"
-      autocomplete="off"
-      role="combobox"
-      aria-autocomplete="list"
-      :aria-controls="isListRendered ? listId : undefined"
-      :aria-activedescendant="ariaActiveDescendant"
-      :aria-expanded="isListRendered"
-      :aria-describedby="ariaDescribedBy"
-    />
+    <slot name="input" :id="optionIdPrefix" :attrs="inputAttrs" :value="inputValue" :update-value="updateValue" :hide-list="hideList">
+      <input
+        :id="optionIdPrefix"
+        v-bind="inputAttrs"
+        type="text"
+        class="fr-input"
+        :placeholder="placeholder"
+        :value="inputValue"
+        @input="updateValue(($event.target as HTMLInputElement).value)"
+        @blur="hideList"
+      />
+    </slot>
     <div :id="ariaDescribedById" class="visually-hidden">
       Utilisez les flèches haut et bas pour naviguer dans la liste, Entrée pour sélectionner.
     </div>

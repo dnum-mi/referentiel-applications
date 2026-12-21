@@ -1,7 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import { computed, defineComponent, ref, type PropType } from "vue";
 import { enableAutoUnmount, flushPromises, mount, shallowMount } from "@vue/test-utils";
-import { DsfrButtonGroup } from "@gouvminint/vue-dsfr";
 import { RelationType, type RelationDto } from "@/client";
 import type { ApplicationWithPerms } from "@/models/Application";
 import { useRelationStore } from "@/stores/relationStore";
@@ -52,6 +51,8 @@ function renderTab(id = "app-a") {
     props: { application: application(id) },
     global: {
       stubs: {
+        DsfrSegmentedSet: false,
+        DsfrSegmented: false,
         RefAppTable: defineComponent({
           props: {
             items: { type: Array as PropType<{ originalRow: { id: string }; applicationCible: string }[]>, required: true },
@@ -73,21 +74,23 @@ describe("RelationshipsTab — vue principale", () => {
     fetchRelations.mockResolvedValueOnce(response("app-a", "Relation A"));
     const wrapper = renderTab();
     await flushPromises();
-    const buttons = wrapper.findComponent(DsfrButtonGroup).props("buttons");
-    expect(buttons?.map(({ label, iconOnly, "aria-pressed": pressed }) => ({ label, iconOnly, pressed }))).toEqual([
-      { label: "Liste", iconOnly: false, pressed: true },
-      { label: "Graphe", iconOnly: false, pressed: false },
-    ]);
+    const selector = wrapper.get("fieldset");
+    expect(selector.get("legend").text()).toBe("Vue des relations");
+    expect(selector.findAll("label").map((label) => label.text())).toEqual(["Liste", "Graphe"]);
+    const [list, network] = selector.findAll<HTMLInputElement>('input[type="radio"]');
+    expect(list.element.checked).toBe(true);
+    expect(network.element.checked).toBe(false);
     const graph = wrapper.findComponent(RelationshipGraph);
     expect(graph.props("viewMode")).toBe("list");
     expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(true);
-    buttons?.[1].onClick?.(new MouseEvent("click"));
-    await flushPromises();
+    await network.trigger("click");
+    expect(network.element.checked).toBe(true);
+    expect(list.element.checked).toBe(false);
     expect(graph.props("viewMode")).toBe("graph");
     expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(false);
-    buttons?.[0].onClick?.(new MouseEvent("click"));
-    await flushPromises();
+    await list.trigger("click");
     expect(graph.props("viewMode")).toBe("list");
+    expect(wrapper.find('[data-testid="relations-table"]').exists()).toBe(true);
   });
 });
 
@@ -194,10 +197,6 @@ const stubs = {
   DeleteConfirmationModal: dialogStub,
   DsfrTag: { props: ["label"], template: "<span>{{label}}</span>" },
   DsfrButton: { props: ["label", "disabled"], template: "<button :disabled='disabled'>{{label}}<slot/></button>" },
-  DsfrButtonGroup: {
-    props: ["buttons"],
-    template: '<nav><button v-for="button in buttons" @click="button.onClick">{{ button.label }}</button></nav>',
-  },
   DsfrCard: {
     props: ["buttons", "title", "description", "link"],
     template: `<section><h4>{{title}}</h4><slot name="start-details"/><slot name="end-details"/><button v-for="action in buttons" @click="action.onClick" :disabled="action.disabled">{{action.label}}</button></section>`,
@@ -217,9 +216,9 @@ it("relie la cible et la médiation, sélectionne, édite et change de page", as
   expect(w.get("a").attributes("href")).toBe("/applications/a-target");
   expect(w.text()).toContain("Fait partie de");
   expect(w.text()).toContain("Type inconnu");
+  expect(w.find('[data-testid="relation-delete-selected-btn"]').exists()).toBe(false);
+  await w.get('input[type="checkbox"]').setValue(true);
   const remove = w.get<HTMLButtonElement>('[data-testid="relation-delete-selected-btn"]');
-  expect(remove.element.disabled).toBe(true);
-  await w.get("input").setValue(true);
   expect(remove.element.disabled).toBe(false);
   await remove.trigger("click");
   expect(w.get('[data-testid="relation-delete-modal"]').attributes("data-open")).toBe("true");
@@ -263,9 +262,9 @@ it("affiche les actions mobiles, y compris pour un type non renseigné", async (
 });
 it("désactive les modifications pour un lecteur y compris après sélection", async () => {
   const w = await renderRelations(false, false);
-  await w.get("input").setValue(true);
-  for (const id of ["relation-delete-selected-btn", "relation-edit-btn"])
-    expect(w.get('[data-testid="' + id + '"]').element).toBeDisabled();
+  await w.get('input[type="checkbox"]').setValue(true);
+  expect(w.find('[data-testid="relation-delete-selected-btn"]').exists()).toBe(false);
+  expect(w.get('[data-testid="relation-edit-btn"]').element).toBeDisabled();
   await w.setProps({ isMobile: true });
   for (const button of w.get('[data-testid="relation-card"]').findAll("button")) expect(button.element).toBeDisabled();
 });
@@ -281,7 +280,7 @@ it("rouvre la liste au retour sur l’onglet conservé en cache", async () => {
     { global: { stubs } },
   );
   await flushPromises();
-  await w.findAll("nav button")[1].trigger("click");
+  await w.findAll('input[type="radio"]')[1].trigger("click");
   expect(w.find('[data-testid="relations-table"]').exists()).toBe(false);
   active.value = false;
   await flushPromises();

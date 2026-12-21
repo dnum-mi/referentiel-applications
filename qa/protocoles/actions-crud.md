@@ -23,10 +23,11 @@
 ### CRU-02 — Supprimer un acteur, seul puis par sélection multiple ✅
 
 - **Datafeature** : une application avec ≥ 2 acteurs.
-- **Action** : cocher `actor-row-select-*` sur une ligne → `actor-bulk-delete-btn` → confirmer dans
-  `actor-delete-modal` ; répéter en sélectionnant plusieurs lignes à la fois.
-- **Résultat attendu** : toast de succès ; les acteurs supprimés disparaissent de `actor-table` ;
-  `actor-empty-state` s'affiche si la liste devient vide.
+- Cocher un puis deux acteurs de test au clavier. Vérifier que « Supprimer la sélection » apparaît à la
+  première sélection et que la case garde le focus. Annuler la confirmation et vérifier que les deux
+  lignes restent cochées. Décocher les deux lignes, le bouton disparaît à la dernière désélection.
+- Sélectionner à nouveau les acteurs de test à la souris puis confirmer leur suppression. Vérifier le
+  message de succès, la disparition des lignes et du bouton, et l’état vide si la liste est vide.
 
 ### CRU-03 — Créer un acteur « groupe » ✅
 
@@ -40,8 +41,8 @@
 - **Datafeature** : utilisateur sans la permission `ACTOR_WRITE` sur l'application (ex. Lecteur, non
   acteur).
 - **Action** : ouvrir `tab-actors`.
-- **Résultat attendu** : `actor-add-btn`, `actor-edit-btn` et `actor-bulk-delete-btn` sont visibles
-  mais désactivés.
+- Les boutons d’ajout et de modification sont désactivés. Le bouton « Supprimer la sélection »
+  reste absent, même après avoir coché une ligne.
 
 ### CRU-05 — Modifier les informations générales et vérifier la répercussion ✅
 

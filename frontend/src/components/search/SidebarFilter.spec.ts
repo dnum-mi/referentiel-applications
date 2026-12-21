@@ -17,7 +17,13 @@ afterEach(() => vi.restoreAllMocks());
 
 vi.mock("@/composables/use-application-search", () => ({
   DEFAULT_FILTERS: {},
-  useApplicationSearch: () => ({ filters: ref({}), total: ref(45), resetFilters: vi.fn(), setFilter: vi.fn() }),
+  useApplicationSearch: () => ({
+    filters: ref({}),
+    hasActiveFilters: () => false,
+    total: ref(45),
+    resetFilters: vi.fn(),
+    setFilter: vi.fn(),
+  }),
 }));
 vi.mock("@/composables/use-mdit-campaigns", () => ({ useMditCampaigns: () => ({ latestYear: ref(2026) }) }));
 vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ totalApplications: 45, technicalDebtPointTotal: 0 }) }));
@@ -123,7 +129,7 @@ function renderFilteredSidebar() {
 it("rend le focus au bouton de filtres lors du passage en affichage mobile", async () => {
   const { wrapper, resetFilters } = renderFilteredSidebar();
   const toggle = wrapper.get(".sidebar-toggle");
-  const reset = wrapper.get<HTMLButtonElement>(".reset-link");
+  const reset = wrapper.get<HTMLButtonElement>('[data-testid="sidebar-reset-filters-button"]');
   reset.element.focus();
   isMobile.value = true;
   await flushPromises();
@@ -137,6 +143,7 @@ it("rend le focus au bouton de filtres lors du passage en affichage mobile", asy
   expect(toggle.attributes("aria-expanded")).toBe("true");
   await reset.trigger("click");
   expect(resetFilters).toHaveBeenLastCalledWith(undefined);
+  expect(wrapper.get(".sidebar-header h2").element).toHaveFocus();
 });
 
 it("réinitialise la vue TIME sur la campagne la plus récente et relaie les filtres de portefeuille", async () => {
@@ -144,7 +151,7 @@ it("réinitialise la vue TIME sur la campagne la plus récente et relaie les fil
   const { wrapper, resetFilters, setFilter } = renderFilteredSidebar();
   await wrapper.setProps({ type: "technicalDebtPoints" });
   expect(wrapper.get(".total-count").text()).toContain("0 application(s)");
-  await wrapper.get(".reset-link").trigger("click");
+  await wrapper.get('[data-testid="sidebar-reset-filters-button"]').trigger("click");
   expect(resetFilters).toHaveBeenLastCalledWith({ page: 0, pageSize: 0, myApplications: false, millesime: 2026 });
   const switches = wrapper.findAllComponents(DsfrToggleSwitch);
   for (const [index, key] of ["myApplications", "subscribersEmail"].entries()) {

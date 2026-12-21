@@ -195,7 +195,7 @@ function removeSelectedActors(event: Event) {
 }
 
 async function confirmDelete() {
-  if (isDeleting.value) return;
+  if (!canEdit.value || isDeleting.value) return;
   const actorsToDelete = actors.value.filter((actor) => selectedActorIds.value.includes(actor.id));
 
   if (actorsToDelete.length === 0) {
@@ -267,9 +267,21 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
 
 <template>
   <p class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="actor-status">{{ statusMessage }}</p>
-  <div ref="actorActions" class="fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="actor-tab">
-    <div class="fr-col">
+  <div ref="actorActions" class="actor-actions fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="actor-tab">
+    <div class="fr-col-12 fr-col-lg">
       <h3 class="fr-mb-0">Gestion des acteurs</h3>
+    </div>
+    <div v-if="!props.isMobile && !loading && canEdit && selectedActorIds.length > 0" class="fr-col-auto">
+      <DsfrButton
+        type="button"
+        tertiary
+        icon="fr-icon-delete-line"
+        data-testid="actor-bulk-delete-btn"
+        title="Supprimer tous les acteurs sélectionnés"
+        @click="removeSelectedActors"
+      >
+        Supprimer la sélection
+      </DsfrButton>
     </div>
     <div class="fr-col-auto">
       <DsfrButton
@@ -296,21 +308,6 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
   </div>
 
   <div v-else ref="actorTable" data-testid="actor-table">
-    <div v-if="!props.isMobile" class="global-delete">
-      <DsfrButton
-        type="button"
-        tertiary
-        icon="fr-icon-delete-line"
-        :disabled="selectedActorIds.length === 0 || !canEdit"
-        data-testid="actor-bulk-delete-btn"
-        title="Supprimer tous les acteurs sélectionnés"
-        aria-label="Supprimer la sélection"
-        @click="removeSelectedActors"
-      >
-        Supprimer la sélection
-      </DsfrButton>
-    </div>
-
     <AppLoader v-if="loading" data-testid="actor-loader"></AppLoader>
 
     <template v-if="!loading && !props.isMobile">
@@ -460,6 +457,10 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
 </template>
 
 <style scoped>
+.actor-actions {
+  gap: 1rem;
+}
+
 input[type="checkbox"] {
   width: 16px;
   height: 16px;

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { APPLICATION_SEARCH_TITLE_TEST_ID, BASE_URL, getSidebarTotalCount, gotoSearchPage, waitForSearchParams } from "./utils";
+import { APPLICATION_SEARCH_TITLE_TEST_ID, BASE_URL, getSidebarTotalCount, gotoSearchPage, login, waitForSearchParams } from "./utils";
 
 const SIDEBAR_TOTAL_COUNT = "sidebar-total-count";
 const SIDEBAR_RESET = "sidebar-reset-filters-button";
@@ -122,6 +122,7 @@ async function focusFirstTabStop(page: Page) {
   const firstSkipLink = page.locator('a[href="#app-search-shortcut"]').first();
   await expect(firstSkipLink).toBeVisible();
   await firstSkipLink.focus();
+  await expect(firstSkipLink).toBeFocused();
 }
 
 test.describe("ApplicationsView", () => {
@@ -380,9 +381,9 @@ test.describe("ApplicationsView", () => {
     const searchInput = getSearchInput(page);
     await openAccordionIfNeeded(page, SIDEBAR_ACC_GENERAL, searchInput);
     await fillSearch(page, "av15-focus");
+    await waitForSearchParams(page, (params) => params.get("search") === "av15-focus");
     await expect(page.getByTestId(SIDEBAR_RESET)).toBeVisible();
-
-    await page.locator("body").click();
+    await expect(page.getByTestId("application-table").getByText("Aucune donnée ne correspond à votre recherche.")).toBeVisible();
 
     await focusFirstTabStop(page);
     const searchFocus = await tabUntilFocused(page, getSearchInput(page), 300);
@@ -404,6 +405,18 @@ test.describe("ApplicationsView", () => {
     await focusFirstTabStop(page);
     const tableFocus = await tabUntilFocused(page, page.getByTestId("application-table"), 300);
     expect(tableFocus).toBeTruthy();
+  });
+
+  test("une seule recherche dans l’en-tête sur l’accueil et dans Applications", async ({ page }) => {
+    await login(page);
+    for (const path of ["/", "/recherche-application"]) {
+      await page.goto(`${BASE_URL}${path}`);
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("combobox", { name: "Recherche d’une application" })).toBeVisible();
+      await expect(page.locator("#app-search-shortcut")).toHaveCount(1);
+      await expect(page.locator('a[href="#app-search-shortcut"]')).toHaveCount(1);
+      await expect(page.getByRole("main").locator("#app-search-shortcut")).toHaveCount(0);
+    }
   });
 
   test("AV-16 - verifications accessibilite de base", async ({ page }) => {

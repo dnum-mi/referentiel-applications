@@ -39,10 +39,14 @@ async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: s
   const canvas = page.getByTestId(canvasTestId);
 
   await expect(toggle).toBeVisible();
-  await toggle.press("Enter");
+  const chart = toggle.getByRole("radio", { name: "Graphique" });
+  const data = toggle.getByRole("radio", { name: "Tableau" });
+  await expect(chart).toBeChecked();
+  await chart.press("ArrowRight");
+  await expect(data).toBeChecked();
   await expect(table).toBeVisible();
   await expect(canvas).toBeHidden();
-  await expect(toggle).toBeFocused();
+  await expect(data).toBeFocused();
   await page.keyboard.press(tabKey(page));
   await expect(table).toBeFocused();
   const accessibleTable = table.getByRole("table");
@@ -53,9 +57,11 @@ async function toggleChartTable(page: Page, toggleTestId: string, tableTestId: s
   await expect(accessibleTable.locator("tbody th")).toHaveText(labels);
   await expect(accessibleTable.locator("tbody td")).toHaveText(values.map((value) => value.toLocaleString("fr-FR")));
   await page.keyboard.press(`Shift+${tabKey(page)}`);
-  await expect(toggle).toBeFocused();
-  await expect(toggle).toHaveCSS("outline-style", "solid");
-  await toggle.press("Space");
+  await expect(data).toBeFocused();
+  await expect(toggle.getByText("Tableau", { exact: true })).toHaveCSS("outline-style", "solid");
+  await data.press("ArrowLeft");
+  await expect(chart).toBeChecked();
+  await expect(chart).toBeFocused();
   await expect(canvas.locator("canvas")).toBeVisible();
 }
 
@@ -91,7 +97,17 @@ test.describe("QualityPage e2e", () => {
       const item = page.getByTestId(`global-stats-item-${i}`);
       await expect(item).toBeVisible();
       await expect(item).toContainText(/\d+/);
+      await expect(item.locator(".fr-card__title")).toHaveCSS("font-weight", "400");
+      const value = item.locator(".fr-card__desc");
+      await expect(value).toHaveCSS("font-size", "32px");
+      await expect(value).toHaveCSS("font-weight", "700");
+      await expect(value).toHaveCSS("border-top-width", "0px");
+      await expect(value).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     }
+
+    const values = page.getByTestId("global-stats-data").locator(".fr-card__desc");
+    const tops = await values.evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().top));
+    expect(new Set(tops).size).toBe(1);
   });
 
   test("QP-02 — Afficher un état de chargement pendant la récupération", async ({ page }) => {
@@ -186,7 +202,7 @@ test.describe("QualityPage e2e", () => {
       expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
       for (const id of ["applications-iq-chart", "applications-chart", "iq-chart"]) {
-        const toggle = page.getByTestId(`${id}-toggle-view`);
+        const toggle = page.getByTestId(`${id}-toggle-view`).getByRole("radio", { name: "Graphique" });
         for (let i = 0; i < 80 && !(await toggle.evaluate((el) => el === document.activeElement)); i++) {
           await page.keyboard.press(tabKey(page));
         }
@@ -223,6 +239,7 @@ test.describe("QualityPage e2e", () => {
 
     await expect(page.getByTestId("iq-chart-no-data")).toContainText("Aucune donnée disponible pour la période sélectionnée.");
     await expect(page.getByTestId("iq-chart-error")).toHaveCount(0);
+    await expect(page.getByTestId("iq-chart-toggle-view").getByRole("radio", { name: "Tableau" })).toBeDisabled();
   });
 
   test("QP-07 — Vérifier l’accessibilité (Axe) sans violation critique", async ({ page }) => {
@@ -245,5 +262,17 @@ test.describe("QualityPage e2e", () => {
       await expect(table).toBeVisible();
       await expect(table.locator("tbody tr").first()).toBeVisible();
     }
+  });
+
+  test("QP-09 — Choisir la vue de chaque indicateur indépendamment", async ({ page }) => {
+    await waitQualityDataLoaded(page);
+    for (const id of ["applications-iq-chart", "applications-chart"]) {
+      await page.getByTestId(`${id}-toggle-view`).getByText("Tableau", { exact: true }).click();
+    }
+
+    await expect(page.getByTestId("applications-iq-chart-table")).toBeVisible();
+    await expect(page.getByTestId("applications-chart-table")).toBeVisible();
+    await expect(page.getByTestId("iq-chart-canvas")).toBeVisible();
+    await expect(page.getByTestId("iq-chart-toggle-view").getByRole("radio", { name: "Graphique" })).toBeChecked();
   });
 });

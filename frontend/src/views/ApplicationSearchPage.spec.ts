@@ -21,6 +21,7 @@ vi.mock("@/composables/use-application-search", () => ({ useApplicationSearch: (
 vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ countApplications: state.count }) }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => state.userStore }));
 vi.mock("@/components/ApplicationSearchActions.vue", () => ({ default: { template: "<div />" } }));
+vi.mock("@/components/ColumnCustomization.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/components/ApplicationTableView.vue", () => ({ default: { template: "<div />" } }));
 vi.mock("@/components/search/SidebarFilter.vue", () => ({ default: { template: "<div />" } }));
 enableAutoUnmount(afterEach);
@@ -149,4 +150,16 @@ it.each([320, 720, 1280])("conserve le tableau et ses commandes à une largeur C
   await nextTick();
   expect(wrapper.find('[data-testid="application-table-view"]').exists()).toBe(true);
   expect(wrapper.find('[data-testid="application-card-view"]').exists()).toBe(false);
+});
+
+it.each([0, 12])("nomme la page et la liste même avec %i résultat(s)", (total) => {
+  state.total.value = total;
+  const wrapper = mountPage();
+  expect(wrapper.findAll("h1").map((title) => title.text())).toEqual(["Applications"]);
+  const section = wrapper.get("#application-results");
+  const title = section.get("h2:first-child");
+  expect(title.text()).toBe("Liste des applications");
+  expect(section.get('[data-testid="column-customization"]').element.previousElementSibling).toBe(title.element);
+  expect(section.attributes("aria-labelledby")).toBe(title.attributes("id"));
+  expect(section.find('[data-testid="application-table-view"]').exists()).toBe(true);
 });

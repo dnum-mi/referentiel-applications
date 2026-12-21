@@ -14,7 +14,7 @@ function render() {
       },
       template: `
         <DsfrHeader service-title="Référentiel des Applications" :logo-text="['Ministère', 'de l\\'intérieur']" />
-        <main><h1>Recherche d'applications</h1></main>
+        <main><h1>Applications</h1></main>
         <DsfrFooter :logo-text="['Ministère', 'de l’intérieur']" />
       `,
     }),

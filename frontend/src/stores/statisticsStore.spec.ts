@@ -71,6 +71,14 @@ describe("statisticsStore — total des applications", () => {
     expect(searchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("laisse le total indisponible quand l'API ne renvoie pas de total", async () => {
+    searchMock.mockResolvedValueOnce({ data: undefined });
+    const store = useStatisticsStore();
+    await store.countApplications();
+
+    expect(store.totalApplications).toBeNull();
+  });
+
   it.each([{ response: { ok: false }, data: { total: 15 } }, { response: { ok: true } }, { response: { ok: true }, data: {} }])(
     "invalide le précédent total après une réponse inexploitable (%j)",
     async (result) => {

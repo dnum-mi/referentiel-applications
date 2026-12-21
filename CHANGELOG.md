@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.110.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.109.1...v1.110.0) (2026-12-16)
+
+
+### Features
+
+* regrouper tickets ergo ([#3600](https://github.com/dnum-mi/referentiel-applications/issues/3600)) ([b0bb441](https://github.com/dnum-mi/referentiel-applications/commit/b0bb441659811c3a35ec2f964d8a10c35b74e201))
+
+
+### Bug Fixes
+
+* **relations:** placer le panneau de filtres à gauche du graphe ([#3571](https://github.com/dnum-mi/referentiel-applications/issues/3571)) ([#3572](https://github.com/dnum-mi/referentiel-applications/issues/3572)) ([34e3e5d](https://github.com/dnum-mi/referentiel-applications/commit/34e3e5d8572a4855c84554e77ad5d4a4bced7714))
+
 ## [1.109.1](https://github.com/dnum-mi/referentiel-applications/compare/v1.109.0...v1.109.1) (2026-12-09)
 
 

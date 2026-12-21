@@ -173,6 +173,9 @@ watch(
 .relation-filters {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+}
+.fr-error-text:empty {
+  position: absolute;
+  margin: 0;
 }
 </style>

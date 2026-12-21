@@ -26,6 +26,12 @@ const metadataStore = useMetadataStore();
 const toaster = useToasterStore();
 const route = useRoute();
 const router = useRouter();
+// Les changements d’onglet remplacent l’entrée courante. L’entrée précédente
+// garde la liste d’origine, y compris au retour avec Précédent / Suivant.
+const previous = router.options.history.state.back;
+const cataloguePath = "/recherche-application";
+const catalogueLink =
+  typeof previous === "string" && (previous === cataloguePath || previous.startsWith(cataloguePath + "?")) ? previous : cataloguePath;
 const id = route.params.id as string;
 const application = computed<ApplicationWithPerms>(() => applicationStore.applicationsById[id]);
 const isLoading = ref(false);
@@ -236,7 +242,10 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
     </div>
 
     <div v-else-if="application" class="application-profile" data-testid="application-profile" aria-labelledby="application-title">
-      <h1 id="application-title" data-testid="application-title" class="application-title">
+      <RouterLink :to="catalogueLink" class="fr-link fr-icon-arrow-left-line fr-link--icon-left" data-testid="back-to-applications">
+        Retour à la liste des applications
+      </RouterLink>
+      <h1 id="application-title" data-testid="application-title" class="application-title fr-mt-2w">
         {{ application.label }}
       </h1>
 

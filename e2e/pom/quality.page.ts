@@ -7,7 +7,7 @@ import { BasePage } from "./base.page";
  * La page agrège 4 widgets : statistiques globales (sans bascule) et 3 graphiques dataviz
  * (« Répartition par IQ », « Applications par mois », « Évolution de l'IQ moyen »). Pour les
  * graphiques, canvas et tableau coexistent dans le DOM en `v-show` : on asserte via la bascule
- * sémantique « Voir le tableau / Voir le graphique », jamais sur le rendu interne du canvas.
+ * segmentée « Graphique / Tableau », jamais sur le rendu interne du canvas.
  */
 export class QualityPage extends BasePage {
   private title = () => this.byTestId("quality-page-title");
@@ -57,10 +57,6 @@ export class QualityPage extends BasePage {
     await expect(this.firstGlobalStat()).toBeVisible();
   }
 
-  /**
-   * Bascule générique graphique ↔ tableau d'un widget : graphique par défaut, le bouton montre le
-   * tableau, puis re-bascule au graphique. Canvas/table sont pilotés par `v-show` (les deux dans le DOM).
-   */
   private async expectChartTogglesView(
     toggle: Locator,
     canvas: Locator,
@@ -68,16 +64,19 @@ export class QualityPage extends BasePage {
   ): Promise<void> {
     await expect(canvas).toBeVisible();
     await expect(canvas).toHaveAccessibleName(/\S/);
-    await expect(canvas).toHaveAccessibleDescription(/Voir le tableau/);
-    await toggle.press("Enter");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas).toHaveAccessibleDescription(/Tableau/);
+    const graph = toggle.getByRole("radio", { name: "Graphique" });
+    const data = toggle.getByRole("radio", { name: "Tableau" });
+    await expect(graph).toBeChecked();
+    await graph.press("ArrowRight");
+    await expect(data).toBeFocused();
+    await expect(data).toBeChecked();
     await expect(table).toBeVisible();
     await expect(table.getByRole("table")).toHaveAccessibleName(/\S/);
     await expect(canvas).toBeHidden();
-    await toggle.press("Space");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await data.press("ArrowLeft");
+    await expect(graph).toBeFocused();
+    await expect(graph).toBeChecked();
     await expect(canvas).toBeVisible();
     await expect(table).toBeHidden();
   }
@@ -98,11 +97,8 @@ export class QualityPage extends BasePage {
     );
   }
 
-  /**
-   * Vérifie le chargement de la frise et sa transcription sur la période par défaut.
-   */
-  async expectIqTrendTogglesView(): Promise<void> {
-    await this.expectChartTogglesView(
+  expectIqTrendTogglesView(): Promise<void> {
+    return this.expectChartTogglesView(
       this.trendToggle(),
       this.trendCanvas(),
       this.trendTable(),

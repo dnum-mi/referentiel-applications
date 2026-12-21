@@ -82,6 +82,9 @@ export default defineConfig({
     },
     dedupe: ["vue"],
   },
+  // Notes est chargé par auto-import. Une découverte tardive de Textarea
+  // relance Vite pendant la première navigation vers les signalements.
+  optimizeDeps: { include: ["primevue/textarea"] },
   server: {
     host: "0.0.0.0",
     port: 5173,

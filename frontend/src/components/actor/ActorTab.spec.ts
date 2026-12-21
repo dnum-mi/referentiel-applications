@@ -116,8 +116,33 @@ describe("ActorTab — sélection et focus", () => {
     expect(wrapper.findAll('[data-testid="actor-edit-btn"]')[0].element).toHaveAccessibleName(
       "Modifier Camille Martin (camille@example.fr)",
     );
-    await selection.setValue(true);
-    expect(wrapper.get('[data-testid="actor-bulk-delete-btn"]').element).not.toBeDisabled();
+  });
+
+  it("affiche la suppression de la première sélection à la dernière désélection sans déplacer le focus", async () => {
+    const wrapper = await renderTab();
+    const first = wrapper.get<HTMLInputElement>('[data-testid="actor-row-select-actor-1"]');
+    const second = wrapper.get<HTMLInputElement>('[data-testid="actor-row-select-actor-2"]');
+    const remove = () => wrapper.find('[data-testid="actor-bulk-delete-btn"]');
+    expect(remove().exists()).toBe(false);
+    first.element.focus();
+    await first.setValue(true);
+    expect(first.element).toHaveFocus();
+    expect(remove().element).toHaveAccessibleName("Supprimer la sélection");
+    await second.setValue(true);
+    expect(remove().element).toBeEnabled();
+    await first.setValue(false);
+    expect(remove().element).toBeEnabled();
+    second.element.focus();
+    await second.setValue(false);
+    expect(second.element).toHaveFocus();
+    expect(remove().exists()).toBe(false);
+  });
+
+  it("masque la suppression en lecture seule même si un acteur est sélectionné", async () => {
+    const wrapper = await renderTab();
+    await wrapper.setProps({ application: { ...application, myPerms: new Set<APP_PERMISSIONS>() } });
+    await wrapper.get('[data-testid="actor-row-select-actor-1"]').setValue(true);
+    expect(wrapper.find('[data-testid="actor-bulk-delete-btn"]').exists()).toBe(false);
   });
 
   it("rend le focus au bouton recréé après la sauvegarde d'un acteur", async () => {
@@ -256,14 +281,17 @@ it("ouvre le formulaire même sans liste initiale et ramène le focus après cr�
 it("évite la suppression quand la sélection disparaît avant le clic ou la confirmation", async () => {
   const wrapper = await renderTab();
   const input = wrapper.get<HTMLInputElement>('[data-testid="actor-row-select-actor-1"]');
-  const remove = wrapper.get<HTMLButtonElement>('[data-testid="actor-bulk-delete-btn"]');
+  const deleteSelector = '[data-testid="actor-bulk-delete-btn"]';
+  expect(wrapper.find(deleteSelector).exists()).toBe(false);
   await input.setValue(true);
+  const remove = wrapper.get<HTMLButtonElement>(deleteSelector);
   input.element.click();
   remove.element.click();
   await flushPromises();
   expect(toastError).toHaveBeenCalledExactlyOnceWith("Aucune sélection.");
+  expect(wrapper.find(deleteSelector).exists()).toBe(false);
   await input.setValue(true);
-  await remove.trigger("click");
+  await wrapper.get(deleteSelector).trigger("click");
   await input.setValue(false);
   const modal = wrapper.getComponent(DeleteConfirmationModal);
   modal.vm.$emit("confirm");
