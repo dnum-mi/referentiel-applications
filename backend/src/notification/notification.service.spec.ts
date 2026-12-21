@@ -285,7 +285,7 @@ describe("NotificationService", () => {
         .fn()
         .mockResolvedValueOnce([{ id: "contributor-1" }, { id: "admin-1" }]) // role layer
         .mockResolvedValueOnce([{ id: "reader-with-perm-1" }]) // additionalPermissions layer
-        .mockResolvedValueOnce([{ id: "actor-user-1" }]); // resolved actor emails -> users
+        .mockResolvedValueOnce([{ id: "actor-user-1" }, { id: "admin-1" }]);
       const actorFindMany = jest
         .fn()
         .mockResolvedValue([{ email: "actor@example.com" }]);
@@ -311,7 +311,15 @@ describe("NotificationService", () => {
           applicationId: "app-1",
           isGroup: false,
           email: { not: null },
-          actorType: { appPermissions: { some: { ReportManage: true } } },
+          actorType: {
+            OR: [
+              { roleType: { permissions: { ReportManage: true } } },
+              {
+                roleTypeId: null,
+                appPermissions: { some: { ReportManage: true } },
+              },
+            ],
+          },
         },
         select: { email: true },
       });
@@ -381,7 +389,15 @@ it("résout les utilisateurs à notifier d'une technologie à partir des seuls a
       where: expect.objectContaining({
         applicationId: "app",
         isGroup: false,
-        actorType: { appPermissions: { some: { TechnologyWrite: true } } },
+        actorType: {
+          OR: [
+            { roleType: { permissions: { TechnologyWrite: true } } },
+            {
+              roleTypeId: null,
+              appPermissions: { some: { TechnologyWrite: true } },
+            },
+          ],
+        },
       }),
     }),
   );
