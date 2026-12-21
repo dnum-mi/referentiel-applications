@@ -987,31 +987,46 @@ export class AdminPage extends BasePage {
     await expect(this.byTestId("admin-import-report")).toBeVisible();
   }
 
-  // --- Onglet « Gestion des acteurs » (ADM-16 to ADM-20) ---
+  // --- Onglet « Gestion des acteurs » (ADM-17 à ADM-21) ---
 
   private actorsTable = () => this.byTestId("admin-actors-table");
   private actorSearch = () => this.byTestId("admin-actor-search");
 
+  private async waitForActors(
+    search: string | null,
+    action: () => Promise<void>,
+  ): Promise<void> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return (
+          res.request().method() === "GET" &&
+          url.pathname.endsWith("/actors") &&
+          url.searchParams.get("search") === search
+        );
+      }),
+      action(),
+    ]);
+    expect([200, 304]).toContain(response.status());
+    await expect(this.actorsTable()).toBeVisible();
+  }
+
   async openActorsTab(): Promise<void> {
     await this.switchToTheme("users-rights");
-    await this.adminTabs()
-      .getByRole("tab", { name: /gestion des acteurs/i })
-      .click();
+    // Une saisie avant le premier chargement peut déclencher deux recherches
+    // identiques et réinitialiser une modale déjà ouverte.
+    await this.waitForActors(null, () =>
+      this.adminTabs()
+        .getByRole("tab", { name: /gestion des acteurs/i })
+        .click(),
+    );
     await expect(this.byTestId("admin-actors-title")).toBeVisible();
   }
 
   async searchActor(value: string): Promise<void> {
-    const refetch = this.page
-      .waitForResponse(
-        (r) =>
-          /\/actors\?/.test(r.url()) &&
-          r.url().includes("search") &&
-          r.request().method() === "GET",
-        { timeout: 10_000 },
-      )
-      .catch(() => null);
-    await this.actorSearch().locator("input").fill(value);
-    await refetch;
+    const input = this.actorSearch().locator("input");
+    if ((await input.inputValue()) === value) return;
+    await this.waitForActors(value, () => input.fill(value));
   }
 
   async expectActorRow(email: string): Promise<void> {
@@ -1028,22 +1043,36 @@ export class AdminPage extends BasePage {
     return this.actorsTable().locator("tr", { hasText: email });
   }
 
-  /** Ouvre le modal de modification d'un acteur unique, change le nom, enregistre (ADM-17). */
-  async editActorAndSave(email: string, newLastname: string): Promise<void> {
+  /** Modifie un acteur unique et vérifie le nom après rechargement (ADM-18). */
+  async editActorAndSave(
+    email: string,
+    newLastname: string,
+    organizationId: string,
+  ): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);
-    await row.getByTestId("admin-actor-edit-btn").first().click();
-    await expect(this.byTestId("actor-form")).toBeVisible();
-    await this.page.getByLabel("Nom", { exact: true }).fill(newLastname);
+    await row.getByTestId("admin-actor-edit-btn").click();
+    const form = this.visibleDialog().getByTestId("actor-form");
+    await expect(form).toBeVisible();
+    // Le select obligatoire reste vide jusqu'au chargement de l'organisation.
+    await expect(
+      form.getByTestId("actor-organization").getByRole("combobox"),
+    ).toHaveValue(organizationId);
+    const lastname = form.getByLabel("Nom", { exact: true });
+    await lastname.fill(newLastname);
+    await expect(lastname).toHaveValue(newLastname);
     await this.confirmPersonalEdit(
-      this.page.getByRole("button", { name: /Enregistrer/i }),
+      form.getByRole("button", { name: "Enregistrer", exact: true }),
       "Confirmer la modification des coordonnées de cet acteur ?",
       [newLastname, email],
     );
     await this.expectToaster(/mis à jour avec succès/i);
+    await expect(
+      row.getByRole("cell", { name: newLastname, exact: true }),
+    ).toBeVisible();
   }
 
-  /** Ouvre le modal de suppression d'un acteur unique, confirme (ADM-18). */
+  /** Ouvre le modal de suppression d'un acteur unique, confirme (ADM-19). */
   async deleteActorAndConfirm(email: string): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);
@@ -1054,7 +1083,7 @@ export class AdminPage extends BasePage {
     await this.expectToaster(/supprimé avec succès/i);
   }
 
-  /** Ouvre le modal « Modifier tous » par email, change le prénom, enregistre (ADM-19). */
+  /** Ouvre le modal « Modifier tous » par email, change le prénom, enregistre (ADM-20). */
   async editAllActorsAndSave(
     email: string,
     newFirstname: string,
@@ -1073,7 +1102,7 @@ export class AdminPage extends BasePage {
     await this.expectToaster(/acteur\(s\) mis à jour avec succès/i);
   }
 
-  /** Ouvre le modal « Supprimer tous » par email, confirme (ADM-20). */
+  /** Ouvre le modal « Supprimer tous » par email, confirme (ADM-21). */
   async deleteAllActorsAndConfirm(email: string): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);

@@ -375,10 +375,14 @@ export class ApplicationPage extends BasePage {
       .click();
   }
 
-  async expectRelationsWithTarget(): Promise<void> {
-    await this.selectRelationsList();
-    await expect(this.byTestId("relations-table")).toBeVisible();
-    await expect(this.byTestId("relation-target-link").first()).toBeVisible();
+  async openRelationTarget(targetId: string): Promise<void> {
+    const target = this.byTestId("relations-table")
+      .getByTestId("relation-target-link")
+      .and(this.page.locator(`a[href="/applications/${targetId}"]`));
+    await target.click();
+    await expect(this.page).toHaveURL(
+      (url) => url.pathname === `/applications/${targetId}`,
+    );
   }
 
   async expectCorrelationWith(
@@ -1435,6 +1439,19 @@ export class ApplicationPage extends BasePage {
     await this.byTestId("new-description-create-family-toggle").click();
     await this.byTestId("new-family-path-input").fill(path);
     await this.byTestId("new-family-add-btn").click();
+    // Le POST est asynchrone. La fermeture du formulaire reprend le focus
+    // et fermerait les suggestions d'un autre champ déjà en cours de saisie.
+    await expect(this.familyChip(path)).toBeVisible();
+    await expect(
+      this.byTestId("new-description-create-family-toggle"),
+    ).toBeFocused();
+  }
+
+  private familyChip(path: string): Locator {
+    return this.byTestId("new-description-families").getByRole("button", {
+      name: `Retirer la famille : ${path}`,
+      exact: true,
+    });
   }
 
   /**
@@ -1443,17 +1460,21 @@ export class ApplicationPage extends BasePage {
    */
   async addExistingFamily(familyPath: string): Promise<void> {
     const picker = this.byTestId("new-description-family-search");
-    await picker.locator("input").fill(familyPath);
-    const option = picker.getByRole("option", { name: familyPath });
+    await picker.getByRole("combobox").fill(familyPath);
+    const option = picker.getByRole("option", {
+      name: familyPath,
+      exact: true,
+    });
     await expect(option).toBeVisible();
     await option.click();
+    await expect(this.familyChip(familyPath)).toBeVisible();
   }
 
   /** Retire une famille du panier en cliquant son chip (identique en création et en édition) — DAT-14. */
   async removeFamilyChip(familyPath: string): Promise<void> {
-    await this.byTestId("new-description-families")
-      .locator(".fr-tag", { hasText: familyPath })
-      .click();
+    const chip = this.familyChip(familyPath);
+    await chip.click();
+    await expect(chip).toHaveCount(0);
   }
 
   /**
@@ -1462,10 +1483,16 @@ export class ApplicationPage extends BasePage {
    */
   async addApplicationSource(label: string): Promise<void> {
     const picker = this.byTestId("new-description-application-source-search");
-    await picker.locator("input").fill(label);
-    const option = picker.getByRole("option", { name: label });
+    await picker.getByRole("combobox").fill(label);
+    const option = picker.getByRole("option", { name: label, exact: true });
     await expect(option).toBeVisible();
     await option.click();
+    await expect(
+      this.byTestId("new-description-applications-source").getByRole("button", {
+        name: `Retirer l'application source : ${label}`,
+        exact: true,
+      }),
+    ).toBeVisible();
   }
 
   /**
@@ -1475,10 +1502,18 @@ export class ApplicationPage extends BasePage {
    */
   async addNewDescriptionTag(tagName: string): Promise<void> {
     const picker = this.byTestId("new-description-tag-search");
-    await picker.locator("input").fill(tagName);
-    const option = picker.getByRole("option", { name: tagName });
+    await picker
+      .getByRole("combobox", { name: "Rechercher un tag à ajouter" })
+      .fill(tagName);
+    const option = picker.getByRole("option", { name: tagName, exact: true });
     await expect(option).toBeVisible();
     await option.click();
+    await expect(
+      this.byTestId("new-description-tags").getByRole("button", {
+        name: `Retirer le tag : ${tagName}`,
+        exact: true,
+      }),
+    ).toBeVisible();
   }
 
   /**
@@ -1486,7 +1521,7 @@ export class ApplicationPage extends BasePage {
    * `DataApplication` créée, capturé depuis la réponse réseau, pour permettre un nettoyage précis
    * en `finally` (DAT-07, DAT-08).
    */
-  async submitNewDataAttachment(): Promise<string | null> {
+  async submitNewDataAttachment(): Promise<string> {
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) =>
@@ -1496,10 +1531,21 @@ export class ApplicationPage extends BasePage {
       this.byTestId("data-application-submit-btn").click(),
     ]);
     await this.expectToaster(/succès/i);
-    const body = (await response.json().catch(() => null)) as {
-      id?: string;
-    } | null;
-    return body?.id ?? null;
+    expect(response.ok()).toBe(true);
+    const body = (await response.json()) as { id: string };
+    expect(body.id).toMatch(/\S/);
+    return body.id;
+  }
+
+  async expectDataRowTag(
+    dataApplicationId: string,
+    name: string,
+  ): Promise<void> {
+    const tag = this.dataRow(dataApplicationId).getByTestId(
+      "data-application-tag-link",
+    );
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText(name);
   }
 
   /** Ouvre le modal d'édition d'une donnée déjà rattachée, depuis sa ligne (DAT-09). */
@@ -1522,14 +1568,13 @@ export class ApplicationPage extends BasePage {
 
   /**
    * Sélectionne, dans le modal d'édition déjà ouvert, une sensibilité DIFFÉRENTE de `excludeValue`
-   * et renvoie `{ value, label }` ; `null` si le référentiel n'expose aucune alternative (jeu de
-   * données trop pauvre — repli `test.skip` côté spec) — DAT-09.
+   * et renvoie `{ value, label }` ou `null` si le référentiel n'expose aucune alternative — DAT-09.
    */
   async selectDifferentSensibility(
     excludeValue: string,
   ): Promise<{ value: string; label: string } | null> {
     const select = this.byTestId("data-application-sensibility-select");
-    const options = await select.locator("option").evaluateAll(
+    const options = await select.locator("option:enabled").evaluateAll(
       (els, exclude) =>
         els
           .map((el) => ({
@@ -1542,6 +1587,7 @@ export class ApplicationPage extends BasePage {
     if (!options.length) return null;
     const [chosen] = options;
     await select.selectOption(chosen.value);
+    await expect(select).toHaveValue(chosen.value);
     return chosen;
   }
 
@@ -1549,21 +1595,6 @@ export class ApplicationPage extends BasePage {
   async submitDataEdit(): Promise<void> {
     await this.byTestId("data-application-submit-btn").click();
     await this.expectToaster(/succès/i);
-  }
-
-  /**
-   * Rouvre le modal d'édition d'une donnée et lui applique la sensibilité `value` (id d'option) —
-   * sert à restaurer l'état initial en `finally` (DAT-09).
-   */
-  async setDataSensibility(
-    dataApplicationId: string,
-    value: string,
-  ): Promise<void> {
-    await this.openEditDataModal(dataApplicationId);
-    await this.byTestId("data-application-sensibility-select").selectOption(
-      value,
-    );
-    await this.submitDataEdit();
   }
 
   /** La ligne de la donnée `dataApplicationId` affiche le libellé de sensibilité attendu (DAT-09). */
@@ -1644,10 +1675,16 @@ export class ApplicationPage extends BasePage {
   }
 
   /** La navigation a redirigé vers la fiche de l'application `applicationId` — DAT-15, DAT-16. */
-  async expectOnApplicationProfile(applicationId: string): Promise<void> {
+  async expectOnApplicationProfile(
+    applicationId: string,
+    label: string,
+  ): Promise<void> {
+    // Le détail de la donnée commence par la même URL que la fiche.
     await expect(this.page).toHaveURL(
-      new RegExp(`/applications/${applicationId}(?:/|$)`),
+      (url) => url.pathname === `/applications/${applicationId}`,
     );
+    await expect(this.root()).toBeVisible();
+    await expect(this.byTestId("application-title")).toHaveText(label);
   }
 
   // --- Bloc « Date de création / Dernière modification de la fiche » (#2415) ---

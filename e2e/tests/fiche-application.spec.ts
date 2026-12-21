@@ -1,3 +1,4 @@
+import { correlationQaFixture } from "../support/correlation-fixtures";
 import { skipIfOptionalDataMissing } from "../support/optional-data";
 import { test, expect } from "../fixtures/test";
 import { ApplicationPage, SearchPage, loginAs } from "../pom";
@@ -89,17 +90,17 @@ test.describe("Fiche application", () => {
 
   test("FIC-07 - onglet Relations + navigation vers la cible", async ({
     page,
-    data,
-  }) => {
-    const app = await data.applicationWithRelations();
-    skipIfOptionalDataMissing(
-      !app,
-      "Aucune application avec relation dans le jeu de données",
+  }, testInfo) => {
+    await loginAs(page, "admin");
+    const { source, target } = correlationQaFixture(
+      testInfo.project.name,
+      "accepted",
     );
-
     const fiche = new ApplicationPage(page);
-    await fiche.open(app!.id, "tab-relations");
-    await fiche.expectRelationsWithTarget();
+    await fiche.open(source.id, "tab-relations");
+    await fiche.expectCorrelationWith(target.id, target.label);
+    await fiche.openRelationTarget(target.id);
+    await fiche.expectTitle(target.label);
   });
 
   test("FIC-08 - onglet Liens externes", async ({ page, data }) => {
@@ -250,16 +251,15 @@ test.describe("Fiche application", () => {
     await fiche.sortActorColumn("Nom");
   });
 
-  test("FIC-18 - tri onglet Relations", async ({ page, data }) => {
-    const app = await data.applicationWithRelations();
-    skipIfOptionalDataMissing(
-      !app,
-      "Aucune application avec relation dans le jeu de données",
+  test("FIC-18 - tri onglet Relations", async ({ page }, testInfo) => {
+    await loginAs(page, "admin");
+    const { source, target } = correlationQaFixture(
+      testInfo.project.name,
+      "accepted",
     );
-
     const fiche = new ApplicationPage(page);
-    await fiche.open(app!.id, "tab-relations");
-    await fiche.expectRelationsWithTarget();
+    await fiche.open(source.id, "tab-relations");
+    await fiche.expectCorrelationWith(target.id, target.label);
 
     await fiche.sortTabColumn("relations-table", "Application Cible");
     await fiche.sortTabColumn("relations-table", "Relation");
