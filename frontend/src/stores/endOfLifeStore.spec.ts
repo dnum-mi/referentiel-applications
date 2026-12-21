@@ -60,6 +60,27 @@ describe("endOfLifeStore — capacité, identité et périmètre", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it("efface une ancienne page si la réponse courante est vide", async () => {
+    findApplicationsMock.mockResolvedValueOnce(okResponse("ancienne")).mockResolvedValueOnce({ response: { ok: true } });
+    const store = useEndOfLifeStore();
+    await store.fetchApplications();
+    await store.fetchApplications();
+    expect(store.applications).toEqual([]);
+    expect(store.total).toBe(0);
+  });
+
+  it("ignore les erreurs devenues sans objet après un changement de contexte", async () => {
+    findApplicationsMock.mockRejectedValueOnce(new Error("ancienne recherche"));
+    exportApplicationsMock.mockRejectedValueOnce(new Error("ancien export"));
+    const store = useEndOfLifeStore();
+    const searches = Promise.all([store.fetchApplications(), store.downloadExcel()]);
+    userStore.canListTechnologies = false;
+    await searches;
+    expect(addErrorMessage).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(store.isExporting).toBe(false);
+  });
+
   it("ne fait aucun appel sans autorisation", async () => {
     userStore.canListTechnologies = false;
     const store = useEndOfLifeStore();

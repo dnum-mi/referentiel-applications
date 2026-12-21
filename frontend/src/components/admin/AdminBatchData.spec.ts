@@ -264,3 +264,54 @@ describe("AdminBatchData — export HTML bêta du rapport d'import", () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
   });
 });
+
+it("signale l’avancement du recalcul, libère la commande après erreur et relance MAIA pour les acteurs", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    const pending = Promise.withResolvers<void>();
+    patchQuality.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error("erreur de calcul"));
+    const wrapper = mount(AdminBatchData);
+    const button = wrapper.get('[data-testid="admin-quality-recompute-btn"]');
+    await button.trigger("click");
+    expect(wrapper.get("output").text()).toContain("Calcul des indices");
+    pending.resolve();
+    await flushPromises();
+    expect(addSuccessMessage).toHaveBeenCalledWith(expect.stringContaining("recalculé"));
+    await button.trigger("click");
+    await flushPromises();
+    expect(logged).toHaveBeenCalledOnce();
+    expect(wrapper.get("output").text()).toBe("");
+    syncActors.mockResolvedValueOnce({ response: { ok: true } });
+    await wrapper.get('[data-testid="admin-actor-maia-batch-btn"]').trigger("click");
+    await flushPromises();
+    expect(addSuccessMessage).toHaveBeenCalledWith("Batch MAIA lancé en tâche de fond.");
+  } finally {
+    logged.mockRestore();
+  }
+});
+
+it("réinitialise le rapport sans journal et n’exporte pas un ancien fichier après changement de sélection", async () => {
+  importExcel.mockResolvedValueOnce({
+    response: { ok: true },
+    data: { summary: { created: 0, updated: 0, errors: 0, processedSheets: [], ignoredSheets: [] }, entries: [], logs: [] },
+  });
+  const wrapper = mount(AdminBatchData);
+  await chooseFile(wrapper);
+  await wrapper.get('[data-testid="admin-import-submit"]').trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Aucun onglet traité");
+  expect(wrapper.text()).toContain("Aucun message dans le journal");
+  const pending = Promise.withResolvers<boolean>();
+  fetchUser.mockReturnValueOnce(pending.promise);
+  const html = wrapper.get<HTMLButtonElement>('[data-testid="admin-import-report-download-html"]');
+  const csv = wrapper.get<HTMLButtonElement>('[data-testid="admin-import-report-download"]');
+  const input = wrapper.get<HTMLInputElement>('[data-testid="admin-import-file"]');
+  html.element.click();
+  Object.defineProperty(input.element, "files", { configurable: true, value: [] });
+  input.element.dispatchEvent(new Event("change"));
+  csv.element.click();
+  pending.resolve(true);
+  await flushPromises();
+  expect(wrapper.find('[data-testid="admin-import-report"]').exists()).toBe(false);
+  expect(wrapper.get('[data-testid="admin-import-submit"]').attributes("aria-disabled")).toBe("true");
+});

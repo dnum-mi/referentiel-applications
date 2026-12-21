@@ -233,7 +233,8 @@ export class AccessibilitySearchPage extends SearchPage {
     ];
     for (const scenario of cases) {
       await this.expandFilter(scenario.accordion);
-      await this.resetFilters();
+      if (await this.byTestId("sidebar-reset-filters-button").isVisible())
+        await this.resetFilters();
       const input = scenario.group.getByRole("combobox");
       const hint = scenario.group.getByText(
         `Saisissez au moins ${scenario.minimum} caractères`,

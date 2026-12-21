@@ -43,8 +43,7 @@ const handleColumnChange = (value: string[]) => {
 const widthColumns = computed(() => availableColumns.value.filter((column) => selectedColumns.value.includes(column.field)));
 
 function handleWidthChange(field: string, header: string, event: Event) {
-  const input = event.target;
-  if (!(input instanceof HTMLInputElement)) return;
+  const input = event.currentTarget as HTMLInputElement;
   if (!input.checkValidity()) {
     input.reportValidity();
     return;
@@ -60,9 +59,9 @@ defineExpose({ showDialog });
   <div class="column-customization">
     <DsfrButton
       label="Personnaliser les colonnes"
-      icon="ri-settings-3-line"
-      size="sm"
-      secondary
+      icon="fr-icon-settings-5-line"
+      tertiary
+      aria-haspopup="dialog"
       @click="showDialog"
       data-testid="customize-columns-button"
     />

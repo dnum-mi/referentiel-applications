@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../common/utils/path.utils";
 import { withReportMessage } from "./grist-report-error";
 import {
   ConflictException,
@@ -25,7 +26,7 @@ export class GristSyncLockService {
   ): Promise<T> {
     const identity = JSON.stringify([
       "grist-sync",
-      new URL(document.url).href.replace(/\/+$/, ""),
+      trimTrailingSlashes(new URL(document.url).href),
       document.docId,
       tableId,
     ]);

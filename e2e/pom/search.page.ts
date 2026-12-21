@@ -85,6 +85,63 @@ export class SearchPage extends BasePage {
   }
 
   // --- Actions de filtrage ---
+  async submitFullTextSearch(text: string, expectedSuggestions?: number) {
+    const input = this.page.locator("#app-search");
+    await input.fill(text);
+    if (expectedSuggestions !== undefined) {
+      await expect(
+        this.page
+          .getByRole("listbox", { name: "Applications proposées" })
+          .getByRole("option"),
+      ).toHaveCount(expectedSuggestions);
+    }
+    await input.press("Enter");
+    await waitForSearchParams(this.page, (params) => params.get("q") === text);
+    await expect(input).toHaveValue(text);
+    await expect(input).toHaveAccessibleDescription(
+      /texte intégral par mots entiers/,
+    );
+    await expect(input).toHaveAttribute("aria-expanded", "false");
+  }
+
+  async saveSelection(name: string) {
+    const button = this.byTestId("save-filter-button");
+    await this.openAccordion("sidebar-accordion-saved-filters", button);
+    await button.click();
+    await this.page.getByRole("textbox", { name: /^Nom du filtre/ }).fill(name);
+    await this.byTestId("confirm-save-filter-button").click();
+    await expect(
+      this.byTestId("saved-filters-list").getByRole("button", {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  async restoreSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    await this.byTestId("saved-filters-list")
+      .getByRole("button", { name, exact: true })
+      .click();
+  }
+
+  async removeSelection(name: string) {
+    await this.openAccordion(
+      "sidebar-accordion-saved-filters",
+      this.byTestId("save-filter-button"),
+    );
+    const remove = this.page.getByRole("button", {
+      name: "Supprimer le filtre " + name,
+      exact: true,
+    });
+    this.page.once("dialog", (dialog) => dialog.accept());
+    await remove.click();
+    await expect(remove).toHaveCount(0);
+  }
+
   async searchByLabel(value: string): Promise<void> {
     await this.openAccordion("sidebar-accordion-general", this.searchInput());
     await this.searchInput().fill(value);
@@ -112,7 +169,11 @@ export class SearchPage extends BasePage {
 
   async resetFilters(): Promise<void> {
     await expect(this.resetButton()).toBeVisible();
-    await this.resetButton().click();
+    await this.resetButton().press("Enter");
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(
+      this.sidebar().getByRole("heading", { name: "Filtres", exact: true }),
+    ).toBeFocused();
     await waitForSearchParams(this.page, (params) => params.toString() === "");
   }
 
@@ -139,6 +200,13 @@ export class SearchPage extends BasePage {
       this.page,
       (params) => params.get("subscribersEmail") === "true",
     );
+  }
+
+  private async openOtherActions(): Promise<void> {
+    const toggle = this.byTestId("catalogue-other-actions");
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+      await toggle.click();
+    }
   }
 
   // --- Personnalisation des colonnes (CAT-17 : colonnes avancées MOA/MOE/Plateforme/Fournisseur) ---
@@ -343,7 +411,11 @@ export class SearchPage extends BasePage {
         ? "Alt+"
         : "";
     await toggle.press(`${tabModifier}Tab`);
-    await expect(this.byTestId("sidebar-reset-filters-button")).toBeFocused();
+    const firstFilter = filters.getByRole("button", {
+      name: "Filtres sauvegardés",
+    });
+    await expect(this.resetButton()).toHaveCount(0);
+    await expect(firstFilter).toBeFocused();
     await this.page.keyboard.press(`${tabModifier}Shift+Tab`);
     await expect(toggle).toBeFocused();
     await toggle.press("Space");
@@ -352,14 +424,14 @@ export class SearchPage extends BasePage {
 
     await toggle.click();
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await toggle.click();
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();
 
     await this.page.setViewportSize({ width: 1280, height: 900 });
     await expect(filters).toBeVisible();
-    await this.byTestId("sidebar-reset-filters-button").focus();
+    await firstFilter.focus();
     await this.page.setViewportSize({ width: 375, height: 900 });
     await expect(filters).toBeHidden();
     await expect(toggle).toBeFocused();
@@ -799,6 +871,7 @@ export class SearchPage extends BasePage {
 
   // --- Export Excel (CAT-15) : renvoie le téléchargement déclenché ---
   async exportExcel({ mobile = false }: { mobile?: boolean } = {}) {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId(
@@ -809,6 +882,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportExcelView() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("application-export-view-btn").click(),
@@ -819,9 +893,15 @@ export class SearchPage extends BasePage {
   async expectExcelExport(available: boolean, mobile = false): Promise<void> {
     const desktopButton = this.byTestId("application-export-btn");
     const mobileButton = this.byTestId("application-export-btn-mobile");
-    await expect(desktopButton).toBeEnabled({ enabled: available });
-    await expect(mobileButton).toBeEnabled({ enabled: available });
+    if (!available) {
+      await expect(desktopButton).toHaveCount(0);
+      await expect(mobileButton).toHaveCount(0);
+      await expect(this.byTestId("application-export-view-btn")).toHaveCount(0);
+      return;
+    }
+    await this.openOtherActions();
     const button = mobile ? mobileButton : desktopButton;
+    await expect(button).toBeEnabled();
     await expect(button).toBeVisible();
     await expect(mobile ? desktopButton : mobileButton).toBeHidden();
     await expect(button.getByText("Bêta", { exact: true })).toHaveCount(0);
@@ -829,6 +909,7 @@ export class SearchPage extends BasePage {
   }
 
   async exportHtml() {
+    await this.openOtherActions();
     const [download] = await Promise.all([
       this.page.waitForEvent("download"),
       this.byTestId("applications-export-html-btn").click(),
@@ -836,17 +917,15 @@ export class SearchPage extends BasePage {
     return download;
   }
 
-  async expectHtmlBetaExport(
-    available: boolean,
-    enabled = true,
-  ): Promise<void> {
+  async expectHtmlBetaExport(available: boolean): Promise<void> {
     const button = this.byTestId("applications-export-html-btn");
     if (!available) {
       await expect(button).toHaveCount(0);
       return;
     }
+    await this.openOtherActions();
     await expect(button).toBeVisible();
-    await expect(button).toBeEnabled({ enabled });
+    await expect(button).toBeEnabled();
     await expect(button.getByText("Bêta", { exact: true })).toBeVisible();
     await expect(button).toHaveAccessibleName(/fonctionnalité bêta/i);
   }
@@ -864,6 +943,7 @@ export class SearchPage extends BasePage {
     format: "excel" | "html",
     mobile = false,
   ): Promise<void> {
+    await this.openOtherActions();
     const button = this.byTestId(
       format === "excel"
         ? mobile
@@ -897,7 +977,7 @@ export class SearchPage extends BasePage {
       expect(response.ok()).toBe(true);
       // Retirer BetaFeatures bloque HTML ; Excel reste autorisé avec DataExport.
       await this.expectExcelExport(format === "html", mobile);
-      await this.expectHtmlBetaExport(format === "excel", false);
+      await this.expectHtmlBetaExport(false);
       expect(exportRequests).toBe(0);
       expect(downloads).toBe(0);
     } finally {

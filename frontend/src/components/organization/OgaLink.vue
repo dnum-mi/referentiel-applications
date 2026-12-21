@@ -13,9 +13,9 @@ const organization = computed<OrganizationDto | undefined>(() => {
   return orgStore.organizations[props.organizationId];
 });
 
-onMounted(() => {
+onMounted(async () => {
   if (!orgStore.organizations[props.organizationId]) {
-    orgStore.fetchById(props.organizationId);
+    await orgStore.fetchById(props.organizationId);
   }
 });
 </script>

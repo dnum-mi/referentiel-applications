@@ -1,21 +1,5 @@
 import type { Directive } from "vue";
-import mermaid from "mermaid";
 import DOMPurify from "dompurify";
-
-mermaid.initialize({
-  startOnLoad: false,
-  theme: "default",
-  securityLevel: "loose",
-  // Les libellés restent du texte SVG ; aucun foreignObject n'est autorisé au nettoyage.
-  htmlLabels: false,
-  secure: [...(mermaid.mermaidAPI.getConfig().secure ?? []), "htmlLabels"],
-  flowchart: {
-    useMaxWidth: false,
-    htmlLabels: false,
-    nodeSpacing: 100,
-    rankSpacing: 100,
-  },
-});
 
 export const vUseMermaid: Directive<HTMLElement> = {
   mounted: renderMermaid,
@@ -27,6 +11,7 @@ const svgNamespace = "http://www.w3.org/2000/svg";
 
 async function createDiagram(code: string) {
   const id = `mermaid-${Date.now()}-${++diagramNumber}`;
+  const { default: mermaid } = await import("./mermaid-renderer");
   const { svg } = await mermaid.render(id, code);
   const container = document.createElement("div");
   container.className = "mermaid-container";

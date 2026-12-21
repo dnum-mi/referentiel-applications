@@ -19,3 +19,6 @@ declare module "virtual:pwa-register/vue" {
     updateServiceWorker: (reloadPage?: boolean) => Promise<void>;
   };
 }
+
+declare module "@gouvfr/dsfr-chart/BarChart";
+declare module "@gouvfr/dsfr-chart/LineChart";

@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
-import { useToasterStore } from "./toasterStore";
+import { formatMessage, useToasterStore } from "./toasterStore";
 
 describe("toasterStore", () => {
   beforeEach(() => {
@@ -17,4 +17,43 @@ describe("toasterStore", () => {
     store.removeMessage(store.messages[0].id);
     expect(store.messages).toHaveLength(0);
   });
+});
+
+it("complète uniquement les paramètres de présentation manquants", () => {
+  const message = {
+    id: "confirm",
+    type: "success" as const,
+    titleTag: "h2" as const,
+    closeable: false,
+    description: "Sauvegarde",
+    timeout: 3000,
+  };
+  expect(formatMessage(message)).toEqual(message);
+  expect(formatMessage({ description: "Chargement" })).toEqual({
+    id: expect.stringMatching(/^toaster-[a-z0-9]{5}$/),
+    description: "Chargement",
+    titleTag: "h3",
+    closeable: true,
+    type: "info",
+    timeout: 0,
+  });
+});
+
+it("remplace la notification temporisée et annule sa première échéance", () => {
+  vi.useFakeTimers();
+  try {
+    setActivePinia(createPinia());
+    const store = useToasterStore();
+    const message = { id: "save", description: "En cours", timeout: 1000 };
+    store.addErrorMessage("");
+    store.addMessage(message);
+    vi.advanceTimersByTime(500);
+    store.addSuccessMessage({ ...message, description: "Terminé" });
+    vi.advanceTimersByTime(500);
+    expect(store.messages.map((m) => m.description)).toEqual(["Terminé"]);
+    vi.advanceTimersByTime(500);
+    expect(store.messages).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

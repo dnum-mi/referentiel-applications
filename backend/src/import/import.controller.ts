@@ -58,8 +58,7 @@ d'exécution est retourné.`,
   public async importExcel(
     @UploadedFile()
     file:
-      | { buffer: Buffer; originalname: string; mimetype: string }
-      | undefined,
+      { buffer: Buffer; originalname: string; mimetype: string } | undefined,
     @User() requestor: Requestor,
   ): Promise<ImportReportDto> {
     if (!file) {

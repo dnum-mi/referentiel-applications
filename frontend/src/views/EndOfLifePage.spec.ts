@@ -1,3 +1,4 @@
+import { mount, flushPromises } from "@vue/test-utils";
 import Aura from "@primevue/themes/aura";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import PrimeVue from "primevue/config";
@@ -109,6 +110,74 @@ describe("EndOfLifePage", () => {
   });
 
   afterEach(cleanup);
+
+  it("adapte le tri et la pagination puis ignore une recherche différée après changement de profil", async () => {
+    vi.useFakeTimers();
+    storeMock.applications.value = [applicationFixture()];
+    storeMock.total.value = 45;
+    const router = makeRouter();
+    const wrapper = mount(EndOfLifePage, {
+      global: {
+        plugins: [router],
+        stubs: {
+          RefAppTable: { name: "RefAppTable", emits: ["sort"], template: "<table/>" },
+          PaginationFooter: { name: "PaginationFooter", emits: ["update:page", "update:limit"], template: "<div/>" },
+          DsfrSelect: { name: "DsfrSelect", props: ["options"], emits: ["update:modelValue"], template: "<select/>" },
+        },
+      },
+    });
+    try {
+      const footer = wrapper.getComponent({ name: "PaginationFooter" });
+      footer.vm.$emit("update:page", 3);
+      expect(storeMock.fetchApplications).toHaveBeenLastCalledWith(expect.objectContaining({ page: 3 }));
+      footer.vm.$emit("update:limit", 25);
+      expect(storeMock.fetchApplications).toHaveBeenLastCalledWith(expect.objectContaining({ page: 0, pageSize: 25 }));
+      const table = wrapper.getComponent({ name: "RefAppTable" });
+      table.vm.$emit("sort", { sortField: "inconnue", sortOrder: 1 });
+      expect(storeMock.fetchApplications).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: "label", order: "asc" }));
+      table.vm.$emit("sort", { sortField: null, sortOrder: -1 });
+      expect(storeMock.fetchApplications).toHaveBeenLastCalledWith(expect.objectContaining({ sortBy: "label", order: "desc" }));
+      const select = wrapper.getComponent({ name: "DsfrSelect" });
+      select.vm.$emit("update:modelValue", "");
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(310);
+      expect(storeMock.fetchApplications.mock.calls.at(-1)?.[0]).not.toHaveProperty("status");
+      storeMock.fetchApplications.mockClear();
+      select.vm.$emit("update:modelValue", "eol");
+      await flushPromises();
+      userStoreMock.canListTechnologies = false;
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(310);
+      expect(storeMock.fetchApplications).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it("affiche les échéances connues sans inventer de version, d'organisation ou de date", async () => {
+    const tech = applicationFixture().technologies[0];
+    const healthy = null as unknown as typeof tech.status;
+    const date = new Date("2031-02-20T00:00:00Z");
+    storeMock.applications.value = [
+      applicationFixture({
+        organizationPaths: [],
+        shortName: null,
+        technologies: [
+          { ...tech, version: "", eolDate: null },
+          { ...tech, id: "planifiee", status: healthy, eolDate: date },
+          { ...tech, id: "support", status: healthy, eolDate: null, eoasDate: date },
+        ],
+      }),
+    ];
+    storeMock.total.value = 1;
+    render_();
+    const table = await screen.findByTestId("end-of-life-table");
+    expect(table).not.toHaveTextContent("(PA)");
+    expect(table).toHaveTextContent("fin de vie le —");
+    expect(table).toHaveTextContent("fin de vie prévue le 20/02/2031");
+    expect(table).toHaveTextContent("support actif jusqu'au 20/02/2031");
+  });
 
   it("ne charge aucune donnée lorsque l'accès est refusé", async () => {
     userStoreMock.canListTechnologies = false;

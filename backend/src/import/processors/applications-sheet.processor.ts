@@ -22,9 +22,10 @@ import {
   ImportReportEntryDto,
 } from "../dto/import-report.dto";
 import {
-  buildHeaderIndex,
+  requiredHeaderIndex,
+  assertApplicationAccess,
   insufficientRightsMessage,
-  makeCellReader,
+  processSheetRows,
   validateImportDto,
 } from "../utils/excel.utils";
 
@@ -79,14 +80,14 @@ export class ApplicationsSheetProcessor {
     requestor: Requestor,
     report: ImportReportDto,
   ): Promise<void> {
-    const headerIndex = buildHeaderIndex(worksheet);
-    const missing = REQUIRED_HEADERS.filter((h) => !(h in headerIndex));
-    if (missing.length > 0) {
-      const message = `Onglet « ${this.sheetName} » non traité : colonnes manquantes (${missing.join(", ")}).`;
-      report.logs.push(message);
-      this.logger.warn(message);
-      return;
-    }
+    const headerIndex = requiredHeaderIndex(
+      worksheet,
+      REQUIRED_HEADERS,
+      this.sheetName,
+      report.logs,
+      this.logger,
+    );
+    if (!headerIndex) return;
 
     const ambiguous = [
       HEADERS.tags,
@@ -103,8 +104,6 @@ export class ApplicationsSheetProcessor {
       return;
     }
 
-    report.summary.processedSheets.push(this.sheetName);
-
     const jsonLists = {
       tags: jsonListHeader(HEADERS.tags) in headerIndex,
       purposes: jsonListHeader(HEADERS.purposes) in headerIndex,
@@ -112,73 +111,30 @@ export class ApplicationsSheetProcessor {
         jsonListHeader(HEADERS.targetPopulations) in headerIndex,
     };
 
-    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
-      const getCell = makeCellReader(headerIndex, worksheet.getRow(rowNumber));
-      const data = {
-        id: getCell(HEADERS.id),
-        label: getCell(HEADERS.label),
-        shortName: getCell(HEADERS.shortName),
-        logo: getCell(HEADERS.logo),
-        description: getCell(HEADERS.description),
-        tags: getCell(
-          jsonLists.tags ? jsonListHeader(HEADERS.tags) : HEADERS.tags,
-        ),
-        purposes: getCell(
-          jsonLists.purposes
-            ? jsonListHeader(HEADERS.purposes)
-            : HEADERS.purposes,
-        ),
-        targetPopulations: getCell(
-          jsonLists.targetPopulations
-            ? jsonListHeader(HEADERS.targetPopulations)
-            : HEADERS.targetPopulations,
-        ),
-        priorityRestart: getCell(HEADERS.priorityRestart),
-      };
-
-      // Ligne entièrement vide : ignorée silencieusement.
-      if (Object.values(data).every((v) => v === "")) continue;
-
-      try {
-        const entry = await this.processRow(
-          rowNumber,
-          data,
-          requestor,
-          jsonLists,
-        );
-        report.entries.push(entry);
-        if (entry.status === "created") report.summary.created++;
-        else report.summary.updated++;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        report.entries.push({
-          sheet: this.sheetName,
-          row: rowNumber,
-          status: "error",
-          identifier: data.label || data.id || undefined,
-          message,
-        });
-        report.summary.errors++;
-        this.logger.warn(
-          `Ligne ${rowNumber} (${this.sheetName}) en erreur : ${message}`,
-        );
-      }
-    }
+    return processSheetRows({
+      worksheet,
+      headerIndex,
+      sheetName: this.sheetName,
+      report,
+      logger: this.logger,
+      columns: {
+        ...HEADERS,
+        tags: jsonLists.tags ? jsonListHeader(HEADERS.tags) : HEADERS.tags,
+        purposes: jsonLists.purposes
+          ? jsonListHeader(HEADERS.purposes)
+          : HEADERS.purposes,
+        targetPopulations: jsonLists.targetPopulations
+          ? jsonListHeader(HEADERS.targetPopulations)
+          : HEADERS.targetPopulations,
+      },
+      save: (row, data) => this.processRow(row, data, requestor, jsonLists),
+      identify: (data) => data.label || data.id || undefined,
+    });
   }
 
   private async processRow(
     row: number,
-    data: {
-      id: string;
-      label: string;
-      shortName: string;
-      logo: string;
-      description: string;
-      tags: string;
-      purposes: string;
-      targetPopulations: string;
-      priorityRestart: string;
-    },
+    data: Record<keyof typeof HEADERS, string>,
     requestor: Requestor,
     jsonLists: Record<"tags" | "purposes" | "targetPopulations", boolean>,
   ): Promise<ImportReportEntryDto & { status: "created" | "updated" }> {
@@ -206,24 +162,14 @@ export class ApplicationsSheetProcessor {
     });
 
     if (data.id) {
-      const existing = await this.prisma.application.findUnique({
-        where: { id: data.id },
-        select: { id: true },
-      });
-      if (!existing) {
-        throw new Error(`Application introuvable (id=${data.id}).`);
-      }
-
-      // Droits applicatifs (portée incluse) sur CETTE application, comme l'API `PATCH`.
-      // La protection des champs (ex. priorité de redémarrage) est faite par `update`.
-      const allowed = await this.checkPermissions.can(
-        [Permission.AppWrite],
+      // Les droits propres aux champs restent contrôlés par update.
+      await assertApplicationAccess(
+        this.prisma,
+        this.checkPermissions,
         requestor,
         data.id,
+        Permission.AppWrite,
       );
-      if (!allowed) {
-        throw new Error(insufficientRightsMessage("AppWrite", data.id));
-      }
 
       const dto = plainToInstance(PatchApplicationDto, baseFields);
       await validateImportDto(dto);

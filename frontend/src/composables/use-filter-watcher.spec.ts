@@ -1,5 +1,5 @@
 import { effectScope, nextTick, reactive, ref } from "vue";
-import { useFilterWatcher } from "./use-filter-watcher";
+import { filterEmpty, useFilterWatcher } from "./use-filter-watcher";
 
 describe("useFilterWatcher", () => {
   let scope: ReturnType<typeof effectScope>;
@@ -43,4 +43,8 @@ describe("useFilterWatcher", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(callback).toHaveBeenCalledTimes(1);
   });
+});
+
+it("retire les champs vides en conservant zéro et les valeurs booléennes", () => {
+  expect(filterEmpty({ label: "", missing: undefined, site: null, page: 0, active: false })).toEqual({ page: 0, active: false });
 });

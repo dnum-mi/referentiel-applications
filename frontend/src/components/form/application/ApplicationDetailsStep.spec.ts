@@ -81,3 +81,9 @@ describe("ApplicationDetailsStep", () => {
     expect(wrapper.get('[data-testid="application-priority-restart"]').element).toBeDisabled();
   });
 });
+
+it("reprend les étiquettes fournies par la recherche", () => {
+  const { wrapper, model } = renderDetails();
+  wrapper.getComponent({ name: "TagSearchSelect" }).vm.$emit("update:tags", ["gestion", "données"]);
+  expect(model.tags).toEqual(["gestion", "données"]);
+});

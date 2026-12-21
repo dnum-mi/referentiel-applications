@@ -26,6 +26,12 @@ const metadataStore = useMetadataStore();
 const toaster = useToasterStore();
 const route = useRoute();
 const router = useRouter();
+// Les changements d’onglet remplacent l’entrée courante. L’entrée précédente
+// garde la liste d’origine, y compris au retour avec Précédent / Suivant.
+const previous = router.options.history.state.back;
+const cataloguePath = "/recherche-application";
+const catalogueLink =
+  typeof previous === "string" && (previous === cataloguePath || previous.startsWith(cataloguePath + "?")) ? previous : cataloguePath;
 const id = route.params.id as string;
 const application = computed<ApplicationWithPerms>(() => applicationStore.applicationsById[id]);
 const isLoading = ref(false);
@@ -118,9 +124,7 @@ async function loadReplacementApplications() {
 // par" resterait affiché/masqué avec l'ancien statut après un changement fait depuis cet onglet.
 watch(
   () => application.value?.currentStatus?.status,
-  () => {
-    loadReplacementApplications();
-  },
+  () => loadReplacementApplications(),
 );
 
 // Les metadatas de fiche ne s'affichent que si le store porte bien CELLES de
@@ -181,7 +185,7 @@ async function copyToClipboard() {
 onMounted(async () => {
   await loadApplication();
   if (route.query.justCreated) {
-    router.replace({ query: { ...route.query, justCreated: undefined } });
+    await router.replace({ query: { ...route.query, justCreated: undefined } });
   }
 });
 
@@ -238,7 +242,10 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
     </div>
 
     <div v-else-if="application" class="application-profile" data-testid="application-profile" aria-labelledby="application-title">
-      <h1 id="application-title" data-testid="application-title" class="application-title">
+      <RouterLink :to="catalogueLink" class="fr-link fr-icon-arrow-left-line fr-link--icon-left" data-testid="back-to-applications">
+        Retour à la liste des applications
+      </RouterLink>
+      <h1 id="application-title" data-testid="application-title" class="application-title fr-mt-2w">
         {{ application.label }}
       </h1>
 
@@ -258,13 +265,13 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
         <div class="metadata-content">
           <p v-if="firstMetadata" class="subtitle" data-testid="application-created-at">
             Date de création de la fiche :
-            {{ formatDateFR(firstMetadata.createdAt) || "inconnue" }}
+            {{ firstMetadata.createdAt ? formatDateFR(firstMetadata.createdAt) : "inconnue" }}
             ({{ formatMetadataAuthor(firstMetadata) }})
           </p>
 
           <p v-if="lastMetadata" class="subtitle" data-testid="application-updated-at">
             Dernière modification de la fiche :
-            {{ formatDateFR(lastMetadata.createdAt) || "inconnue" }}
+            {{ lastMetadata.createdAt ? formatDateFR(lastMetadata.createdAt) : "inconnue" }}
             ({{ formatMetadataAuthor(lastMetadata) }})
           </p>
         </div>

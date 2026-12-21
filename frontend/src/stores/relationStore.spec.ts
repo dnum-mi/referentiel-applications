@@ -2,8 +2,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { RelationType, type RelationDto } from "@/client";
 import { useRelationStore } from "./relationStore";
 
-const { findAll, create, update, remove } = vi.hoisted(() => ({
+const { findAll, create, update, remove, successor } = vi.hoisted(() => ({
   findAll: vi.fn(),
+  successor: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
@@ -11,6 +12,7 @@ const { findAll, create, update, remove } = vi.hoisted(() => ({
 vi.mock("@/api/index", () => ({
   default: {
     relationControllerFindAll: findAll,
+    relationControllerDeclareSuccessor: successor,
     relationControllerCreate: create,
     relationControllerUpdate: update,
     relationControllerDelete: remove,
@@ -291,4 +293,14 @@ it("une modification entrante conserve l'application consultée pour la route et
   });
   expect(findAll).toHaveBeenLastCalledWith({ path: { applicationId: "A" } });
   expect(store.relationsAsTarget.map(({ id }) => id)).toEqual(["incoming"]);
+});
+
+it("déclare le successeur par le point d'entrée dédié puis accepte une liste vide", async () => {
+  successor.mockResolvedValueOnce(success());
+  findAll.mockResolvedValueOnce({ response: { ok: true } });
+  const store = useRelationStore();
+  await expect(store.createRelation("source", { successorId: "cible" })).resolves.toBe(true);
+  expect(successor).toHaveBeenCalledExactlyOnceWith({ path: { applicationId: "source" }, body: { successorId: "cible" } });
+  expect(create).not.toHaveBeenCalled();
+  expect(store.relations).toEqual([]);
 });

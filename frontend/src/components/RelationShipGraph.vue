@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vScrollable } from "@/directives/scrollable";
 import { isApiSuccess } from "@/api/api-result";
 import { computed, ref, shallowRef, watch, nextTick, useId } from "vue";
 import { useRouter } from "vue-router";
@@ -78,7 +79,9 @@ async function renderGraph() {
       data.edges,
       data.rootId,
       (nodeId) => {
-        router.push({ name: "application", params: { id: nodeId } });
+        router.push({ name: "application", params: { id: nodeId } }).catch(() => {
+          error.value = "Impossible d’ouvrir la fiche de l’application.";
+        });
       },
       undefined,
       {
@@ -115,7 +118,7 @@ async function renderGraph() {
 
 function handleDepthChange() {
   depth.value = Number.isFinite(depth.value) ? Math.max(minDepth, Math.min(maxDepth, Math.trunc(depth.value))) : minDepth;
-  fetchGraphData();
+  return fetchGraphData();
 }
 
 function toggleEdgeType(type: string) {
@@ -129,12 +132,12 @@ watch(
   [() => props.viewMode, () => props.applicationId, () => props.refreshKey],
   ([mode], _previous, onCleanup) => {
     if (mode !== "graph") return;
-    void fetchGraphData();
     onCleanup(() => {
       requestId++;
       graphInstance.value?.cleanup();
       graphInstance.value = null;
     });
+    return fetchGraphData();
   },
   { immediate: true },
 );
@@ -172,7 +175,7 @@ watch(filteredGraph, renderGraph);
             class="graph-container"
             aria-label="Graphe des relations, zone défilante"
             :aria-describedby="descriptionId"
-            tabindex="0"
+            v-scrollable
           ></section>
           <div class="graph-actions fr-mt-1w" role="group" aria-label="Commandes principales du graphe">
             <DsfrButton secondary :disabled="!graphInstance || isLoading" @click="graphInstance?.zoomIn()">Zoomer</DsfrButton>
@@ -288,8 +291,8 @@ watch(filteredGraph, renderGraph);
 }
 .relation-graph-wrapper {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem);
-  grid-template-areas: "content sidebar" "transcription sidebar";
+  grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr);
+  grid-template-areas: "sidebar content" "sidebar transcription";
   gap: 1.5rem;
   align-items: start;
 }

@@ -71,3 +71,22 @@ describe("useSubmissionFocus", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+it("ne déplace pas le focus d'un élément SVG hors dialogue", async () => {
+  const { busy } = renderDialog();
+  const host = document.createElement("div");
+  host.innerHTML = '<svg><a tabindex="0">Graphique</a></svg>';
+  document.body.append(host);
+  try {
+    const graphic = host.querySelector<SVGElement>("a")!;
+    graphic.focus();
+    expect(document.activeElement).toBe(graphic);
+    busy.value = true;
+    await nextTick();
+    busy.value = false;
+    await nextTick();
+    expect(document.activeElement).toBe(graphic);
+  } finally {
+    host.remove();
+  }
+});

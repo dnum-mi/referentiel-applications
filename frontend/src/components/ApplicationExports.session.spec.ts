@@ -66,7 +66,7 @@ const host = defineComponent({
   components: { ApplicationSearchActions, ApplicationProductExport },
   template: '<ApplicationSearchActions /><ApplicationProductExport application-id="app-1" />',
 });
-const stubs = { ReportModal: true, CreateQualityCampaignModal: true, ColumnCustomization: true, GristSyncModal: true };
+const stubs = { ReportModal: true, CreateQualityCampaignModal: true, GristSyncModal: true };
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -97,6 +97,7 @@ async function mountExports() {
   await flushPromises();
   render(host, { global: { plugins: [pinia], stubs } });
   await flushPromises();
+  await fireEvent.click(screen.getByTestId("catalogue-other-actions"));
   return store;
 }
 function expectAllHidden() {
@@ -181,7 +182,7 @@ it.each([
   {
     label: "DataExport",
     permissions: [Permission.APP_READ, Permission.BETA_FEATURES],
-    disabled: "application-export-btn",
+    hidden: "application-export-btn",
     visible: "application-export-html-btn",
   },
   {
@@ -190,7 +191,7 @@ it.each([
     hidden: "application-export-powerpoint-btn",
     visible: "application-export-btn",
   },
-])("respecte la révocation de $label pendant le renouvellement", async ({ permissions, hidden, disabled, visible }) => {
+])("respecte la révocation de $label pendant le renouvellement", async ({ permissions, hidden, visible }) => {
   await mountExports();
   const stale = deferred<ReturnType<typeof accepted>>();
   const fresh = deferred<ReturnType<typeof accepted>>();
@@ -201,8 +202,7 @@ it.each([
   await flushPromises();
   stale.resolve(accepted());
   await flushPromises();
-  if (hidden) expect(screen.queryByTestId(hidden)).toBeNull();
-  if (disabled) expect(screen.getByTestId(disabled)).toBeDisabled();
+  expect(screen.queryByTestId(hidden)).toBeNull();
   expect(screen.getByTestId(visible)).toBeInTheDocument();
   expect(downloads.excel).not.toHaveBeenCalled();
 });

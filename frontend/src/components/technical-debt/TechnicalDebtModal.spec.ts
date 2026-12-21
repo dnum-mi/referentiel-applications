@@ -17,24 +17,28 @@ beforeEach(() => {
   mocks.loadCampaigns.mockResolvedValue(campaigns.value);
 });
 
-function renderModal() {
+function renderModal(edit = true) {
   return mount(TechnicalDebtModal, {
     attachTo: document.body,
     props: {
       applicationId: "app-at",
-      initialData: {
-        id: "debt-at",
-        applicationId: "app-at",
-        millesime: 2026,
-        technicalMaturity: 3,
-        businessMaturity: 4,
-        costContainment: 2,
-      },
+      initialData: edit
+        ? {
+            id: "debt-at",
+            applicationId: "app-at",
+            millesime: 2026,
+            technicalMaturity: 3,
+            businessMaturity: 4,
+            costContainment: 2,
+          }
+        : undefined,
     },
     global: {
       stubs: {
         DsfrModal: {
-          template: '<dialog open data-testid="technical-debt-modal"><button class="fr-btn--close">Fermer</button><slot /></dialog>',
+          emits: ["close"],
+          template:
+            '<dialog open data-testid="technical-debt-modal"><button class="fr-btn--close" @click="$emit(\'close\')">Fermer</button><slot /></dialog>',
         },
       },
     },
@@ -165,4 +169,66 @@ it("rétablit la soumission après un délai réseau dépassé et garde le broui
   expect(wrapper.get('[data-testid="technical-debt-form-error"]').text()).toContain("Votre saisie est conservée");
   expect(field.element).toHaveValue(4.25);
   expect(wrapper.emitted("close")).toBeUndefined();
+});
+
+it("charge le dernier millésime pour une création, borne les scores et accepte les champs non notés", async () => {
+  const previous = campaigns.value;
+  campaigns.value = [];
+  mocks.loadCampaigns.mockImplementationOnce(async () => {
+    campaigns.value = [...previous, { ...previous[0], year: 2025 }];
+  });
+  const result = { id: "nouveau", millesime: 2025 };
+  mocks.save.mockResolvedValueOnce({ response: { ok: true }, data: result });
+  try {
+    const wrapper = renderModal(false);
+    await flushPromises();
+    const form = wrapper.get("form");
+    const year = wrapper.get("select");
+    expect(year.element.value).toBe("2026");
+    await year.setValue("2025");
+    const business = wrapper.get('[data-testid="business-maturity-select"]');
+    await business.setValue("6");
+    await form.trigger("submit");
+    expect(wrapper.text()).toContain("comprises entre 1 et 5");
+    expect(mocks.save).not.toHaveBeenCalled();
+    await business.setValue("3.5");
+    await wrapper.get('[data-testid="cost-containment-select"]').setValue("1");
+    await form.trigger("submit");
+    await flushPromises();
+    expect(mocks.save).toHaveBeenCalledWith({
+      path: { applicationId: "app-at" },
+      body: { millesime: 2025, technicalMaturity: undefined, businessMaturity: 3.5, costContainment: 1 },
+    });
+    expect(wrapper.emitted("saved")).toEqual([[result]]);
+    expect(mocks.addSuccessMessage).toHaveBeenCalledWith(expect.stringContaining("créées"));
+  } finally {
+    campaigns.value = previous;
+  }
+});
+
+it("rejette l’absence de campagne au moment de créer puis permet l’annulation", async () => {
+  const previous = campaigns.value;
+  campaigns.value = [];
+  try {
+    const wrapper = renderModal(false);
+    await flushPromises();
+    await wrapper.get("form").trigger("submit");
+    expect(wrapper.text()).toContain("millésime doit être une année valide");
+    expect(mocks.save).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="technical-debt-cancel-btn"]').trigger("click");
+    await wrapper.get(".fr-btn--close").trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(2);
+  } finally {
+    campaigns.value = previous;
+  }
+});
+
+it("sauvegarde les modifications puis ferme le dialogue", async () => {
+  mocks.save.mockResolvedValueOnce({ response: { ok: true }, data: { id: "dette" } });
+  const wrapper = renderModal();
+  await flushPromises();
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+  expect(mocks.addSuccessMessage).toHaveBeenCalledWith(expect.stringContaining("mises à jour"));
+  expect(wrapper.emitted("close")).toHaveLength(1);
 });

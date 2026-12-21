@@ -3,7 +3,7 @@ import { backendErrorMessage } from "@/utils/api-error";
 import type { CreateServiceTokenDto, ExposedTokenDto, ServiceTokenMode, TokenDto } from "@/client/types.gen";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import type { DataTablePageEvent } from "primevue/datatable";
+import { usePaginatedTable } from "@/composables/use-paginated-table";
 import api from "@/api";
 import UserCapabilities from "./UserCapabilities.vue";
 import RefAppTable from "@/components/RefAppTable.vue";
@@ -90,68 +90,35 @@ const newToken = ref<ServiceTokenForm>({
   additionalPermissions: [],
 });
 
-const serviceTokens = ref<TokenDto[]>([]);
-const serviceTokensTotal = ref(0);
-const isServiceLoading = ref(false);
-const currentServiceTokenPage = ref(0);
-const serviceTokenPageSize = ref(10);
-const serviceTokenFirstIndex = computed(() => currentServiceTokenPage.value * serviceTokenPageSize.value);
-
-const personalTokens = ref<TokenDto[]>([]);
-const personalTokensTotal = ref(0);
-const isPersonalLoading = ref(false);
-const currentPersonalTokenPage = ref(0);
-const personalTokenPageSize = ref(10);
-const personalTokenFirstIndex = computed(() => currentPersonalTokenPage.value * personalTokenPageSize.value);
-
-async function fetchServiceTokens() {
-  isServiceLoading.value = true;
-
-  const response = await api.tokenControllerList({
-    query: { kind: "service", page: currentServiceTokenPage.value, pageSize: serviceTokenPageSize.value },
-  });
-  if (response.error) {
-    error.value = "Erreur lors du chargement des tokens";
-    isServiceLoading.value = false;
-    return;
-  }
-
-  serviceTokens.value = response.data?.results ?? [];
-  serviceTokensTotal.value = response.data?.total ?? 0;
-  isServiceLoading.value = false;
+function useTokenPage(kind: "service" | "personal") {
+  return usePaginatedTable<TokenDto>(
+    10,
+    (query) => api.tokenControllerList({ query: { ...query, kind } }),
+    "Erreur lors du chargement des tokens",
+  );
 }
 
-async function fetchPersonalTokens() {
-  isPersonalLoading.value = true;
-
-  const response = await api.tokenControllerList({
-    query: { kind: "personal", page: currentPersonalTokenPage.value, pageSize: personalTokenPageSize.value },
-  });
-  if (response.error) {
-    error.value = "Erreur lors du chargement des tokens";
-    isPersonalLoading.value = false;
-    return;
-  }
-
-  personalTokens.value = response.data?.results ?? [];
-  personalTokensTotal.value = response.data?.total ?? 0;
-  isPersonalLoading.value = false;
-}
-
-function onServiceTokenPage(event: DataTablePageEvent) {
-  currentServiceTokenPage.value = event.page;
-  serviceTokenPageSize.value = event.rows;
-  fetchServiceTokens();
-}
-
-function onPersonalTokenPage(event: DataTablePageEvent) {
-  currentPersonalTokenPage.value = event.page;
-  personalTokenPageSize.value = event.rows;
-  fetchPersonalTokens();
-}
+const {
+  data: serviceTokens,
+  isLoading: isServiceLoading,
+  errorMessage: serviceError,
+  itemsPerPage: serviceTokenPageSize,
+  firstIndex: serviceTokenFirstIndex,
+  refresh: fetchServiceTokens,
+  onPage: onServiceTokenPage,
+} = useTokenPage("service");
+const {
+  data: personalTokens,
+  isLoading: isPersonalLoading,
+  errorMessage: personalError,
+  itemsPerPage: personalTokenPageSize,
+  firstIndex: personalTokenFirstIndex,
+  refresh: fetchPersonalTokens,
+  onPage: onPersonalTokenPage,
+} = useTokenPage("personal");
 
 const serviceTokenRows = computed(() =>
-  serviceTokens.value.map((token) => ({
+  serviceTokens.value.results.map((token) => ({
     kind: TokenKindWording[token.kind],
     serviceMode: ServiceTokenModeWording[token.serviceMode],
     name: token.name,
@@ -166,7 +133,7 @@ const serviceTokenRows = computed(() =>
 );
 
 const personalTokenRows = computed(() =>
-  personalTokens.value.map((token) => ({
+  personalTokens.value.results.map((token) => ({
     kind: TokenKindWording[token.kind],
     user: token.userImpersonate?.email ?? token.createdBy.email,
     name: token.name,
@@ -179,7 +146,7 @@ const personalTokenRows = computed(() =>
 
 // Même règle métier que pour l'édition d'un utilisateur : pas de périmètre pour un rôle VISITOR.
 const isScopeDisabled = computed(() => newToken.value.role === "VISITOR");
-const labelScope = computed(() => RolesScopes[newToken.value.role] || "Organisation du périmètre");
+const labelScope = computed(() => RolesScopes[newToken.value.role]);
 
 function resetForm() {
   newToken.value = {
@@ -298,15 +265,19 @@ function isExpiredStatus(status: TokenDto["status"]): boolean {
   return status === "expired";
 }
 
-function copyToClipboard(text: string) {
-  navigator.clipboard.writeText(text).then(() => {
+async function copyToClipboard(text: string) {
+  resetMessages();
+  try {
+    await navigator.clipboard.writeText(text);
     successMessage.value = "Token copié dans le presse-papier";
     setTimeout(() => {
       if (successMessage.value === "Token copié dans le presse-papier") {
         successMessage.value = null;
       }
     }, 3000);
-  });
+  } catch {
+    error.value = "Impossible de copier le token dans le presse-papier.";
+  }
 }
 
 async function dismissNewToken() {
@@ -315,9 +286,7 @@ async function dismissNewToken() {
   focusCreateButton();
 }
 
-onMounted(() => {
-  fetchTokens();
-});
+onMounted(fetchTokens);
 </script>
 
 <template>
@@ -327,6 +296,7 @@ onMounted(() => {
       {{ isLoading ? "Opération sur le token en cours…" : (successMessage ?? "") }}
     </output>
 
+    <DsfrAlert alert v-if="serviceError || personalError" type="error" :title="serviceError || personalError" class="fr-mb-2w" />
     <DsfrAlert alert v-if="error" type="error" :title="error" class="fr-mb-2w" closeable @close="error = null" />
 
     <DsfrAlert
@@ -428,9 +398,9 @@ onMounted(() => {
         </form>
       </div>
 
-      <div v-if="isServiceLoading && serviceTokens.length === 0" class="fr-py-6w fr-text--center">Chargement...</div>
+      <div v-if="isServiceLoading && serviceTokens.results.length === 0" class="fr-py-6w fr-text--center">Chargement...</div>
 
-      <div v-else-if="serviceTokens.length === 0" class="fr-card fr-p-3w">
+      <div v-else-if="serviceTokens.results.length === 0" class="fr-card fr-p-3w">
         <p class="fr-text--center fr-mb-0">Aucun token applicatif créé pour le moment.</p>
       </div>
 
@@ -443,7 +413,7 @@ onMounted(() => {
         :paginator="true"
         :rows="serviceTokenPageSize"
         :first="serviceTokenFirstIndex"
-        :total-records="serviceTokensTotal"
+        :total-records="serviceTokens.total"
         data-testid="admin-service-tokens-table"
         @page="onServiceTokenPage"
       >
@@ -473,9 +443,9 @@ onMounted(() => {
       <h3 class="fr-h3 fr-mb-2w">Tokens utilisateurs</h3>
       <p class="fr-text--sm">Tokens personnels créés par les utilisateurs depuis leur profil.</p>
 
-      <div v-if="isPersonalLoading && personalTokens.length === 0" class="fr-py-6w fr-text--center">Chargement...</div>
+      <div v-if="isPersonalLoading && personalTokens.results.length === 0" class="fr-py-6w fr-text--center">Chargement...</div>
 
-      <div v-else-if="personalTokens.length === 0" class="fr-card fr-p-3w">
+      <div v-else-if="personalTokens.results.length === 0" class="fr-card fr-p-3w">
         <p class="fr-text--center fr-mb-0">Aucun token utilisateur créé pour le moment.</p>
       </div>
 
@@ -488,7 +458,7 @@ onMounted(() => {
         :paginator="true"
         :rows="personalTokenPageSize"
         :first="personalTokenFirstIndex"
-        :total-records="personalTokensTotal"
+        :total-records="personalTokens.total"
         data-testid="admin-personal-tokens-table"
         @page="onPersonalTokenPage"
       >

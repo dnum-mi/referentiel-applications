@@ -93,6 +93,10 @@ for (const current of exportCases) {
       await mountExportScene(page, current.scene);
       await attachIdentity(nvda, browser.version(), info);
       await focusDocumentStart(page, nvda);
+      if (current.scene === "catalogue") {
+        await tabTo(nvda, "Autres actions", info);
+        await activateCurrent(nvda, info, "catalogue-other-actions");
+      }
       const focused = await tabTo(nvda, current.name, info);
       expect(focused.text).toContain("bouton");
       const button = page.getByTestId(current.button);

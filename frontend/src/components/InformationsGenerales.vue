@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusTarget } from "@/utils/focus-target";
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index.js";
 import { Permission, type HostingDto, type LabelDto, type TechnicalDebtInfoDto } from "@/client/types.gen";
@@ -8,7 +9,7 @@ import type { ApplicationWithPerms } from "@/models/Application";
 import { routeNames } from "@/router/route-names";
 import { useHostingStore } from "@/stores/hostingStore";
 import { useToasterStore } from "@/stores/toasterStore";
-import type { DsfrAlertType } from "@gouvminint/vue-dsfr";
+import { restartPrioritiesConfig } from "@/constants/dictionary";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ApplicationForm from "./form/ApplicationForm.vue";
@@ -45,8 +46,6 @@ const labelDeleteTrigger = ref<HTMLElement | null>(null);
 const hostingToDelete = ref<HostingDto | null>(null);
 const labelToEdit = ref<LabelDto | null>(null);
 const labelToDelete = ref<LabelDto | null>(null);
-const isDeleteModalOpen = ref(false);
-const isDeleteLabelModalOpen = ref(false);
 const hostingStore = useHostingStore();
 const labels = ref<LabelDto[]>([]);
 const canEditBase = useAppPermission(() => props.application.myPerms, [Permission.APP_WRITE, Permission.APP_WRITE_PRIORITY]);
@@ -93,12 +92,18 @@ const application = ref<ApplicationWithPerms>({
 const isLoading = ref(false);
 
 async function fetchLabels(applicationId: string) {
-  const response = await api.labelsControllerFindAllSorted({ path: { applicationId } });
-  if (!isApiSuccess(response)) {
+  try {
+    const response = await api.labelsControllerFindAllSorted({ path: { applicationId } });
+    if (!isApiSuccess(response)) throw new Error("Chargement des noms alternatifs impossible");
+    labels.value = response.data ?? [];
+  } catch {
     toaster.addErrorMessage("Erreur lors de la récupération des noms alternatifs");
-    throw response.error ?? new Error("Erreur lors du chargement des noms alternatifs.");
   }
-  labels.value = response.data ?? [];
+}
+
+function onLabelSaved() {
+  isLabelModalOpen.value = false;
+  return fetchLabels(application.value.id);
 }
 
 onMounted(async () => {
@@ -131,7 +136,7 @@ const applicationForm = ref<InstanceType<typeof ApplicationForm> | null>(null);
 const applicationEditTrigger = ref<HTMLElement | null>(null);
 
 function openApplicationModal(event: MouseEvent) {
-  applicationEditTrigger.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  applicationEditTrigger.value = focusTarget(event.currentTarget);
   applicationModal.openModal();
 }
 
@@ -142,61 +147,10 @@ async function closeApplicationModal() {
 }
 const isModalOpened = computed(() => applicationModal.isModalOpen.value);
 
-const priorityConfigOptions = [
-  [
-    "R0",
-    {
-      type: "error",
-      label: "R0 – Immédiat (H24)",
-      tooltip: "Le socle technique indispensable sans lequel les applications ne peuvent être relancées (travaux en H24)",
-    },
-  ],
-  [
-    "R1",
-    {
-      type: "warning",
-      label: "R1 – Dès que le socle technique est rétabli (H24)",
-      tooltip: "Les applications prioritaires supportant les missions",
-    },
-  ],
-  [
-    "R1_STAR",
-    {
-      type: "warning",
-      label: "R1* – Selon période d'activité",
-      tooltip:
-        "Équivalent à R1 si en activité, Équivalent à R3 si en sommeil - Les applications prioritaires supportant les missions régaliennes ayant des périodes d'utilisation d'activité durant lesquelles l'indisponibilité présente des conséquences opérationnelles majeures et de sommeil durant lesquelles l'indisponibilité ne présente aucune conséquence opérationnelle",
-    },
-  ],
-  [
-    "R2",
-    {
-      type: "info",
-      label: "R2 – Dès que possible (H24)",
-      tooltip:
-        "Les applications opérationnelles dont l'indisponibilité présente des conséquences opérationnelles limitées (travaux en H24)",
-    },
-  ],
-  [
-    "R3",
-    {
-      type: "info",
-      label: "R3 – Quand le plus urgent est réalisé (H0)",
-      tooltip: "Les applications qui peuvent rester indisponibles sans conséquences opérationnelles (travaux en HO seulement)",
-    },
-  ],
-] as const;
-const priorityConfig = new Map<string, { type: DsfrAlertType; label: string; tooltip: string }>(priorityConfigOptions);
-
-function getPriorityBadgeType(priority?: string) {
-  return priority
-    ? priorityConfig.get(priority)
-    : {
-        type: "info" as const,
-        label: "Non définie",
-        tooltip: "Aucune priorité n'a été définie pour cette application",
-      };
-}
+const priority = computed(() => {
+  const key = application.value.priorityRestart;
+  return key ? restartPrioritiesConfig[key] : undefined;
+});
 
 async function updateApplication() {
   await closeApplicationModal();
@@ -204,7 +158,7 @@ async function updateApplication() {
 }
 
 function openEditHosting(hosting: HostingDto) {
-  hostingEditTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  hostingEditTrigger.value = focusTarget();
   hostingToEdit.value = hosting;
 }
 
@@ -234,9 +188,8 @@ async function closeEditHosting() {
   target?.focus();
 }
 function openDeleteModal(hosting: HostingDto) {
-  hostingDeleteTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  hostingDeleteTrigger.value = focusTarget();
   hostingToDelete.value = hosting;
-  isDeleteModalOpen.value = true;
 }
 
 async function closeDeletionDialog(kind: "hosting" | "label", dialog: Element | null) {
@@ -244,10 +197,8 @@ async function closeDeletionDialog(kind: "hosting" | "label", dialog: Element | 
   const shouldRestore = document.activeElement === document.body || !!dialog?.contains(document.activeElement);
   if (kind === "hosting") {
     hostingToDelete.value = null;
-    isDeleteModalOpen.value = false;
   } else {
     labelToDelete.value = null;
-    isDeleteLabelModalOpen.value = false;
   }
   await nextTick();
   if (!shouldRestore || (document.activeElement !== document.body && document.activeElement !== trigger)) return;
@@ -259,22 +210,21 @@ async function closeDeletionDialog(kind: "hosting" | "label", dialog: Element | 
   target?.focus();
 }
 
-async function confirmDeletionHosting() {
-  if (!hostingToDelete.value) return;
+async function confirmDeletionHosting(id: string) {
   const dialog = document.activeElement?.closest('dialog, [role="dialog"]') ?? null;
   try {
-    await hostingStore.deleteHosting(application.value.id, hostingToDelete.value.id);
+    await hostingStore.deleteHosting(application.value.id, id);
     toaster.addSuccessMessage("Hébergement supprimé avec succès");
   } catch (error) {
     console.error(error);
-    errorMessage.value = "Erreur lors de la suppression de l'hébergement";
+    toaster.addErrorMessage("Erreur lors de la suppression de l'hébergement");
   } finally {
     await closeDeletionDialog("hosting", dialog);
   }
 }
 
 function cancelDeletionHosting() {
-  void closeDeletionDialog("hosting", document.activeElement?.closest('dialog, [role="dialog"]') ?? null);
+  return closeDeletionDialog("hosting", document.activeElement?.closest('dialog, [role="dialog"]') ?? null);
 }
 
 function businessDivisionSearchLink(businessDivisionId: string) {
@@ -289,33 +239,28 @@ const openEditLabel = (label: LabelDto) => {
   isLabelModalOpen.value = true;
 };
 function openDeleteLabelModal(label: LabelDto) {
-  labelDeleteTrigger.value = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  labelDeleteTrigger.value = focusTarget();
   labelToDelete.value = label;
-  isDeleteLabelModalOpen.value = true;
 }
 
-async function confirmDeletionLabel() {
-  if (!labelToDelete.value) return;
+async function confirmDeletionLabel(id: string) {
   const dialog = document.activeElement?.closest('dialog, [role="dialog"]') ?? null;
   try {
     const response = await api.labelsControllerDelete({
-      path: { applicationId: application.value.id, id: labelToDelete.value.id },
+      path: { applicationId: application.value.id, id },
     });
-    if (!isApiSuccess(response)) {
-      toaster.addErrorMessage("Erreur lors de la suppression du nom alternatif");
-      throw response.error ?? new Error("Erreur lors de la suppression du nom alternatif.");
-    }
+    if (!isApiSuccess(response)) throw new Error("Erreur lors de la suppression du nom alternatif.");
     await fetchLabels(application.value.id);
     toaster.addSuccessMessage("Nom alternatif supprimé avec succès");
   } catch {
-    errorMessage.value = "Erreur lors de la suppression du nom alternatif";
+    toaster.addErrorMessage("Erreur lors de la suppression du nom alternatif");
   } finally {
     await closeDeletionDialog("label", dialog);
   }
 }
 
 function cancelDeletionLabel() {
-  void closeDeletionDialog("label", document.activeElement?.closest('dialog, [role="dialog"]') ?? null);
+  return closeDeletionDialog("label", document.activeElement?.closest('dialog, [role="dialog"]') ?? null);
 }
 
 watch(
@@ -422,13 +367,13 @@ watch(
           <div class="fr-card__content">
             <h3 class="fr-card__title">Priorité de redémarrage</h3>
             <div class="fr-card__desc">
-              <template v-if="application.priorityRestart">
+              <template v-if="priority">
                 <DsfrBadge
-                  :label="getPriorityBadgeType(application.priorityRestart)?.label ?? 'Non définie'"
-                  :type="getPriorityBadgeType(application.priorityRestart)?.type ?? 'error'"
+                  :label="priority.label"
+                  :type="priority.type === 'default' ? 'info' : priority.type"
                   :small="small"
-                  :title="getPriorityBadgeType(application.priorityRestart)?.tooltip"
-                  :aria-label="`Priorité de redémarrage : ${getPriorityBadgeType(application.priorityRestart)?.tooltip}`"
+                  :title="priority.tooltip"
+                  :aria-label="`Priorité de redémarrage : ${priority.tooltip}`"
                   data-testid="info-priority-badge"
                 />
               </template>
@@ -518,10 +463,10 @@ watch(
     @hosting-updated="closeEditHosting"
   />
   <DeleteConfirmationModal
-    v-if="isDeleteModalOpen"
-    :opened="isDeleteModalOpen"
+    v-if="hostingToDelete"
+    opened
     item-name="l'hébergement"
-    @confirm="confirmDeletionHosting"
+    @confirm="confirmDeletionHosting(hostingToDelete.id)"
     @cancel="cancelDeletionHosting"
   />
 
@@ -531,20 +476,14 @@ watch(
     :initial-label="labelToEdit ?? undefined"
     :error-message="errorMessage"
     @close="isLabelModalOpen = false"
-    @label-created="
-      fetchLabels(application.id);
-      isLabelModalOpen = false;
-    "
-    @label-updated="
-      fetchLabels(application.id);
-      isLabelModalOpen = false;
-    "
+    @label-created="onLabelSaved"
+    @label-updated="onLabelSaved"
   />
   <DeleteConfirmationModal
-    v-if="isDeleteLabelModalOpen"
-    :opened="isDeleteLabelModalOpen"
+    v-if="labelToDelete"
+    opened
     item-name="le nom alternatif"
-    @confirm="confirmDeletionLabel"
+    @confirm="confirmDeletionLabel(labelToDelete.id)"
     @cancel="cancelDeletionLabel"
   />
 

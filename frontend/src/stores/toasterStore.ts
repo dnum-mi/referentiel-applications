@@ -10,8 +10,8 @@ function getRandomAlphaNum() {
   return alphanum[randomIndex];
 }
 
-function getRandomHtmlId(prefix = "", suffix = "") {
-  return (prefix ? `${prefix}-` : "") + getRandomString(5) + (suffix ? `-${suffix}` : "");
+function getToasterId() {
+  return `toaster-${getRandomString(5)}`;
 }
 
 function getRandomString(length: number) {
@@ -33,7 +33,7 @@ export interface Message {
 const timeouts: Record<string, ReturnType<typeof setTimeout>> = {};
 
 // function taking a Message or a string and return a well formatted Message
-export function formatMessage(message: Message | string): Message {
+export function formatMessage(message: (Omit<Message, "timeout" | "id"> & Partial<Pick<Message, "timeout" | "id">>) | string): Message {
   const defaultTimeout = 0;
   if (typeof message === "string") {
     return {
@@ -41,12 +41,12 @@ export function formatMessage(message: Message | string): Message {
       type: "info",
       closeable: true,
       timeout: defaultTimeout,
-      id: getRandomHtmlId("toaster"),
+      id: getToasterId(),
     };
   }
   return {
     ...message,
-    id: message.id || getRandomHtmlId("toaster"),
+    id: message.id || getToasterId(),
     titleTag: message.titleTag || "h3",
     closeable: message.closeable ?? true,
     type: message.type || "info",

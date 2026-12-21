@@ -3,6 +3,10 @@ import { SwaggerModule } from "@nestjs/swagger";
 import { writeFile } from "node:fs/promises";
 import { parse } from "yaml";
 import { setupSwagger } from "./swagger-config";
+import {
+  PERMISSIONS_LABELS,
+  RolesWording,
+} from "./permissions/permission-labels";
 
 jest.mock("node:fs/promises", () => ({
   ...jest.requireActual("node:fs/promises"),
@@ -38,7 +42,16 @@ it.each([true, false])(
     jest.useFakeTimers();
     jest
       .spyOn(SwaggerModule, "createDocument")
-      .mockImplementation((_app, config) => ({ ...config, paths: {} }));
+      .mockImplementation((_app, config) => ({
+        ...config,
+        paths: {},
+        components: {
+          schemas: {
+            Permission: { type: "string" },
+            Roles: { type: "string" },
+          },
+        },
+      }));
     const setup = jest.spyOn(SwaggerModule, "setup").mockImplementation();
     const error = new Error("read only");
     if (success) jest.mocked(writeFile).mockResolvedValue();
@@ -69,6 +82,12 @@ it.each([true, false])(
     expect(file).toEqual(expect.stringMatching(/openapi\/swagger\.yaml$/));
     expect(parse(String(contents))).toMatchObject({
       info: { version: "2.0" },
+      components: {
+        schemas: {
+          Permission: { type: "string", "x-labels": PERMISSIONS_LABELS },
+          Roles: { type: "string", "x-labels": RolesWording },
+        },
+      },
       "x-refapp-documentation-language": { default: "fr" },
     });
     if (success) expect(exit).toHaveBeenCalledWith(0);

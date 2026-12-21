@@ -31,7 +31,7 @@ function openRenameModal(id: string, event: Event) {
   renameId.value = id;
   renameName.value = saved.name;
   renameError.value = "";
-  renameOrigin.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  renameOrigin.value = event.currentTarget as HTMLButtonElement | null;
   showRenameModal.value = true;
 }
 
@@ -42,7 +42,7 @@ function closeRenameModal() {
   isRenamingFilter.value = false;
   renameError.value = "";
   // Le bouton reste dans la liste et garde le même id après renommage.
-  nextTick(() => {
+  return nextTick(() => {
     if (session === renameSession && origin?.isConnected) origin.focus();
   });
 }
@@ -56,7 +56,7 @@ async function confirmRename() {
   renameError.value = "";
   try {
     await savedFilterStore.renameFilter(id, name);
-    if (session === renameSession) closeRenameModal();
+    if (session === renameSession) await closeRenameModal();
   } catch (error) {
     if (session === renameSession) {
       const message = backendErrorMessage(error, "Erreur lors du renommage du filtre.");
@@ -90,7 +90,10 @@ async function confirmSave(event: Event) {
   isSavingFilter.value = true;
   saveError.value = "";
   try {
-    const saved = await savedFilterStore.saveFilter(name, filters.value);
+    const criteria = { ...filters.value };
+    // Sans tableau vide, JSON omet le critère et la réapplication rétablit les statuts par défaut.
+    if (Object.hasOwn(criteria, "currentStatus__in")) criteria.currentStatus__in ??= [];
+    const saved = await savedFilterStore.saveFilter(name, criteria);
     if (saved) {
       closeSaveModal();
     } else {
@@ -118,7 +121,7 @@ async function removeFilter(id: string, event: Event) {
   const index = savedFilterStore.savedFilters.findIndex((filter) => filter.id === id);
   const saved = savedFilterStore.savedFilters[index];
   if (!saved) return;
-  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  const trigger = event.currentTarget as HTMLButtonElement | null;
   if (!globalThis.confirm(`Supprimer définitivement le filtre sauvegardé « ${saved.name} » ?`)) {
     trigger?.focus();
     return;
@@ -145,8 +148,13 @@ async function removeFilter(id: string, event: Event) {
   }
 }
 
-onMounted(() => {
-  savedFilterStore.fetchSavedFilters();
+const loadError = ref("");
+onMounted(async () => {
+  try {
+    await savedFilterStore.fetchSavedFilters();
+  } catch {
+    loadError.value = "Erreur lors du chargement des filtres sauvegardés.";
+  }
 });
 </script>
 
@@ -162,7 +170,10 @@ onMounted(() => {
       @click="openSaveModal"
     />
 
-    <p v-if="savedFilterStore.savedFilters.length === 0" class="saved-filters-empty fr-text--sm">Aucun filtre sauvegardé pour le moment.</p>
+    <p role="alert">{{ loadError }}</p>
+    <p v-if="!loadError && savedFilterStore.savedFilters.length === 0" class="saved-filters-empty fr-text--sm">
+      Aucun filtre sauvegardé pour le moment.
+    </p>
 
     <ul v-else class="saved-filters-list" data-testid="saved-filters-list">
       <li v-for="saved in savedFilterStore.savedFilters" :key="saved.id" class="saved-filter-item">

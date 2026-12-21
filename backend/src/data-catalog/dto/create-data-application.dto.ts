@@ -19,16 +19,7 @@ import { DataDescriptionDto } from "./create-data-description.dto";
 
 export { OpenDataStatus, UpdateFrequency };
 
-export class CreateDataApplicationDto {
-  @ApiProperty()
-  @IsUUID()
-  dataDescriptionId: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  sensibilityId?: string;
-
+class DataApplicationDetailsDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -77,6 +68,17 @@ export class CreateDataApplicationDto {
   @IsString()
   @MaxLength(255)
   conservation?: string;
+}
+
+export class CreateDataApplicationDto extends DataApplicationDetailsDto {
+  @ApiProperty()
+  @IsUUID()
+  dataDescriptionId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  sensibilityId?: string;
 }
 
 export class UpdateDataApplicationDto extends PartialType(
@@ -137,7 +139,7 @@ export class DataExposureDto extends CreateDataExposureDto {
   id: string;
 }
 
-export class DataApplicationDto {
+export class DataApplicationDto extends DataApplicationDetailsDto {
   @ApiProperty()
   @IsUUID()
   id: string;
@@ -156,55 +158,6 @@ export class DataApplicationDto {
 
   @ApiPropertyOptional({ type: () => DataSensibilityDto })
   sensibility?: DataSensibilityDto;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  example?: string;
-
-  @ApiPropertyOptional({ enum: OpenDataStatus, enumName: "OpenDataStatus" })
-  @IsOptional()
-  @IsEnum(OpenDataStatus)
-  openDataStatus?: OpenDataStatus;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  isReference?: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  businessUsage?: string;
-
-  @ApiPropertyOptional({ type: [String] })
-  @IsOptional()
-  @IsArray()
-  @IsUrl({}, { each: true })
-  documentationUrl?: string[];
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  volumetry?: number;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  monthlyVolumetry?: number;
-
-  @ApiPropertyOptional({ enum: UpdateFrequency, enumName: "UpdateFrequency" })
-  @IsOptional()
-  @IsEnum(UpdateFrequency)
-  updateFrequency?: UpdateFrequency;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  conservation?: string;
 
   @ApiPropertyOptional({ type: () => [DataExposureDto] })
   @IsOptional()

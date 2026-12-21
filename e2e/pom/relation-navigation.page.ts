@@ -47,7 +47,8 @@ export class RelationNavigationPage extends BasePage {
 
   private async selectRelationsList(): Promise<void> {
     await this.byTestId("relations-header")
-      .getByRole("button", { name: "Liste", exact: true })
+      .getByRole("group", { name: "Vue des relations" })
+      .getByText("Liste", { exact: true })
       .click();
   }
 
@@ -72,6 +73,6 @@ export class RelationNavigationPage extends BasePage {
     await expect(this.byTestId("relations-empty")).toBeVisible();
     await expect(this.byTestId("relations-table")).toHaveCount(0);
     await expect(this.byTestId("relation-edit-btn")).toHaveCount(0);
-    await expect(this.byTestId("relation-delete-selected-btn")).toBeDisabled();
+    await expect(this.byTestId("relation-delete-selected-btn")).toHaveCount(0);
   }
 }

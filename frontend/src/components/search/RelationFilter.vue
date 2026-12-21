@@ -106,7 +106,7 @@ const optionsMap: { text: string; value: RelationTypeFilter }[] = [
 
 const updateFilter = (filterKey: RelationField, value: string | number) => {
   if (typeof value === "string" && typeguardIncludes(value, RELATION_TYPE_FILTERS_ARRAY)) {
-    setFilter({ [filterKey]: value || undefined, page: 0 });
+    setFilter({ [filterKey]: value, page: 0 });
   }
 };
 
@@ -173,6 +173,9 @@ watch(
 .relation-filters {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+}
+.fr-error-text:empty {
+  position: absolute;
+  margin: 0;
 }
 </style>

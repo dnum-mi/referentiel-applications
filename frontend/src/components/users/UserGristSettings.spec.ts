@@ -9,7 +9,7 @@ const { addErrorMessage, addSuccessMessage, updateGristSettings } = vi.hoisted((
   addSuccessMessage: vi.fn(),
   updateGristSettings: vi.fn(),
 }));
-const gristDocIds = ref<string[]>([]);
+const gristDocIds = ref<string[] | undefined>([]);
 const gristUrl = ref<string | null>(null);
 const hasGristApiKey = ref(false);
 
@@ -330,4 +330,29 @@ describe("UserGristSettings — accessibilité", () => {
     expect(input).toHaveValue("docCCCCCC3");
     expect(input).toHaveFocus();
   });
+});
+
+it("respecte la limite de vingt documents", async () => {
+  gristDocIds.value = Array.from({ length: 20 }, (_, i) => "docNumero" + i);
+  await submit("docBBBBBB2");
+  expect(screen.getByText(/plus de 20 documents/)).toBeVisible();
+  expect(updateGristSettings).not.toHaveBeenCalled();
+});
+
+it("empêche les sauvegardes concurrentes et conserve la configuration après échec", async () => {
+  const pending = Promise.withResolvers<never>();
+  gristDocIds.value = undefined;
+  hasGristApiKey.value = true;
+  updateGristSettings.mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error("indisponible"));
+  render(UserGristSettings);
+  expect(screen.getByTestId("user-grist-documents-empty")).toBeVisible();
+  const form = screen.getByTestId("user-grist-connection");
+  await fireEvent.submit(form);
+  await fireEvent.submit(form);
+  expect(updateGristSettings).toHaveBeenCalledOnce();
+  pending.reject(new Error("réseau"));
+  await waitFor(() => expect(addErrorMessage).toHaveBeenCalledOnce());
+  await fireEvent.click(screen.getByTestId("user-grist-api-key-remove"));
+  await waitFor(() => expect(addErrorMessage).toHaveBeenCalledTimes(2));
+  expect(screen.getByTestId("user-grist-api-key-remove")).toBeVisible();
 });

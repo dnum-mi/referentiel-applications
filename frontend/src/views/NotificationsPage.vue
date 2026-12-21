@@ -98,28 +98,26 @@ async function load() {
 
 function onTypeChange() {
   currentPage.value = 0;
-  load();
+  return load();
 }
 
 function onPage(event: DataTablePageEvent) {
   currentPage.value = event.page;
   itemsPerPage.value = event.rows;
-  load();
+  return load();
 }
 
 function onSort(event: TableSortEvent) {
   sortOrder.value = event.sortOrder === 1 ? 1 : -1;
   currentPage.value = 0;
-  load();
+  return load();
 }
 
-async function onNavigate(notification: NotificationDto) {
+async function onNavigate(notification: NotificationDto, link: string) {
   if (!notification.isRead) {
     await notificationStore.markAsRead(notification.id);
   }
-  if (notification.link) {
-    await router.push(notification.link);
-  }
+  await router.push(link);
 }
 
 async function onViewEmail(notification: NotificationDto) {
@@ -253,7 +251,7 @@ onMounted(load);
           class="notifications-page__message-link"
           :class="{ 'notifications-page__message--unread': !row.isRead }"
           data-testid="notification-row-message"
-          @click="onNavigate(row)"
+          @click="onNavigate(row, row.link)"
         >
           {{ row.message }}
           <span v-if="!row.isRead" class="fr-sr-only">Non lue</span>

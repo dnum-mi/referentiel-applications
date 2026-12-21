@@ -174,3 +174,19 @@ describe("organizationStore — demandes concurrentes", () => {
     expect(findAllMock).toHaveBeenNthCalledWith(2, { query: { ids: ["org-2"], pageSize: 0 } });
   });
 });
+
+it("distingue recherche vide, refus et réutilisation d'une organisation en cache", async () => {
+  setActivePinia(createPinia());
+  const record = organization("cached");
+  findAllMock
+    .mockReset()
+    .mockResolvedValueOnce({ response: { ok: false } })
+    .mockResolvedValueOnce({ response: { ok: true } })
+    .mockResolvedValueOnce(okResponse([record]));
+  const store = useOrganizationStore();
+  await expect(store.find("indisponible")).rejects.toThrow("Failed to fetch organizations");
+  await expect(store.find("introuvable")).resolves.toEqual([]);
+  await store.find(record.id);
+  await expect(store.fetchById(record.id)).resolves.toEqual(record);
+  expect(findAllMock).toHaveBeenCalledTimes(3);
+});

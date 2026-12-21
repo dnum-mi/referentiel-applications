@@ -96,3 +96,50 @@ describe("MarkdownEditor — erreurs et focus", () => {
     expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual(["Texte en cours"]);
   });
 });
+
+describe("MarkdownEditor — raccourcis et sélection", () => {
+  function editor(text: string, disabled = false) {
+    return mount(MarkdownEditor, {
+      attachTo: document.body,
+      props: { modelValue: text, disabled, required: true, invalid: true, title: "Description" },
+      global: { directives: { "use-mermaid": () => {} } },
+    });
+  }
+  it.each(
+    ["**a**", "*a*", "#a", "- a", "1. a", "\n```\na\n```\n", "> a", "[texte du lien]a(https://example.com)", "\n| Colonne 1 |"].map(
+      (expected, index) => ({ expected, index }),
+    ),
+  )("applique la commande $index", async ({ expected, index }) => {
+    const w = editor("a");
+    w.get("textarea").element.setSelectionRange(0, 1);
+    await w.get('[data-testid="markdown-toolbar-' + index + '"]').trigger("click");
+    expect(w.get("textarea").element.value).toContain(expected);
+    expect(w.emitted("update:modelValue")).toHaveLength(1);
+  });
+  it.each([
+    ["- un", "\n- "],
+    ["  * deux", "\n  - "],
+    ["4. quatre", "\n5. "],
+    ["  9. neuf", "\n  10. "],
+    ["  -", "\n  "],
+    ["texte", ""],
+  ])("continue la liste uniquement sur Entrée pour %j", async (text, suffix) => {
+    const w = editor(text);
+    const area = w.get("textarea");
+    area.element.setSelectionRange(text.length, text.length);
+    await area.trigger("keydown", { key: "a" });
+    expect(w.emitted("update:modelValue")).toBeUndefined();
+    await area.trigger("keydown", { key: "Enter" });
+    expect(area.element.value).toBe(text + suffix);
+  });
+  it("revient depuis l’aperçu au texte externe sans le modifier", async () => {
+    const w = editor("Avant");
+    await w.get('[data-testid="markdown-tab-preview"]').trigger("click");
+    await w.setProps({ modelValue: "Après" });
+    for (const index of [0, 2, 8]) await w.get('[data-testid="markdown-toolbar-' + index + '"]').trigger("click");
+    expect(w.emitted("update:modelValue")).toBeUndefined();
+    await w.vm.focus();
+    expect(w.get("textarea").element).toHaveFocus();
+    expect(w.get("textarea").element.value).toBe("Après");
+  });
+});

@@ -18,6 +18,6 @@ defineExpose({ focusField });
     <h3 tabindex="-1" class="fr-mb-3w" data-testid="application-step-title-3">
       Étape 3 sur {{ applicationFormSteps.length }} — MOA (Maîtrise d'Ouvrage)
     </h3>
-    <ApplicationContactFields ref="contactFields" v-model="actor" v-bind="props" role="moa" @sync="emit('sync')" />
+    <ApplicationContactFields ref="contactFields" v-model="actor" v-bind="props" contact-role="moa" @sync="emit('sync')" />
   </div>
 </template>

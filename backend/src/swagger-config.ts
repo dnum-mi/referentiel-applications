@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "./common/utils/path.utils";
 // src/main.ts
 import type { INestApplication } from "@nestjs/common";
 import type { AppConfig } from "./config/configs/app.config";
@@ -14,22 +15,25 @@ import {
 import { ApiErrorDto } from "./common/dto/api-error.dto";
 import { API_KEY_HEADER } from "./utils/constants.util";
 import { swaggerDocumentationLanguage } from "./swagger-documentation-language";
+import {
+  PERMISSIONS_LABELS,
+  RolesWording,
+} from "./permissions/permission-labels";
 
 const API_PREFIX = "/api/v2";
 const SWAGGER_PATH = "/swagger";
 
 function getRealmUrl(configUrl: string) {
-  return configUrl
-    .trim()
-    .replace(/\/\.well-known\/openid-configuration\/?$/, "")
-    .replace(/\/+$/, "");
+  return trimTrailingSlashes(
+    configUrl.trim().replace(/\/\.well-known\/openid-configuration\/?$/, ""),
+  );
 }
 
 function getSwaggerPublicUrl(
   options: Pick<AppConfig, "host" | "port" | "swaggerPublicUrl">,
 ) {
   if (options.swaggerPublicUrl) {
-    return options.swaggerPublicUrl.trim().replace(/\/+$/, "");
+    return trimTrailingSlashes(options.swaggerPublicUrl.trim());
   }
 
   const host = options.host === "0.0.0.0" ? "localhost" : options.host;
@@ -90,6 +94,13 @@ export function setupSwagger(
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
+  // Le client généré conserve la correspondance par code, quel que soit l’ordre des enums.
+  const labels = { Permission: PERMISSIONS_LABELS, Roles: RolesWording };
+  for (const [name, wording] of Object.entries(labels)) {
+    const schema = document.components?.schemas?.[name];
+    if (schema) Object.assign(schema, { "x-labels": wording });
+  }
+
   Object.assign(document, {
     "x-refapp-documentation-language": swaggerDocumentationLanguage,
   });

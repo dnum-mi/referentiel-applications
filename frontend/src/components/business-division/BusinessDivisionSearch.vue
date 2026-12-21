@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { removeSelection } from "../common/remove-selection";
+import { computed, ref, watch } from "vue";
 import api from "@/api";
 import type { BusinessDivisionDto } from "@/client";
 
 const props = withDefaults(
   defineProps<{
-    businessDivisionIds?: string[];
+    businessDivisionIds?: string[] | string;
     label?: string;
     tooltipContent?: string;
   }>(),
@@ -57,19 +58,8 @@ function addDivision(division?: BusinessDivisionDto) {
   emit("update:businessDivisionIds", [...normalizedIds.value, division.id]);
 }
 
-async function removeDivision(index: number) {
-  const previousFocus = document.activeElement;
-  const restoreFocus = previousFocus instanceof HTMLElement && !!container.value?.contains(previousFocus);
-  emit(
-    "update:businessDivisionIds",
-    normalizedIds.value.filter((_, i) => i !== index),
-  );
-  await nextTick();
-  if (!restoreFocus || (document.activeElement !== previousFocus && document.activeElement !== document.body)) return;
-  const remaining = container.value?.querySelectorAll<HTMLButtonElement>(".fr-tags-group button");
-  const target =
-    remaining?.[Math.min(index, remaining.length - 1)] ?? container.value?.querySelector<HTMLInputElement>('[role="combobox"]');
-  target?.focus();
+function removeDivision(index: number) {
+  return removeSelection(container.value, index, normalizedIds.value, (items) => emit("update:businessDivisionIds", items));
 }
 
 async function performSearch(query: string) {

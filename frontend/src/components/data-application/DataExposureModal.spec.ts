@@ -1,12 +1,19 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import DataExposureModal from "./DataExposureModal.vue";
 
-const { createExposure, addErrorMessage } = vi.hoisted(() => ({ createExposure: vi.fn(), addErrorMessage: vi.fn() }));
-vi.mock("@/api/index", () => ({ default: { dataCatalogControllerCreateExposure: createExposure } }));
+const { createExposure, updateExposure, addErrorMessage } = vi.hoisted(() => ({
+  createExposure: vi.fn(),
+  updateExposure: vi.fn(),
+  addErrorMessage: vi.fn(),
+}));
+vi.mock("@/api/index", () => ({
+  default: { dataCatalogControllerCreateExposure: createExposure, dataCatalogControllerUpdateExposure: updateExposure },
+}));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage, addSuccessMessage: vi.fn() }) }));
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   createExposure.mockReset();
+  updateExposure.mockReset();
   addErrorMessage.mockClear();
 });
 
@@ -118,4 +125,66 @@ describe("DataExposureModal — validation accessible", () => {
     expect(destination).toHaveFocus();
     destination.remove();
   });
+});
+
+it("renseigne les propriétés techniques et ferme après création", async () => {
+  const wrapper = renderModal();
+  createExposure.mockResolvedValueOnce({ response: { ok: true } });
+  const values = {
+    type: "API",
+    format: "JSON",
+    endpoint: "/v1",
+    url: "https://example.fr",
+    swaggerUrl: "https://example.fr/doc",
+    authenticationType: "Interne",
+  };
+  for (const [name, value] of Object.entries(values)) {
+    const key = name.replaceAll(/[A-Z]/g, (letter) => "-" + letter.toLowerCase());
+    await wrapper.get(`[data-testid="data-exposure-${key}-input"]`).setValue(value);
+  }
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+  expect(createExposure).toHaveBeenCalledWith({ path: { applicationId: "app-1", dataApplicationId: "data-1" }, body: values });
+  expect(wrapper.emitted("exposureCreated")).toEqual([[]]);
+  expect(wrapper.emitted("close")).toEqual([[]]);
+});
+
+it("réinitialise le formulaire au changement d'exposition et permet de corriger un échec", async () => {
+  const wrapper = renderModal();
+  const initialExposure = {
+    id: "e1",
+    type: "API",
+    format: "JSON",
+    url: "https://example.fr",
+    swaggerUrl: "https://example.fr/doc",
+    endpoint: "/v1",
+    authenticationType: "Interne",
+  };
+  await wrapper.setProps({ initialExposure, errorMessage: "Conflit de modification" });
+  expect(wrapper.text()).toContain("Conflit de modification");
+  expect(wrapper.get('[data-testid="data-exposure-url-input"]').element).toHaveValue("https://example.fr");
+  await wrapper.setProps({ initialExposure: { id: "e2" }, errorMessage: "" });
+  expect(wrapper.get('[data-testid="data-exposure-url-input"]').element).toHaveValue("");
+  const field = wrapper.get('[data-testid="data-exposure-type-input"]');
+  expect(field.element).toHaveValue("");
+  await field.setValue("Flux");
+  updateExposure.mockResolvedValueOnce({ response: { ok: false } }).mockResolvedValueOnce({ response: { ok: true } });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(field.element).toHaveValue("Flux");
+    expect(wrapper.emitted("close")).toBeUndefined();
+    expect(wrapper.get('[data-testid="data-exposure-submit-error"]').text()).toContain("Une erreur");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateExposure).toHaveBeenLastCalledWith({
+      path: { applicationId: "app-1", dataApplicationId: "data-1", exposureId: "e2" },
+      body: expect.objectContaining({ type: "Flux" }),
+    });
+    expect(wrapper.emitted("exposureUpdated")).toEqual([[]]);
+    expect(wrapper.emitted("close")).toEqual([[]]);
+  } finally {
+    log.mockRestore();
+  }
 });

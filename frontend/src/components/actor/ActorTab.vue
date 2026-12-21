@@ -56,7 +56,7 @@ const firstIndex = computed(() => currentPage.value * pageSize.value);
 const actorTypesList = computed(() => actorTypeStore.actorTypes);
 function getActorTypeLabel(typeId: string): string {
   const type = actorTypesList.value.find((t) => t.id === typeId);
-  return type ? type.label : "Type inconnu";
+  return type?.label || "Type inconnu";
 }
 
 const tableRows = computed(() =>
@@ -113,11 +113,8 @@ onBeforeMount(async () => {
   try {
     await actorTypeStore.fetchAll();
     await fetchActorsByApplication(props.application.id);
-    for (const actor of actors.value) {
-      if (actor.organizationId && !orgStore.organizations[actor.organizationId]) {
-        orgStore.fetchById(actor.organizationId);
-      }
-    }
+    const ids = new Set(actors.value.map((actor) => actor.organizationId));
+    await Promise.all([...ids].flatMap((id) => (id && !orgStore.organizations[id] ? [orgStore.fetchById(id)] : [])));
   } finally {
     loading.value = false;
   }
@@ -128,8 +125,13 @@ const statusMessage = ref("");
 const lastTrigger = ref<HTMLElement | null>(null);
 const actorActions = ref<HTMLDivElement | null>(null);
 const actorTable = ref<HTMLDivElement | null>(null);
-function rememberTrigger(event: Event) {
-  lastTrigger.value = (event.currentTarget as HTMLElement) ?? null;
+function rememberTrigger(event?: Event) {
+  lastTrigger.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+}
+
+function prepareCardAction(event?: Event) {
+  event?.stopPropagation?.();
+  rememberTrigger(event);
 }
 
 async function restoreActorFocus(actorId?: string) {
@@ -193,7 +195,7 @@ function removeSelectedActors(event: Event) {
 }
 
 async function confirmDelete() {
-  if (isDeleting.value) return;
+  if (!canEdit.value || isDeleting.value) return;
   const actorsToDelete = actors.value.filter((actor) => selectedActorIds.value.includes(actor.id));
 
   if (actorsToDelete.length === 0) {
@@ -242,8 +244,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
       size: "sm",
       disabled: !canEdit.value,
       onClick: (event?: Event) => {
-        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
-        if (event) rememberTrigger(event);
+        prepareCardAction(event);
         actorModal.openModal(actor);
       },
     },
@@ -254,8 +255,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
       size: "sm",
       disabled: !canEdit.value,
       onClick: (event?: Event) => {
-        if (event && typeof event.stopPropagation === "function") event.stopPropagation();
-        if (event) rememberTrigger(event);
+        prepareCardAction(event);
         selectedActorIds.value = [actor.id];
         deleteError.value = "";
         showDeleteConfirmation.value = true;
@@ -267,9 +267,21 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
 
 <template>
   <p class="fr-sr-only" aria-live="polite" aria-atomic="true" data-testid="actor-status">{{ statusMessage }}</p>
-  <div ref="actorActions" class="fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="actor-tab">
-    <div class="fr-col">
+  <div ref="actorActions" class="actor-actions fr-grid-row fr-grid-row--middle fr-mb-3w" v-bind="$attrs" data-testid="actor-tab">
+    <div class="fr-col-12 fr-col-lg">
       <h3 class="fr-mb-0">Gestion des acteurs</h3>
+    </div>
+    <div v-if="!props.isMobile && !loading && canEdit && selectedActorIds.length > 0" class="fr-col-auto">
+      <DsfrButton
+        type="button"
+        tertiary
+        icon="fr-icon-delete-line"
+        data-testid="actor-bulk-delete-btn"
+        title="Supprimer tous les acteurs sélectionnés"
+        @click="removeSelectedActors"
+      >
+        Supprimer la sélection
+      </DsfrButton>
     </div>
     <div class="fr-col-auto">
       <DsfrButton
@@ -296,21 +308,6 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
   </div>
 
   <div v-else ref="actorTable" data-testid="actor-table">
-    <div v-if="!props.isMobile" class="global-delete">
-      <DsfrButton
-        type="button"
-        tertiary
-        icon="fr-icon-delete-line"
-        :disabled="selectedActorIds.length === 0 || !canEdit"
-        data-testid="actor-bulk-delete-btn"
-        title="Supprimer tous les acteurs sélectionnés"
-        aria-label="Supprimer la sélection"
-        @click="removeSelectedActors"
-      >
-        Supprimer la sélection
-      </DsfrButton>
-    </div>
-
     <AppLoader v-if="loading" data-testid="actor-loader"></AppLoader>
 
     <template v-if="!loading && !props.isMobile">
@@ -383,14 +380,7 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
         </template>
 
         <template #body-Type="{ data }">
-          <DsfrTag
-            v-if="data.Type"
-            :label="String(data.Type)"
-            small
-            class="actor-type-tag"
-            :data-testid="`actor-type-tag-${data.Type}`"
-          ></DsfrTag>
-          <template v-else> Type inconnu </template>
+          <DsfrTag :label="String(data.Type)" small class="actor-type-tag" :data-testid="`actor-type-tag-${data.Type}`"></DsfrTag>
         </template>
       </RefAppTable>
     </template>
@@ -467,6 +457,10 @@ function getCardButtons(actor: ActorDto): DsfrButtonProps[] {
 </template>
 
 <style scoped>
+.actor-actions {
+  gap: 1rem;
+}
+
 input[type="checkbox"] {
   width: 16px;
   height: 16px;

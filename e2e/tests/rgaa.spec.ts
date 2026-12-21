@@ -121,7 +121,12 @@ test.describe("RGAA — accessibilité", () => {
     const chrome = new ChromePage(page);
     await chrome.open();
     await chrome.navigateViaSpaToSearch();
-    await chrome.expectAnnouncerText("Recherche d'applications");
+    await expect(page).toHaveTitle(
+      "Applications - Référentiel des applications",
+    );
+    await chrome.expectAnnouncerText(
+      "Applications - Référentiel des applications",
+    );
   });
 
   test("RGA-05 — le dialogue de recherche mobile garde et restitue le focus", async ({
@@ -245,9 +250,9 @@ test.describe("RGAA — accessibilité", () => {
     const chrome = new ChromePage(page);
     await chrome.open();
     await chrome.navigateViaSpaToSearch();
-    await chrome.expectSingleLevelOneHeading("Recherche d'applications");
+    await chrome.expectSingleLevelOneHeading("Applications");
     await chrome.reloadPage();
-    await chrome.expectSingleLevelOneHeading("Recherche d'applications");
+    await chrome.expectSingleLevelOneHeading("Applications");
   });
 
   // RGA-15 — RGAA 9.1 : au premier chargement d'une fiche, un seul h1 et un annonceur non vide qui n'est pas un titre

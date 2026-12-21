@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/vue";
 import { flushPromises } from "@vue/test-utils";
-import { Roles } from "@/client/types.gen";
+import { Roles, Permission } from "@/client/types.gen";
 import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
 import UserPermissionLogHistory from "./UserPermissionLogHistory.vue";
 import UserConnexionLogHistory from "./UserConnexionLogHistory.vue";
@@ -22,7 +22,8 @@ const global = {
     AppLoader: { template: "<div>Chargement</div>" },
     RefAppTable: {
       props: ["items"],
-      template: '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td></tr></tbody></table>',
+      template:
+        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }} {{item.Rôle}} {{item["Modifié par"]}}<slot name="body-Date" :data="item"/><slot name="body-Detail" :data="item"/></td></tr></tbody></table>',
     },
   },
 };
@@ -116,4 +117,21 @@ describe.each(cases)("annonces de l’historique : $name", ({ apiMock, render: r
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     expect(screen.queryByTestId(`${prefix}-empty`)).not.toBeInTheDocument();
   });
+});
+
+it("restitue les auteurs d’une modification par délégation même si leur compte a disparu", async () => {
+  const log = { createdAt: new Date(), role: null, additionalPermissions: [Permission.APP_READ], impersonatorEmail: "via@example.test" };
+  permissionLogs.mockResolvedValue({
+    response: { ok: true },
+    data: [
+      { ...log, id: "1" },
+      { ...log, id: "2", changedByEmail: "admin@example.test" },
+    ],
+  });
+  render(UserPermissionLogHistory, { props: { userId: "1" }, global });
+  await flushPromises();
+  const table = screen.getByRole("table");
+  expect(table).toHaveTextContent("Non renseigné");
+  expect(table).toHaveTextContent("Système / utilisateur supprimé (via via@example.test)");
+  expect(table).toHaveTextContent("admin@example.test (via via@example.test)");
 });

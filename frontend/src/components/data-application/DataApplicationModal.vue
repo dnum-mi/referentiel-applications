@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { watchDebounced } from "@vueuse/core";
 import api from "@/api/index";
 import type {
@@ -62,9 +62,24 @@ const descriptionError = ref<string | undefined>(undefined);
 const isCreatingNewDescription = ref(false);
 const descriptionForm = ref({ name: "", description: "", officialUrl: "" });
 const newDescriptionError = ref<string | undefined>(undefined);
-const descriptionTags = ref<TagDto[]>([]);
-const descriptionApplicationsSource = ref<ApplicationRefDto[]>([]);
-const descriptionFamilies = ref<DataFamilyDto[]>([]);
+function createSelection<T extends { id: string }>() {
+  const values = shallowRef<T[]>([]);
+  function add(item: T | null) {
+    if (item && !values.value.some((value) => value.id === item.id)) values.value = [...values.value, item];
+  }
+  function remove(index: number) {
+    values.value = values.value.filter((_, i) => i !== index);
+  }
+  return { values, add, remove };
+}
+
+const { values: descriptionTags, add: addDescriptionTag, remove: removeDescriptionTag } = createSelection<TagDto>();
+const {
+  values: descriptionApplicationsSource,
+  add: addDescriptionApplicationSource,
+  remove: removeDescriptionApplicationSource,
+} = createSelection<ApplicationRefDto>();
+const { values: descriptionFamilies, add: addDescriptionFamily, remove: removeDescriptionFamily } = createSelection<DataFamilyDto>();
 const isCreatingNewFamily = ref(false);
 const newFamilyPath = ref("");
 const newFamilyError = ref<string | undefined>(undefined);
@@ -90,29 +105,9 @@ async function searchTags(query: string): Promise<TagDto[]> {
   return response.data?.results ?? [];
 }
 
-function addDescriptionTag(tag: TagDto | null) {
-  if (tag && !descriptionTags.value.some((t) => t.id === tag.id)) {
-    descriptionTags.value = [...descriptionTags.value, tag];
-  }
-}
-
-function removeDescriptionTag(index: number) {
-  descriptionTags.value = descriptionTags.value.filter((_, i) => i !== index);
-}
-
 async function searchApplicationsSource(query: string): Promise<ApplicationRefDto[]> {
   const response = await api.applicationControllerSearch({ query: { search: query.trim(), pageSize: 10 } });
   return response.data?.results ?? [];
-}
-
-function addDescriptionApplicationSource(application: ApplicationRefDto | null) {
-  if (application && !descriptionApplicationsSource.value.some((a) => a.id === application.id)) {
-    descriptionApplicationsSource.value = [...descriptionApplicationsSource.value, application];
-  }
-}
-
-function removeDescriptionApplicationSource(index: number) {
-  descriptionApplicationsSource.value = descriptionApplicationsSource.value.filter((_, i) => i !== index);
 }
 
 async function searchFamilies(query: string): Promise<DataFamilyDto[]> {
@@ -121,16 +116,6 @@ async function searchFamilies(query: string): Promise<DataFamilyDto[]> {
     (family) =>
       family.path.toLowerCase().includes(normalizedQuery) && !descriptionFamilies.value.some((selected) => selected.id === family.id),
   );
-}
-
-function addDescriptionFamily(family: DataFamilyDto | null) {
-  if (family && !descriptionFamilies.value.some((f) => f.id === family.id)) {
-    descriptionFamilies.value = [...descriptionFamilies.value, family];
-  }
-}
-
-function removeDescriptionFamily(index: number) {
-  descriptionFamilies.value = descriptionFamilies.value.filter((_, i) => i !== index);
 }
 
 async function toggleCreateNewFamily(value: boolean) {
@@ -151,7 +136,7 @@ async function createAndAddFamily() {
     if (!isApiSuccess(response) || !response.data) throw new Error("family creation failed");
     familiesList.value = [...familiesList.value, response.data];
     addDescriptionFamily(response.data);
-    toggleCreateNewFamily(false);
+    await toggleCreateNewFamily(false);
   } catch (error) {
     console.error("Error creating family:", error);
     newFamilyError.value = "Erreur lors de la création de la famille.";
@@ -207,35 +192,22 @@ function formatDescriptionText(description: DataDescriptionDto): string {
 // si le texte tapé correspond déjà exactement à une option au moment où la recherche débouncée
 // résout la liste (sans que le texte du champ ne change ensuite), un watch sur descriptionSearch
 // seul ne se redéclencherait jamais et la sélection resterait invalide malgré un texte correct.
-const matchedExistingDescription = computed(() => {
-  if (props.initialItem) return null;
-  return descriptionsList.value.find((description) => formatDescriptionText(description) === descriptionSearch.value) ?? null;
-});
-
-const isExistingDescriptionValid = computed(() => !!matchedExistingDescription.value);
-
-// Valide le panneau d'informations de la donnée (nom uniquement) — utilisé aussi bien à la création
-// d'une nouvelle donnée qu'à l'édition de celle déjà liée.
-const isDescriptionFieldsValid = computed(() => !!descriptionForm.value.name.trim());
-
-const isFormValid = computed(() => {
-  if (props.initialItem) return isDescriptionFieldsValid.value;
-  return isCreatingNewDescription.value ? isDescriptionFieldsValid.value : isExistingDescriptionValid.value;
-});
+const matchedExistingDescription = computed(() =>
+  descriptionsList.value.find((description) => formatDescriptionText(description) === descriptionSearch.value),
+);
 
 // Recherche serveur (débouncée) des data descriptions : les données d'application peuvent être
 // bien plus nombreuses que ce que l'API accepte de renvoyer en une seule page (max 100).
-function searchDescriptions() {
+async function searchDescriptions() {
   if (props.initialItem) return; // champ verrouillé en édition, pas besoin de re-chercher
 
   // Le texte affiché après sélection contient le nom ET la famille ("Nom (Famille)"), alors que
   // la recherche serveur ne filtre que sur le nom réel : une nouvelle recherche sur ce texte complet
   // ne trouverait rien et effacerait la sélection valide déjà faite. On ne re-cherche donc que si le
   // texte actuel ne correspond à aucune donnée déjà connue.
-  const alreadyResolved = descriptionsList.value.some((description) => formatDescriptionText(description) === descriptionSearch.value);
-  if (alreadyResolved) return;
+  if (matchedExistingDescription.value) return;
 
-  queryDescriptions(descriptionSearch.value);
+  await queryDescriptions(descriptionSearch.value);
 }
 
 watch(
@@ -321,61 +293,85 @@ onMounted(async () => {
 });
 
 function toNumberOrUndefined(value: unknown): number | undefined {
-  if (value === "" || value === null || value === undefined) return undefined;
+  if (value == null || value === "") return undefined;
   const parsed = Number(value);
   return Number.isNaN(parsed) ? undefined : parsed;
 }
 
-async function resolveDataDescriptionId(): Promise<string> {
-  if (!isCreatingNewDescription.value) {
-    return matchedExistingDescription.value?.id ?? "";
-  }
-
-  const descriptionResponse = await api.dataCatalogControllerCreateDescription({
-    body: {
-      name: descriptionForm.value.name.trim(),
-      description: descriptionForm.value.description || undefined,
-      officialUrl: descriptionForm.value.officialUrl || undefined,
-      familyIds: descriptionFamilies.value.map((family) => family.id),
-      tagIds: descriptionTags.value.map((tag) => tag.id),
-      applicationSourceIds: descriptionApplicationsSource.value.map((app) => app.id),
-    },
-  });
-  if (!isApiSuccess(descriptionResponse) || !descriptionResponse.data) throw new Error("description creation failed");
-  return descriptionResponse.data.id;
+function descriptionPayload() {
+  return {
+    name: descriptionForm.value.name.trim(),
+    description: descriptionForm.value.description || undefined,
+    officialUrl: descriptionForm.value.officialUrl || undefined,
+    familyIds: descriptionFamilies.value.map((family) => family.id),
+    tagIds: descriptionTags.value.map((tag) => tag.id),
+    applicationSourceIds: descriptionApplicationsSource.value.map((app) => app.id),
+  };
 }
 
-// Édition : met à jour les informations propres à la donnée liée (nom, familles, tags, applications
-// source), en plus des champs d'usage applicatif gérés par ailleurs.
-async function updateDescriptionFields(dataDescriptionId: string): Promise<void> {
-  const response = await api.dataCatalogControllerUpdateDescription({
-    path: { id: dataDescriptionId },
-    body: {
-      name: descriptionForm.value.name.trim(),
-      description: descriptionForm.value.description || undefined,
-      officialUrl: descriptionForm.value.officialUrl || undefined,
-      familyIds: descriptionFamilies.value.map((family) => family.id),
-      tagIds: descriptionTags.value.map((tag) => tag.id),
-      applicationSourceIds: descriptionApplicationsSource.value.map((app) => app.id),
-    },
-  });
-  if (!isApiSuccess(response)) throw new Error("description update failed");
-}
+type DescriptionSelection = { action: "create" } | { action: "update" | "link"; id: string };
 
-function validateDescription() {
+function validateDescription(): DescriptionSelection | undefined {
   if (props.initialItem || isCreatingNewDescription.value) {
-    newDescriptionError.value = isDescriptionFieldsValid.value ? undefined : "Veuillez renseigner un nom.";
-    return !newDescriptionError.value;
+    if (!descriptionForm.value.name.trim()) {
+      newDescriptionError.value = "Veuillez renseigner un nom.";
+      return;
+    }
+    newDescriptionError.value = undefined;
+    return props.initialItem ? { action: "update", id: form.value.dataDescriptionId } : { action: "create" };
+  }
+  const existing = matchedExistingDescription.value;
+  if (!existing) {
+    descriptionError.value = "Veuillez sélectionner une donnée existante dans la liste.";
+    return;
+  }
+  descriptionError.value = undefined;
+  return { action: "link", id: existing.id };
+}
+
+async function resolveDataDescriptionId(selection: DescriptionSelection): Promise<string> {
+  if (selection.action === "link") return selection.id;
+  const body = descriptionPayload();
+  if (selection.action === "update") {
+    const response = await api.dataCatalogControllerUpdateDescription({ path: { id: selection.id }, body });
+    if (!isApiSuccess(response)) throw new Error("description update failed");
+    return selection.id;
+  }
+  const response = await api.dataCatalogControllerCreateDescription({ body });
+  if (!isApiSuccess(response) || !response.data) throw new Error("description creation failed");
+  return response.data.id;
+}
+
+async function saveApplicationData(body: CreateDataApplicationDto) {
+  if (props.initialItem) {
+    const response = await api.dataCatalogControllerUpdateApplicationData({
+      path: { applicationId: props.applicationId, dataApplicationId: props.initialItem.id },
+      body,
+    });
+    if (!isApiSuccess(response)) throw new Error("update failed");
+    toaster.addSuccessMessage("Donnée mise à jour avec succès");
+    emit("dataUpdated");
+    return;
   }
 
-  descriptionError.value = isFormValid.value ? undefined : "Veuillez sélectionner une donnée existante dans la liste.";
-  return !descriptionError.value;
+  const response = await api.dataCatalogControllerCreateApplicationData({
+    path: { applicationId: props.applicationId },
+    body,
+  });
+  if (!isApiSuccess(response)) throw new Error("create failed");
+  toaster.addSuccessMessage(
+    isCreatingNewDescription.value
+      ? "Nouvelle donnée créée et rattachée à l'application avec succès"
+      : "Donnée rattachée à l'application avec succès",
+  );
+  emit("dataCreated");
 }
 
 async function handleSubmit() {
   if (isSubmitting.value || isLoadingOptions.value) return;
   submissionError.value = "";
-  if (!validateDescription()) {
+  const selection = validateDescription();
+  if (!selection) {
     await focusFormField(
       props.initialItem || isCreatingNewDescription.value ? "new-description-name-input" : "data-description-search-input",
     );
@@ -384,10 +380,7 @@ async function handleSubmit() {
 
   isSubmitting.value = true;
   try {
-    const dataDescriptionId = props.initialItem ? form.value.dataDescriptionId : await resolveDataDescriptionId();
-    if (props.initialItem) {
-      await updateDescriptionFields(dataDescriptionId);
-    }
+    const dataDescriptionId = await resolveDataDescriptionId(selection);
     const body: CreateDataApplicationDto = {
       dataDescriptionId,
       sensibilityId: form.value.sensibilityId || undefined,
@@ -405,27 +398,7 @@ async function handleSubmit() {
       conservation: form.value.conservation || undefined,
     };
 
-    if (props.initialItem) {
-      const response = await api.dataCatalogControllerUpdateApplicationData({
-        path: { applicationId: props.applicationId, dataApplicationId: props.initialItem.id },
-        body,
-      });
-      if (!isApiSuccess(response)) throw new Error("update failed");
-      toaster.addSuccessMessage("Donnée mise à jour avec succès");
-      emit("dataUpdated");
-    } else {
-      const response = await api.dataCatalogControllerCreateApplicationData({
-        path: { applicationId: props.applicationId },
-        body,
-      });
-      if (!isApiSuccess(response)) throw new Error("create failed");
-      toaster.addSuccessMessage(
-        isCreatingNewDescription.value
-          ? "Nouvelle donnée créée et rattachée à l'application avec succès"
-          : "Donnée rattachée à l'application avec succès",
-      );
-      emit("dataCreated");
-    }
+    await saveApplicationData(body);
     closeModal();
   } catch (error) {
     console.error("Error submitting data application form:", error);
@@ -525,6 +498,7 @@ function closeModal() {
               no-outline
               size="sm"
               label="Vous ne trouvez pas la donnée ? Créer une nouvelle donnée d'application"
+              type="button"
               data-testid="data-application-create-description-toggle"
               @click="toggleCreateNewDescription(true)"
             />
@@ -548,6 +522,7 @@ function closeModal() {
                   no-outline
                   size="sm"
                   label="Revenir à la recherche"
+                  type="button"
                   data-testid="data-application-cancel-new-description"
                   @click="toggleCreateNewDescription(false)"
                 />
@@ -660,6 +635,7 @@ function closeModal() {
                   no-outline
                   size="sm"
                   label="+ Créer une nouvelle famille"
+                  type="button"
                   data-testid="new-description-create-family-toggle"
                   @click="toggleCreateNewFamily(true)"
                 />

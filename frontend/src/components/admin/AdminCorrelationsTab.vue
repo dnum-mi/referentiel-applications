@@ -59,32 +59,38 @@ const statusMessage = computed(() => {
   return `Résultat ${from} à ${to} sur ${total.value}`;
 });
 
+const loadError = ref("");
 async function fetchSuggestions() {
-  await correlationStore.fetchSuggestions({
-    status: statusFilter.value || undefined,
-    page: currentPage.value,
-    pageSize: itemsPerPage.value,
-    sortBy: sortColumn.value,
-    order: isSortDescending.value ? "desc" : "asc",
-  });
+  loadError.value = "";
+  try {
+    await correlationStore.fetchSuggestions({
+      status: statusFilter.value || undefined,
+      page: currentPage.value,
+      pageSize: itemsPerPage.value,
+      sortBy: sortColumn.value,
+      order: isSortDescending.value ? "desc" : "asc",
+    });
+  } catch {
+    loadError.value = "Erreur lors du chargement des suggestions.";
+  }
 }
 
 watch(statusFilter, () => {
   currentPage.value = 0;
-  fetchSuggestions();
+  return fetchSuggestions();
 });
 
 function onSort(event: TableSortEvent) {
   sortColumn.value = event.sortField as string;
   isSortDescending.value = event.sortOrder === -1;
   currentPage.value = 0;
-  fetchSuggestions();
+  return fetchSuggestions();
 }
 
 function onPage(event: { page: number; rows: number }) {
   currentPage.value = event.page;
   itemsPerPage.value = event.rows;
-  fetchSuggestions();
+  return fetchSuggestions();
 }
 
 const tableRows = computed(() =>
@@ -173,6 +179,7 @@ onMounted(fetchSuggestions);
 </script>
 
 <template>
+  <div role="alert">{{ loadError }}</div>
   <div class="header-row">
     <h2 ref="reviewHeading" tabindex="-1" class="fr-h1" data-testid="admin-correlations-title">Revue datasteward</h2>
 

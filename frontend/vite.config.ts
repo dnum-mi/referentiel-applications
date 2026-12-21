@@ -1,4 +1,3 @@
-// vite.config.js
 import { fileURLToPath, URL } from "node:url";
 
 import { vueDsfrAutoimportPreset, vueDsfrComponentResolver } from "@gouvminint/vue-dsfr/meta";
@@ -8,13 +7,21 @@ import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { manualChunks, splitMermaidParser } from "./vite/chunks";
 
 // https://vitejs.dev/config/
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(process.env.VERSION || "development"),
   },
+  build: {
+    rollupOptions: {
+      // Ne pas entraîner les dépendances partagées (Vue, Pinia…) dans les modules différés.
+      output: { onlyExplicitManualChunks: true, manualChunks },
+    },
+  },
   plugins: [
+    splitMermaidParser(),
     vue(),
     vueJsx(),
     VitePWA({
@@ -75,6 +82,9 @@ export default defineConfig({
     },
     dedupe: ["vue"],
   },
+  // Notes est chargé par auto-import. Une découverte tardive de Textarea
+  // relance Vite pendant la première navigation vers les signalements.
+  optimizeDeps: { include: ["primevue/textarea"] },
   server: {
     host: "0.0.0.0",
     port: 5173,

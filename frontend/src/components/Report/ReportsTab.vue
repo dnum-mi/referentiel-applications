@@ -51,26 +51,24 @@ const sortBy = ref<"application" | "description" | "date" | "status" | "notifier
 const sortedDesc = ref<boolean>(true);
 
 const rows = computed(() =>
-  (data.value.results || []).map(
-    (report: ReportDto): GenericRow<typeof headers> => ({
-      id: report.id,
-      application: {
-        label: report.application?.label,
-        to: report.application?.id ? { name: routeNames.PROFILEAPP, params: { id: report.application.id } } : undefined,
-      },
-      // Signalement créé sous impersonation : afficher aussi l'admin réel (#2061).
-      notifier: report.impersonator?.email
-        ? `${report.notifier?.email || "Inconnu"} (via ${report.impersonator.email})`
-        : report.notifier?.email || "Inconnu",
-      description: report.description,
-      notes: report.notes,
-      date: formatDate(report.updatedAt),
-      status: {
-        report,
-        isEditing: isEditing.value,
-      },
-    }),
-  ),
+  (data.value.results || []).map((report: ReportDto): GenericRow<typeof headers> => ({
+    id: report.id,
+    application: {
+      label: report.application?.label,
+      to: report.application?.id ? { name: routeNames.PROFILEAPP, params: { id: report.application.id } } : undefined,
+    },
+    // Signalement créé sous impersonation : afficher aussi l'admin réel (#2061).
+    notifier: report.impersonator?.email
+      ? `${report.notifier?.email || "Inconnu"} (via ${report.impersonator.email})`
+      : report.notifier?.email || "Inconnu",
+    description: report.description,
+    notes: report.notes,
+    date: formatDate(report.updatedAt),
+    status: {
+      report,
+      isEditing: isEditing.value,
+    },
+  })),
 );
 
 async function fetchAllReportsDirect() {
@@ -102,8 +100,9 @@ async function fetchAllReportsDirect() {
 watchDebounced(
   searchReport,
   async () => {
-    currentPage.value = 0;
-    await fetchAllReportsDirect();
+    // Le changement de page déclenche déjà la recherche via le watcher de pagination.
+    if (currentPage.value !== 0) currentPage.value = 0;
+    else await fetchAllReportsDirect();
   },
   { debounce: 300 },
 );

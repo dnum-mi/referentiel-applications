@@ -10,7 +10,7 @@ import { useUserStore } from "@/stores/userStore";
 import { watchDebounced } from "@vueuse/core";
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 
-const { searchApplications, setFilter, filters } = useApplicationSearch();
+const { searchApplications, setFilter, filters } = useApplicationSearch({ syncFromRoute: true });
 const { loadActiveCampaigns, latestYear } = useMditCampaigns();
 const userStore = useUserStore();
 const toaster = useToasterStore();
@@ -35,7 +35,7 @@ onMounted(async () => {
     console.error("Erreur lors du chargement des campagnes de dette technique :", error);
     toaster.addErrorMessage("Erreur lors du chargement des campagnes.");
   }
-  loadTechnicalDebtPoints();
+  await loadTechnicalDebtPoints();
 });
 
 async function loadTechnicalDebtPoints() {
@@ -58,13 +58,7 @@ async function loadTechnicalDebtPoints() {
   }
 }
 
-watchDebounced(
-  () => filters.value,
-  () => {
-    loadTechnicalDebtPoints();
-  },
-  { deep: true, debounce: 300 },
-);
+watchDebounced(() => filters.value, loadTechnicalDebtPoints, { deep: true, debounce: 300 });
 onBeforeUnmount(() => {
   disposed = true;
   latestRequest++;

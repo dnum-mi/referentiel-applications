@@ -117,7 +117,6 @@ jobs:
 
   scan-configuration:
     name: Sonar Configuration
-    # Opt-in après correction du plugin de branches sur le serveur SonarQube.
     if: inputs.enable_sonar
     runs-on: ubuntu-latest
     permissions: {}
@@ -131,10 +130,7 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
           SONAR_PROJECT_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
         run: |
-          if [[ -z "$SONAR_TOKEN" && -z "$SONAR_HOST_URL" && -z "$SONAR_PROJECT_KEY" ]]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Sonar non exécuté : les trois secrets sont absents (par exemple sur une PR de fork)." >> "$GITHUB_STEP_SUMMARY"
-          elif [[ -z "$SONAR_TOKEN" || -z "$SONAR_HOST_URL" || -z "$SONAR_PROJECT_KEY" ]]; then
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_HOST_URL" || -z "$SONAR_PROJECT_KEY" ]]; then
             echo "::error::Configuration Sonar incomplète : les trois secrets doivent être renseignés."
             exit 1
           else
@@ -183,8 +179,8 @@ jobs:
         if: inputs.frontend_coverage_artifact == ''
         working-directory: frontend
         run: pnpm test:unit:coverage
-      - name: Verify frontend coverage report
-        run: test -s frontend/coverage/lcov.info
+      - name: Normalize and verify coverage paths from repository root
+        run: node .github/scripts/normalize-coverage.mjs
 
       - name: Set sonarqube args
         id: sonar-args
@@ -204,10 +200,14 @@ jobs:
             -Dsonar.projectKey=${{ secrets.SONAR_PROJECT_KEY }}
             -Dsonar.javascript.lcov.reportPaths=coverage/backend/lcov.info,frontend/coverage/lcov.info
             -Dsonar.javascript.node.maxspace=4096
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
             -Dsonar.sources=backend,frontend
-            -Dsonar.exclusions=backend/tests/**,**/coverage/**,**/patches/deepmerge/**
+            -Dsonar.exclusions=**/coverage/**,**/patches/deepmerge/**,backend/tests/**,backend/**/*.spec.ts,frontend/tests/**,frontend/src/**/*.spec.ts,frontend/cypress/**,frontend/vitest-setup.ts
             -Dsonar.coverage.exclusions=**/tests/**,**/*.spec.ts,frontend/src/client/**
-            -Dsonar.tests=backend/tests
+            -Dsonar.tests=backend,frontend
+            -Dsonar.test.inclusions=backend/tests/**,backend/**/*.spec.ts,frontend/tests/**,frontend/src/**/*.spec.ts,frontend/cypress/**,frontend/vitest-setup.ts
+            -Dsonar.test.exclusions=**/node_modules/**,**/coverage/**
             -Dsonar.scm.provider=git
             -Dsonar.issue.ignore.multicriteria=e2699,emailWidth,emailLayout,emailRole
             -Dsonar.issue.ignore.multicriteria.e2699.ruleKey=typescript:S2699

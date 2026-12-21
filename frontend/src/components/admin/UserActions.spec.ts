@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/vue";
+import { reactive } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import { Permission, Roles, type MaiaOrganizationSuggestionDto, type OrganizationDto, type UserEntity } from "@/client/types.gen";
 import UserActions from "./UserActions.vue";
@@ -866,5 +867,131 @@ describe("UserActions", () => {
     });
 
     expect(screen.queryByTestId("admin-user-impersonate-btn")).not.toBeInTheDocument();
+  });
+  it("rétablit l’accès après confirmation du déblocage", async () => {
+    hasPermissionsMock.mockReturnValue(true);
+    unblockMock.mockResolvedValueOnce({ data: targetUser });
+    const wrapper = render(UserActions, { props: { user: { ...targetUser, isBlocked: true } }, global });
+    await fireEvent.click(screen.getByTestId("admin-user-block-btn"));
+    expect(screen.getByTestId("user-unblock-confirm-text")).toHaveTextContent(targetUser.email);
+    await fireEvent.click(screen.getByTestId("admin-block-user-confirm-btn"));
+    await flushPromises();
+    expect(unblockMock).toHaveBeenCalledExactlyOnceWith({ path: { id: targetUser.id } });
+    expect(wrapper.emitted().userUpdated).toEqual([[targetUser]]);
+    expect(screen.queryByTestId("admin-block-user-modal")).not.toBeInTheDocument();
+  });
+
+  it("refuse un clic tardif sur Bloquer si la ligne change pour le compte courant", async () => {
+    hasPermissionsMock.mockReturnValue(true);
+    const user = reactive({ ...targetUser });
+    render(UserActions, { props: { user }, global });
+    const block = screen.getByTestId("admin-user-block-btn");
+    user.id = currentUserMock.user.id;
+    block.click();
+    await flushPromises();
+    expect(screen.queryByTestId("admin-user-block-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("admin-block-user-modal")).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("signale le rejet du blocage au bon endroit, fenêtre fermée = %s", async (closed) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hasPermissionsMock.mockReturnValue(true);
+    const pending = Promise.withResolvers<never>();
+    blockMock.mockReturnValueOnce(pending.promise);
+    render(UserActions, { props: { user: targetUser }, global });
+    await fireEvent.click(screen.getByTestId("admin-user-block-btn"));
+    await fireEvent.click(screen.getByTestId("admin-block-user-confirm-btn"));
+    if (closed) await fireEvent.click(screen.getByTestId("admin-block-user-cancel-btn"));
+    pending.reject(new Error("réseau"));
+    await flushPromises();
+    if (closed) {
+      expect(errorMessageMock).toHaveBeenCalledExactlyOnceWith("Une erreur est survenue");
+      expect(screen.queryByTestId("user-block-error")).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByTestId("user-block-error")).toHaveTextContent("Vous pouvez réessayer");
+      expect(errorMessageMock).not.toHaveBeenCalled();
+    }
+  });
+
+  it("permet de relancer MAIA après un échec HTTP puis réseau", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hasPermissionsMock.mockReturnValue(true);
+    syncDirectMock.mockResolvedValueOnce({ response: { ok: false, status: 500 } }).mockRejectedValueOnce(new Error("réseau"));
+    const wrapper = render(UserActions, { props: { user: targetUser }, global });
+    const sync = screen.getByTestId("admin-user-sync-maia-btn");
+    for (let i = 1; i <= 2; i++) {
+      await fireEvent.click(sync);
+      await flushPromises();
+      expect(errorMessageMock).toHaveBeenNthCalledWith(i, "Erreur lors de la synchronisation MAIA");
+      expect(sync).toHaveAttribute("aria-busy", "false");
+    }
+    expect(wrapper.emitted().userUpdated).toBeUndefined();
+  });
+
+  it("ignore les commandes émises à la fermeture de l’édition et le rejet tardif de MAIA", async () => {
+    hasPermissionsMock.mockReturnValue(true);
+    const pending = Promise.withResolvers<never>();
+    const suggestion = maiaResponse("/MI/SG");
+    suggestion.data.organizationId = null;
+    syncOrganizationMock.mockRejectedValueOnce(new Error("réseau")).mockReturnValueOnce(pending.promise).mockResolvedValueOnce(suggestion);
+    render(UserActions, { props: { user: targetUser }, global });
+    const open = screen.getByTestId("admin-user-edit-btn");
+    await fireEvent.click(open);
+    await flushPromises();
+    const retry = screen.getByRole("button", { name: "Réessayer la recherche MAIA" });
+    const save = screen.getByTestId("admin-save-perms-btn");
+    screen.getByTestId("admin-cancel-btn").click();
+    retry.click();
+    save.click();
+    await flushPromises();
+    expect(updateUserMock).not.toHaveBeenCalled();
+    expect(syncOrganizationMock).toHaveBeenCalledTimes(1);
+    await fireEvent.click(open);
+    await fireEvent.click(screen.getByTestId("admin-cancel-btn"));
+    await fireEvent.click(open);
+    pending.reject(new Error("erreur tardive"));
+    await flushPromises();
+    expect(screen.getByTestId("user-maia-suggestion")).toHaveTextContent("/MI/SG");
+    expect(screen.getByTestId("user-org-not-validated-badge")).toHaveTextContent(/^VALIDÉE$/);
+  });
+
+  it("préserve les deux organisations après une erreur et remet le focus sur le bouton d’édition imbriqué", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    hasPermissionsMock.mockReturnValue(true);
+    updateUserMock.mockRejectedValueOnce(new Error("réseau")).mockResolvedValueOnce({ data: targetUser });
+    const stubs = {
+      ...global.stubs,
+      DsfrButton: {
+        ...global.stubs.DsfrButton,
+        inheritAttrs: false,
+        template: '<span><button v-bind="$attrs" @click="$emit(\'click\')">{{label}}</button></span>',
+      },
+      DsfrModal: { props: ["opened"], template: '<section v-show="opened"><slot/><slot name="footer"/></section>' },
+      OrganizationSearchSelect: {
+        props: ["modelValue"],
+        emits: ["update:modelValue"],
+        template: '<input :value="modelValue" @input="$emit(\'update:modelValue\',$event.target.value)"/>',
+      },
+    };
+    render(UserActions, { props: { user: { ...targetUser, role: Roles.READER } }, global: { stubs } });
+    const open = screen.getByTestId("admin-user-edit-btn");
+    await fireEvent.click(open);
+    const org = screen.getByTestId("user-organization-search");
+    const scope = screen.getByTestId("user-organization-search-scope");
+    await fireEvent.update(org, "org-1");
+    await fireEvent.update(scope, "org-2");
+    const submit = screen.getByTestId("admin-save-perms-btn");
+    await fireEvent.click(submit);
+    await flushPromises();
+    expect(screen.getByTestId("user-edit-error")).toHaveTextContent("Une erreur est survenue lors de la mise à jour");
+    expect(org).toHaveValue("org-1");
+    expect(scope).toHaveValue("org-2");
+    await fireEvent.click(submit);
+    await flushPromises();
+    expect(updateUserMock).toHaveBeenLastCalledWith({
+      path: { id: targetUser.id },
+      body: { role: Roles.READER, organizationId: "org-1", scopeOrganizationId: "org-2", additionalPermissions: [] },
+    });
+    expect(open).toHaveFocus();
   });
 });

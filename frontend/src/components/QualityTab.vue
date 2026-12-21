@@ -5,7 +5,7 @@ import api from "@/api/index";
 import { useToasterStore } from "@/stores/toasterStore";
 import { hasQualityIndex } from "@/utils/quality";
 import { getQualityNextActions } from "@/utils/quality-next-actions";
-import { computed, onActivated, ref } from "vue";
+import { onActivated, ref } from "vue";
 
 defineOptions({ inheritAttrs: false });
 
@@ -41,41 +41,22 @@ function formatCompletedAt(value: string | Date) {
   return new Date(value).toLocaleDateString("fr-FR");
 }
 
-function getComplianceColor(key: keyof QualitySummaryDto["compliances"]): string {
-  if (!summary.value) return "yellow-tournesol";
-  const c = summary.value.compliances;
-  switch (key) {
-    case "DSFR": {
-      if (c.DSFR === null) return "yellow-tournesol";
-      return c.DSFR ? "green-emeraude" : "yellow-tournesol";
-    }
-    case "RGPD": {
-      if (c.RGPD === null) return "yellow-tournesol";
-      return c.RGPD ? "green-emeraude" : "yellow-tournesol";
-    }
-    default:
-      return c[key] ? "green-emeraude" : "yellow-tournesol";
-  }
-}
+const complianceLabels = {
+  DIMA: "DIMA",
+  PDMA: "PDMA",
+  HOMOLOGATION: "Homologation",
+  RGAA: "RGAA",
+  DSFR: "DSFR",
+  RGPD: "RGPD",
+} satisfies Record<keyof QualitySummaryDto["compliances"], string>;
 
-function getComplianceStatus(key: keyof QualitySummaryDto["compliances"]): string {
-  if (!summary.value) return "non";
-  const c = summary.value.compliances;
-  switch (key) {
-    case "DSFR": {
-      if (c.DSFR === null) return "non configuré";
-      return c.DSFR ? "oui" : "non implémenté";
-    }
-    case "RGPD": {
-      if (c.RGPD === null) return "non configuré";
-      return c.RGPD ? "oui" : "non réalisée";
-    }
-    default:
-      return c[key] ? "oui" : "non";
-  }
+function complianceStatus(key: keyof typeof complianceLabels, value: boolean | null) {
+  if (value === null) return "non configuré";
+  if (value) return "oui";
+  if (key === "DSFR") return "non implémenté";
+  if (key === "RGPD") return "non réalisée";
+  return "non";
 }
-
-const remainingActionsCount = computed(() => (summary.value ? getQualityNextActions(summary.value).length : 0));
 
 // L'onglet est mis en cache par le <KeepAlive> de ApplicationOverview.vue : `onMounted` ne se
 // déclenche qu'à la toute première ouverture, pas en revenant sur l'onglet après avoir modifié
@@ -130,23 +111,14 @@ onActivated(fetchQuality);
 
     <div class="fr-col-12 fr-col-md-4" data-testid="quality-compliance">
       <h4>Conformités</h4>
-      <DsfrHighlight data-testid="quality-dima" :color="getComplianceColor('DIMA')" :small="true">
-        DIMA : {{ getComplianceStatus("DIMA") }}
-      </DsfrHighlight>
-      <DsfrHighlight data-testid="quality-pdma" :color="getComplianceColor('PDMA')" :small="true">
-        PDMA : {{ getComplianceStatus("PDMA") }}
-      </DsfrHighlight>
-      <DsfrHighlight data-testid="quality-homologation" :color="getComplianceColor('HOMOLOGATION')" :small="true">
-        Homologation : {{ getComplianceStatus("HOMOLOGATION") }}
-      </DsfrHighlight>
-      <DsfrHighlight data-testid="quality-rgaa" :color="getComplianceColor('RGAA')" :small="true">
-        RGAA : {{ getComplianceStatus("RGAA") }}
-      </DsfrHighlight>
-      <DsfrHighlight data-testid="quality-dsfr" :color="getComplianceColor('DSFR')" :small="true">
-        DSFR : {{ getComplianceStatus("DSFR") }}
-      </DsfrHighlight>
-      <DsfrHighlight data-testid="quality-rgpd" :color="getComplianceColor('RGPD')" :small="true">
-        RGPD : {{ getComplianceStatus("RGPD") }}
+      <DsfrHighlight
+        v-for="(label, key) in complianceLabels"
+        :key="key"
+        :data-testid="'quality-' + key.toLowerCase()"
+        :color="summary.compliances[key] ? 'green-emeraude' : 'yellow-tournesol'"
+        :small="true"
+      >
+        {{ label }} : {{ complianceStatus(key, summary.compliances[key]) }}
       </DsfrHighlight>
     </div>
   </div>
@@ -167,7 +139,7 @@ onActivated(fetchQuality);
   <QualityScoreBar
     v-if="hasQualityIndex(props.application) && summary"
     :score="props.application.quality!"
-    :remaining-count="remainingActionsCount"
+    :remaining-count="getQualityNextActions(summary).length"
   />
 
   <QualityNextActions v-if="summary" :application-id="props.application.id" :summary="summary" />

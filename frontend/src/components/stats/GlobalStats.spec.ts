@@ -40,7 +40,7 @@ function deferred<T>() {
 }
 
 function renderStats() {
-  return render(GlobalStats, { global: { stubs: { DsfrHighlight: { template: "<p><slot /></p>" } } } });
+  return render(GlobalStats, { global: { stubs: { RouterLink: true } } });
 }
 
 describe("GlobalStats — compteur des fins de vie", () => {
@@ -51,27 +51,40 @@ describe("GlobalStats — compteur des fins de vie", () => {
     countApplications.mockResolvedValue(undefined);
     countCompliances.mockResolvedValue(7);
     countHostings.mockResolvedValue(8);
-    countActors.mockResolvedValue({ data: 9 });
+    countActors.mockResolvedValue({ response: { ok: true }, data: 9 });
     findEndOfLife.mockReset().mockResolvedValue(response(3));
   });
   afterEach(cleanup);
 
   it("conserve les autres statistiques sans appeler ni afficher les technologies non autorisées", async () => {
     renderStats();
-    await screen.findByText("Nombre d'hébergements : 8");
-    const stats = screen.getByTestId("global-stats-data");
-    expect(stats).toHaveTextContent("Nombre d'applications : 50");
-    expect(stats).toHaveTextContent("Nombre d'acteurs : 9");
-    expect(stats).toHaveTextContent("Nombre de conformités : 7");
-    expect(stats).toHaveTextContent("Nombre d'hébergements : 8");
+    const stats = await screen.findByTestId("global-stats-data");
+    const headings = screen.getAllByRole("heading", { level: 3 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Nombre d'applications",
+      "Nombre d'acteurs",
+      "Nombre de conformités",
+      "Nombre d'hébergements",
+    ]);
+    expect(Array.from(stats.querySelectorAll(".fr-card__desc"), (value) => value.textContent)).toEqual(["50", "9", "7", "8"]);
     expect(stats).not.toHaveTextContent("fin de vie");
     expect(findEndOfLife).not.toHaveBeenCalled();
+  });
+
+  it("distingue un zéro d’une valeur indisponible, même si un autre compteur échoue", async () => {
+    countActors.mockResolvedValueOnce({ response: { ok: true }, data: 0 });
+    countHostings.mockRejectedValueOnce(new Error("Hébergements indisponibles"));
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    expect(screen.getByTestId("global-stats-item-1")).toHaveTextContent("0");
+    expect(screen.getByTestId("global-stats-item-2")).toHaveTextContent("7");
+    expect(screen.getByTestId("global-stats-item-3")).toHaveTextContent("Indisponible");
   });
 
   it("compte les fins de vie avec le filtre API historique pour un utilisateur autorisé", async () => {
     userStore.canListTechnologies = true;
     renderStats();
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 3")).toBeInTheDocument();
+    expect(await screen.findByText("3")).toBeInTheDocument();
     expect(findEndOfLife).toHaveBeenCalledExactlyOnceWith({ query: { page: 0, pageSize: 1 } });
   });
 
@@ -89,7 +102,7 @@ describe("GlobalStats — compteur des fins de vie", () => {
 
     findEndOfLife.mockResolvedValueOnce(response(2));
     userStore.canListTechnologies = true;
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 2")).toBeInTheDocument();
+    expect(await screen.findByText("2")).toBeInTheDocument();
     expect(findEndOfLife).toHaveBeenCalledTimes(2);
   });
 
@@ -99,7 +112,7 @@ describe("GlobalStats — compteur des fins de vie", () => {
     findEndOfLife.mockResolvedValueOnce(response(3)).mockReturnValueOnce(stale.promise).mockReturnValueOnce(current.promise);
     userStore.canListTechnologies = true;
     renderStats();
-    await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 3");
+    await screen.findByText("3");
 
     userStore.user.id = "intermediate-user";
     if (change === "identité") userStore.user.id = "user-2";
@@ -108,16 +121,18 @@ describe("GlobalStats — compteur des fins de vie", () => {
       userStore.user = { ...userStore.user, scopeOrganizationId: "org-2", scopeOrganization: { path: "MI/DNUM" } };
     }
 
-    await waitFor(() => expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("périmètre : 3"));
+    await waitFor(() => expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("Chargement…"));
     current.resolve(response(2));
-    await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : 2");
+    await screen.findByText("2");
     stale.resolve(response(99));
     await flushPromises();
-    expect(screen.getByText("Applications concernées par une fin de vie dans votre périmètre : 2")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("99");
   });
 
   it.each([
+    ["sans données", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: true } })],
+    ["sans total", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: true }, data: {} })],
     ["HTTP", () => findEndOfLife.mockResolvedValueOnce({ response: { ok: false }, error: {} })],
     ["réseau rejetée", () => findEndOfLife.mockRejectedValueOnce(new TypeError("Failed to fetch"))],
     ["réseau sans réponse HTTP", () => findEndOfLife.mockResolvedValueOnce({ error: new TypeError("Failed to fetch") })],
@@ -130,8 +145,33 @@ describe("GlobalStats — compteur des fins de vie", () => {
     failRequest();
     renderStats();
 
-    expect(await screen.findByText("Applications concernées par une fin de vie dans votre périmètre : indisponible")).toBeInTheDocument();
-    expect(screen.getByTestId("global-stats-data")).toHaveTextContent("Nombre d'applications : 50");
+    expect(await screen.findByText("Indisponible")).toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-item-0")).toHaveTextContent("50");
     expect(screen.queryByTestId("global-stats-error")).not.toBeInTheDocument();
+  });
+
+  it("termine le chargement et conserve les compteurs disponibles après un échec partiel", async () => {
+    countApplications.mockRejectedValueOnce(new Error("Service indisponible"));
+    countActors.mockResolvedValueOnce({ response: { ok: false } });
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    expect(screen.queryByTestId("global-stats-loading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-item-1")).toHaveTextContent("Indisponible");
+    expect(screen.getByTestId("global-stats-item-2")).toHaveTextContent("7");
+    expect(screen.getByTestId("global-stats-item-3")).toHaveTextContent("8");
+  });
+
+  it("ignore une erreur tardive de l'ancien périmètre", async () => {
+    const pending = Promise.withResolvers<never>();
+    userStore.canListTechnologies = true;
+    findEndOfLife.mockReturnValueOnce(pending.promise);
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    userStore.user.scopeOrganizationId = "org-2";
+    await screen.findByText("3");
+    pending.reject(new Error("Ancienne requête"));
+    await flushPromises();
+    expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("3");
+    expect(screen.queryByText("Indisponible")).not.toBeInTheDocument();
   });
 });

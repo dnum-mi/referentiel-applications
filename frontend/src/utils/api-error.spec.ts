@@ -46,3 +46,40 @@ describe("backendErrorMessage", () => {
     );
   });
 });
+
+describe("Détail des erreurs de validation", () => {
+  const validation = (detail: unknown) => backendErrorMessage({ code: "VALIDATION_FAILED", details: [detail] });
+  it("traduit les valeurs autorisées à partir du dictionnaire et conserve les valeurs numériques", () => {
+    expect(validation({ path: "choix", params: { allowed: ["ADMIN", "DataExport", 3] } })).toBe(
+      "Le champ « choix » doit contenir une valeur parmi les suivantes : Administrateur, Exporter les données, 3.",
+    );
+  });
+  it.each([[], ["inconnue"], ["ADMIN", "inconnue"]])("garde la contrainte si les choix sont vides ou inconnus (%j)", (...allowed) => {
+    expect(validation({ path: "liste", code: "isInt", params: { allowed, each: true } })).toBe(
+      "Chaque élément du champ « liste » doit être un entier.",
+    );
+  });
+  it("prévoit une erreur lisible sans champ ou règle exploitable", () => {
+    expect(validation({})).toBe("Un champ est invalide.");
+    expect(validation({ path: "" })).toBe("Un champ est invalide.");
+    expect(validation({ path: "attribut", code: "aucune" })).toBe("Le champ « attribut » est invalide.");
+    expect(backendErrorMessage({ code: "PERMISSION_DENIED", params: { permissions: ["inconnue"] } }, "Action refusée")).toBe(
+      "Action refusée",
+    );
+  });
+  it("traduit le statut de la corrélation et écarte les limites non numériques", () => {
+    expect(backendErrorMessage({ code: "CORRELATION_ALREADY_REVIEWED", params: { status: "ACCEPTED" } })).toBe(
+      "Suggestion de corrélation déjà revue (Acceptée)",
+    );
+    expect(backendErrorMessage({ code: "CAMPAIGN_YEAR_DUPLICATE", params: { year: "2024" } }, "Millésime inconnu")).toBe(
+      "Millésime inconnu",
+    );
+    expect(backendErrorMessage({ statusCode: 418 })).toBeNull();
+    expect(backendErrorMessage(markApiErrorHandled(null), "Erreur")).toBe("");
+  });
+});
+
+it("retrouve le motif dans la cause d'une erreur et reste silencieux sans information exploitable", () => {
+  expect(backendErrorMessage(new Error("refus", { cause: { stepDown: true, reason: "impersonation" } }))).toContain("interrompue");
+  expect(backendErrorMessage(undefined)).toBeNull();
+});

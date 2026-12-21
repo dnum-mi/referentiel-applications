@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { effectScope, ref } from "vue";
 import type api from "@/api";
 import type { ActorDto, ApiErrorDto, ApplicationDto, MaiaOrganizationSuggestionDto, OrganizationDto } from "@/client/types.gen";
 import type { APP_PERMISSIONS, ApplicationWithPerms } from "@/models/Application";
@@ -96,11 +96,7 @@ function maiaSuggestion(organizationId: string | null = "maia-org"): MaiaOrganiz
 
 const createdActor: ActorDto = { id: "actor-created", actorTypeId: "type-moa" };
 
-function setup(
-  initialMode: ApplicationFormMode = "create",
-  initialId: string | undefined = "app-existing",
-  isFormVisible: () => boolean = () => false,
-) {
+function setup(initialMode: ApplicationFormMode = "create", initialId: string | undefined = "app-existing", isFormVisible?: () => boolean) {
   const data = ref<ApplicationFormData>({
     application: {
       label: "Application saisie",
@@ -574,4 +570,25 @@ describe.each(["moa", "moe"] as const)("réponses MAIA obsolètes : %s", (role) 
     await second;
     expect((role === "moa" ? state.moaSyncing : state.moeSyncing).value).toBe(false);
   });
+});
+
+it("omet les champs facultatifs vides lors de la création des contacts", async () => {
+  const { data, save } = setup();
+  data.value.moa = { actorTypeId: "type-moa", isGroup: false, firstname: "", lastname: "", email: "", organizationId: "" };
+  await save();
+  expect(mocks.createActor.mock.calls[0][0].body).toMatchObject({
+    email: undefined,
+    firstname: undefined,
+    lastname: undefined,
+    organizationId: undefined,
+  });
+});
+
+it("ne démarre aucune synchronisation après démontage du formulaire", async () => {
+  const scope = effectScope();
+  const actions = scope.run(() => setup())!;
+  scope.stop();
+  await actions.syncContact("moa");
+  expect(mocks.syncMaia).not.toHaveBeenCalled();
+  expect(actions.moaSyncing.value).toBe(false);
 });

@@ -1,20 +1,24 @@
 import { effectScope, nextTick } from "vue";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
 
-const { searchMock, replaceMock, routeMock, countTechnicalDebtPoints } = vi.hoisted(() => ({
+const { countApplications, debtPoints, searchMock, replaceMock, routeMock, countTechnicalDebtPoints } = vi.hoisted(() => ({
+  countApplications: vi.fn().mockResolvedValue(0),
+  debtPoints: vi.fn(),
   searchMock: vi.fn(),
   replaceMock: vi.fn(),
-  routeMock: { query: {} as Record<string, string> },
+  routeMock: { query: {} as Record<string, string | (string | null)[]> },
   countTechnicalDebtPoints: vi.fn(),
 }));
 const userStore = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return reactive({ hasApplicationAccess: true, user: undefined as Partial<UserWithPermissions> | undefined });
 });
-vi.mock("@/api/index.js", () => ({ default: { applicationControllerSearch: searchMock } }));
+vi.mock("@/api/index.js", () => ({
+  default: { applicationControllerSearch: searchMock, technicalDebtControllerGetTechnicalDebtPoints: debtPoints },
+}));
 vi.mock("vue-router", () => ({ useRoute: () => routeMock, useRouter: () => ({ replace: replaceMock }) }));
 vi.mock("@/stores/statisticsStore", () => ({
-  useStatisticsStore: () => ({ countApplications: vi.fn().mockResolvedValue(0), countTechnicalDebtPoints }),
+  useStatisticsStore: () => ({ countApplications, countTechnicalDebtPoints }),
 }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 
@@ -67,6 +71,29 @@ describe("useApplicationSearch — debounce partagé", () => {
     vi.useRealTimers();
   });
 
+  it("ignore pagination et tri mais conserve la sélection vide et la recherche après rechargement", () => {
+    routeMock.query = { page: "2", pageSize: "30", order: "desc", sortBy: "label", search: "Atlas" };
+    const search = scope.run(() => useApplicationSearch())!;
+    expect(search.hasActiveFilters()).toBe(true);
+    search.setFilter({ search: "" });
+    expect(search.hasActiveFilters()).toBe(false);
+    search.setFilter({ currentStatus__in: [] });
+    expect(search.hasActiveFilters()).toBe(true);
+    search.resetFilters();
+    expect(search.hasActiveFilters()).toBe(false);
+  });
+
+  it("conserve le millésime par défaut et le périmètre imposé de Time", () => {
+    const search = scope.run(() => useApplicationSearch())!;
+    search.setFilter({ millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(search.hasActiveFilters(2025, true)).toBe(true);
+    expect(search.hasActiveFilters(2026, false)).toBe(true);
+    search.resetFilters({ ...search.TIME_DEFAULT_FILTERS, millesime: 2026, myApplications: true });
+    expect(search.hasActiveFilters(2026, true)).toBe(false);
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { myApplications: "true" } });
+  });
+
   it("restaure, partage et réinitialise les filtres d’homologation", () => {
     routeMock.query = {
       homologationStatus: "dispensee",
@@ -84,6 +111,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(search.filters.value.homologationDateFrom).toBeUndefined();
     expect(search.filters.value.homologationDateTo).toBeUndefined();
     expect(replaceMock).toHaveBeenLastCalledWith({ query: {} });
+  });
+
+  it("restaure une recherche complète, la combine au nom et garde la sélection paginée dans le lien", async () => {
+    routeMock.query = { q: "navettes bleues", page: "2", pageSize: "5" };
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    expect(catalogue.filters.value).toMatchObject({ q: "navettes bleues", page: 2, pageSize: 5 });
+    catalogue.setFilter({ search: "portail", page: 0 });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(searchMock).toHaveBeenCalledOnce();
+    expect(searchMock.mock.calls[0][0].query).toMatchObject({ q: "navettes bleues", search: "portail", page: 0, pageSize: 5 });
+    expect(searchMock.mock.calls[0][0].query).not.toHaveProperty("qPrefix");
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { q: "navettes bleues", search: "portail", pageSize: "5" } });
+    catalogue.setFilter({ q: undefined });
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: { search: "portail", pageSize: "5" } });
+    catalogue.resetFilters();
+    expect(catalogue.filters.value.q).toBeUndefined();
   });
 
   it("regroupe la saisie de deux composants pendant 300 ms", async () => {
@@ -109,6 +152,20 @@ describe("useApplicationSearch — debounce partagé", () => {
     response.resolve(searchResponse());
     await vi.advanceTimersByTimeAsync(0);
     expect(first.isLoading.value).toBe(false);
+  });
+
+  it("relit le lien au retour dans le catalogue sans écraser un filtre en cours de saisie", () => {
+    routeMock.query = { label: "ancien" };
+    const first = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(first.filters.value.label).toBe("ancien");
+    scope.stop();
+    scope = effectScope();
+    routeMock.query = { label: "nouveau" };
+    const page = scope.run(() => useApplicationSearch({ syncFromRoute: true }))!;
+    expect(page.filters.value.label).toBe("nouveau");
+    page.setFilter({ label: "en cours" });
+    const child = scope.run(() => useApplicationSearch())!;
+    expect(child.filters.value.label).toBe("en cours");
   });
 
   it("une pagination lance une recherche unique et annule la saisie en attente", async () => {
@@ -288,6 +345,22 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(replaceMock).not.toHaveBeenCalled();
   });
 
+  it("isole les erreurs des suggestions de celles du tableau", async () => {
+    const catalogue = scope.run(() => useApplicationSearch())!;
+    searchMock.mockRejectedValueOnce(new Error("Indisponible"));
+    await expect(catalogue.searchApplications()).rejects.toThrow("Indisponible");
+    const tableError = catalogue.error.value;
+    expect(tableError).toBeTruthy();
+    const stale = deferred<ReturnType<typeof searchResponse>>();
+    searchMock.mockReturnValueOnce(stale.promise);
+    const suggestions = catalogue.searchApplications({ qPrefix: "nav" }, false, false);
+    expect(catalogue.error.value).toBe(tableError);
+    await catalogue.searchApplications({ q: "navettes" });
+    stale.resolve({ ...searchResponse(), response: { ok: false } });
+    await expect(suggestions).rejects.toThrow("Erreur lors de la recherche d'applications");
+    expect(catalogue.error.value).toBeNull();
+  });
+
   it.each([true, false])("rejette la réponse de l'ancien contexte, recherche stockée = %s", async (store) => {
     const search = scope.run(() => useApplicationSearch())!;
     const stale = deferred<ReturnType<typeof searchResponse>>();
@@ -356,6 +429,119 @@ describe("useApplicationSearch — debounce partagé", () => {
     pending.resolve(searchResponse("résultat-actualisé"));
     await expect(currentSearch).resolves.toMatchObject({ results: [{ id: "résultat-actualisé" }] });
     expect(search.results.value[0].id).toBe("résultat-actualisé");
+  });
+
+  it("interprète un lien contenant plusieurs valeurs, des filtres vides et une page invalide", () => {
+    routeMock.query = {
+      label: ["premier", "second"],
+      link: [null],
+      tag: [" ", null, ","],
+      page: "sans-numéro",
+      subscribersEmail: "true",
+      myApplications: "false",
+    };
+    const search = scope.run(useApplicationSearch)!;
+    expect(search.filters.value).toMatchObject({
+      label: "premier",
+      link: undefined,
+      tag: [],
+      page: 0,
+      subscribersEmail: true,
+      myApplications: false,
+    });
+  });
+
+  it("permet le tri et la pagination même si l'URL ne peut pas être synchronisée", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      replaceMock.mockRejectedValueOnce(new Error("route en cours de changement"));
+      const search = scope.run(useApplicationSearch)!;
+      search.pageSize.value = 30;
+      search.page.value = 2;
+      search.setOrder(false);
+      expect(search.page.value).toBe(2);
+      expect(search.pageSize.value).toBe(30);
+      expect(search.filters.value.order).toBe("desc");
+      await vi.advanceTimersByTimeAsync(310);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("synchroniser"));
+      expect(searchMock).toHaveBeenLastCalledWith({ query: expect.objectContaining({ page: 2, pageSize: 30, order: "desc" }) });
+      search.setOrder(true);
+      expect(search.filters.value.order).toBe("asc");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("réinitialise les filtres et relance la recherche même si la navigation est refusée", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      routeMock.query = { search: "Atlas", page: "3" };
+      const search = scope.run(useApplicationSearch)!;
+      replaceMock.mockRejectedValueOnce(new Error("navigation refusée"));
+      search.resetFilters();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(replaceMock).toHaveBeenCalledExactlyOnceWith({ query: {} });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("synchroniser"));
+      expect(search.filters.value).toMatchObject({ page: 0, search: undefined });
+      expect(searchMock).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("conserve les fiches si le total secondaire échoue et neutralise les indicateurs absents", async () => {
+    countApplications.mockRejectedValueOnce(new Error("compteur indisponible"));
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { results: [{ id: "fiche" }], total: 1, averageIq: NaN } });
+    await search.searchApplications();
+    expect(search.results.value).toEqual([{ id: "fiche" }]);
+    expect(search.technicalDebtPoints.value).toEqual([]);
+    expect(search.averageIq.value).toBe(0);
+    expect(countTechnicalDebtPoints).toHaveBeenCalledWith(0);
+  });
+
+  it.each([true, false])("publie une erreur de recherche différée sans données (HTTP ok=%s)", async (ok) => {
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce({ response: { ok } });
+    search.setFilter({ label: "aucune" });
+    await vi.advanceTimersByTimeAsync(350);
+    expect(search.error.value).toBe("Erreur inconnue");
+    expect(search.isLoading.value).toBe(false);
+  });
+
+  it("charge tous les points de dette indépendamment de la page courante", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    const data = [{ id: "point" }];
+    debtPoints.mockResolvedValueOnce({ data }).mockResolvedValueOnce({});
+    await expect(search.fetchTechnicalDebtPoints({ page: 3, pageSize: 15, label: "Paie" })).resolves.toEqual(data);
+    const options = debtPoints.mock.calls[0][0];
+    expect(options.query).toMatchObject({ label: "Paie" });
+    expect(options.query).not.toHaveProperty("page");
+    expect(options.query).not.toHaveProperty("pageSize");
+    expect(options.throwOnError).toBe(true);
+    await expect(search.fetchTechnicalDebtPoints()).resolves.toEqual([]);
+  });
+
+  it("ne remplace pas les résultats par les suggestions du bandeau", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce(searchResponse("catalogue")).mockResolvedValueOnce(searchResponse("suggestion"));
+    await search.searchApplications();
+    const suggestions = await search.searchApplications({ label: "mot" }, false, false);
+    expect(suggestions.results[0].id).toBe("suggestion");
+    expect(search.results.value[0].id).toBe("catalogue");
+  });
+
+  it("écarte un succès tardif pour un ancien filtre", async () => {
+    const search = scope.run(useApplicationSearch)!;
+    countTechnicalDebtPoints.mockClear();
+    const pending = deferred<ReturnType<typeof searchResponse>>();
+    searchMock.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(searchResponse("courant"));
+    const first = search.searchApplications();
+    await search.searchApplications();
+    pending.resolve(searchResponse("ancienne"));
+    await first;
+    expect(search.results.value[0].id).toBe("courant");
+    expect(countTechnicalDebtPoints).toHaveBeenCalledOnce();
   });
 
   it("aligne le compteur TIME sur les points du millésime demandé, pas sur le nombre total de fiches", async () => {

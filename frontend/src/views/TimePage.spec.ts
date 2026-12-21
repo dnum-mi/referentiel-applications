@@ -11,14 +11,16 @@ const { search, setFilter, campaigns, addError } = vi.hoisted(() => ({
   campaigns: vi.fn(),
   addError: vi.fn(),
 }));
+const latestYear = ref<number>();
+const canList = ref(false);
 const filters = ref<{ millesime?: number }>({});
 vi.mock("@/composables/use-application-search", () => ({
   useApplicationSearch: () => ({ searchApplications: search, setFilter, filters }),
 }));
 vi.mock("@/composables/use-mdit-campaigns", () => ({
-  useMditCampaigns: () => ({ loadActiveCampaigns: campaigns, latestYear: ref(2026) }),
+  useMditCampaigns: () => ({ loadActiveCampaigns: campaigns, latestYear }),
 }));
-vi.mock("@/stores/userStore", () => ({ useUserStore: () => ({ hasPermissions: () => false }) }));
+vi.mock("@/stores/userStore", () => ({ useUserStore: () => ({ hasPermissions: () => canList.value }) }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage: addError }) }));
 
 function renderPage(realChart = false) {
@@ -53,11 +55,62 @@ describe("TIME — données de la sélection et chargement", () => {
     campaigns.mockResolvedValue(undefined);
     search.mockResolvedValue({ technicalDebtPoints: [{ id: "app", label: "Application du millésime" }] });
     filters.value = {};
+    latestYear.value = 2026;
+    canList.value = false;
   });
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("charge sans millésime et explique une indisponibilité du catalogue des campagnes", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    latestYear.value = undefined;
+    canList.value = true;
+    campaigns.mockRejectedValueOnce(new Error("réseau"));
+    try {
+      renderPage();
+      await flushPromises();
+      expect(addError).toHaveBeenCalledWith(expect.stringContaining("campagnes"));
+      expect(search).toHaveBeenCalledExactlyOnceWith({ pageSize: 0 });
+      expect(setFilter).not.toHaveBeenCalled();
+      expect(screen.getByTestId("chart-data")).toHaveTextContent("Application du millésime");
+    } finally {
+      error.mockRestore();
+    }
+  });
+  it("ne lance pas la recherche si la page disparaît avant le chargement des campagnes", async () => {
+    let finish!: () => void;
+    campaigns.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const page = renderPage();
+    page.unmount();
+    finish();
+    await flushPromises();
+    expect(search).not.toHaveBeenCalled();
+  });
+  it.each(["succès", "erreur"])("ignore un ancien retour après un changement de millésime (%s)", async (outcome) => {
+    vi.useFakeTimers();
+    let finish!: () => void;
+    search.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        finish = () =>
+          outcome === "succès" ? resolve({ technicalDebtPoints: [{ label: "Périmée" }] }) : reject(new Error("ancienne recherche"));
+      }),
+    );
+    renderPage();
+    await flushPromises();
+    filters.value = { millesime: 2025 };
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(310);
+    expect(search).toHaveBeenLastCalledWith({ pageSize: 0, millesime: 2025 });
+    finish();
+    await flushPromises();
+    expect(screen.getByTestId("chart-data")).toHaveTextContent("Application du millésime");
   });
 
   it("charge la campagne et transmet au diagramme les points de la réponse réellement reçue", async () => {

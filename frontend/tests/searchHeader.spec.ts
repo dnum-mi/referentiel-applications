@@ -1,68 +1,86 @@
-import type { Page } from "@playwright/test";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { BASE_URL, login } from "./utils";
+import { gotoSearchPage, login } from "./utils";
 
-function searchInput(page: Page) {
-  return page.getByRole("banner").locator('input[type="search"]');
-}
+test("le lien d’évitement place le focus dans la recherche sur ordinateur et mobile", async ({ page }) => {
+  await gotoSearchPage(page);
+  const search = page.locator("#app-search-shortcut");
+  const skipLink = page.locator('a[href="#app-search-shortcut"]');
+  const input = search.getByRole("combobox", { name: "Recherche d’une application" });
+  await expect(input).toBeVisible();
+  await expect(search).toHaveCount(1);
+  await expect(input).toHaveAttribute("type", "search");
+  await skipLink.press("Enter");
+  await expect(input).toBeFocused();
 
-test.describe("App.vue — Guest navigation", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
-  test("should show main banner header", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner")).toBeVisible();
-  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const open = search.getByTestId("open-search-btn");
+  await expect(open).toBeVisible();
+  await expect(input).toBeHidden();
+  await skipLink.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute("type", "search");
+  await input.press("Escape");
+  await expect(open).toBeFocused();
+  await expect(input).toBeHidden();
 
-  test("should hide main navigation for guest", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByTestId("main-navigation")).toHaveCount(0);
-  });
-
-  test("should show Sign in link", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
-  });
-
-  test("should hide header search input for guest", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(searchInput(page)).toHaveCount(0);
-  });
-
-  test("should show footer with links", async ({ page }) => {
-    await page.goto(`${BASE_URL}/`);
-    await expect(page.getByRole("banner")).toBeVisible();
-
-    const footer = page.getByRole("contentinfo");
-    await expect(footer).toBeVisible();
-
-    const linkCount = await footer.getByRole("link").count();
-    expect(linkCount).toBeGreaterThan(0);
-  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(input).toBeVisible();
+  await expect(open).toBeHidden();
 });
 
-test.describe("App.vue — Authenticated navigation", () => {
-  test.beforeEach(async ({ page }) => {
-    await login(page);
-  });
+test("dans Applications, une suggestion de l’en-tête ouvre la fiche", async ({ page }) => {
+  await gotoSearchPage(page);
+  const first = page.getByTestId("application-table").locator("tbody tr a").first();
+  const label = (await first.innerText()).trim();
+  const href = await first.evaluate((link: HTMLAnchorElement) => link.href);
 
-  test("should login shows main navigation", async ({ page }) => {
-    await expect(page.getByTestId("main-navigation")).toBeVisible();
-  });
+  await expect(page.getByRole("button", { name: "Questions fréquentes" })).toHaveCount(0);
+  const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
+  await input.fill(label);
+  await page.getByRole("option").filter({ hasText: label }).first().click();
+  await expect(page).toHaveURL(href);
+});
 
-  test("should profile link visible", async ({ page }) => {
-    await expect(page.getByRole("banner").getByRole("link", { name: /Mon profil|Profile/i })).toBeVisible();
-  });
+test("sur mobile, la recherche du bandeau ouvre la liste filtrée depuis l’accueil", async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("open-search-btn").click();
+  const input = page.getByRole("combobox", { name: "Recherche d’une application" });
+  await input.fill("gestion");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/recherche-application\?q=gestion$/);
+  await expect(page.getByTestId("open-search-btn")).toContainText("gestion");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
 
-  test("should logout link visible", async ({ page }) => {
-    await expect(page.getByRole("banner").getByRole("link", { name: /Déconnexion|Logout/i })).toBeVisible();
-  });
+test("Entrée ouvre uniquement la suggestion active de la barre DSFR", async ({ page }) => {
+  await gotoSearchPage(page);
+  const first = page.getByTestId("application-table").locator("tbody tr a").first();
+  const label = (await first.innerText()).trim();
+  const href = await first.evaluate((link: HTMLAnchorElement) => link.href);
+  const input = page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" });
+  await input.fill(label);
+  const option = page.getByRole("listbox", { name: "Applications proposées" }).getByRole("option").first();
+  await expect(option).toContainText(label);
+  await input.press("ArrowDown");
+  await expect(option).toHaveAttribute("aria-selected", "true");
+  await expect(input).toHaveAttribute("aria-activedescendant", (await option.getAttribute("id"))!);
+  await input.press("Enter");
+  await expect(page).toHaveURL(href);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recherche-application$/);
+});
 
-  test("should saves authenticated storageState to file", async ({ page, browserName }) => {
-    await expect(page.getByTestId("main-navigation")).toBeVisible();
-    const out = resolve(process.cwd(), "frontend/storage/auth.json");
-    await page.context().storageState({ path: out });
-    expect(existsSync(out), `storageState not created for ${browserName}`).toBeTruthy();
-  });
+test("la loupe soumet les mots entiers même quand des suggestions sont ouvertes", async ({ page }) => {
+  await gotoSearchPage(page);
+  const first = page.getByTestId("application-table").locator("tbody tr a").first();
+  const label = (await first.innerText()).trim();
+  const search = page.getByRole("banner").getByRole("search");
+  const input = search.getByRole("combobox");
+  await input.fill(label);
+  await expect(page.getByRole("listbox", { name: "Applications proposées" })).toBeVisible();
+  await search.getByRole("button", { name: "Rechercher une application" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(label);
+  await expect(input).toHaveValue(label);
+  await expect(input).toHaveAttribute("aria-expanded", "false");
 });

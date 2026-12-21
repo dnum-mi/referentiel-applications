@@ -57,9 +57,7 @@ async function fetchLogs() {
   }
 }
 
-onMounted(() => {
-  fetchLogs();
-});
+onMounted(fetchLogs);
 </script>
 
 <template>
