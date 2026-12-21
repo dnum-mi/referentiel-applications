@@ -117,6 +117,8 @@ const tableRows = computed(() =>
 
 function openDetail(log: ActionLogDto, event: Event) {
   detailTriggerEl.value = focusTarget(event.currentTarget);
+  // WebKit ne focalise pas les boutons au clic. La modale doit mémoriser le bon élément avant son ouverture.
+  detailModalOrigin.focus();
   selectedLog.value = log;
 }
 

@@ -93,6 +93,45 @@ it("ouvre le formulaire depuis « Ajouter une application » avec le droit de cr
   expect(push).toHaveBeenCalledExactlyOnceWith({ name: routeNames.CREATEAPP });
 });
 
+describe("ApplicationSearchActions — navigation au clavier", () => {
+  it("garde le groupe ouvert entre ses boutons puis rend le focus à Autres actions sur Échap", async () => {
+    await renderWith([Permission.DATA_EXPORT, Permission.BETA_FEATURES]);
+    const toggle = screen.getByRole("button", { name: "Autres actions" });
+    const action = screen.getByTestId("application-export-view-btn");
+    toggle.focus();
+    action.focus();
+    await flushPromises();
+    expect(action).toHaveFocus();
+    expect(action).toBeVisible();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await fireEvent.keyDown(action, { key: "Escape" });
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(action).not.toBeVisible();
+    expect(downloadExcel).not.toHaveBeenCalled();
+  });
+
+  it("ignore une perte de focus sans destination et se ferme quand le focus quitte le groupe", async () => {
+    await renderWith([Permission.CREATE_APPLICATION, Permission.QUALITY_CAMPAIGN_MANAGE]);
+    const toggle = screen.getByRole("button", { name: "Autres actions" });
+    const action = screen.getByTestId("create-quality-campaign-btn");
+    const outside = screen.getByTestId("create-application-btn");
+    action.focus();
+    action.blur();
+    await flushPromises();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(action).toBeVisible();
+
+    action.focus();
+    outside.focus();
+    await flushPromises();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(action).not.toBeVisible();
+    expect(outside).toHaveFocus();
+  });
+});
+
 describe("ApplicationSearchActions — synchronisation Grist", () => {
   it("masque le bouton sans la capacité BetaFeatures", async () => {
     await renderWith([Permission.DATA_EXPORT, Permission.GRIST_SYNC]);

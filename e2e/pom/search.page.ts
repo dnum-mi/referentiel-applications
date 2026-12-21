@@ -835,7 +835,8 @@ export class SearchPage extends BasePage {
       const beforeScroll = await scrollContainer.evaluate(
         (element) => element.scrollLeft,
       );
-      await scrollContainer.press("ArrowRight");
+      // WebKit sur macOS peut ignorer la flèche si elle est relâchée avant le premier rendu.
+      await scrollContainer.press("ArrowRight", { delay: 100 });
       await expect
         .poll(() => scrollContainer.evaluate((element) => element.scrollLeft))
         .toBeGreaterThan(beforeScroll);

@@ -54,6 +54,39 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 
+it("applique les attributs de la liste de suggestions dès que le champ est rendu", async () => {
+  mobile.value = false;
+  const ready = ref(false);
+  const DsfrSearchBar = {
+    setup: () => ({ ready }),
+    template: '<form><input v-if="ready" /></form>',
+  };
+  const wrapper = mount(SearchHeader, { global: { stubs: { DsfrSearchBar } } });
+  expect(wrapper.get("form").attributes("role")).toBeUndefined();
+  expect(wrapper.find("input").exists()).toBe(false);
+  ready.value = true;
+  await nextTick();
+  const input = wrapper.get("input");
+  expect(input.attributes("role")).toBe("combobox");
+  expect(input.attributes("aria-expanded")).toBe("false");
+  expect(input.attributes("aria-describedby")).toContain("app-search-mode");
+});
+
+it.each([true, false])("ne bloque que la pression sur le bouton de recherche mobile (mobile %s)", async (isMobile) => {
+  mobile.value = isMobile;
+  const wrapper = mount(SearchHeader, { attachTo: document.body });
+  if (isMobile) {
+    await wrapper.get("[data-testid=open-search-btn]").trigger("click");
+    await nextTick();
+  }
+  const inputPress = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  wrapper.get("form input").element.dispatchEvent(inputPress);
+  expect(inputPress.defaultPrevented).toBe(false);
+  const buttonPress = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  wrapper.get("form button").element.dispatchEvent(buttonPress);
+  expect(buttonPress.defaultPrevented).toBe(isMobile);
+});
+
 it("ouvre le dialogue mobile, boucle le focus et le rend à la loupe avec Échap", async () => {
   const wrapper = openSearch(true);
   const loupe = wrapper.get("[data-testid=open-search-btn]");
