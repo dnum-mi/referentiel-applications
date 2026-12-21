@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { test as base, expect } from "@playwright/test";
-import { AdminPage, loginAs } from "../pom";
+import { test as base } from "@playwright/test";
+import { loginAs } from "../pom";
+import { FunctionalRolesPage } from "../pom/functional-roles.page";
 import { dbQuery } from "../support/db";
 
-base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
+base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
   base(
     "crée un rôle libre, modifie un rôle partagé et relit les droits des trois types d’acteurs",
     async ({ page }) => {
@@ -46,13 +47,10 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
 
       try {
         await loginAs(page, "admin");
-        const admin = new AdminPage(page);
+        const admin = new FunctionalRolesPage(page);
         await admin.open();
         await admin.openPermsMatrixTab();
-        const firstCompliance = page
-          .getByTestId(`app-perms-row-${actorTypeAId}`)
-          .getByTestId("inherited-Compliance");
-        await expect(firstCompliance).toHaveText("RW");
+        await admin.expectMatrixRight(actorTypeAId, "Compliance", "RW");
         await admin.openRoleTypesTab();
 
         // Création via l'UI d'un rôle libre (0 type d'acteur associé)
@@ -67,88 +65,66 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
           description: "—",
           actorTypesCount: 0,
         });
-        await admin.expectRoleTypeSummaryRow({
+        await admin.expectEmptyRole(freeCode);
+        await admin.createRoleTypeFromModal(
+          { code: freeCode, label: "E2E Doublon" },
+          409,
+        );
+        const sharedRole = {
           code: sharedCode,
           label: "E2E Sécurité des SI",
           description: "Habilitations partagées RSI et ALS",
+        };
+        await admin.expectRoleTypeSummaryRow({
+          ...sharedRole,
           actorTypesCount: 2,
         });
 
         // Consultation du détail et des permissions du rôle partagé
-        const detailModal = await admin.openRoleTypeDetail(sharedCode);
-        await expect(
-          detailModal.getByTestId("role-type-detail-code"),
-        ).toContainText(sharedCode);
-        await expect(
-          detailModal.getByTestId("role-type-detail-actor-types"),
-        ).toContainText("E2E Animateur Local Sécurité");
-        await expect(
-          detailModal.getByTestId("role-type-detail-actor-types"),
-        ).toContainText("E2E Responsable SSI");
-        await expect(detailModal.getByTestId("role-perm-value-App")).toHaveText(
-          "Lecture seule",
-        );
-        await expect(
-          detailModal.getByTestId("role-perm-value-Compliance"),
-        ).toHaveText("Lecture et écriture");
-        await expect(
-          detailModal.getByTestId("role-perm-value-Hosting"),
-        ).toHaveText("Aucun droit");
-
+        const actors = ["E2E Animateur Local Sécurité", "E2E Responsable SSI"];
+        const rights = {
+          App: "Lecture seule",
+          Compliance: "Lecture et écriture",
+          Hosting: "Aucun droit",
+        };
+        await admin.openRoleTypeDetail(sharedCode, sharedRole);
+        await admin.expectRoleDetails(sharedCode, actors, rights);
         await admin.editRoleTypeDetail(
           { label: "E2E Annulation", description: "Sans effet" },
           true,
         );
-        await expect(
-          detailModal.getByTestId("role-type-detail-label"),
-        ).toHaveText("E2E Sécurité des SI");
-        await admin.editRoleTypeDetail({
+        await admin.expectRoleLabel(sharedRole.label);
+        const renamed = {
           label: "E2E Rôle renommé",
           description: "E2E Description modifiée",
+        };
+        await admin.editRoleTypeDetail(renamed);
+        await page.reload();
+        await admin.openRoleTypesTab();
+        await admin.expectRoleTypeSummaryRow({
+          code: sharedCode,
+          ...renamed,
+          actorTypesCount: 2,
         });
-        await expect(
-          detailModal.getByTestId("role-type-detail-code"),
-        ).toContainText(sharedCode);
-        await expect(
-          detailModal.getByTestId("role-perm-value-Compliance"),
-        ).toHaveText("Lecture et écriture");
-        await expect(
-          detailModal.getByTestId("role-type-detail-actor-types"),
-        ).toContainText("E2E Responsable SSI");
+        await admin.openRoleTypeDetail(sharedCode, renamed);
+        await admin.expectRoleDetails(sharedCode, actors, rights);
         await dbQuery(
           `INSERT INTO "ActorType" (id, label, "roleTypeId")
            SELECT $1, $2, id FROM "RoleType" WHERE code = $3`,
           [actorTypeCId, "E2E Type témoin", freeCode],
         );
-        await detailModal.getByTestId("role-edit").click();
-        const compliance = detailModal.getByTestId(
-          "role-perm-value-Compliance",
-        );
-        // De lecture/écriture à lecture seule.
-        await compliance.getByRole("button").click();
-        await compliance.getByRole("button").click();
-        await detailModal.getByTestId("role-preview").click();
-        await expect(compliance).toContainText(
-          "Lecture et écriture → Lecture seule",
-        );
-        const impact = detailModal.getByTestId("role-permission-impact");
-        await expect(impact).toContainText("E2E Responsable SSI");
-        await expect(impact).toContainText("E2E Animateur Local Sécurité");
-        await expect(impact).not.toContainText("E2E Type témoin");
-        await detailModal.getByTestId("role-confirm").click();
-        await expect(compliance).toHaveText("Lecture seule");
-
-        await page.keyboard.press("Escape");
-        await expect(detailModal).toBeHidden();
+        await admin.setComplianceWrite(false, {
+          included: actors,
+          excluded: "E2E Type témoin",
+        });
         await admin.openPermsMatrixTab();
-        await expect(firstCompliance).toHaveText("RO");
-        await page.getByTestId("app-perms-history-btn").click();
-        const audit = page
-          .getByTestId("app-perms-matrix-history-table")
-          .getByRole("row")
-          .filter({ hasText: sharedCode })
-          .filter({ hasText: "Modification des droits du rôle" });
-        await expect(audit).toContainText("Conformités - Écriture : Oui → Non");
+        await admin.expectMatrixRight(actorTypeAId, "Compliance", "RO");
+        await admin.openPermissionHistory();
+        await admin.expectPermissionEvent(
+          sharedCode,
+          "Modification des droits du rôle",
+          "Conformités - Écriture : Oui → Non",
+        );
         await page.reload();
         await admin.openPermsMatrixTab();
         for (const [id, value] of [
@@ -156,21 +132,21 @@ base.describe("Types de rôles fonctionnels (#3474, #3475, #3478)", () => {
           [actorTypeBId, "RO"],
           [actorTypeCId, "-"],
         ]) {
-          const row = page.getByTestId(`app-perms-row-${id}`);
-          await expect(row.getByRole("rowheader")).toContainText(
-            "Droits hérités du rôle",
-          );
-          await expect(row.getByTestId("inherited-Compliance")).toHaveText(
-            value,
+          await admin.expectMatrixRight(id, "Compliance", value, true);
+          const shared = id !== actorTypeCId;
+          await admin.expectInheritedRights(
+            id,
+            shared
+              ? { label: renamed.label, code: sharedCode }
+              : { label: "E2E Rôle libre", code: freeCode },
+            shared ? "Lecture seule" : "Aucun droit",
           );
         }
         await dbQuery('DELETE FROM "ActorType" WHERE id = $1', [actorTypeCId]);
         await admin.openRoleTypesTab();
-        await admin.expectRoleTypeDeletionBlocked(sharedCode, [
-          "E2E Animateur Local Sécurité",
-          "E2E Responsable SSI",
-        ]);
+        await admin.cancelRoleTypeDeletion(freeCode);
         await admin.deleteRoleType(freeCode);
+        await admin.expectRoleTypeDeletionBlocked(sharedCode, actors);
       } finally {
         await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2, $3)`, [
           actorTypeAId,

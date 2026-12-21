@@ -1473,6 +1473,14 @@ erDiagram
   DateTime sentAt
   Boolean wasSent
 }
+"ActorRoleMigrationBackup" {
+  String actorTypeId PK
+  String roleTypeId UK
+  Json permissions
+  Boolean hadPermissions
+  DateTime createdAt
+  DateTime rolledBackAt "nullable"
+}
 "TokenExpirationReminder" {
   String tokenId FK
   DateTime expiresAt
@@ -1541,6 +1549,20 @@ Properties as follows:
 - `wasSent`
   > Faux si généré alors que les envois SMTP étaient désactivés : le contenu reste consultable
   > (notification in-app, historique admin) mais aucun e-mail réel n'est parti (#2411).
+
+### `ActorRoleMigrationBackup`
+
+Sauvegarde de la reprise iso-droits #3484. Sans relation destructive :
+une suppression/réaffectation ultérieure doit pouvoir être détectée au rollback.
+
+Properties as follows:
+
+- `actorTypeId`:
+- `roleTypeId`:
+- `permissions`:
+- `hadPermissions`:
+- `createdAt`:
+- `rolledBackAt`:
 
 ### `TokenExpirationReminder`
 

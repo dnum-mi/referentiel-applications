@@ -1,57 +1,86 @@
-# Reprise des habilitations par rôle — #3484
+# Reprise des habilitations par rôle (#3484)
 
-La migration `20261211094500_migrate_actor_roles` crée un rôle transitoire par
-type d'acteur non encore rattaché. Elle copie toutes les valeurs booléennes sans
-les normaliser, y compris les permissions historiques désormais ignorées par le
-moteur. Un type sans matrice reçoit une matrice entièrement fausse. Le type par
-défaut reçoit un rôle système, protégé de la suppression. Les rôles déjà associés
-et les affectations d'acteurs restent inchangés.
+La migration `20261211094500_migrate_actor_roles` crée un rôle par type d’acteur
+sans rôle. Elle copie chaque booléen de la matrice historique, y compris ceux que
+le moteur ignore. Un type sans matrice reçoit un rôle sans droit. Le type par
+défaut reçoit un rôle système protégé de la suppression. Les rôles déjà rattachés
+et les affectations d’acteurs restent inchangés.
 
-Déployer d'abord le moteur d'héritage #3482. Cette migration ne doit pas être
-appliquée avec une ancienne version qui ne lit que les matrices des types.
-Exécuter la répétition sur une copie de qualification et conserver une sauvegarde
-avant la bascule. Aucune mutualisation de rôles n'est effectuée : elle nécessite
-une validation métier des matrices cibles.
+Le [moteur d’héritage](./06-permissions-et-securite.md#51-types-de-rôles-fonctionnels-3437-3474-3475)
+utilise le rôle dès qu’il existe. La matrice historique reste disponible pour le
+retour arrière. Toute mutualisation ultérieure demande une validation métier.
 
-## Contrôle et application
+## Préparer une répétition
 
-Avec les outils PostgreSQL et la connexion de l'environnement sélectionné :
+1. Travailler sur une copie isolée et sauvegardée. Vérifier la base sélectionnée,
+   la restauration de la sauvegarde et la disponibilité de la version qui lit les
+   deux modèles de droits. Suspendre les écritures pendant la bascule et les contrôles.
+2. Choisir une application A, un acteur affecté à A et un utilisateur sans
+   affectation relevant du type par défaut. Relever pour chacun les droits de
+   `GET /applications/{applicationId}/my-perms` et les actions disponibles. Garder
+   aussi une application B sans affectation pour contrôler la portée des droits.
+3. Depuis `backend/`, utiliser la même base pour Prisma et pour `psql`. Si l’URL
+   Prisma contient des options propres à Prisma, employer une URL PostgreSQL
+   compatible pour `psql`. Conserver les rapports avec la sauvegarde, hors du dépôt.
 
 ```sh
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/check-actor-roles.sql > avant-roles.txt
-pnpm db:deploy
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/check-actor-roles.sql > apres-roles.txt
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/audit-actor-role-migration.sql > audit-roles.txt
+set -e
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'SELECT current_database(), current_schema()'
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/check-actor-roles.sql > avant-roles.txt
 ```
 
-Les deux premières requêtes donnent les nombres de types, de rattachements, de
-types par défaut et d'affectations. La liste des types non rattachés et le rapport d’audit doivent être vides après
-migration. Ils signalent les types non rattachés et les écarts par rapport aux valeurs
-sauvegardées avant la migration. La sauvegarde technique `ActorRoleMigrationBackup` conserve en outre les
-valeurs originales et les identifiants pour détecter les changements ultérieurs.
-Conserver les rapports avec la sauvegarde. Vérifier également l'accès d'un acteur sur son application et celui
-d'un utilisateur relevant du type par défaut.
+Le rapport fonctionne aussi avant la création de la colonne `roleTypeId`.
+Il donne les nombres de types, de types rattachés, de types par défaut et
+d’affectations, puis les types sans rôle. Relever les rattachements existants.
 
-## Retour arrière avant mutualisation
+## Appliquer et comparer
 
-En maintenance, exécuter `scripts/rollback-actor-roles.sql` avec
-`psql -v ON_ERROR_STOP=1`, puis relancer le rapport et les deux parcours. Le script
-est transactionnel. Il détache uniquement les rôles créés par cette migration et
-supprime leurs copies ; les matrices historiques conservées reprennent effet.
-Il refuse le retour arrière si un rôle a été réaffecté, partagé, supprimé ou si
-ses permissions ont changé, pour éviter de perdre une évolution postérieure.
-Dans ce cas, examiner les écarts et restaurer la sauvegarde selon la procédure
-de l'environnement, sans forcer le script.
+```sh
+set -e
+pnpm db:deploy
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/check-actor-roles.sql > apres-roles.txt
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/audit-actor-role-migration.sql > audit-roles.txt
+```
 
-Le schéma et l'entrée Prisma de migration restent présents après ce retour aux
-matrices historiques. La prochaine exécution de `db:deploy` ne rejoue donc pas la
-reprise. Un nouvel essai nécessite une migration de reprise dédiée, après correction
-et validation ; ne pas effacer l'historique Prisma ni les sauvegardes techniques.
+- Les nombres de types, de types par défaut et d’affectations restent identiques.
+  Tous les types sont rattachés. La liste des types sans rôle est vide.
+- L’audit doit retourner **zéro ligne**. Chaque ligne éventuelle identifie le type
+  et le rôle à examiner. Une exécution SQL réussie peut donc signaler un écart.
+- Rejouer les deux parcours avec les mêmes comptes et comparer les droits sur
+  A et B. Vérifier les rattachements préexistants. En cas d’écart, garder les
+  écritures suspendues et examiner les rapports avant toute décision.
 
-## Vérification automatisée
+## Revenir aux matrices historiques
 
-`actor-role-migration.spec.ts` utilise des tables temporaires PostgreSQL isolées
-copiées du schéma réel : matrices différentes, type par défaut, type sans matrice,
-rôle déjà rattaché, conservation d'affectation, rapport vide, aller-retour exact,
-refus après changement et annulation sur collision. Les essais ne touchent aucune
-base de production.
+Répéter ce retour sur la copie **avant toute modification ou mutualisation**
+des rôles. Le script verrouille les tables, refait les contrôles dans une
+transaction et détache uniquement les rôles créés par la reprise.
+
+```sh
+set -e
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/rollback-actor-roles.sql
+psql -X "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/check-actor-roles.sql > retour-roles.txt
+diff -u avant-roles.txt retour-roles.txt
+```
+
+Le rapport initial et les accès des deux comptes doivent être retrouvés.
+Comparer aussi les affectations et les matrices à la sauvegarde. Les lignes de
+`ActorRoleMigrationBackup` portent alors une date `rolledBackAt`. Un second
+passage du script ne doit modifier aucune ligne.
+
+Le retour est refusé si un rôle a été supprimé, partagé, réaffecté ou modifié
+(code, libellé, description, statut système, dates ou droits), si la matrice
+historique a changé ou si le type ne concorde plus avec son rôle. Sur une
+seconde copie, renommer un rôle repris et vérifier que l’audit le signale, que
+le script échoue et que le nouveau nom et les rattachements sont préservés.
+En cas de refus, examiner les écarts et préparer une restauration selon la
+procédure de l’environnement. Ne pas forcer le script.
+
+Le schéma et l’historique Prisma restent en place. `pnpm db:deploy` ne rejoue
+donc pas la reprise. Pour une nouvelle répétition, repartir de la sauvegarde
+initiale sur une autre copie. Sur une base conservée, prévoir une migration
+dédiée après validation. Conserver l’historique Prisma et les sauvegardes techniques.
+
+Les [tests PostgreSQL](../backend/tests/actor-role-migration.spec.ts) vérifient
+également le type sans matrice, le rôle préexistant, la collision d’identifiants et
+le refus transactionnel. Voir la [recette des treize parcours](./recette-habilitations.md).

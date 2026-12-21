@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import { reactive } from "vue";
+import { h, KeepAlive, nextTick, reactive, ref } from "vue";
 import type { AppPermsDto } from "@/client/types.gen";
 import AppPermsMatrix from "./AppPermsMatrix.vue";
 
@@ -208,6 +208,27 @@ it("consulte l’historique puis les permissions du type sélectionné", async (
   expect(wrapper.get('[role="dialog"]').text()).toContain("matrice historique");
   await wrapper.get(".close").trigger("click");
   expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("ferme la fiche de droits en quittant la matrice pour consulter le rôle (#3481)", async () => {
+  const active = ref(true);
+  const wrapper = mount(
+    {
+      render: () => h(KeepAlive, null, [active.value ? h(AppPermsMatrix, { appPermsMatrix: [permissions] }) : null]),
+    },
+    {
+      global: {
+        stubs: { DsfrModal: { props: ["opened"], template: '<section v-if="opened"><slot/></section>' }, ActorTypePermissions: true },
+      },
+    },
+  );
+  await wrapper.get('[data-testid="app-perms-row-moa"] th button').trigger("click");
+  expect(wrapper.findComponent({ name: "ActorTypePermissions" }).exists()).toBe(true);
+  active.value = false;
+  await nextTick();
+  active.value = true;
+  await nextTick();
+  expect(wrapper.findComponent({ name: "ActorTypePermissions" }).exists()).toBe(false);
 });
 
 it("crée un type rattaché à un rôle après refus et incident réseau sans perdre la saisie", async () => {

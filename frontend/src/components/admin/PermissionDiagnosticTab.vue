@@ -31,7 +31,7 @@ async function searchUsers(search: string): Promise<UserChoice[]> {
   return response.data.results.map(({ id, email }) => ({ id, email }));
 }
 async function searchApplications(search: string): Promise<ApplicationChoice[]> {
-  const response = await api.applicationControllerSearch({ query: { search, pageSize: 20 } });
+  const response = await api.applicationControllerSearch({ query: { search, pageSize: 20, iq__isNull: true } });
   if (!isApiSuccess(response) || !response.data) throw new Error("Recherche des applications indisponible");
   return response.data.results.map(({ id, label }) => ({ id, label }));
 }

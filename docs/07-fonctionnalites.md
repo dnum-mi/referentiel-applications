@@ -455,8 +455,8 @@ Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé e
 - **Gestion des sources** (`admin/AdminLabelSourcesTab.vue`) : sources contextualisant les noms alternatifs (labels). Modules `backend/src/labels/`, `backend/src/label-source/`.
 - **Indice de qualité** (`admin/AdminQualityTab.vue`) : recalcul global de l'IQ (voir [section 3](#3-indice-de-qualité-iq)).
 - **Revue datasteward** (`admin/AdminCorrelationsTab.vue`) : suggestions de rapprochement entre applications proches (doublons potentiels), détectées automatiquement à partir de la similarité des noms, des données partagées et des acteurs communs. Chaque suggestion affiche la paire, le score et le détail des signaux ; l'administrateur accepte (la relation `is_correlated_with` apparaît alors sur les deux fiches) ou rejette (la paire n'est plus proposée). La détection peut aussi être lancée à la demande. Permission `GlobalAdminManage`. Module `backend/src/relationship/correlation/`.
-- **Types de rôles** (`admin/AdminRoleTypesTab.vue`, `admin/RolePermissionsTable.vue`, `admin/CreateRoleTypeForm.vue`) : consultation de la liste des types de rôles fonctionnels (code, libellé, description, nombre de types d'acteurs associés), consultation du détail d'un rôle et de sa matrice de permissions par domaine fonctionnel, et création d'un nouveau rôle initialisé sans droit supplémentaire (#3474, #3475). Le détail permet de modifier le libellé et la description en conservant le code, la matrice et les rattachements (#3476). Réservé `GlobalAdminManage`. Module `backend/src/roleType/`.
-- **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) : pour chaque **type d'acteur** (MOA, MOE, TMA, RSSI, etc.), définition des droits de lecture/écriture conférés sur la fiche (informations générales, hébergements, conformités, acteurs, relations, liens, historique). C'est la **couche 3** du système de permissions ; voir [Permissions et sécurité](./06-permissions-et-securite.md).
+- **Types de rôles** (`admin/AdminRoleTypesTab.vue`) regroupe les rôles fonctionnels, leurs droits et leurs rattachements. Un nouveau rôle démarre sans droit. Modifier son libellé et sa description conserve son code, ses droits et ses rattachements. Voir [comment modifier les droits partagés](#modifier-les-droits-partagés-ou-supprimer-un-rôle).
+- **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) présente les droits par type d’acteur. Les droits hérités sont en lecture seule. La saisie directe reste disponible pour les matrices historiques sans rôle. Voir les [règles d’héritage](./06-permissions-et-securite.md#5-permissions-par-type-dacteur).
 - **Journal des actions** (`admin/AdminActionLogsTab.vue`) : consultation paginée du journal centralisé des requêtes HTTP mutantes (`GET /action-logs`, réservé `GlobalAdminManage`), combinant période, méthode HTTP, identité effective, administrateur réel, filtre « sous impersonation uniquement » et recherche libre, avec fenêtre modale de détail en lecture seule (identifiant, horodatage complet, méthode, chemin, statut HTTP et identités distinctes). Module `backend/src/action-log/`.
 
 **Permission.** Le panneau requiert `AdminPanelManage` (utilisateurs, acteurs) ou `GlobalAdminManage` (tout le reste, #2446). La suppression d'application (`DELETE /applications/:applicationId`) et certaines actions (création de type d'acteur) relèvent également de droits administrateurs.
@@ -523,6 +523,14 @@ Les rappels et leur journal sont enregistrés dans une même transaction. Un éc
 
 ## Rôle associé à un type d’acteur
 
+### Modifier les droits partagés ou supprimer un rôle
+
+Dans **Administration → Utilisateurs & droits → Types de rôles**, ouvrez le détail du rôle puis choisissez **Modifier les permissions**. Après la saisie, cliquez sur **Prévisualiser** et vérifiez les changements et la liste des types d’acteurs concernés. **Confirmer les modifications** applique les droits à tous ces types, y compris pour leurs affectations existantes. Pour modifier un seul type, changez son rattachement.
+
+La suppression d’un rôle libre supprime sa matrice après confirmation. Si le rôle est utilisé, la liste des types à réaffecter s’affiche. Les rôles système sont protégés.
+
+### Associer un rôle ou en changer
+
 La création d'un type d'acteur depuis la matrice des permissions demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
 
 Pour changer le rôle d’un type existant (#3480), ouvrez **Modifier le rôle d’un type d’acteur** dans la matrice. Choisissez le type et son nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
@@ -536,3 +544,9 @@ matrice en lecture seule et propose un lien ouvrant ce rôle dans l’onglet
 administrateurs globaux. Les types non migrés sont explicitement présentés
 comme utilisant une matrice historique. Une ancienne écriture par type
 ne peut pas modifier la matrice d’un rôle associé.
+
+### Vérifier une modification dans le journal des habilitations (#3485)
+
+Dans **Matrice des permissions**, choisissez **Voir l’historique**. Repérez la modification du rôle ou du rattachement par sa date, son auteur et l’objet concerné. Le détail permet de comparer les anciennes et les nouvelles valeurs. Pour vérifier ce que l’utilisateur peut faire sur une application après le changement, relancez le [diagnostic des droits](#diagnostic-des-droits-effectifs-3486).
+
+Pour vérifier les parcours de bout en bout, suivre la [recette des habilitations par rôle](./recette-habilitations.md).

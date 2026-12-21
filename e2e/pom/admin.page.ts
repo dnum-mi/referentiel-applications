@@ -1195,11 +1195,10 @@ export class AdminPage extends BasePage {
     await expect(this.byTestId("admin-role-types-title")).toBeVisible();
   }
 
-  async createRoleTypeFromModal(input: {
-    code: string;
-    label: string;
-    description?: string;
-  }): Promise<void> {
+  async createRoleTypeFromModal(
+    input: { code: string; label: string; description?: string },
+    expectedStatus: 201 | 409 = 201,
+  ): Promise<void> {
     await this.byTestId("admin-role-type-create-btn").click();
     const modal = this.byTestId("admin-role-type-create-modal");
     await expect(modal).toBeVisible();
@@ -1214,7 +1213,13 @@ export class AdminPage extends BasePage {
         res.request().method() === "POST",
     );
     await modal.getByRole("button", { name: "Créer le rôle" }).click();
-    expect((await created).status()).toBe(201);
+    expect((await created).status()).toBe(expectedStatus);
+    if (expectedStatus === 409) {
+      await expect(modal).toContainText(
+        "Un type de rôle portant ce code existe déjà.",
+      );
+      await modal.getByRole("button", { name: "Annuler" }).click();
+    }
     await expect(modal).toBeHidden();
   }
 
@@ -1238,7 +1243,10 @@ export class AdminPage extends BasePage {
     ).toHaveText(String(expected.actorTypesCount));
   }
 
-  async openRoleTypeDetail(code: string): Promise<Locator> {
+  async openRoleTypeDetail(
+    code: string,
+    expected?: { label: string; description: string },
+  ): Promise<Locator> {
     const detailLoaded = this.page.waitForResponse(
       (res) =>
         /\/role-types\/[^/]+$/.test(new URL(res.url()).pathname) &&
@@ -1248,8 +1256,70 @@ export class AdminPage extends BasePage {
     expect((await detailLoaded).status()).toBe(200);
     const modal = this.byTestId("admin-role-type-detail-modal");
     await expect(modal).toBeVisible();
+    if (expected) {
+      await expect(modal.getByTestId("role-type-detail-label")).toHaveText(
+        expected.label,
+      );
+      await expect(
+        modal.getByTestId("role-type-detail-description"),
+      ).toHaveText(expected.description);
+    }
     return modal;
   }
+
+  async expectEmptyRole(code: string): Promise<void> {
+    const modal = await this.openRoleTypeDetail(code);
+    await expect(modal.getByTestId("role-type-detail-description")).toHaveText(
+      "Aucune description renseignée.",
+    );
+    await expect(
+      modal.getByTestId("role-type-detail-actor-types"),
+    ).toContainText("Aucun type d'acteur associé");
+    await expect(modal.getByTestId(/^role-perm-value-/)).toHaveText(
+      Array(10).fill("Aucun droit"),
+    );
+    await this.page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+  }
+
+  async expectInheritedRights(
+    actorTypeId: string,
+    role: { label: string; code: string },
+    compliance: string,
+    followRole = false,
+  ): Promise<void> {
+    const row = this.byTestId(`app-perms-row-${actorTypeId}`);
+    await row.getByRole("rowheader").getByRole("button").click();
+    const modal = this.page.getByRole("dialog", {
+      name: "Droits du type d’acteur",
+    });
+    await expect(modal).toContainText(`${role.label} (${role.code})`);
+    await expect(modal.getByTestId("role-perm-value-Compliance")).toHaveText(
+      compliance,
+    );
+    await expect(
+      modal.getByTestId("role-permissions-table").getByRole("button"),
+    ).toHaveCount(0);
+    if (followRole) {
+      await modal
+        .getByRole("link", { name: `Paramétrer le rôle ${role.label}` })
+        .click();
+      const detail = this.byTestId("admin-role-type-detail-modal");
+      await expect(detail.getByTestId("role-type-detail-code")).toHaveText(
+        role.code,
+      );
+      await expect(detail.getByTestId("role-perm-value-Compliance")).toHaveText(
+        compliance,
+      );
+      await this.page.keyboard.press("Escape");
+      await expect(detail).toBeHidden();
+      await expect(this.byTestId("admin-role-types-title")).toBeFocused();
+    } else {
+      await this.page.keyboard.press("Escape");
+    }
+    await expect(modal).toBeHidden();
+  }
+
   async editRoleTypeDetail(
     input: { label: string; description: string },
     cancel = false,
@@ -1288,6 +1358,14 @@ export class AdminPage extends BasePage {
     await expect(modal.getByTestId("delete-confirm-btn")).toHaveCount(0);
     await this.page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
+  }
+
+  async cancelRoleTypeDeletion(code: string): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await modal.getByTestId("delete-cancel-btn").click();
+    await expect(modal).toBeHidden();
+    await expect(this.byTestId(`role-type-code-${code}`)).toBeVisible();
   }
 
   async deleteRoleType(code: string): Promise<void> {

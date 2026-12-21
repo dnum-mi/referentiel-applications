@@ -301,7 +301,7 @@ describe("Profil JWT vérifié — HTTP direct et délégué (#2924)", () => {
       .compile();
     app = module.createNestApplication();
     setupGlobalValidation(app);
-    await app.init();
+    await app.listen(0, "127.0.0.1");
     human = await UserFaker.create({
       email: `${prefix}-admin@example.test`,
       role: Roles.ADMIN,

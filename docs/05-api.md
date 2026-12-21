@@ -254,18 +254,37 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 
 ### Acteurs, types d'acteurs & types de rôles
 
-| Verbe & chemin                                                                                                      | Rôle                                                                    |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `GET /actors/count`                                                                                                 | Comptage des acteurs                                                    |
-| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs                                             |
-| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Matrice de permissions par type d'acteur                                |
-| `GET /role-types` · `GET /role-types/:id` · `POST /role-types` · `PATCH /role-types/:id`                            | Consultation et création des types de rôles fonctionnels (#3474, #3475) |
+| Verbe & chemin                                                                                                      | Rôle                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /actors/count`                                                                                                 | Comptage des acteurs                                                       |
+| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs                                                |
+| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Consulter la matrice par type et modifier les lignes historiques sans rôle |
+| `GET /actorTypes/:id/inherited-permissions`                                                                         | Consulter le rôle, la source (`role` ou `legacy`) et les droits du type    |
+| `POST /actorTypes/:id/role/preview` · `PATCH /actorTypes/:id/role`                                                  | Prévisualiser puis confirmer un changement de rôle                         |
+| `GET /actorTypes/perms-matrix/history`                                                                              | Consulter le journal des habilitations                                     |
+| `GET /role-types` · `GET /role-types/:id`                                                                           | Lister les rôles et consulter leur détail                                  |
+| `POST /role-types` · `PATCH /role-types/:id` · `DELETE /role-types/:id`                                             | Créer, modifier ou supprimer un rôle                                       |
+| `PATCH /role-types/:id/permissions`                                                                                 | Modifier les droits partagés par les types rattachés                       |
 
-> Les routes `/role-types` exigent la permission `GlobalAdminManage` (visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`). `GET /role-types` expose `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount` ; `GET /role-types/:id` ajoute l'objet `permissions` (les 20 booléens de matrice, hors `AppWritePriority`) et la liste `actorTypes` rattachés (`404 ROLE_TYPE_NOT_FOUND` si absent). `POST /role-types` normalise `code` et `label`, initialise toutes les permissions à `false` et renvoie `409 DUPLICATE_ROLE_TYPE_CODE` en cas de code existant (comparaison insensible à la casse).
+Les routes `/role-types`, les écritures sur `/actorTypes` et la consultation des matrices, des droits hérités et du journal exigent `GlobalAdminManage`. Un administrateur de périmètre reçoit `403` sur ces routes.
 
-`POST /actorTypes` exige un seul `roleTypeId`, non nul, correspondant à un rôle existant. La création rattache le type d'acteur à ce rôle sans créer de ligne `AppPermissions` (#3479). Le `roleTypeId` est renvoyé dans les réponses des types d'acteurs et reste nullable avant migration.
+#### Types de rôles
 
-Pour la création, la prévisualisation et la confirmation d'une réaffectation, transmettre l'identifiant tel que renvoyé par `GET /role-types`. Les nouveaux rôles utilisent un UUID. Les rôles repris par la migration #3484 conservent le préfixe `legacy-3484-` suivi de l'identifiant historique du type d'acteur. Le `PATCH /actorTypes/:id` générique ne permet pas de changer le rôle. La réaffectation passe par le parcours dédié (#3480).
+- `GET /role-types` renvoie `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount`. Le détail ajoute les types rattachés (`actorTypes`) et les 20 booléens de `permissions`, hors `AppWritePriority`. Un rôle introuvable donne `404 ROLE_TYPE_NOT_FOUND`.
+- `POST /role-types` normalise le code et le libellé et initialise les droits à `false`. Un code déjà pris, même avec une casse différente, donne `409 DUPLICATE_ROLE_TYPE_CODE`. Le `PATCH /role-types/:id` accepte uniquement `label` et `description`. Envoyer `null` pour effacer la description.
+- `PATCH /role-types/:id/permissions` accepte directement les booléens à modifier, par exemple `{"ComplianceRead": true, "ComplianceWrite": true}`. Les autres valeurs sont conservées. Pour chaque domaine modifié, l’écriture exige la lecture. Toute modification du domaine `App` ou `Data` exige que sa lecture soit activée après la mise à jour. La gestion des signalements exige `ReportRead` et `ReportPost`. Une combinaison invalide donne `400`. En cas de succès, la réponse contient le détail actualisé du rôle.
+- `DELETE /role-types/:id` supprime le rôle libre et sa matrice (`204`). Un rôle système donne `409 ROLE_TYPE_SYSTEM`. Pour un rôle utilisé, `409 ROLE_TYPE_IN_USE` fournit les types à réaffecter dans `params.actorTypes`.
+
+#### Rattachements et journal
+
+`POST /actorTypes` exige un `roleTypeId` existant et ne crée aucune ligne `AppPermissions`. Pour toute association, reprendre l’identifiant tel que fourni par `GET /role-types`, y compris un identifiant [issu de la migration](./operations-migration-roles.md) préfixé par `legacy-3484-`. Le `PATCH /actorTypes/:id` générique conserve le rattachement.
+
+1. Envoyer `roleTypeId` à `POST /actorTypes/:id/role/preview`. La réponse indique les rôles actuel et futur, les gains, les pertes, les affectations par application et la `revision`. Un rôle déjà associé donne `409 ROLE_ALREADY_ASSIGNED`.
+2. Après vérification, envoyer le même `roleTypeId` et la `revision` reçue à `PATCH /actorTypes/:id/role`. Le succès renvoie `204`. En cas de `409 ROLE_REASSIGNMENT_STALE`, refaire la prévisualisation et examiner le nouvel impact avant de confirmer.
+
+Une modification de droits hérités via `PATCH /actorTypes/perms-matrix` donne `409`. Modifier la matrice du rôle pour toucher tous les types associés, ou réaffecter uniquement le type concerné.
+
+`GET /actorTypes/perms-matrix/history` présente les événements du plus récent au plus ancien, avec date et auteur. Quand `details` est disponible, `operation` identifie l’action et `objects[].changes[]` contient les valeurs `before` et `after`. Les anciennes entrées peuvent ne comporter qu’une description.
 
 ### Conformités, hébergements & dette technique
 
@@ -313,6 +332,8 @@ Pour la création, la prévisualisation et la confirmation d'une réaffectation,
 | `PATCH /users/:id`                                                                         | Mise à jour (dont permissions)                                   |
 | `POST /users/:id/block` · `POST /users/:id/unblock`                                        | Bloquer / débloquer l'accès d'un utilisateur                     |
 | `GET /users`                                                                               | Liste des utilisateurs                                           |
+
+Par défaut, `GET /users` liste les comptes humains. Pour inclure les comptes techniques dans la recherche du diagnostic, utiliser `GET /users?type=human,bot` ou `GET /users?type=human&type=bot`. Une valeur de type inconnue ou vide entraîne un refus (`400`).
 
 ### Diagnostic des droits effectifs (#3486)
 

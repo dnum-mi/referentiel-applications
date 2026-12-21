@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, KeepAlive, nextTick, ref } from "vue";
-import { routeLocationKey } from "vue-router";
+import { routeLocationKey, routerKey } from "vue-router";
 import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
@@ -155,6 +155,7 @@ const tableStub = {
 
 function renderTab(roleTypeId?: string, persistentModal = false) {
   const showTab = ref(true);
+  const replace = vi.fn();
   const wrapper = mount(
     defineComponent({
       setup: () => () => h(KeepAlive, null, [showTab.value ? h(AdminRoleTypesTab) : null]),
@@ -162,7 +163,10 @@ function renderTab(roleTypeId?: string, persistentModal = false) {
     {
       attachTo: document.body,
       global: {
-        provide: { [routeLocationKey as symbol]: { query: { roleTypeId } } },
+        provide: {
+          [routeLocationKey as symbol]: { query: { tab: "tab-role-types", roleTypeId, filter: "SSI" } },
+          [routerKey as symbol]: { replace },
+        },
         stubs: {
           RefAppTable: tableStub,
           ...(persistentModal ? { DsfrModal: { props: ["opened"], template: '<section v-show="opened"><slot/></section>' } } : {}),
@@ -170,7 +174,7 @@ function renderTab(roleTypeId?: string, persistentModal = false) {
       },
     },
   );
-  return { wrapper, showTab };
+  return { wrapper, showTab, replace };
 }
 
 describe("AdminRoleTypesTab — consultation et création des types de rôles (#3474, #3475)", () => {
@@ -202,10 +206,26 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
   });
 
   it("ouvre le rôle exact depuis le lien de la fiche du type d'acteur (#3481)", async () => {
-    renderTab("role-ssi");
-    await flushPromises();
-    expect(findOneMock).toHaveBeenCalledWith({ path: { id: "role-ssi" } });
-    expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe("Sécurité des SI");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const previousTab = document.createElement("button");
+    document.body.append(previousTab);
+    try {
+      previousTab.focus();
+      const { wrapper, replace } = renderTab("role-ssi");
+      await flushPromises();
+      await vi.runOnlyPendingTimersAsync();
+      expect(findOneMock).toHaveBeenCalledWith({ path: { id: "role-ssi" } });
+      expect(document.querySelector('[data-testid="role-type-detail-label"]')?.textContent).toBe("Sécurité des SI");
+      expect(document.activeElement?.closest("dialog[open]")).toBeInstanceOf(HTMLDialogElement);
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await flushPromises();
+      await vi.runOnlyPendingTimersAsync();
+      expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { tab: undefined, roleTypeId: undefined, filter: "SSI" } });
+      expect(wrapper.get('[data-testid="admin-role-types-title"]').element).toHaveFocus();
+    } finally {
+      previousTab.remove();
+      vi.useRealTimers();
+    }
   });
 
   it("affiche le code, le libellé, la description et le nombre de types d'acteurs associés (0 et 2), puis ouvre le détail et ses permissions exactes", async () => {

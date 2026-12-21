@@ -11,10 +11,11 @@ import { useToasterStore } from "@/stores/toasterStore";
 import { backendErrorMessage } from "@/utils/api-error";
 import type { TableColumn } from "@/types/table";
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 const toaster = useToasterStore();
 const route = useRoute();
+const router = useRouter();
 
 const titleEl = ref<HTMLElement | null>(null);
 const roleTypes = ref<RoleTypeSummaryDto[]>([]);
@@ -158,7 +159,7 @@ async function openDetailModal(summary: RoleTypeSummaryDto, event?: MouseEvent, 
   deleteError.value = "";
   deleteBlock.value = "";
   conflictActorNames.value = [];
-  detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
   isEditing.value = false;
   editError.value = "";
   selectedSummary.value = summary;
@@ -230,6 +231,10 @@ async function confirmDelete() {
 
 function closeDetailModal() {
   if (isDeleting.value || savingPermissions.value) return;
+  // Le lien de la matrice doit déclencher une nouvelle navigation à la prochaine consultation.
+  if (route.query.tab === "tab-role-types" && route.query.roleTypeId) {
+    void router.replace({ query: { ...route.query, tab: undefined, roleTypeId: undefined } });
+  }
   latestDetailRequest++;
   isEditing.value = false;
   isSaving.value = false;
@@ -368,7 +373,11 @@ async function activateTab() {
   isTabActive = true;
   await fetchRoleTypes();
   const requested = roleTypes.value.find((role) => role.id === route?.query.roleTypeId);
-  if (isTabActive && requested) await openDetailModal(requested);
+  if (isTabActive && requested) {
+    // Sans bouton déclencheur, le DSFR doit mémoriser le titre comme point de retour avant d’ouvrir la modale.
+    titleEl.value?.focus();
+    await openDetailModal(requested);
+  }
 }
 
 onDeactivated(cancelPendingWork);
