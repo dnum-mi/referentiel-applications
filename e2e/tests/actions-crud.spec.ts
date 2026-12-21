@@ -375,16 +375,50 @@ test.describe("Actions CRUD de base", () => {
     page,
     data,
   }) => {
-    const apps = await data.twoApplications();
-    expect(apps, "Moins de 2 applications dans le jeu de données").toBeTruthy();
+    const ids: string[] = [];
+    async function createApp(role: string) {
+      const app = await data.createTestApplication(
+        `E2E-CRU13-${role}-${randomUUID()}`,
+      );
+      ids.push(app.id);
+      return app;
+    }
 
-    const [appA, appB] = apps!;
-    const fiche = new ApplicationPage(page);
-    await fiche.open(appA.id, "tab-relations");
-
-    await fiche.addRelation(appB.label);
-    await fiche.expectRelationsTableContains(appB.label);
-    await fiche.deleteSelectedRelations();
+    try {
+      const source = await createApp("source");
+      const other = await createApp("A");
+      const target = await createApp("B");
+      // Une première relation doit rester intacte, quel que soit le tri du tableau.
+      const witness = await data.createRelation(source.id, {
+        applicationTargetId: other.id,
+        type: "is_part_of",
+      });
+      expect(witness).toBeTruthy();
+      const fiche = new ApplicationPage(page);
+      await fiche.open(source.id, "tab-relations");
+      await fiche.addRelation(target.label);
+      await fiche.expectRelationsTableContains(target.label);
+      const created = await data.relations(target.id);
+      expect(created).toHaveLength(1);
+      const id = created![0].id;
+      await fiche.editRelationType(id, "Utilise le service de");
+      await fiche.open(target.id, "tab-relations");
+      await fiche.expectRelationsTableContains(source.label);
+      await fiche.open(source.id, "tab-relations");
+      await fiche.deleteRelationById(id);
+      await fiche.expectRelationsTableContains(other.label);
+      expect(await data.relations(source.id)).toEqual([
+        expect.objectContaining({ id: witness!.id }),
+      ]);
+      expect(await data.relations(target.id)).toEqual([]);
+      await fiche.open(target.id, "tab-relations");
+      await fiche.expectRelationsEmpty();
+    } finally {
+      const removed = await Promise.all(
+        ids.map((id) => data.removeApplication(id)),
+      );
+      expect(removed).not.toContain(false);
+    }
   });
 
   test("CRU-14 - cycle de vie d'un lien externe", async ({ page, data }) => {

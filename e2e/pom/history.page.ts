@@ -64,12 +64,6 @@ export class HistoryPage extends BasePage {
     await expect(this.rows().first()).toBeVisible();
   }
 
-  /** Ouvre le détail de la première ligne via « Voir plus » et attend la page de détail. */
-  async openFirstDetail(): Promise<void> {
-    await this.seeMore().first().click();
-    await expect(this.page).toHaveURL(/\/metadatas\//);
-  }
-
   async openModificationByAuthor(
     path: string,
     author: string,
@@ -150,11 +144,6 @@ export class MetadataDetailPage extends BasePage {
   /** Détail introuvable : message d'erreur ou « non trouvée ». */
   async expectNotFoundOrError(): Promise<void> {
     await expect(this.error().or(this.notFound())).toBeVisible();
-  }
-
-  /** Indique si le détail porte un lien vers la fiche application. */
-  hasApplicationLink(): Promise<boolean> {
-    return this.applicationLink().isVisible();
   }
 
   /** Suit le lien vers la fiche application et attend la fiche. */
