@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.110.1](https://github.com/dnum-mi/referentiel-applications/compare/v1.110.0...v1.110.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* bug affichage relation version SBOM updated ([#3636](https://github.com/dnum-mi/referentiel-applications/issues/3636)) ([13a6143](https://github.com/dnum-mi/referentiel-applications/commit/13a6143d6bdc9f18e0dd8b2d2b0ce98c7cba8642))
+* **qualite:** corriger les alertes Sonar et garantir la couverture frontend ([#3566](https://github.com/dnum-mi/referentiel-applications/issues/3566)) ([#3568](https://github.com/dnum-mi/referentiel-applications/issues/3568)) ([81c73dc](https://github.com/dnum-mi/referentiel-applications/commit/81c73dcf606fcb976fdea8dd93e134e32e705fe7))
+* **relations:** vérifier les suppressions et conserver les échecs ([#2383](https://github.com/dnum-mi/referentiel-applications/issues/2383)) ([#3562](https://github.com/dnum-mi/referentiel-applications/issues/3562)) ([a70af79](https://github.com/dnum-mi/referentiel-applications/commit/a70af799de2a54fe7e4ec684d5067d16dd1a3e0f))
+* **search:** conserver « Sans statut » seul dans les filtres sauvegardés ([#1383](https://github.com/dnum-mi/referentiel-applications/issues/1383)) ([#3621](https://github.com/dnum-mi/referentiel-applications/issues/3621)) ([620694b](https://github.com/dnum-mi/referentiel-applications/commit/620694b0a59fe0f4d984bc657fbbd208cf687796))
+* **technologies:** fiabiliser les alertes de fin de vie concurrentes ([#2518](https://github.com/dnum-mi/referentiel-applications/issues/2518)) ([#3581](https://github.com/dnum-mi/referentiel-applications/issues/3581)) ([9601736](https://github.com/dnum-mi/referentiel-applications/commit/9601736d72c5ad221a0e259b272731fc3ed499cb))
+
 ## [1.110.0](https://github.com/dnum-mi/referentiel-applications/compare/v1.109.1...v1.110.0) (2026-12-16)
 
 
