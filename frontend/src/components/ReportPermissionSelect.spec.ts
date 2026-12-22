@@ -1,15 +1,15 @@
 import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
-import { DsfrToggleSwitch } from "@gouvminint/vue-dsfr";
+import PermissionSwitch from "./PermissionSwitch.vue";
 import ReportPermissionSelect from "./ReportPermissionSelect.vue";
 import ActorActions from "./ActorActions.vue";
 
 enableAutoUnmount(afterEach);
 it("suit les droits du parent et active lecture et publication avec la gestion", async () => {
   const w = mount(ReportPermissionSelect, {
-    props: { id: "report", manage: false, post: false, read: false },
-    global: { stubs: { DsfrToggleSwitch: true } },
+    props: { id: "report", context: "Signalements", manage: false, post: false, read: false },
+    global: { stubs: { PermissionSwitch: true } },
   });
-  const [read, post, manager] = w.findAllComponents(DsfrToggleSwitch);
+  const [read, post, manager] = w.findAllComponents(PermissionSwitch);
   const change = async (control: typeof read, value: boolean) => {
     control.vm.$emit("update:modelValue", value);
     await flushPromises();

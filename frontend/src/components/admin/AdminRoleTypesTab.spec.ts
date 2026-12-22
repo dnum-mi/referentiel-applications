@@ -1,7 +1,8 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, h, KeepAlive, nextTick, ref } from "vue";
 import { routeLocationKey, routerKey } from "vue-router";
-import type { RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import { allFalsePermissions } from "./role-permissions.fixture";
+import type { RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import AdminRoleTypesTab from "./AdminRoleTypesTab.vue";
 
 const { findAllMock, findOneMock, createMock, removeMock, updateMock, updatePermissionsMock, addSuccessMessageMock } = vi.hoisted(() => ({
@@ -57,29 +58,6 @@ afterAll(() => {
   if (originalClose) Object.defineProperty(HTMLDialogElement.prototype, "close", originalClose);
   else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
-
-const allFalsePermissions: RolePermissionsDto = {
-  AppRead: false,
-  AppWrite: false,
-  ActorRead: false,
-  ActorWrite: false,
-  ComplianceRead: false,
-  ComplianceWrite: false,
-  HostingRead: false,
-  HostingWrite: false,
-  MetadataRead: false,
-  DataRead: false,
-  DataWrite: false,
-  TechnologyRead: false,
-  TechnologyWrite: false,
-  RelationRead: false,
-  RelationWrite: false,
-  LinkRead: false,
-  LinkWrite: false,
-  ReportRead: false,
-  ReportPost: false,
-  ReportManage: false,
-};
 
 const freeRoleSummary: RoleTypeSummaryDto = {
   id: "role-free",

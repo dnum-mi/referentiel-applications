@@ -52,6 +52,13 @@ it("présente la source et une matrice sans contrôle d'édition, avec lien vers
   expect(wrapper.find("select,input,textarea").exists()).toBe(false);
   expect(wrapper.get("a").attributes("href")).toBe("/administration?tab=tab-role-types&roleTypeId=role-1");
 });
+it("masque le code technique d’un rôle migré dans la fiche des droits", async () => {
+  const role = { ...response.data.role, code: "LEGACY_a885e7e7aeff2b3a724e62b72ab303df" };
+  read.mockResolvedValueOnce({ ...response, data: { ...response.data, role } });
+  const wrapper = await render();
+  expect(wrapper.get("strong").text()).toBe("Sécurité");
+  expect(wrapper.get("a").attributes("href")).toContain("roleTypeId=role-1");
+});
 it("permet de reprendre une lecture refusée sans afficher de permissions inventées", async () => {
   read.mockResolvedValueOnce({ response: { ok: false, status: 403 } });
   const wrapper = await render();
