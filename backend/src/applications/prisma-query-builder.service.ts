@@ -537,19 +537,20 @@ export class PrismaQueryBuilder {
 
     // Filtre IQ : la plage iqGte/iqLte s'applique aux applications notées ;
     // iq__isNull ajoute (ou non) les applications sans IQ (décommissionnées/supprimées).
-    where.AND.push({
-      OR: [
-        {
-          quality: {
-            gte: filters.iqGte,
-            lte: filters.iqLte,
+    where.AND.push(
+      {
+        OR: [
+          {
+            quality: {
+              gte: filters.iqGte,
+              lte: filters.iqLte,
+            },
           },
-        },
-        ...(filters.iq__isNull === true ? [{ quality: null }] : []),
-      ],
-    });
-
-    where.AND.push(this.buildRelationsQuery(filters, scope));
+          ...(filters.iq__isNull === true ? [{ quality: null }] : []),
+        ],
+      },
+      this.buildRelationsQuery(filters, scope),
+    );
 
     return where;
   }

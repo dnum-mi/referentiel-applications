@@ -186,7 +186,7 @@ it("recharge la vue et écarte les données globales quand un administrateur dev
   Object.assign(profile.user, { scopeOrganizationId: "org-1", scopeOrganization: { path: "MI/SG" } });
   await flushPromises();
 
-  expect(wrapper.get('[data-testid="application-scope"]').text()).toContain("MI/SG");
+  expect(wrapper.get('[data-testid="application-scope"] output').text()).toContain("MI/SG");
   expect(wrapper.get("h1").element).not.toBe(home);
   expect(resetApplications).toHaveBeenCalled();
   expect(resetStats).toHaveBeenCalled();

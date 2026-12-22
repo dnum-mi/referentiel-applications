@@ -150,58 +150,43 @@ export class RelationRepository implements IRelationRepository {
   ): Promise<RelationGraphDto> {
     const nodesMap = new Map<string, GraphNodeDto>();
     const edgesMap = new Map<string, GraphEdgeDto>();
+    const empty = { nodes: [], edges: [], rootId: applicationId };
+    if (maxDepth <= 0) return empty;
+    const root = await this.prisma.application.findUnique({
+      where: { id: applicationId, AND: scope },
+      select: {
+        id: true,
+        label: true,
+        currentStatus: { select: { status: true } },
+      },
+    });
+    // Les applications décommissionnées restent visibles tant qu'elles ne
+    // sont pas supprimées, comme dans le reste du graphe (#2250).
+    if (!root || isDeleted(root.currentStatus?.status)) return empty;
+    this.upsertNode(nodesMap, root.id, root.label, root.currentStatus?.status);
+
+    // Une lecture par niveau conserve le plus court chemin, quel que soit
+    // l’ordre des relations. Les extrémités fournissent déjà les états.
     const visited = new Set([applicationId]);
-    const queue = [{ applicationId, depth: 0 }];
-
-    // Une file parcourt les distances croissantes : un chemin long ne peut
-    // plus empêcher l'exploration ultérieure d'un voisin par un chemin court.
-    for (let index = 0; index < queue.length; index++) {
-      const { applicationId: currentAppId, depth } = queue[index];
-      if (depth >= maxDepth) {
-        continue;
-      }
-
-      const app = await this.prisma.application.findUnique({
-        where: { id: currentAppId, AND: scope },
-        select: {
-          id: true,
-          label: true,
-          currentStatus: {
-            select: {
-              status: true,
-            },
-          },
-        },
-      });
-
-      if (!app) {
-        continue;
-      }
-
-      // Le graphe n'exclut que les supprimées : les décommissionnées restent
-      // visibles (écart avec RETIRED_STATUSES relevé par l'audit dédup — à
-      // arbitrer métier avant tout changement, cf. #2250).
-      if (isDeleted(app.currentStatus?.status)) {
-        continue;
-      }
-
-      this.upsertNode(nodesMap, app.id, app.label, app.currentStatus?.status);
-
-      const relations = await this.findRelationsForApp(currentAppId, scope);
-
-      for (const rel of relations) {
-        const nextAppId = this.processRelation(
-          rel,
-          currentAppId,
+    const expand = async (level: Set<string>, depth: number): Promise<void> => {
+      if (level.size === 0 || depth >= maxDepth) return;
+      const relations = await this.findRelationsForLevel([...level], scope);
+      const next = new Set<string>();
+      for (const relation of relations) {
+        const neighbor = this.processRelation(
+          relation,
+          level,
           nodesMap,
           edgesMap,
         );
-        if (nextAppId !== null && !visited.has(nextAppId)) {
-          visited.add(nextAppId);
-          queue.push({ applicationId: nextAppId, depth: depth + 1 });
+        if (neighbor !== null && !visited.has(neighbor)) {
+          visited.add(neighbor);
+          next.add(neighbor);
         }
       }
-    }
+      await expand(next, depth + 1);
+    };
+    await expand(new Set([applicationId]), 0);
 
     return {
       nodes: Array.from(nodesMap.values()),
@@ -210,16 +195,16 @@ export class RelationRepository implements IRelationRepository {
     };
   }
 
-  private findRelationsForApp(
-    currentAppId: string,
+  private findRelationsForLevel(
+    applicationIds: string[],
     scope?: Prisma.ApplicationWhereInput,
   ) {
     return this.prisma.relation.findMany({
       where: {
         ...relationScopeWhere(scope),
         OR: [
-          { applicationSourceId: currentAppId },
-          { applicationTargetId: currentAppId },
+          { applicationSourceId: { in: applicationIds } },
+          { applicationTargetId: { in: applicationIds } },
         ],
       },
       include: {
@@ -276,8 +261,10 @@ export class RelationRepository implements IRelationRepository {
    * de l'application voisine à explorer (ou null si la relation est ignorée).
    */
   private processRelation(
-    rel: Awaited<ReturnType<RelationRepository["findRelationsForApp"]>>[number],
-    currentAppId: string,
+    rel: Awaited<
+      ReturnType<RelationRepository["findRelationsForLevel"]>
+    >[number],
+    level: ReadonlySet<string>,
     nodesMap: Map<string, GraphNodeDto>,
     edgesMap: Map<string, GraphEdgeDto>,
   ): string | null {
@@ -313,7 +300,7 @@ export class RelationRepository implements IRelationRepository {
       });
     }
 
-    return rel.applicationSourceId === currentAppId
+    return level.has(rel.applicationSourceId)
       ? rel.applicationTargetId
       : rel.applicationSourceId;
   }

@@ -306,8 +306,10 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
       {{ currentPageTitle }}
     </p>
     <div v-if="userStore.hasApplicationAccess && applicationScope" class="fr-container" data-testid="application-scope">
-      <p class="fr-highlight fr-mb-3w" role="status">
-        <strong>Périmètre des applications : {{ applicationScope }}</strong> (organisations rattachées incluses)
+      <p class="fr-highlight fr-mb-3w">
+        <output
+          ><strong>Périmètre des applications : {{ applicationScope }}</strong> (organisations rattachées incluses)</output
+        >
       </p>
     </div>
     <WeakAuthBanner v-if="userStore.isAuthDowngraded" />
@@ -316,7 +318,7 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
       :key="`${applicationContext}:${String(route.params.id ?? '')}`"
     />
     <div v-else class="fr-container" data-testid="access-verification">
-      <p role="status">Vérification de votre accès au référentiel…</p>
+      <p><output>Vérification de votre accès au référentiel…</output></p>
       <button type="button" class="fr-btn fr-btn--secondary" @click="userStore.fetchUser()">Réessayer</button>
     </div>
   </main>

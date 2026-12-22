@@ -35,7 +35,7 @@ export class ApplicationRepository implements IApplicationRepository {
     });
   }
 
-  public async findById(id: string, scope?: Prisma.ApplicationWhereInput) {
+  public findById(id: string, scope?: Prisma.ApplicationWhereInput) {
     return this.prisma.application.findUnique({
       where: { ...scope, id },
       include: {
