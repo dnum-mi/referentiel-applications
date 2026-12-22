@@ -6,14 +6,15 @@ export class FunctionalRolesPage extends AdminPage {
     type: string,
     right: "Technology" | "Compliance",
     value: string,
-    inherited = false,
   ) {
-    const row = this.byTestId(`app-perms-row-${type}`);
-    if (inherited)
-      await expect(row.getByRole("rowheader")).toContainText(
-        "Droits hérités du rôle",
-      );
-    await expect(row.getByTestId(`inherited-${right}`)).toHaveText(value);
+    const row = this.byTestId("role-matrix-table")
+      .getByRole("row")
+      .filter({
+        has: this.byTestId(`role-matrix-actor-${type}`),
+      });
+    const cell = row.getByTestId(new RegExp(`-${right}$`));
+    const level = value === "RW" ? "Write" : value === "RO" ? "Read" : "none";
+    await expect(cell.getByRole("combobox")).toHaveValue(level);
   }
 
   async expectRoleDetails(

@@ -45,19 +45,16 @@
   Visiteur → enregistrer.
 - **Résultat attendu** : l'utilisateur cible obtient l'action correspondante sans changer de rôle.
 
-### PRM-06 — Matrice de permissions par type d'acteur ✅
+### PRM-06 — Matrice des permissions par rôle ✅
 
-- **Datafeature** : utilisateur `admin`.
-- **Action** : onglet matrice (`panel-app-perms-matrix`).
-- **Résultat attendu** : `app-perms-table` affiche les lignes par type d'acteur et les sélecteurs de
-  permissions ; `app-perms-save-btn` présent.
+Ouvrir la matrice avec le compte `admin`. Vérifier que `role-matrix-table` présente une ligne par rôle
+avec ses types d’acteurs et que le bouton `role-matrix-save` est visible.
 
-### PRM-07 — Modifier et enregistrer la matrice ✅
+### PRM-07 — Prévisualiser et annuler une modification par rôle ✅
 
-Le groupe de test `QA_GROUP` possède sa propre matrice. Modifier la cellule App de cette
-ligne, enregistrer puis recharger. Vérifier la confirmation et la nouvelle valeur. Inverser le choix
-et vérifier à nouveau la valeur après rechargement. Les lignes rattachées à un rôle restent en
-lecture seule.
+Choisir un autre niveau dans la liste déroulante de la colonne Conformités et vérifier la mention « Modifié ». Cliquer sur **Enregistrer**,
+vérifier le changement dans l’aperçu, puis choisir **Revenir à la saisie** et **Annuler**.
+La valeur initiale est rétablie et **Enregistrer** est désactivé.
 
 ### PRM-08 — Droits contextuels via type d'acteur (`my-perms`) ✅
 
@@ -85,19 +82,17 @@ lecture seule.
 - **Résultat attendu** : il peut modifier la **priorité de redémarrage** (R0–R3) mais pas le reste de
   la fiche.
 
-### PRM-12 — Modifier la matrice des droits génère une entrée dans l'historique ✅
+### PRM-12 — Modification des droits d’un rôle dans l’historique ✅
 
-Modifier le droit App de `QA_GROUP` et enregistrer. Vérifier la valeur après rechargement, puis
-ouvrir `/historique`. La première entrée indique « Modification de la matrice des droits ». Le détail
-mentionne le libellé du groupe et les permissions modifiées. Rétablir uniquement la ligne du groupe
-via l’API dans `finally`.
+Créer un rôle de test sans droits. Dans **Types de rôles**, lui accorder la lecture des conformités
+et confirmer. Vérifier que **Lecture** est sélectionné dans la cellule Conformités de la matrice puis ouvrir `/historique`.
+Le détail de « Modification de la matrice des droits » identifie le rôle modifié. Supprimer le rôle de test.
 
 ### PRM-13 — Légende de la matrice des permissions visible ✅
 
 - **Datafeature** : utilisateur `admin` (lecture seule, aucune dépendance de données).
 - **Action** : onglet matrice (`panel-app-perms-matrix`) → observer la zone au-dessus du tableau.
-- **Résultat attendu** : `app-perms-legend` affiche la légende (`-` aucun droit, `RO` lecture seule,
-  `RW` lecture et écriture) et précède `app-perms-table` dans le DOM (affichée juste au-dessus).
+- **Résultat attendu** : `role-matrix-legend` indique comment passer d’un champ à l’autre avec **Tabulation**. Cette aide précède `role-matrix-table` dans le DOM et à l’écran.
 
 ### PRM-14 — Une session sans authentification forte ne peut consulter aucune donnée ✅
 

@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { ApiClient, type PermsMatrixEntry } from "./api-client";
+import { ApiClient } from "./api-client";
 import { dbQuery } from "../support/db";
 
 export interface AppRef {
@@ -806,17 +806,5 @@ export class DataFeature {
     const page = await this.api.dataFamilies("pageSize=100&page=0");
     const found = page?.results?.find((f) => f.path === path);
     if (found) await this.api.deleteDataFamily(found.id);
-  }
-
-  // --- Matrice des permissions (PRM-12) ---
-
-  permsMatrix(): Promise<PermsMatrixEntry[] | null> {
-    return this.api.permsMatrix();
-  }
-
-  updatePermsMatrix(
-    body: PermsMatrixEntry[],
-  ): Promise<PermsMatrixEntry[] | null> {
-    return this.api.updatePermsMatrix(body);
   }
 }
