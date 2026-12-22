@@ -109,7 +109,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
     });
   }
 
-  async findAllDescriptions(
+  findAllDescriptions(
     page: number,
     pageSize: number,
     name?: string,
@@ -128,7 +128,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
     });
   }
 
-  async findDescriptionById(id: string, scope?: Prisma.ApplicationWhereInput) {
+  findDescriptionById(id: string, scope?: Prisma.ApplicationWhereInput) {
     return this.prisma.dataDescription.findUnique({
       where: { id },
       include: {
