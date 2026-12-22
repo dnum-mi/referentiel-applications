@@ -120,8 +120,7 @@ defineExpose({ load });
           <tbody>
             <tr v-for="row in rows" :key="row.role.id" :data-testid="`role-matrix-row-${row.role.id}`">
               <th scope="row">
-                <strong>{{ row.role.label }}</strong
-                ><span v-if="row.code"> ({{ row.code }})</span>
+                <strong>{{ row.role.label }}</strong><span v-if="row.code"> ({{ row.code }})</span>
                 <ul v-if="row.actors.length" class="actors">
                   <li v-for="actor in row.actors" :key="actor.id">
                     <button
