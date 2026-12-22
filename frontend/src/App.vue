@@ -2,7 +2,7 @@
 import { Permission, type ConfigDto } from "@/client";
 import { ref, computed, nextTick, watch } from "vue";
 import { useTitle } from "@vueuse/core";
-import { useApplicationScope } from "@/composables/use-search-access-context";
+import { useApplicationScope, useSearchAccessContext } from "@/composables/use-search-access-context";
 import { useAppUpdate } from "./composables/use-app-update";
 import { useToasterStore } from "./stores/toasterStore";
 import { routeNames } from "./router/route-names";
@@ -60,9 +60,20 @@ const applicationScope = useApplicationScope();
 
 // Les vues et les données déjà chargées doivent suivre les changements de profil,
 // même si le compte et l’URL restent identiques. L’API seule décide des accès.
-const applicationContext = computed(() => {
+const applicationContext = useSearchAccessContext();
+
+// Le brouillon de création appartient à l’utilisateur et à son périmètre. Une
+// revalidation du rôle purge les données chargées sans détruire sa saisie.
+const viewContext = computed(() => {
+  if (route.name !== routeNames.CREATEAPP) return applicationContext.value;
   const user = userStore.user;
-  return JSON.stringify([user?.id, user?.role, user?.scopeOrganizationId, user?.scopeOrganization?.path]);
+  return JSON.stringify([
+    user?.id,
+    user?.organizationId,
+    user?.organization?.path,
+    user?.scopeOrganizationId,
+    user?.scopeOrganization?.path,
+  ]);
 });
 watch(
   applicationContext,
@@ -315,7 +326,7 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
     <WeakAuthBanner v-if="userStore.isAuthDowngraded" />
     <RouterView
       v-else-if="userStore.hasApplicationAccess || (userStore.sessionInitialized && !userStore.authenticated && !route.meta.requiresAuth)"
-      :key="`${applicationContext}:${String(route.params.id ?? '')}`"
+      :key="`${viewContext}:${String(route.params.id ?? '')}`"
     />
     <div v-else class="fr-container" data-testid="access-verification">
       <p><output>Vérification de votre accès au référentiel…</output></p>

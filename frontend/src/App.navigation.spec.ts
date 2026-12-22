@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
-import { Roles } from "@/client";
+import { Permission, Roles } from "@/client";
 import { defineComponent, reactive } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import App from "./App.vue";
@@ -49,19 +49,24 @@ const baseConfig = {
   footerLinks: [],
 };
 
-async function renderApp(renderFooter = false) {
+async function renderApp(renderFooter = false, path = "/") {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/", name: routeNames.ACCUEIL, component: { name: "HomePage", template: "<h1>Accueil</h1>" } }],
+    routes: [
+      { path: "/", name: routeNames.ACCUEIL, component: { name: "HomePage", template: "<h1>Accueil</h1>" } },
+      { path: "/applications/creer", name: routeNames.CREATEAPP, component: { name: "DraftPage", template: "<textarea />" } },
+    ],
   });
-  await router.push("/");
+  await router.push(path);
   const wrapper = shallowMount(App, {
+    attachTo: document.body,
     global: {
       plugins: [router],
       stubs: {
         DsfrHeader: defineComponent({ template: '<header><slot name="mainnav" /></header>' }),
         RouterView: false,
         HomePage: false,
+        DraftPage: false,
         RouterLink: renderFooter ? { template: "<a><slot /></a>" } : true,
         DsfrFooter: !renderFooter,
         DsfrFooterLink: !renderFooter,
@@ -74,6 +79,7 @@ async function renderApp(renderFooter = false) {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
   Object.assign(session, {
     user: { id: "user-1" },
     authenticated: false,
@@ -212,4 +218,48 @@ it("ne présente pas le périmètre de contribution comme une restriction de vis
   });
   const wrapper = await renderApp();
   expect(wrapper.find('[data-testid="application-scope"]').exists()).toBe(false);
+});
+
+it("conserve le brouillon et le focus à la revalidation du rôle mais purge les données chargées", async () => {
+  const profile = reactive(session);
+  Object.assign(profile, { authenticated: true, hasApplicationAccess: true, user: { id: "user-1", role: Roles.ADMIN } });
+  const wrapper = await renderApp(false, "/applications/creer");
+  const description = wrapper.get("textarea");
+  await description.setValue("Description en cours");
+  description.element.focus();
+
+  Object.assign(profile, { user: { id: "user-1", role: Roles.READER } });
+  await flushPromises();
+
+  expect(wrapper.get("textarea").element.value).toBe("Description en cours");
+  expect(document.activeElement).toBe(description.element);
+  expect(resetApplications).toHaveBeenCalledOnce();
+  expect(resetStats).toHaveBeenCalledOnce();
+  expect(resetSuggestions).toHaveBeenCalledOnce();
+  expect(resetNotifications).toHaveBeenCalledOnce();
+});
+
+it.each([{ id: "user-2" }, { id: "user-1", scopeOrganizationId: "org" }, { id: "user-1", organizationId: "org" }])(
+  "abandonne le brouillon après un changement d’identité ou de périmètre (%j)",
+  async (user) => {
+    const profile = reactive(session);
+    Object.assign(profile, { authenticated: true, hasApplicationAccess: true });
+    const wrapper = await renderApp(false, "/applications/creer");
+    await wrapper.get("textarea").setValue("Description en cours");
+    profile.user = user;
+    await flushPromises();
+    expect(wrapper.get("textarea").element.value).toBe("");
+    expect(resetApplications).toHaveBeenCalledOnce();
+  },
+);
+
+it("recharge les données lorsqu’une permission est retirée à rôle et périmètre identiques", async () => {
+  const profile = reactive(session);
+  Object.assign(profile, { authenticated: true, hasApplicationAccess: true, user: { id: "user-1", permissions: [Permission.APP_READ] } });
+  const wrapper = await renderApp();
+  const home = wrapper.get("h1").element;
+  Object.assign(profile.user, { permissions: [] });
+  await flushPromises();
+  expect(wrapper.get("h1").element).not.toBe(home);
+  expect(resetApplications).toHaveBeenCalledOnce();
 });
