@@ -1,9 +1,15 @@
 import { relationAddMetadata } from "./relation-add-metadata";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import {
   RelationApplicationDto,
   RelationGraphDto,
   RelationDto,
+  UpdateRelationDto,
 } from "./application/dto/relation-application.dto";
 import { IRelationRepository } from "./infrastructure/repository/relation.repository.interface";
 import { MetadatasService } from "src/metadatas/metadatas.service";
@@ -79,13 +85,28 @@ export class RelationService {
   async update(
     id: string,
     applicationId: string,
-    dto: RelationApplicationDto,
+    dto: UpdateRelationDto,
     requestorId: string,
   ): Promise<RelationDto> {
     const oldRelation = await this.findOne(id, applicationId);
+    const { applicationSourceId, applicationTargetId } = dto;
+    if (applicationSourceId != null) {
+      const endpoints = [applicationSourceId, applicationTargetId];
+      if (
+        dto.type !== RelationType.in_replacement_of ||
+        applicationSourceId === applicationTargetId ||
+        !endpoints.includes(applicationId) ||
+        !endpoints.includes(oldRelation.applicationSourceId)
+      ) {
+        throw new BadRequestException({
+          code: "INVALID_REPLACEMENT",
+          message: "Invalid replacement endpoints.",
+        });
+      }
+    }
     const updated = await this.relationRepository.update(
       oldRelation,
-      relationData(oldRelation.applicationSourceId, dto),
+      relationData(applicationSourceId ?? oldRelation.applicationSourceId, dto),
     );
 
     await this.metadataService.createMetadata({

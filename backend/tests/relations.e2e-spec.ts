@@ -179,6 +179,47 @@ describe("Relations End-to-End", () => {
     expect(relation.applicationTargetId).toEqual(applicationUpdates.id);
   });
 
+  it("inverse un remplacement sur la même relation sans détacher la fiche ni perdre la médiation", async () => {
+    const applicationId = applicationSource.id;
+    const successorId = applicationTarget.id;
+    const url = `/applications/${applicationId}/relations/${relation.id}`;
+    const patch = (
+      applicationSourceId: string,
+      applicationTargetId: string,
+      type: RelationType = RelationType.in_replacement_of,
+    ) =>
+      request(app().getHttpServer())
+        .patch(url)
+        .set("Authorization", `Bearer ${TOKEN}`)
+        .send({
+          applicationSourceId,
+          applicationTargetId,
+          type,
+          mediationServiceId: applicationUpdates.id,
+        });
+
+    await patch(applicationId, applicationId).expect(400);
+    await patch(successorId, applicationUpdates.id).expect(400);
+    await patch(successorId, applicationId, RelationType.is_part_of).expect(
+      400,
+    );
+    const incoming = await patch(successorId, applicationId).expect(200);
+    expect(incoming.body).toMatchObject({
+      id: relation.id,
+      applicationSourceId: successorId,
+      applicationTargetId: applicationId,
+      type: RelationType.in_replacement_of,
+      mediationServiceId: applicationUpdates.id,
+    });
+    await patch(applicationUpdates.id, applicationId).expect(400);
+    const outgoing = await patch(applicationId, successorId).expect(200);
+    expect(outgoing.body).toMatchObject({
+      id: relation.id,
+      applicationSourceId: applicationId,
+      applicationTargetId: successorId,
+    });
+  });
+
   it("should delete a relation", async () => {
     const applicationSourceId = applicationSource.id;
     // When

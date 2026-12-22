@@ -7,7 +7,7 @@ services:
       retries: 30
   backend:
     image: ${IMAGE_TAG}
-    command: pnpm start:prod
+    command: node --run start:prod
     environment:
       - AUTH_LEVEL_MODE=enforce
     depends_on:

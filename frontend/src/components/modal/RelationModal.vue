@@ -47,23 +47,26 @@ watch(
     const relation = props.mode === "edit" ? props.relation : null;
     selectedApplication.value = getCounterpart(relation);
     selectedMediationService.value = relation?.mediationService ?? null;
-    relationType.value = relation?.type ?? RelationType.IS_PART_OF;
+    relationType.value =
+      relation?.type === RelationType.IN_REPLACEMENT_OF && relation.applicationTargetId === props.applicationId
+        ? "successor"
+        : (relation?.type ?? RelationType.IS_PART_OF);
     errorMessage.value = "";
     formKey.value++;
   },
   { immediate: true },
 );
 
-const relationTypesForSelect = computed(() => [
+const relationTypesForSelect = [
   { value: RelationType.IS_PART_OF, text: "Fait partie de" },
   { value: RelationType.IN_REPLACEMENT_OF, text: "Remplace" },
-  ...(props.mode === "add" ? [{ value: "successor", text: "Est remplacée par" }] : []),
+  { value: "successor", text: "Est remplacée par" },
   { value: RelationType.IS_SERVICE_USER_OF, text: "Utilise le service de" },
   { value: RelationType.IS_DATA_USER_OF, text: "Utilise la donnée de" },
   { value: RelationType.USE_SSO_OF, text: "Utilise le SSO de" },
   { value: RelationType.IS_CORRELATED_WITH, text: "Est corrélée à" },
-]);
-const previewLabel = computed(() => relationTypesForSelect.value.find(({ value }) => value === relationType.value)?.text.toLowerCase());
+];
+const previewLabel = computed(() => relationTypesForSelect.find(({ value }) => value === relationType.value)?.text.toLowerCase());
 const displayedError = computed(
   () =>
     errorMessage.value ||
@@ -98,28 +101,23 @@ function submitRelation() {
   }
 
   const mediationServiceId = selectedMediationService.value?.id ?? null;
-  if (relationType.value === "successor") {
-    if (selectedApplication.value.id === props.applicationId) {
-      errorMessage.value = "Une application ne peut pas être son propre successeur.";
-      return;
-    }
-    emit("addRelation", { successorId: selectedApplication.value.id, mediationServiceId });
+  const counterpartId = selectedApplication.value.id;
+  if (
+    (relationType.value === "successor" || relationType.value === RelationType.IN_REPLACEMENT_OF) &&
+    counterpartId === props.applicationId
+  ) {
+    errorMessage.value = "Une application ne peut pas être son propre successeur.";
     return;
   }
-  const edited = {
-    type: relationType.value,
-    mediationServiceId,
-    counterpartId: selectedApplication.value.id,
-  };
   if (editedRelation) {
-    emit("updateRelation", buildRelationUpdate(editedRelation, props.applicationId, edited));
-    emit("close");
+    emit(
+      "updateRelation",
+      buildRelationUpdate(editedRelation, props.applicationId, { type: relationType.value, mediationServiceId, counterpartId }),
+    );
+  } else if (relationType.value === "successor") {
+    emit("addRelation", { successorId: counterpartId, mediationServiceId });
   } else {
-    emit("addRelation", {
-      applicationTargetId: edited.counterpartId,
-      type: edited.type,
-      mediationServiceId: edited.mediationServiceId,
-    });
+    emit("addRelation", { applicationTargetId: counterpartId, type: relationType.value, mediationServiceId });
   }
 }
 </script>
@@ -151,6 +149,7 @@ function submitRelation() {
         <!-- Depuis la fiche cible, garder la source en lecture seule pour ne pas détacher la fiche courante (#2385). -->
         <SuggestionsInput
           v-if="canSelectApplication"
+          class="fr-mb-2w"
           :key="`target-${formKey}`"
           :search-data-function="searchApplicationsForRelation"
           label="Rechercher une application"

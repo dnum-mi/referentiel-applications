@@ -30,6 +30,7 @@ import {
   RelationApplicationDto,
   RelationDto,
   RelationGraphDto,
+  UpdateRelationDto,
 } from "./application/dto/relation-application.dto";
 import { RelationService } from "./relation.service";
 
@@ -168,7 +169,7 @@ export class RelationController {
     @UserId() userId: string,
     @Param("id") id: string,
     @Param("applicationId") applicationId: string,
-    @Body() dto: RelationApplicationDto,
+    @Body() dto: UpdateRelationDto,
   ): Promise<RelationDto> {
     return this.relationService.update(id, applicationId, dto, userId);
   }

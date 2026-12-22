@@ -1,31 +1,25 @@
-import type { RelationDto, RelationType } from "@/client/types.gen";
+import { RelationType, type RelationDto } from "@/client/types.gen";
 import type { RelationUpdate } from "@/models/relations";
 
-/**
- * Construit le payload de mise à jour d'une relation en respectant son sens de stockage (#2385).
- *
- * - Depuis la fiche source (`applicationSourceId === currentApplicationId`) : la contre-partie
- *   choisie devient la cible.
- * - Depuis la fiche cible (relation entrante) : la source et le sens restent inchangés ; seuls le
- *   type et le service de médiation sont modifiables, et la cible reste l'application courante — ce
- *   qui garantit qu'on ne détache jamais silencieusement l'application courante.
- */
 export function buildRelationUpdate(
   relation: Pick<RelationDto, "id" | "applicationSourceId">,
   currentApplicationId: string,
   edited: {
-    type: RelationType;
+    type: RelationType | "successor";
     mediationServiceId: string | null;
     counterpartId: string;
   },
 ): RelationUpdate {
-  const isEditingFromSource = relation.applicationSourceId === currentApplicationId;
+  const fromSource = relation.applicationSourceId === currentApplicationId;
+  const counterpartId = fromSource ? edited.counterpartId : relation.applicationSourceId;
+  // Seul le remplacement propose les deux sens depuis la fiche courante.
+  const incoming = edited.type === "successor" || (!fromSource && edited.type !== RelationType.IN_REPLACEMENT_OF);
 
   return {
     id: relation.id,
-    type: edited.type,
+    type: edited.type === "successor" ? RelationType.IN_REPLACEMENT_OF : edited.type,
     mediationServiceId: edited.mediationServiceId,
-    applicationSourceId: isEditingFromSource ? currentApplicationId : relation.applicationSourceId,
-    applicationTargetId: isEditingFromSource ? edited.counterpartId : currentApplicationId,
+    applicationSourceId: incoming ? counterpartId : currentApplicationId,
+    applicationTargetId: incoming ? currentApplicationId : counterpartId,
   };
 }

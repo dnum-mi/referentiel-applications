@@ -1,5 +1,5 @@
 import { isApiSuccess } from "@/api/api-result";
-import type { RelationDto } from "@/client/types.gen";
+import { RelationType, type RelationDto } from "@/client/types.gen";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import api from "@/api/index";
@@ -100,6 +100,7 @@ export const useRelationStore = defineStore("relationStore", () => {
         api.relationControllerUpdate({
           path: { applicationId: currentApplicationId, id: updated.id },
           body: {
+            ...(updated.type === RelationType.IN_REPLACEMENT_OF && { applicationSourceId: updated.applicationSourceId }),
             applicationTargetId: updated.applicationTargetId,
             type: updated.type,
             mediationServiceId: updated.mediationServiceId,

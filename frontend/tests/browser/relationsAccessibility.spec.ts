@@ -106,6 +106,39 @@ for (const mobile of [false, true]) {
   });
 }
 
+test("modifie le sens du remplacement et sépare l’application du champ de médiation", async ({ page }) => {
+  await openRelations(page);
+  const edit = page.getByRole("button", { name: "Modifier la relation", exact: true });
+  await edit.click();
+  const modal = page.getByRole("dialog", { name: "Modifier une relation" });
+  const tag = modal.getByText("Alpha", { exact: true });
+  const label = modal.getByText("Rechercher un service de médiation (optionnel)", { exact: true });
+  await expect(tag).toBeVisible();
+  const box = (await tag.boundingBox())!;
+  expect((await label.boundingBox())!.y - box.y - box.height).toBeGreaterThanOrEqual(16);
+
+  const type = modal.getByLabel("Type de relation");
+  await type.selectOption({ label: "Est remplacée par" });
+  const incoming = {
+    applicationSourceId: "a",
+    applicationTargetId: "root",
+    type: "in_replacement_of",
+    mediationServiceId: null,
+  };
+  const relation = { ...incoming, id: "1", sourceApplication: network.nodes[1], targetApplication: network.nodes[0] };
+  await page.route("**/api/v2/applications/root/relations/1", (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual(incoming);
+    return route.fulfill({ json: relation });
+  });
+  await page.route("**/api/v2/applications/root/relations", (route) => route.fulfill({ json: [relation] }));
+  await modal.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByTestId("relations-table")).toContainText("Remplacée par");
+  await edit.click();
+  await expect(type).toHaveValue("successor");
+});
+
 test("déclare le successeur depuis la fiche remplacée et conserve la saisie en cas de refus", async ({ page }) => {
   await openRelations(page, { empty: true });
   const successor = { id: "b", label: "Beta" };
