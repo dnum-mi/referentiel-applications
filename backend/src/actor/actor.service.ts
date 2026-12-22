@@ -1,3 +1,4 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { errorKind } from "../common/utils/error-kind";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { NotificationType, Prisma } from "@prisma/client";
@@ -101,8 +102,10 @@ export class ActorService {
     return createdActor;
   }
 
-  public async count(): Promise<number> {
-    return this.baseService.countAll();
+  count(requestor: Requestor): Promise<number> {
+    return this.prisma.actor.count({
+      where: { application: applicationScopeWhere(requestor) },
+    });
   }
 
   public async findOne(id: string, applicationId?: string) {

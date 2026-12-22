@@ -1,3 +1,4 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { Permission } from "@prisma/client";
@@ -103,10 +104,27 @@ export class ApplicationSearchService
     this.resultCache.set(key, { at: Date.now(), rows });
   }
 
-  private async rankAuthorizedCandidates(
+  // Le cache est commun aux utilisateurs. Filtrer avant le classement et la
+  // limite de l'autocomplétion pour que les autres fiches ne prennent pas de places.
+  private async visibleCandidates(
     candidates: SearchCandidate[],
     requestor: Requestor,
+  ) {
+    const scope = applicationScopeWhere(requestor);
+    if (!scope || !candidates.length) return candidates;
+    const visible = await this.prisma.application.findMany({
+      where: { ...scope, id: { in: candidates.map(({ id }) => id) } },
+      select: { id: true },
+    });
+    const ids = new Set(visible.map(({ id }) => id));
+    return candidates.filter(({ id }) => ids.has(id));
+  }
+
+  private async rankAuthorizedCandidates(
+    matches: SearchCandidate[],
+    requestor: Requestor,
   ): Promise<RankedApplication[]> {
+    const candidates = await this.visibleCandidates(matches, requestor);
     const results: RankedApplication[] = [];
     for (
       let offset = 0;

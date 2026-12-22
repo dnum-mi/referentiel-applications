@@ -1,8 +1,9 @@
 import { mount } from "@vue/test-utils";
-import { reactive, nextTick } from "vue";
+import { reactive, nextTick, ref } from "vue";
 import { NOTIFICATIONS_POLLING_INTERVAL_MS, useNotificationPolling } from "./use-notification-polling";
 
 const refresh = vi.hoisted(() => vi.fn());
+const context = ref("global");
 const profile = reactive({ hasApplicationAccess: false });
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => profile }));
 vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => ({ fetchUnreadCount: refresh }) }));
@@ -10,7 +11,7 @@ vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => ({ fe
 function render() {
   return mount({
     setup() {
-      useNotificationPolling();
+      useNotificationPolling(context);
       return () => null;
     },
   });
@@ -48,4 +49,18 @@ it("partage un seul intervalle entre les montages et le retire au démontage", a
   second.unmount();
   await vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLLING_INTERVAL_MS);
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it("recompte immédiatement les notifications du nouveau périmètre sans dédoubler la surveillance", async () => {
+  profile.hasApplicationAccess = true;
+  const app = render();
+  try {
+    context.value = "restreint";
+    await nextTick();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(NOTIFICATIONS_POLLING_INTERVAL_MS);
+    expect(refresh).toHaveBeenCalledTimes(3);
+  } finally {
+    app.unmount();
+  }
 });

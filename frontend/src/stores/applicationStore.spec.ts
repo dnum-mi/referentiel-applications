@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import type { GristColumnField } from "@/client/types.gen";
+import { ApplicationAccessDeniedError } from "@/models/Application";
 import { useApplicationStore } from "./applicationStore";
 import { useStatisticsStore } from "./statisticsStore";
 import * as downloadUtils from "@/utils/download-blob";
@@ -278,6 +279,22 @@ describe("applicationStore.downloadExcel — sélection exportée", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it("ne télécharge aucun export autorisé dans le périmètre précédent", async () => {
+    const store = useApplicationStore();
+    for (const mock of [exportExcelMock, exportHtmlMock, exportPowerpointMock, exportProductHtmlMock]) {
+      mock.mockResolvedValueOnce({ response: { ok: true }, data: new Blob(["global"]) });
+    }
+    const downloads = [
+      store.downloadExcel({}),
+      store.downloadHtml({}),
+      store.downloadProductPowerpoint("id"),
+      store.downloadProductHtml("id"),
+    ];
+    store.resetApplications();
+    await Promise.all(downloads);
+    expect(downloadUtils.downloadBlob).not.toHaveBeenCalled();
+  });
+
   it("demande le catalogue complet avec les fiches sans IQ et sans filtre d'écran ni pagination", async () => {
     exportExcelMock.mockResolvedValueOnce({ response: { ok: true }, data: new Blob(["xlsx"]) });
     await useApplicationStore().downloadExcel({ iq__isNull: true });
@@ -312,7 +329,7 @@ describe("Chargement et mise à jour des fiches", () => {
     setActivePinia(createPinia());
     vi.resetAllMocks();
     appApi.applicationControllerFindOne.mockResolvedValue({ response: success, data: current });
-    appApi.applicationControllerGetMyPerms.mockResolvedValue({ data: ["read", "read"] });
+    appApi.applicationControllerGetMyPerms.mockResolvedValue({ response: success, data: ["read", "read"] });
   });
 
   it("charge les permissions par fiche sans perdre la sélection lors d'un préchargement", async () => {
@@ -341,6 +358,30 @@ describe("Chargement et mise à jour des fiches", () => {
       expect(appApi.applicationControllerGetMyPerms).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["applicationControllerFindOne", "applicationControllerGetMyPerms"] as const)(
+    "purge la fiche en cache après un refus de %s",
+    async (method) => {
+      const store = useApplicationStore();
+      await store.fetchApplication(current.id);
+      appApi[method].mockResolvedValueOnce({ response: { ok: false, status: 403 } });
+      await expect(store.fetchApplication(current.id)).rejects.toBeInstanceOf(ApplicationAccessDeniedError);
+      expect(store.application).toBeUndefined();
+      expect(store.applicationsById).toEqual({});
+      expect(store.isLoading).toBe(false);
+    },
+  );
+
+  it("écarte la fiche et les réponses en vol de l'ancien périmètre", async () => {
+    const store = useApplicationStore();
+    await store.fetchApplication(current.id);
+    const pending = store.fetchApplication(current.id);
+    store.resetApplications();
+    await expect(pending).rejects.toThrow("périmètre");
+    expect(store.applicationsById).toEqual({});
+    expect(store.currentAppId).toBeUndefined();
+    expect(store.isLoading).toBe(false);
+  });
 
   it("associe le contact uniquement aux fiches déjà en mémoire", async () => {
     const store = useApplicationStore();

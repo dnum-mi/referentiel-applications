@@ -37,7 +37,7 @@ const notifications = ["alpha", "beta", "gamma"].map((id, index) => ({
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  for (const mock of [markAll, deleteOne, deleteMany, findAll, markOne, errorToast]) mock.mockReset();
+  for (const mock of [countUnread, findEmail, markAll, deleteOne, deleteMany, findAll, markOne, errorToast]) mock.mockReset();
   const store = useNotificationStore();
   store.notifications = structuredClone(notifications);
   store.bellNotifications = structuredClone(notifications);
@@ -221,4 +221,41 @@ it("ouvre et ferme le contenu du courriel et signale son absence", async () => {
   expect(store.emailPreview).toBeNull();
   await store.openEmailPreview("beta");
   expect(errorToast).toHaveBeenCalledWith(expect.stringContaining("Aucun e-mail"));
+});
+
+it("purge l’historique, la cloche, le compteur et l’e-mail sur changement de périmètre, y compris les réponses tardives", async () => {
+  const store = useNotificationStore();
+  findAll.mockResolvedValue({ response: { ok: true }, data: { results: notifications, total: 3 } });
+  countUnread.mockResolvedValue({ data: { count: 2 } });
+  findEmail.mockResolvedValue({ data: { subject: "Signalement" } });
+  await store.openEmailPreview("alpha");
+  const pending = [store.fetchNotifications(), store.fetchBellNotifications(), store.fetchUnreadCount(), store.openEmailPreview("alpha")];
+  store.resetNotifications();
+  await Promise.all(pending);
+  expect(store.notifications).toEqual([]);
+  expect(store.bellNotifications).toEqual([]);
+  expect(store.emailPreview).toBeNull();
+  expect(store.total).toBe(0);
+  expect(store.unreadCount).toBe(0);
+  expect(store.isLoading).toBe(false);
+  expect(errorToast).not.toHaveBeenCalled();
+});
+
+it("ignore les mutations de l’ancien périmètre après un rechargement", async () => {
+  const store = useNotificationStore();
+  for (const mock of [markAll, markOne, deleteOne, deleteMany]) mock.mockResolvedValue({ response: { ok: true } });
+  const pending = [
+    store.markAsRead("alpha"),
+    store.markAllAsRead(),
+    store.deleteNotification("alpha"),
+    store.deleteNotifications(["beta"]),
+  ];
+  store.resetNotifications();
+  store.notifications = structuredClone(notifications);
+  store.total = 3;
+  store.unreadCount = 2;
+  await Promise.all(pending);
+  expect(store.notifications).toEqual(notifications);
+  expect(store.total).toBe(3);
+  expect(store.unreadCount).toBe(2);
 });

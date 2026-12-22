@@ -69,7 +69,7 @@ export class UserController {
     description: "Informations utilisateur trouvées",
   })
   @ApiNotFoundResponse({ description: "Utilisateur non trouvé" })
-  findMe(@User() user: UserEntity) {
+  findMe(@User() user: Requestor) {
     return this.userService.getCurrentUser(user);
   }
 
@@ -116,13 +116,12 @@ export class UserController {
       user.id,
       UpdateUserPreferencesDto,
     );
-    return {
+    return this.userService.getCurrentUser({
       ...user,
       emailNotificationsEnabled: updated.emailNotificationsEnabled,
       gristDocIds: updated.gristDocIds,
       gristUrl: updated.gristUrl,
-      hasGristApiKey: await this.userService.hasGristApiKey(user.id),
-    };
+    });
   }
 
   @Post("me/subscribe/:appId")
@@ -140,7 +139,11 @@ export class UserController {
     @User() user: Requestor,
     @Param("appId") appId: string,
   ): Promise<UserWithPermissions> {
-    const updated = await this.userService.subscribe(user.id, appId);
+    const updated = await this.userService.updateSubscription(
+      user,
+      appId,
+      "connect",
+    );
     return { ...user, followedApplications: updated.followedApplications };
   }
 
@@ -160,7 +163,11 @@ export class UserController {
     @User() user: Requestor,
     @Param("appId") appId: string,
   ): Promise<UserWithPermissions> {
-    const updated = await this.userService.unsubscribe(user.id, appId);
+    const updated = await this.userService.updateSubscription(
+      user,
+      appId,
+      "disconnect",
+    );
     return { ...user, followedApplications: updated.followedApplications };
   }
 

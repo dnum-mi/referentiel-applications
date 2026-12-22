@@ -351,6 +351,28 @@ describe("EndOfLifeService — périmètre fonctionnel (#2801)", () => {
     },
   );
 
+  it("conserve le périmètre de la liste dans l’export Excel sans pagination", async () => {
+    const application = {
+      paginate: jest.fn().mockResolvedValue({ results: [], total: 0 }),
+      findMany: jest.fn().mockResolvedValue([]),
+    };
+    const service = new EndOfLifeService(
+      { application } as unknown as PrismaService,
+      new ExcelBuilderService(),
+    );
+    const requestor = scopedRequestor(Roles.ADMIN, "MI/DNUM");
+    const filters = { status: "all", organization: "AUTRE", page: 2 } as const;
+
+    await service.findApplications(filters, requestor);
+    await service.exportApplications(filters, requestor);
+
+    const { where } = application.paginate.mock.calls[0][0];
+    expect(where.AND).toHaveLength(1);
+    const exported = application.findMany.mock.calls[0][0];
+    expect(exported.where).toEqual(where);
+    expect(exported).not.toHaveProperty("page");
+  });
+
   it("les filtres libres et les droits d'acteur ne peuvent pas élargir le périmètre", async () => {
     const { service, paginate } = makeService();
     const requestor = scopedRequestor(Roles.CONTRIBUTOR, "MI/DNUM");

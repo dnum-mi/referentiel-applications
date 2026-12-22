@@ -1,3 +1,4 @@
+import type { Requestor } from "../user/entities/user.entity";
 import type { PrismaService } from "../prisma/prisma.service";
 import { Hosting } from "./entities/hosting.entity";
 import { HostingsController } from "./hostings.controller";
@@ -20,7 +21,9 @@ it("counts all hostings and returns the hosting with its option", async () => {
     undefined,
   );
   await expect(
-    new HostingsController(service).countAllHostings(),
+    new HostingsController(service).countAllHostings({
+      role: "ADMIN",
+    } as Requestor),
   ).resolves.toBe(12);
   await expect(
     service.findOneHosting(row.id, row.applicationId),

@@ -37,6 +37,30 @@ it("conserve les suggestions chargées si la page suivante est indisponible", as
   expect(store.isLoading).toBe(false);
 });
 
+it("retire les suggestions de l’ancien périmètre et ignore sa dernière réponse", async () => {
+  api.correlationSuggestionControllerFindAll.mockResolvedValue({ data: { results: [data], total: 42 } });
+  const store = useCorrelationStore();
+  await store.fetchSuggestions();
+  const request = store.fetchSuggestions({ page: 1 });
+  store.resetSuggestions();
+  await request;
+  expect(store.suggestions).toEqual([]);
+  expect(store.total).toBe(0);
+  expect(store.isLoading).toBe(false);
+});
+
+it("efface les suggestions en mémoire lorsque le serveur refuse leur accès", async () => {
+  api.correlationSuggestionControllerFindAll
+    .mockResolvedValueOnce({ data: { results: [data], total: 42 } })
+    .mockResolvedValueOnce({ response: { status: 403 } });
+  const store = useCorrelationStore();
+  await store.fetchSuggestions();
+  await expect(store.fetchSuggestions()).rejects.toThrow("Accès refusé");
+  expect(store.suggestions).toEqual([]);
+  expect(store.total).toBe(0);
+  expect(store.isLoading).toBe(false);
+});
+
 describe.each([
   { name: "acceptée", call: api.correlationSuggestionControllerAccept, review: () => useCorrelationStore().acceptSuggestion(data.id) },
   { name: "rejetée", call: api.correlationSuggestionControllerReject, review: () => useCorrelationStore().rejectSuggestion(data.id) },

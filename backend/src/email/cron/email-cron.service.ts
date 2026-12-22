@@ -1,3 +1,10 @@
+import { scopedHistoryText } from "src/common/utils/relation-history";
+import {
+  applicationOrganizations,
+  subscriberSelect,
+  isScopedAdmin,
+  visibleSubscribers,
+} from "src/common/utils/application-subscribers";
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Cron } from "@nestjs/schedule";
@@ -135,12 +142,13 @@ export class EmailDigestCronService {
           select: {
             id: true,
             label: true,
+            ...applicationOrganizations,
             subscribers: {
               where: {
                 emailNotificationsEnabled: true,
               },
               select: {
-                id: true,
+                ...subscriberSelect,
                 email: true,
               },
             },
@@ -162,7 +170,7 @@ export class EmailDigestCronService {
         // yesterdayMetadata : chaque application possède donc son entrée.
         const appMetadata = metadataByApp.get(app.id)!;
 
-        for (const subscriber of app.subscribers) {
+        for (const subscriber of visibleSubscribers(app)) {
           if (!userDigestMap[subscriber.id]) {
             userDigestMap[subscriber.id] = {
               email: subscriber.email,
@@ -175,7 +183,10 @@ export class EmailDigestCronService {
             applicationLabel: app.label,
             changes: appMetadata.map((m) => ({
               action: m.action,
-              description: m.description || "",
+              description:
+                (isScopedAdmin(subscriber)
+                  ? scopedHistoryText(m.description)
+                  : m.description) || "",
               createdAt: m.createdAt,
             })),
           });

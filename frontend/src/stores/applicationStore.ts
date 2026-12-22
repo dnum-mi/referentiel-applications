@@ -11,7 +11,7 @@ import type {
   PatchApplicationDto,
 } from "@/client/types.gen";
 import type { Filters } from "@/composables/use-application-search";
-import type { APP_PERMISSIONS, ApplicationWithPerms } from "@/models/Application";
+import { ApplicationAccessDeniedError, type APP_PERMISSIONS, type ApplicationWithPerms } from "@/models/Application";
 import { computed, ref } from "vue";
 import api from "@/api/index";
 import router from "@/router";
@@ -35,18 +35,38 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   const isLoading = ref(false);
   const toaster = useToasterStore();
 
+  let accessGeneration = 0;
+  function resetApplications() {
+    accessGeneration++;
+    applicationsById.value = {};
+    currentAppId.value = undefined;
+    isLoading.value = false;
+  }
+
+  function checkAccess(generation: number, applicationId: string, status?: number) {
+    if (generation !== accessGeneration) throw new Error("Le périmètre des applications a changé.");
+    if (status === 403) {
+      delete applicationsById.value[applicationId];
+      throw new ApplicationAccessDeniedError();
+    }
+  }
+
   const getMyPerms = async (applicationId: string): Promise<Set<APP_PERMISSIONS>> => {
+    const generation = accessGeneration;
     const response = await api.applicationControllerGetMyPerms({ path: { applicationId } });
+    checkAccess(generation, applicationId, response.response?.status);
     return new Set(response.data);
   };
 
   const fetchApplication = async (applicationId: string, setCurrent = true): Promise<ApplicationWithPerms> => {
+    const generation = accessGeneration;
     try {
       isLoading.value = true;
       if (setCurrent) {
         currentAppId.value = applicationId;
       }
       const response = await api.applicationControllerFindOne({ path: { applicationId } });
+      checkAccess(generation, applicationId, response.response?.status);
       if (!response.data || !isApiSuccess(response)) {
         throw new Error("Erreur lors de la récupération de l'application.");
       }
@@ -55,7 +75,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
       applicationsById.value[response.data.id] = applicationWithPerms;
       return applicationWithPerms;
     } finally {
-      isLoading.value = false;
+      if (generation === accessGeneration) isLoading.value = false;
     }
   };
 
@@ -127,6 +147,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   };
 
   const downloadExcel = async (filters: Filters, view?: ApplicationControllerExportExcelViewData["body"]): Promise<void> => {
+    const generation = accessGeneration;
     const fetchExcel: typeof fetch = (input, init) => fetchWithTimeout(input, init, EXCEL_EXPORT_TIMEOUT_MS);
     const options = {
       query: { ...cleanFilters(filters), pageSize: 0 },
@@ -137,6 +158,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
       ? await api.applicationControllerExportExcelView({ ...options, body: view })
       : await api.applicationControllerExportExcel(options);
 
+    if (generation !== accessGeneration) return;
     if (!isApiSuccess(response) || !response.data) {
       throw new Error("Erreur lors de l'export Excel.", { cause: response.error });
     }
@@ -147,9 +169,11 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   };
 
   const downloadHtml = async (filters: Filters): Promise<void> => {
+    const generation = accessGeneration;
     const query = cleanFilters(filters);
     query.pageSize = 0;
     const response = await api.applicationControllerExportHtml({ query, parseAs: "blob" });
+    if (generation !== accessGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("Erreur lors de l’export HTML.");
     const date = new Date().toISOString().split("T")[0];
     downloadBlob(new Blob([response.data], { type: "text/html;charset=utf-8" }), `applications_export_${date}.html`);
@@ -185,10 +209,12 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   };
 
   const downloadProductPowerpoint = async (applicationId: string): Promise<void> => {
+    const generation = accessGeneration;
     const response = await api.applicationControllerExportProductPowerpoint({
       path: { applicationId },
       parseAs: "blob",
     });
+    if (generation !== accessGeneration) return;
     if (!isApiSuccess(response) || !response.data) {
       throw new Error("Erreur lors de l'export PowerPoint.");
     }
@@ -197,7 +223,9 @@ export const useApplicationStore = defineStore("applicationStore", () => {
   };
 
   const downloadProductHtml = async (applicationId: string): Promise<void> => {
+    const generation = accessGeneration;
     const response = await api.applicationControllerExportProductHtml({ path: { applicationId }, parseAs: "blob" });
+    if (generation !== accessGeneration) return;
     if (!isApiSuccess(response) || !response.data) throw new Error("Erreur lors de l’export de la fiche produit HTML.");
     downloadBlob(new Blob([response.data], { type: "text/html;charset=utf-8" }), `fiche-produit-${applicationId}.html`);
   };
@@ -207,6 +235,7 @@ export const useApplicationStore = defineStore("applicationStore", () => {
     applicationsById,
     currentAppId,
     isLoading,
+    resetApplications,
     getMyPerms,
     getContactAdmin,
     fetchApplication,

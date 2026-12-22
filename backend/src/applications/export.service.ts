@@ -1,3 +1,4 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { Injectable } from "@nestjs/common";
 import { ApplicationSearchDto } from "./dto/search-application.dto";
 import { ExportApplicationsUseCase } from "./usecases/application-export.usecase";
@@ -49,6 +50,7 @@ export class ApplicationExportService {
     const applications = await this.repository.findAllWithFullRelations(
       where,
       orderBy,
+      applicationScopeWhere(requestor),
     );
 
     // DataExport est une capacité délégable, y compris aux visiteurs : elle

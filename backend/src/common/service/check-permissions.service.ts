@@ -1,3 +1,4 @@
+import { assertApplicationInScope } from "../utils/application-scope";
 import { Injectable } from "@nestjs/common";
 import { Permission, UserType } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
@@ -31,6 +32,13 @@ export class CheckPermissions {
     private readonly prisma: PrismaService,
     private readonly queryBuilderGroupActor: QueryBuilderGroupActor,
   ) {}
+
+  assertApplicationInScope(
+    user: Requestor,
+    applicationId: string,
+  ): Promise<void> {
+    return assertApplicationInScope(this.prisma, user, applicationId);
+  }
 
   /**
    * Vrai si l'utilisateur détient au moins une des permissions demandées. Sans `applicationId`,

@@ -99,24 +99,27 @@ describe("Gestion des signalements", () => {
     expect(notifications.notifyManagersOnReportCreated).toHaveBeenCalledWith(
       item,
     );
-    await expect(app.findOne(item.id, user)).resolves.toEqual(item);
+    await expect(app.findOne(item.id, user, "app")).resolves.toEqual(item);
     await expect(
       app.update(
         item.id,
         "app",
         { status: "done" },
         plainToInstance(UpdateReportNotifyQuery, { notify: "true" }),
+        user,
       ),
     ).resolves.toEqual(item);
     await expect(
-      global.update(item.id, { status: "done" }, { notify: false }),
+      global.update(item.id, { status: "done" }, { notify: false }, user),
     ).resolves.toEqual(item);
     expect(notifications.notifyUserOnStatusChange.mock.calls).toEqual([
       [true, item],
       [false, item],
     ]);
-    await expect(app.remove(item.id, "app")).resolves.toEqual(item);
-    expect(report.delete).toHaveBeenCalledWith({ where: { id: item.id } });
+    await expect(app.remove(item.id, "app", user)).resolves.toEqual(item);
+    expect(report.delete).toHaveBeenCalledWith({
+      where: { id: item.id, applicationId: "app" },
+    });
     expect(
       plainToInstance(ReportDto, { application: { id: "app" } }).application,
     ).toBeInstanceOf(ApplicationDto);
@@ -125,16 +128,22 @@ describe("Gestion des signalements", () => {
     const { report, app, can } = setup();
     can.mockResolvedValue(false);
     report.findUnique.mockResolvedValueOnce(null);
-    await expect(app.findOne("missing", user)).rejects.toBeInstanceOf(
+    await expect(app.findOne("missing", user, "app")).rejects.toBeInstanceOf(
       NotFoundException,
     );
     expect(report.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "missing", notifierId: user.id },
+        where: { id: "missing", notifierId: user.id, applicationId: "app" },
       }),
     );
-    await expect(app.remove("report", "other")).rejects.toBeInstanceOf(
+    report.findUnique.mockResolvedValueOnce(null);
+    await expect(app.remove("report", "other", user)).rejects.toBeInstanceOf(
       NotFoundException,
+    );
+    expect(report.findUnique).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: "report", applicationId: "other" },
+      }),
     );
     expect(report.delete).not.toHaveBeenCalled();
   });

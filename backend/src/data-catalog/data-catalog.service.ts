@@ -1,6 +1,6 @@
 import { Injectable, Inject, NotFoundException } from "@nestjs/common";
 import { MetadatasService } from "../metadatas/metadatas.service";
-import { MetadataAction } from "@prisma/client";
+import { MetadataAction, type Prisma } from "@prisma/client";
 import {
   IDataCatalogRepository,
   IDataCatalogRepositoryToken,
@@ -31,8 +31,12 @@ export class DataCatalogService {
   // DATA DESCRIPTION
   // =====================================================
 
-  async createDescription(dto: CreateDataDescriptionDto, userId: string) {
-    const description = await this.repository.createDescription(dto);
+  async createDescription(
+    dto: CreateDataDescriptionDto,
+    userId: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    const description = await this.repository.createDescription(dto, scope);
 
     await this.metadataService.create({
       action: MetadataAction.add,
@@ -44,20 +48,26 @@ export class DataCatalogService {
     return description;
   }
 
-  async findAllDescriptions(page: number, pageSize: number, name?: string) {
-    return this.repository.findAllDescriptions(page, pageSize, name);
+  async findAllDescriptions(
+    page: number,
+    pageSize: number,
+    name?: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    return this.repository.findAllDescriptions(page, pageSize, name, scope);
   }
 
-  async findDescriptionById(id: string) {
-    return this.repository.findDescriptionById(id);
+  async findDescriptionById(id: string, scope?: Prisma.ApplicationWhereInput) {
+    return this.repository.findDescriptionById(id, scope);
   }
 
   async updateDescription(
     id: string,
     dto: Partial<CreateDataDescriptionDto>,
     userId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
-    const updated = await this.repository.updateDescription(id, dto);
+    const updated = await this.repository.updateDescription(id, dto, scope);
 
     await this.metadataService.create({
       action: MetadataAction.update,
@@ -69,8 +79,12 @@ export class DataCatalogService {
     return updated;
   }
 
-  async deleteDescription(id: string, userId: string) {
-    await this.repository.deleteDescription(id);
+  async deleteDescription(
+    id: string,
+    userId: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    await this.repository.deleteDescription(id, scope);
 
     await this.metadataService.create({
       action: MetadataAction.delete,
@@ -86,10 +100,12 @@ export class DataCatalogService {
   async findOneApplicationData(
     applicationId: string,
     dataApplicationId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     const result = await this.repository.findOneApplicationData(
       applicationId,
       dataApplicationId,
+      scope,
     );
     if (!result) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
     return result;
@@ -101,6 +117,7 @@ export class DataCatalogService {
     pageSize: number,
     order?: "asc" | "desc",
     sortBy?: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     return this.repository.findByApplicationId(
       applicationId,
@@ -108,6 +125,7 @@ export class DataCatalogService {
       pageSize,
       order,
       sortBy,
+      scope,
     );
   }
 
@@ -115,10 +133,12 @@ export class DataCatalogService {
     applicationId: string,
     dto: CreateDataApplicationDto,
     userId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     const created = await this.repository.createApplicationData(
       applicationId,
       dto,
+      scope,
     );
 
     await this.metadataService.create({
@@ -137,11 +157,13 @@ export class DataCatalogService {
     dataApplicationId: string,
     dto: Partial<CreateDataApplicationDto>,
     userId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     const updated = await this.repository.updateApplicationData(
       applicationId,
       dataApplicationId,
       dto,
+      scope,
     );
     if (!updated) throw new NotFoundException(APPLICATION_DATA_NOT_FOUND);
 

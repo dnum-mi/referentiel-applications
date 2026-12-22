@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import {
   CreateDataDescriptionDto,
   DataDescriptionDto,
@@ -11,26 +12,38 @@ import {
 import { PaginatedResponseDto } from "../../common/dto";
 
 export interface IDataCatalogRepository {
-  createDescription(dto: CreateDataDescriptionDto): Promise<DataDescriptionDto>;
+  createDescription(
+    dto: CreateDataDescriptionDto,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<DataDescriptionDto>;
 
   findAllDescriptions(
     page: number,
     pageSize: number,
     name?: string,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<DataDescriptionDto[]>;
 
-  findDescriptionById(id: string): Promise<DataDescriptionDto | null>;
+  findDescriptionById(
+    id: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<DataDescriptionDto | null>;
 
   updateDescription(
     id: string,
     dto: Partial<CreateDataDescriptionDto>,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<DataDescriptionDto>;
 
-  deleteDescription(id: string): Promise<void>;
+  deleteDescription(
+    id: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<void>;
 
   findOneApplicationData(
     applicationId: string,
     dataApplicationId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<DataApplicationDto | null>;
 
   findByApplicationId(
@@ -39,17 +52,20 @@ export interface IDataCatalogRepository {
     pageSize: number,
     order?: "asc" | "desc",
     sortBy?: string,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<PaginatedResponseDto<DataApplicationDto>>;
 
   createApplicationData(
     applicationId: string,
     dto: CreateDataApplicationDto,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<DataApplicationDto>;
 
   updateApplicationData(
     applicationId: string,
     dataApplicationId: string,
     dto: Partial<CreateDataApplicationDto>,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<DataApplicationDto | null>;
 
   deleteApplicationData(

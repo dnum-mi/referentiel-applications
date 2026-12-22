@@ -22,16 +22,31 @@ export const useCorrelationStore = defineStore("correlationStore", () => {
   const total = ref(0);
   const isLoading = ref(false);
 
+  let latestRequest = 0;
+
+  function resetSuggestions() {
+    latestRequest++;
+    suggestions.value = [];
+    total.value = 0;
+    isLoading.value = false;
+  }
+
   async function fetchSuggestions(query: FetchSuggestionsQuery = {}) {
+    const request = ++latestRequest;
     isLoading.value = true;
     try {
       const response = await api.correlationSuggestionControllerFindAll({ query });
+      if (request !== latestRequest) return;
+      if (response.response?.status === 403) {
+        resetSuggestions();
+        throw new Error("Accès refusé aux suggestions de corrélation.");
+      }
       if (response.data) {
         suggestions.value = response.data.results;
         total.value = response.data.total;
       }
     } finally {
-      isLoading.value = false;
+      if (request === latestRequest) isLoading.value = false;
     }
   }
 
@@ -99,6 +114,7 @@ export const useCorrelationStore = defineStore("correlationStore", () => {
     total,
     isLoading,
     isDetectionRunning,
+    resetSuggestions,
     fetchSuggestions,
     acceptSuggestion,
     rejectSuggestion,

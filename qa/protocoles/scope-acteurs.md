@@ -19,11 +19,12 @@
 - **Action** : se connecter en `scope-admin`, ouvrir la fiche de `QA-SCOPE-TOTO`, onglet Informations.
 - **Résultat attendu** : le bouton d'édition des informations est actif (droits d'admin sur cette application).
 
-### SCP-02 — Admin scopé `TOTO/` n'est PAS admin sur une app à acteur `ABCD/*` ✅
+### SCP-02 — La recherche et le lien direct excluent une fiche hors périmètre ✅
 
-- **Datafeature** : compte `scope-admin`, application `QA-SCOPE-ABCD` (acteur d'org `ABCD`).
-- **Action** : se connecter en `scope-admin`, ouvrir la fiche de `QA-SCOPE-ABCD`, onglet Informations.
-- **Résultat attendu** : le bouton d'édition des informations est désactivé (hors périmètre).
+- Avec le compte global, relever le lien de `QA-SCOPE-ABCD` (acteur de l’organisation `ABCD`).
+- Passer au compte `scope-admin`. Vérifier que le bandeau indique le périmètre `TOTO/`.
+- Rechercher `QA-SCOPE-ABCD` en texte intégral. La liste est vide et le total vaut zéro.
+- Ouvrir le lien enregistré. L’API répond 403 et la page indique le refus sans afficher le contenu de la fiche.
 
 ### SCP-03 — Éditer le rôle d'un utilisateur dans mon périmètre ✅
 

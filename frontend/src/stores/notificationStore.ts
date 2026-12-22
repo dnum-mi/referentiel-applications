@@ -14,6 +14,19 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   const isLoading = ref(false);
   const emailPreview = ref<EmailLogDto | null>(null);
 
+  let accessGeneration = 0;
+
+  function resetNotifications() {
+    accessGeneration++;
+    requestId++;
+    notifications.value = [];
+    bellNotifications.value = [];
+    total.value = 0;
+    unreadCount.value = 0;
+    isLoading.value = false;
+    closeEmailPreview();
+  }
+
   async function fetchNotifications(page = 0, pageSize = 15, order: "asc" | "desc" = "desc", type?: NotificationType) {
     const currentRequest = ++requestId;
     isLoading.value = true;
@@ -37,18 +50,23 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   async function fetchBellNotifications() {
+    const generation = accessGeneration;
     const response = await api.notificationControllerFindAll({ query: { page: 0, pageSize: 10, sortBy: "createdAt", order: "desc" } });
+    if (generation !== accessGeneration) return;
     if (response.data) bellNotifications.value = response.data.results;
   }
 
   async function fetchUnreadCount() {
+    const generation = accessGeneration;
     const response = await api.notificationControllerCountUnread();
+    if (generation !== accessGeneration) return;
     if (response.data) {
       unreadCount.value = response.data.count;
     }
   }
 
   async function markAsRead(id: string) {
+    const generation = accessGeneration;
     const toaster = useToasterStore();
     const notification = notifications.value.find((n) => n.id === id) ?? bellNotifications.value.find((n) => n.id === id);
     if (notification?.isRead) {
@@ -56,6 +74,7 @@ export const useNotificationStore = defineStore("notificationStore", () => {
     }
     try {
       const response = await api.notificationControllerMarkAsRead({ path: { id } });
+      if (generation !== accessGeneration) return;
       if (!isApiSuccess(response)) {
         throw new Error("Erreur lors du marquage de la notification comme lue");
       }
@@ -69,9 +88,11 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   async function markAllAsRead() {
+    const generation = accessGeneration;
     const toaster = useToasterStore();
     try {
       const response = await api.notificationControllerMarkAllAsRead();
+      if (generation !== accessGeneration) return false;
       if (!isApiSuccess(response)) {
         throw new Error("Erreur lors du marquage des notifications comme lues");
       }
@@ -86,9 +107,11 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   async function deleteNotification(id: string) {
+    const generation = accessGeneration;
     const toaster = useToasterStore();
     try {
       const response = await api.notificationControllerDelete({ path: { id } });
+      if (generation !== accessGeneration) return false;
       if (!isApiSuccess(response)) {
         throw new Error("Erreur lors de la suppression de la notification");
       }
@@ -107,9 +130,11 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   async function deleteNotifications(ids: string[]) {
+    const generation = accessGeneration;
     const toaster = useToasterStore();
     try {
       const response = await api.notificationControllerDeleteMany({ body: { ids } });
+      if (generation !== accessGeneration) return false;
       if (!isApiSuccess(response)) {
         throw new Error("Erreur lors de la suppression des notifications");
       }
@@ -127,10 +152,12 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   async function openEmailPreview(notificationId: string) {
+    const generation = accessGeneration;
     const toaster = useToasterStore();
     const response = await api.notificationControllerFindEmail({
       path: { id: notificationId },
     });
+    if (generation !== accessGeneration) return;
     if (response.data) {
       emailPreview.value = response.data;
     } else {
@@ -143,6 +170,7 @@ export const useNotificationStore = defineStore("notificationStore", () => {
   }
 
   return {
+    resetNotifications,
     notifications,
     bellNotifications,
     fetchBellNotifications,

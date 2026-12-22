@@ -71,6 +71,25 @@ describe("statisticsStore — total des applications", () => {
     expect(searchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("vide les indicateurs et écarte les réponses du périmètre précédent", async () => {
+    const store = useStatisticsStore();
+    await store.countApplications();
+    store.countTechnicalDebtPoints(42);
+    api.statsControllerGetIqAvgGrouped.mockResolvedValue({ response: { ok: true }, data: [{ label: "2026", moyenne: 52 }] });
+    api.complianceControllerCountAllCompliances.mockResolvedValue({ response: { ok: true }, data: 47 });
+    await Promise.all([store.fetchIqStats(), store.countCompliances()]);
+    expect(store.totalCompliances).toBe(47);
+    expect(store.iqStats).toHaveLength(1);
+    const pending = Promise.all([store.fetchIqStats(), store.countCompliances()]);
+    store.resetStats();
+    await pending;
+    expect(store.totalApplications).toBeNull();
+    expect(store.technicalDebtPointTotal).toBeNull();
+    expect(store.totalCompliances).toBeUndefined();
+    expect(store.iqStats).toEqual([]);
+    expect(store.isLoading).toBe(false);
+  });
+
   it("laisse le total indisponible quand l'API ne renvoie pas de total", async () => {
     searchMock.mockResolvedValueOnce({ data: undefined });
     const store = useStatisticsStore();
