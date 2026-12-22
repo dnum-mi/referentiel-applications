@@ -29,6 +29,8 @@ const makeService = (
   const logFindMany = jest.fn().mockResolvedValue(logs);
   const logCreateMany = jest.fn().mockResolvedValue({ count: 0 });
   const prisma = {
+    $transaction: (run: (tx: PrismaService) => unknown) => run(prisma),
+    $queryRaw: jest.fn().mockResolvedValue([]),
     technologyStack: { findMany },
     notificationLog: { findMany: logFindMany, createMany: logCreateMany },
   } as unknown as PrismaService;
@@ -36,10 +38,10 @@ const makeService = (
   const findUsersToNotifyForTechnology = jest
     .fn()
     .mockResolvedValue(["user-1"]);
-  const createForUsers = jest.fn().mockResolvedValue(undefined);
+  const persistForUsers = jest.fn().mockResolvedValue(1);
   const notifications = {
     findUsersToNotifyForTechnology,
-    createForUsers,
+    persistForUsers,
   } as unknown as NotificationService;
 
   const config = {
@@ -50,7 +52,7 @@ const makeService = (
   return {
     service: new EolNotificationService(prisma, notifications, config),
     findMany,
-    createForUsers,
+    persistForUsers,
     findUsersToNotifyForTechnology,
     logCreateMany,
     logFindMany,
@@ -59,13 +61,13 @@ const makeService = (
 
 describe("EolNotificationService", () => {
   it("n'émet rien tant que les notifications ne sont pas activées", async () => {
-    const { service, createForUsers } = makeService([row()], [], false);
+    const { service, persistForUsers } = makeService([row()], [], false);
     expect(await service.notifyPendingEndOfLife()).toBeNull();
-    expect(createForUsers).not.toHaveBeenCalled();
+    expect(persistForUsers).not.toHaveBeenCalled();
   });
 
   it("alerte les gestionnaires de l'application concernée", async () => {
-    const { service, createForUsers } = makeService([row()]);
+    const { service, persistForUsers } = makeService([row()]);
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({
@@ -73,7 +75,7 @@ describe("EolNotificationService", () => {
       applications: 1,
       notified: 1,
     });
-    expect(createForUsers).toHaveBeenCalledWith(
+    expect(persistForUsers).toHaveBeenCalledWith(
       ["user-1"],
       NotificationType.technology_end_of_life,
       "PostgreSQL 13 est en fin de vie.",
@@ -81,6 +83,7 @@ describe("EolNotificationService", () => {
         applicationId: "app-1",
         link: "/applications/app-1/tab-technologies",
       },
+      expect.any(Object),
     );
   });
 
@@ -89,46 +92,46 @@ describe("EolNotificationService", () => {
    * palier franchi, pas une par exécution du cron.
    */
   it("n'alerte pas deux fois pour la même technologie au même statut", async () => {
-    const { service, createForUsers } = makeService(
+    const { service, persistForUsers } = makeService(
       [row()],
       [{ type: `technology_eol:tech-1:eol:${dateKey(EOL_DATE)}` }],
     );
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ newlyConcerned: 0, notified: 0 });
-    expect(createForUsers).not.toHaveBeenCalled();
+    expect(persistForUsers).not.toHaveBeenCalled();
   });
 
   // #2518 : la clé porte l'échéance — une montée de version (nouvelle date) ou une date
   // manuelle ressaisie doit être annoncée de nouveau quand elle franchit un palier.
   it("alerte de nouveau quand l'échéance de la technologie a changé", async () => {
-    const { service, createForUsers } = makeService(
+    const { service, persistForUsers } = makeService(
       [row()],
       [{ type: `technology_eol:tech-1:eol:${dateKey(at(-400 * day))}` }],
     );
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ newlyConcerned: 1 });
-    expect(createForUsers).toHaveBeenCalledTimes(1);
+    expect(persistForUsers).toHaveBeenCalledTimes(1);
   });
 
   it("reconnaît les entrées de journal antérieures à #2518 (sans échéance)", async () => {
-    const { service, createForUsers } = makeService(
+    const { service, persistForUsers } = makeService(
       [row()],
       [{ type: "technology_eol:tech-1:eol" }],
     );
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ newlyConcerned: 0 });
-    expect(createForUsers).not.toHaveBeenCalled();
+    expect(persistForUsers).not.toHaveBeenCalled();
   });
 
   it("ne journalise pas une application dont la création des notifications a échoué", async () => {
-    const { service, createForUsers, logCreateMany } = makeService([
+    const { service, persistForUsers, logCreateMany } = makeService([
       row(),
       row({ id: "tech-3", applicationId: "app-2" }),
     ]);
-    createForUsers.mockImplementation(
+    persistForUsers.mockImplementation(
       (
         _ids: string[],
         _type: unknown,
@@ -137,7 +140,7 @@ describe("EolNotificationService", () => {
       ) =>
         meta.applicationId === "app-1"
           ? Promise.reject(new Error("boom"))
-          : Promise.resolve(undefined),
+          : Promise.resolve(1),
     );
     const result = await service.notifyPendingEndOfLife();
 
@@ -161,18 +164,18 @@ describe("EolNotificationService", () => {
   // Une échéance connue de longue date finit par arriver à terme : le passage de
   // « proche » à « dépassée » est justement ce qu'il faut annoncer.
   it("alerte de nouveau lorsque la technologie franchit un palier", async () => {
-    const { service, createForUsers } = makeService(
+    const { service, persistForUsers } = makeService(
       [row()],
       [{ type: `technology_eol:tech-1:eol-soon:${dateKey(EOL_DATE)}` }],
     );
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ newlyConcerned: 1 });
-    expect(createForUsers).toHaveBeenCalledTimes(1);
+    expect(persistForUsers).toHaveBeenCalledTimes(1);
   });
 
   it("regroupe en un seul message les technologies d'une même application", async () => {
-    const { service, createForUsers } = makeService([
+    const { service, persistForUsers } = makeService([
       row(),
       row({
         id: "tech-2",
@@ -183,21 +186,21 @@ describe("EolNotificationService", () => {
     ]);
     await service.notifyPendingEndOfLife();
 
-    expect(createForUsers).toHaveBeenCalledTimes(1);
-    expect(createForUsers.mock.calls[0][2]).toBe(
+    expect(persistForUsers).toHaveBeenCalledTimes(1);
+    expect(persistForUsers.mock.calls[0][2]).toBe(
       "2 technologies à surveiller : PostgreSQL 13 est en fin de vie ; Python 3.9 arrive en fin de vie dans moins de 6 mois.",
     );
   });
 
   it("sépare les applications", async () => {
-    const { service, createForUsers } = makeService([
+    const { service, persistForUsers } = makeService([
       row(),
       row({ id: "tech-3", applicationId: "app-2" }),
     ]);
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ applications: 2, notified: 2 });
-    expect(createForUsers).toHaveBeenCalledTimes(2);
+    expect(persistForUsers).toHaveBeenCalledTimes(2);
   });
 
   /**
@@ -208,7 +211,7 @@ describe("EolNotificationService", () => {
   it("journalise même quand personne n'est à prévenir", async () => {
     const {
       service,
-      createForUsers,
+      persistForUsers,
       logCreateMany,
       findUsersToNotifyForTechnology,
     } = makeService([row()]);
@@ -216,7 +219,7 @@ describe("EolNotificationService", () => {
 
     const result = await service.notifyPendingEndOfLife();
 
-    expect(createForUsers).not.toHaveBeenCalled();
+    expect(persistForUsers).not.toHaveBeenCalled();
     expect(result).toMatchObject({ newlyConcerned: 1, notified: 0 });
     expect(logCreateMany).toHaveBeenCalledWith({
       data: [
@@ -225,18 +228,17 @@ describe("EolNotificationService", () => {
           type: `technology_eol:tech-1:eol:${dateKey(EOL_DATE)}`,
         },
       ],
-      skipDuplicates: true,
     });
   });
 
   it("ignore les technologies dont l'échéance reste lointaine", async () => {
-    const { service, createForUsers } = makeService([
+    const { service, persistForUsers } = makeService([
       row({ eolDate: at(EOL_SOON_MS + 30 * day), eoasDate: null }),
     ]);
     const result = await service.notifyPendingEndOfLife();
 
     expect(result).toMatchObject({ newlyConcerned: 0 });
-    expect(createForUsers).not.toHaveBeenCalled();
+    expect(persistForUsers).not.toHaveBeenCalled();
   });
 
   it("ne consulte le journal que des applications concernées", async () => {
@@ -279,12 +281,12 @@ describe("EolNotificationService — planification (#2519, #2526)", () => {
 });
 
 it("isole un rejet non Error du cron et d'une notification sans journaliser l'échec", async () => {
-  const { service, findMany, createForUsers, logCreateMany } = makeService([
+  const { service, findMany, persistForUsers, logCreateMany } = makeService([
     row(),
   ]);
   findMany.mockRejectedValueOnce("lecture interrompue");
   await expect(service.handleScheduledNotifications()).resolves.toBeUndefined();
-  createForUsers.mockRejectedValueOnce("notification interrompue");
+  persistForUsers.mockRejectedValueOnce("notification interrompue");
   await expect(service.notifyPendingEndOfLife()).resolves.toMatchObject({
     notified: 0,
     newlyConcerned: 0,
@@ -294,14 +296,15 @@ it("isole un rejet non Error du cron et d'une notification sans journaliser l'é
 
 it("utilise l'échéance du support actif et affiche un produit sans version", async () => {
   const deadline = at(-day);
-  const { service, createForUsers, logCreateMany } = makeService([
+  const { service, persistForUsers, logCreateMany } = makeService([
     row({ version: null, eolDate: null, eoasDate: deadline }),
   ]);
   await service.notifyPendingEndOfLife();
-  expect(createForUsers).toHaveBeenCalledWith(
+  expect(persistForUsers).toHaveBeenCalledWith(
     ["user-1"],
     NotificationType.technology_end_of_life,
     "PostgreSQL n'est plus couverte par le support actif.",
+    expect.any(Object),
     expect.any(Object),
   );
   expect(logCreateMany).toHaveBeenCalledWith(

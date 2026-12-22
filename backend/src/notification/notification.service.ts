@@ -32,21 +32,8 @@ export class NotificationService {
     message: string,
     options?: { link?: string; applicationId?: string; emailLogId?: string },
   ) {
-    const uniqueUserIds = [...new Set(userIds)];
-    if (uniqueUserIds.length === 0) {
-      return;
-    }
     try {
-      await this.prisma.notification.createMany({
-        data: uniqueUserIds.map((userId) => ({
-          userId,
-          type,
-          message,
-          link: options?.link,
-          applicationId: options?.applicationId,
-          emailLogId: options?.emailLogId,
-        })),
-      });
+      await this.persistForUsers(userIds, type, message, options, this.prisma);
     } catch (error) {
       // La notification in-app est un complément à l'email : son échec ne doit jamais
       // faire échouer l'action métier qui la déclenche.
@@ -55,6 +42,31 @@ export class NotificationService {
         error,
       );
     }
+  }
+
+  /** Variante stricte pour les traitements dont le journal dépend de l'écriture. */
+  async persistForUsers(
+    userIds: string[],
+    type: NotificationType,
+    message: string,
+    options:
+      | { link?: string; applicationId?: string; emailLogId?: string }
+      | undefined,
+    db: Pick<PrismaService, "notification">,
+  ): Promise<number> {
+    const ids = [...new Set(userIds)];
+    if (!ids.length) return 0;
+    const { count } = await db.notification.createMany({
+      data: ids.map((userId) => ({
+        userId,
+        type,
+        message,
+        link: options?.link,
+        applicationId: options?.applicationId,
+        emailLogId: options?.emailLogId,
+      })),
+    });
+    return count;
   }
 
   async findAllForUser(userId: string, filters: NotificationFiltersDto) {
