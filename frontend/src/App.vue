@@ -62,9 +62,14 @@ const applicationScope = useApplicationScope();
 // même si le compte et l’URL restent identiques. L’API seule décide des accès.
 const applicationContext = useSearchAccessContext();
 
+// Le rapport CSV reste disponible à l’administrateur global quand seul l’export
+// HTML bêta est révoqué. AdminBatchData revalide cette capacité à chaque clic.
+const adminViewContext = useSearchAccessContext((permission) => permission !== Permission.BETA_FEATURES);
+
 // Le brouillon de création appartient à l’utilisateur et à son périmètre. Une
 // revalidation du rôle purge les données chargées sans détruire sa saisie.
 const viewContext = computed(() => {
+  if (route.name === routeNames.ADMINPAGE) return adminViewContext.value;
   if (route.name !== routeNames.CREATEAPP) return applicationContext.value;
   const user = userStore.user;
   return JSON.stringify([

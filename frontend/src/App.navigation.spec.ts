@@ -54,6 +54,15 @@ async function renderApp(renderFooter = false, path = "/") {
     history: createMemoryHistory(),
     routes: [
       { path: "/", name: routeNames.ACCUEIL, component: { name: "HomePage", template: "<h1>Accueil</h1>" } },
+      {
+        path: "/administration",
+        name: routeNames.ADMINPAGE,
+        component: {
+          name: "ImportPage",
+          data: () => ({ imported: false }),
+          template: `<button v-if="!imported" @click="imported = true">Importer</button><button v-else>Rapport CSV</button>`,
+        },
+      },
       { path: "/applications/creer", name: routeNames.CREATEAPP, component: { name: "DraftPage", template: "<textarea />" } },
     ],
   });
@@ -67,6 +76,7 @@ async function renderApp(renderFooter = false, path = "/") {
         RouterView: false,
         HomePage: false,
         DraftPage: false,
+        ImportPage: false,
         RouterLink: renderFooter ? { template: "<a><slot /></a>" } : true,
         DsfrFooter: !renderFooter,
         DsfrFooterLink: !renderFooter,
@@ -262,4 +272,28 @@ it("recharge les données lorsqu’une permission est retirée à rôle et péri
   await flushPromises();
   expect(wrapper.get("h1").element).not.toBe(home);
   expect(resetApplications).toHaveBeenCalledOnce();
+});
+
+it("conserve le rapport CSV après retrait de la bêta et le purge à la perte de l’administration globale", async () => {
+  const profile = reactive(session);
+  const admin = { id: "user-1", role: Roles.ADMIN, permissions: [Permission.GLOBAL_ADMIN_MANAGE], additionalPermissions: [] };
+  Object.assign(profile, {
+    authenticated: true,
+    hasApplicationAccess: true,
+    user: { ...admin, permissions: [...admin.permissions, Permission.BETA_FEATURES], additionalPermissions: [Permission.BETA_FEATURES] },
+  });
+  const wrapper = await renderApp(false, "/administration");
+  await wrapper.get("main button").trigger("click");
+  expect(wrapper.get("main button").text()).toBe("Rapport CSV");
+
+  profile.user = admin;
+  await flushPromises();
+
+  expect(wrapper.get("main button").text()).toBe("Rapport CSV");
+  expect(resetApplications).toHaveBeenCalledOnce();
+  Object.assign(profile.user, { permissions: [] });
+  await flushPromises();
+
+  expect(wrapper.get("main button").text()).toBe("Importer");
+  expect(resetApplications).toHaveBeenCalledTimes(2);
 });
