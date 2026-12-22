@@ -6054,6 +6054,28 @@ paths:
         default: *a44
       summary: Créer un nouveau type de rôle
       tags: *a45
+  /api/v2/role-types/permissions/matrix:
+    get:
+      operationId: RoleTypeController_getMatrix
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleTypeDetailDto"
+        "403":
+          description: Permission GlobalAdminManage requise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
+      summary: Consulter la matrice des permissions par rôle
+      tags: *a45
   /api/v2/role-types/{id}:
     get:
       description: Retourne le détail d'un type de rôle fonctionnel, sa matrice de
