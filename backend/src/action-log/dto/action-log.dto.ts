@@ -68,9 +68,11 @@ export class ActionLogFiltersDto extends PaginationDto {
     example: true,
   })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === "true" ? true : value === "false" ? false : value,
-  )
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === "true") return true;
+    if (value === "false") return false;
+    return value;
+  })
   @IsBoolean()
   impersonatedOnly?: boolean;
 

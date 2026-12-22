@@ -112,7 +112,7 @@ export class RoleTypeService {
     return mapToRoleTypeDetailDto(role);
   }
 
-  public async updatePermissions(
+  public updatePermissions(
     id: string,
     patch: UpdateRolePermissionsDto,
     userId: string,
@@ -234,7 +234,7 @@ export class RoleTypeService {
     });
   }
 
-  public async update(
+  public update(
     id: string,
     dto: UpdateRoleTypeDto,
     requestorId: string,

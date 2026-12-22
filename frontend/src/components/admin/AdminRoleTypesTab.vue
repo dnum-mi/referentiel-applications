@@ -114,7 +114,7 @@ async function savePermissions() {
   try {
     const response = await api.roleTypeControllerUpdatePermissions({ path: { id: selectedRole.value.id }, body: permissionPatch.value });
     if (request !== latestDetailRequest) return;
-    if (!isApiSuccess(response) || !response.data) throw new Error();
+    if (!isApiSuccess(response) || !response.data) throw new Error("Failed to update role permissions");
     selectedRole.value = response.data;
     cancelPermissions();
     toaster.addSuccessMessage("Permissions du rôle enregistrées.");

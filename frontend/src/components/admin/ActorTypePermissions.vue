@@ -16,7 +16,7 @@ async function load() {
   try {
     const response = await api.actorTypeControllerInheritedPermissions({ path: { id: props.actorTypeId } });
     if (!active) return;
-    if (!isApiSuccess(response) || !response.data) throw new Error();
+    if (!isApiSuccess(response) || !response.data) throw new Error("Failed to fetch inherited actor type permissions");
     detail.value = response.data;
   } catch {
     if (active) error.value = "Impossible de charger les droits de ce type d’acteur.";

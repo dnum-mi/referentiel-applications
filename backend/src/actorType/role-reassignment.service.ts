@@ -101,10 +101,7 @@ export class RoleReassignmentService {
     return { type, role, preview: { ...impact, revision } };
   }
 
-  async preview(
-    id: string,
-    roleTypeId: string,
-  ): Promise<RoleReassignmentPreviewDto> {
+  preview(id: string, roleTypeId: string): Promise<RoleReassignmentPreviewDto> {
     return this.prisma.$transaction(
       async (tx) => (await this.impact(tx, id, roleTypeId)).preview,
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

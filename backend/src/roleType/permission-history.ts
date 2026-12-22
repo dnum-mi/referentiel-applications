@@ -9,9 +9,9 @@ export const MATRIX_HISTORY_DESCRIPTION_PREFIX =
 // Les anciens clients affichent la description de la matrice en HTML.
 export function escapeHtml(value: string): string {
   return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 // Libellés des lignes d'historique, dans l'ordre d'affichage de la matrice (= ordre des
@@ -132,9 +132,9 @@ export function legacyRoleAudit(description: string) {
   try {
     const { id, code, before, after } = JSON.parse(
       description
-        .replace(/&gt;/g, ">")
-        .replace(/&lt;/g, "<")
-        .replace(/&amp;/g, "&"),
+        .replaceAll("&gt;", ">")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&amp;", "&"),
     );
     if (
       typeof id === "string" &&

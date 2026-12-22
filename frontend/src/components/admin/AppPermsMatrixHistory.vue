@@ -36,9 +36,9 @@ function historyDetail(log: AppPermsMatrixHistoryDto) {
   if (!log.details)
     return log.description
       .replace(/<\/?b>/g, "")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&amp;/g, "&");
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
   return [
     operationLabels[log.details.operation],
     ...log.details.objects.flatMap((object) => [

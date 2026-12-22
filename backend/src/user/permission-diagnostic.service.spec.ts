@@ -110,6 +110,9 @@ describe("PermissionDiagnosticService", () => {
       ).toEqual([
         expect.objectContaining({
           kind: hasRole ? "default-role" : "default-actor-type",
+          label: hasRole
+            ? "Type par défaut : Lecteur — rôle Sécurité (SSI)"
+            : "Type par défaut : Lecteur — matrice historique",
           actorTypeId: type.id,
         }),
       ]);
@@ -127,7 +130,9 @@ describe("PermissionDiagnosticService", () => {
         expect.objectContaining({
           kind: "legacy-actor-type",
           actorId: "actor",
-          label: expect.stringContaining(isGroup ? "groupe" : "individuelle"),
+          label: isGroup
+            ? "Affectation de groupe : Lecteur — matrice historique"
+            : "Affectation individuelle : Lecteur — matrice historique",
         }),
       ]);
       expect(prisma.actorType.findFirst).not.toHaveBeenCalled();

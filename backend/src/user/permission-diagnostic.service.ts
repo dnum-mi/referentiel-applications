@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { Permission, Prisma, UserType } from "@prisma/client";
+import { Actor, Permission, Prisma, UserType } from "@prisma/client";
 import { CheckPermissions } from "src/common/service/check-permissions.service";
 import { QueryBuilderGroupActor } from "src/common/service/prisma-query-builder.service";
 import { actorTypePermissions } from "src/common/utils/actor-type-permissions";
@@ -38,6 +38,34 @@ function identity(type: ActorType): DiagnosticActorTypeDto {
       code: type.roleType.code,
       label: type.roleType.label,
     },
+  };
+}
+
+function actorPermissionSource(
+  type: ActorType,
+  actor?: Pick<Actor, "id" | "isGroup">,
+): PermissionSourceDto {
+  const role = type.roleType;
+  let kind: PermissionSourceDto["kind"];
+  let assignment: string;
+  if (actor) {
+    kind = role ? "actor-role" : "legacy-actor-type";
+    assignment = actor.isGroup
+      ? "Affectation de groupe"
+      : "Affectation individuelle";
+  } else {
+    kind = role ? "default-role" : "default-actor-type";
+    assignment = "Type par défaut";
+  }
+  const origin = role
+    ? `rôle ${role.label} (${role.code})`
+    : "matrice historique";
+  return {
+    kind,
+    label: `${assignment} : ${type.label} — ${origin}`,
+    actorId: actor?.id,
+    actorTypeId: type.id,
+    roleTypeId: role?.id,
   };
 }
 
@@ -85,31 +113,14 @@ export class PermissionDiagnosticService {
       kind: "individual-permission",
       label: "Permission individuelle",
     });
+    const scope = target.scopeOrganization
+      ? ` — ${target.scopeOrganization.path}`
+      : "";
     add(await this.checker.projectedRolePermissions(applicationId, principal), {
       kind: "role-projection",
-      label: `Projection du rôle ${RolesWording[target.role]} sur l’application${target.scopeOrganization ? ` — ${target.scopeOrganization.path}` : ""}`,
+      label: `Projection du rôle ${RolesWording[target.role]} sur l’application${scope}`,
     });
 
-    const addType = (
-      type: ActorType,
-      actor?: { id: string; isGroup: boolean },
-    ) => {
-      const isDefault = actor === undefined;
-      const role = type.roleType;
-      add(actorTypePermissions(type), {
-        kind: isDefault
-          ? role
-            ? "default-role"
-            : "default-actor-type"
-          : role
-            ? "actor-role"
-            : "legacy-actor-type",
-        label: `${isDefault ? "Type par défaut" : actor.isGroup ? "Affectation de groupe" : "Affectation individuelle"} : ${type.label}${role ? ` — rôle ${role.label} (${role.code})` : " — matrice historique"}`,
-        actorId: actor?.id,
-        actorTypeId: type.id,
-        roleTypeId: role?.id,
-      });
-    };
     let defaultType: ActorType | null = null;
     // Un compte machine est plafonné par son rôle : ses acteurs ne sont pas une source.
     const groupIds =
@@ -138,14 +149,23 @@ export class PermissionDiagnosticService {
             },
             orderBy: { id: "asc" },
           });
-    for (const actor of assignments)
-      if (actor.actorType) addType(actor.actorType, actor);
+    for (const actor of assignments) {
+      if (actor.actorType)
+        add(
+          actorTypePermissions(actor.actorType),
+          actorPermissionSource(actor.actorType, actor),
+        );
+    }
     if (target.type !== UserType.bot && assignments.length === 0) {
       defaultType = await this.prisma.actorType.findFirst({
         where: { isDefault: true },
         include: typeInclude,
       });
-      if (defaultType) addType(defaultType);
+      if (defaultType)
+        add(
+          actorTypePermissions(defaultType),
+          actorPermissionSource(defaultType),
+        );
     }
 
     // Le moteur reste l’autorité. Si les données ont changé entre les lectures,

@@ -27,7 +27,7 @@ async function loadRoles() {
   rolesFailed.value = false;
   try {
     const res = await api.roleTypeControllerFindAll();
-    if (!isApiSuccess(res) || !res.data) throw new Error();
+    if (!isApiSuccess(res) || !res.data) throw new Error("Failed to fetch role types");
     roles.value = res.data;
   } catch {
     rolesFailed.value = true;
@@ -55,7 +55,7 @@ async function submit() {
     pending.value = true;
     try {
       const res = await api.actorTypeControllerPreviewRole({ path, body });
-      if (!isApiSuccess(res) || !res.data) throw new Error();
+      if (!isApiSuccess(res) || !res.data) throw new Error("Failed to preview role reassignment");
       preview.value = res.data;
     } catch {
       error.value = "Impossible de charger l’aperçu. Vérifiez votre sélection et réessayez.";
@@ -67,7 +67,7 @@ async function submit() {
   saving.value = true;
   try {
     const res = await api.actorTypeControllerConfirmRole({ path, body: { ...body, revision: preview.value.revision } });
-    if (!isApiSuccess(res)) throw new Error();
+    if (!isApiSuccess(res)) throw new Error("Failed to confirm role reassignment");
     emit("saved");
   } catch {
     preview.value = undefined;

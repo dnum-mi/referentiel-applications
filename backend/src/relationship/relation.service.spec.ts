@@ -25,11 +25,26 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     return {
       service: new RelationService(repository, metadataService),
       repository,
+      metadataService,
     };
   };
 
   const dto = (type: RelationType, applicationTargetId: string) =>
     ({ type, applicationTargetId }) as RelationApplicationDto;
+
+  it("n’écrit pas la trace cible si la trace source échoue", async () => {
+    const { service, metadataService } = makeService();
+    const error = new Error("Échec de la trace source");
+    jest.mocked(metadataService.createMetadata).mockRejectedValueOnce(error);
+
+    await expect(
+      service.create(SOURCE, dto(RelationType.is_part_of, TARGET), "user-1"),
+    ).rejects.toBe(error);
+    expect(metadataService.createMetadata).toHaveBeenCalledTimes(1);
+    expect(metadataService.createMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({ applicationId: SOURCE }),
+    );
+  });
 
   it("réordonne la paire quand la corrélation est créée « à l'envers »", async () => {
     const { service, repository } = makeService();

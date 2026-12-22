@@ -18,6 +18,7 @@ import {
 import { ActorType, Prisma } from "@prisma/client";
 import { BaseService } from "src/common/base.service";
 import { PaginatedResponseDto } from "src/common/dto";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
 import { PrismaService } from "src/prisma/prisma.service";
 import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 import {
@@ -55,7 +56,7 @@ export class ActorTypeService extends BaseService<
     });
   }
 
-  public async createWithRole(
+  public createWithRole(
     data: CreateActorTypeDto,
     userId: string,
   ): Promise<ActorType> {
@@ -208,13 +209,13 @@ export class ActorTypeService extends BaseService<
         const objects: ReturnType<typeof auditObject>[] = [];
         const changeLines: string[] = [];
         const finalRows = new Map(matrix.map((row) => [row.actorTypeId, row]));
-        for (const perm of finalRows.values()) {
+        await forEachInSeries(finalRows.values(), async (perm) => {
           const oldPerm = oldMatrix.find(
             (p) => p.actorTypeId === perm.actorTypeId,
           );
           const actorType = actorTypeMap.get(perm.actorTypeId);
           const permChanges = oldPerm ? permissionChanges(oldPerm, perm) : [];
-          if (oldPerm && !permChanges.length) continue;
+          if (oldPerm && !permChanges.length) return;
           if (actorType?.roleTypeId)
             throw new ConflictException(
               "Modifiez les permissions depuis le type de rôle associé.",
@@ -233,10 +234,11 @@ export class ActorTypeService extends BaseService<
               ),
             );
             changeLines.push(
-              `<b>Type d'acteur ${escapeHtml(label)} :</b>\n${permChanges.map((c) => `\t• ${permissionLine(c)}`).join("\n")}`,
+              `<b>Type d'acteur ${escapeHtml(label)} :</b>`,
+              ...permChanges.map((change) => `\t• ${permissionLine(change)}`),
             );
           }
-        }
+        });
 
         if (objects.length) {
           await tx.metadata.create({
