@@ -4,6 +4,20 @@ import { buildRelationUpdate } from "./relation-update";
 const relation = { id: "rel-1", applicationSourceId: "app-a" };
 
 describe("buildRelationUpdate (#2385)", () => {
+  it.each([
+    ["successor", "app-a", "app-b"],
+    [RelationType.IN_REPLACEMENT_OF, "app-b", "app-a"],
+  ] as const)("depuis la fiche cible, respecte le sens choisi (%s)", (type, applicationSourceId, applicationTargetId) => {
+    const payload = buildRelationUpdate(relation, "app-b", { type, mediationServiceId: "med-1", counterpartId: "app-a" });
+    expect(payload).toEqual({
+      id: relation.id,
+      applicationSourceId,
+      applicationTargetId,
+      type: RelationType.IN_REPLACEMENT_OF,
+      mediationServiceId: "med-1",
+    });
+  });
+
   it("depuis la fiche source : la contre-partie devient la cible", () => {
     const payload = buildRelationUpdate(relation, "app-a", {
       type: RelationType.IS_PART_OF,

@@ -7,13 +7,20 @@ import { useRelationStore } from "@/stores/relationStore";
 import RelationshipsTab from "./RelationshipsTab.vue";
 import RelationshipGraph from "./RelationShipGraph.vue";
 
-const { fetchRelations, createRelation, addErrorMessage, addSuccessMessage } = vi.hoisted(() => ({
+const { fetchRelations, createRelation, updateRelation, addErrorMessage, addSuccessMessage } = vi.hoisted(() => ({
   fetchRelations: vi.fn(),
   createRelation: vi.fn(),
+  updateRelation: vi.fn(),
   addErrorMessage: vi.fn(),
   addSuccessMessage: vi.fn(),
 }));
-vi.mock("@/api/index", () => ({ default: { relationControllerFindAll: fetchRelations, relationControllerCreate: createRelation } }));
+vi.mock("@/api/index", () => ({
+  default: {
+    relationControllerFindAll: fetchRelations,
+    relationControllerCreate: createRelation,
+    relationControllerUpdate: updateRelation,
+  },
+}));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage, addSuccessMessage }) }));
 vi.mock("@/composables/use-app-permission", () => ({
   useAppPermission: (get: () => Set<string>) => computed(() => get().has("RelationWrite")),
@@ -248,6 +255,28 @@ it("maintient la fiche ouverte sur échec de création et notifie le parent apr�
   expect(modal.attributes("data-open")).toBe("false");
   expect(w.emitted("update:application")).toHaveLength(1);
   expect(w.text()).toContain("Nouvelle cible");
+});
+it("conserve la modification refusée et ne notifie la fiche qu’après enregistrement du remplacement", async () => {
+  const w = await renderRelations();
+  await w.get('[data-testid="relation-edit-btn"]').trigger("click");
+  const modal = w.findAllComponents({ name: "RelationModal" }).find((item) => item.attributes("data-testid") === "relation-edit-modal")!;
+  const body = {
+    applicationSourceId: "a-target",
+    applicationTargetId: "a",
+    type: RelationType.IN_REPLACEMENT_OF,
+    mediationServiceId: null,
+  };
+  updateRelation.mockResolvedValueOnce({ response: { ok: false } }).mockResolvedValueOnce({ response: { ok: true } });
+  modal.vm.$emit("update-relation", { id: "a-Cible", ...body });
+  await flushPromises();
+  expect(updateRelation).toHaveBeenCalledWith({ path: { applicationId: "a", id: "a-Cible" }, body });
+  expect(modal.attributes("data-open")).toBe("true");
+  expect(w.emitted("update:application")).toBeUndefined();
+  fetchRelations.mockResolvedValueOnce(response("a", "Cible"));
+  modal.vm.$emit("update-relation", { id: "a-Cible", ...body });
+  await flushPromises();
+  expect(modal.attributes("data-open")).toBe("false");
+  expect(w.emitted("update:application")).toHaveLength(1);
 });
 it("affiche les actions mobiles, y compris pour un type non renseigné", async () => {
   const w = await renderRelations(true);

@@ -150,7 +150,7 @@ watch(
       placeholder="Tapez au moins 3 caractères"
       data-testid="relation-suggestions-input"
     />
-    <p role="alert" class="fr-error-text" data-testid="relation-reference-error">{{ referenceError }}</p>
+    <p role="alert" :class="referenceError ? 'fr-error-text' : 'fr-sr-only'" data-testid="relation-reference-error">{{ referenceError }}</p>
     <FilterWithHelp v-for="{ field, testId, label, tooltip } in relationFields" :key="field">
       <DsfrSelect
         :model-value="filters[field] || RELATION_TYPE_FILTERS.neutral"
@@ -173,9 +173,5 @@ watch(
 .relation-filters {
   display: flex;
   flex-direction: column;
-}
-.fr-error-text:empty {
-  position: absolute;
-  margin: 0;
 }
 </style>

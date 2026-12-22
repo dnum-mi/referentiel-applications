@@ -52,8 +52,8 @@ jobs:
       - name: Seed (avec retries)
         run: |
           for i in {1..10}; do
-            if IMAGE_TAG=qa-backend:ci docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed; then
-              IMAGE_TAG=qa-backend:ci docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed:qa
+            if IMAGE_TAG=qa-backend:ci docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed; then
+              IMAGE_TAG=qa-backend:ci docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed:qa
               exit $?
             fi
             echo "Seed tentative $i échouée, retry dans 5s..."; sleep 5

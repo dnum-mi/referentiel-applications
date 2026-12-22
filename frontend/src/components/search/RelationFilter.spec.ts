@@ -140,6 +140,8 @@ describe("RelationFilter — pagination de la recherche", () => {
 
   it.each(["HTTP", "réseau", "données absentes"])("conserve le filtre et permet son retrait après une erreur %s", async (kind) => {
     await mountRealInput();
+    const alert = wrapper.get('[data-testid="relation-reference-error"]');
+    expect(alert.classes()).not.toContain("fr-error-text");
     if (kind === "réseau") findOneMock.mockRejectedValueOnce(new Error("réseau"));
     else findOneMock.mockResolvedValueOnce({ response: { ok: kind !== "HTTP" } });
     search.setFilter({ relationAppId: "a", is_part_of: "INCLUDE" });
@@ -147,14 +149,14 @@ describe("RelationFilter — pagination de la recherche", () => {
     expect(search.filters.value.relationAppId).toBe("a");
     expect(search.filters.value.is_part_of).toBe("INCLUDE");
     expect(wrapper.get(".reference-tag").text()).toBe("Application de référence indisponible");
-    expect(wrapper.get('[data-testid="relation-reference-error"]').text()).toBe(
-      "Impossible de charger l’application de référence. Le filtre reste appliqué.",
-    );
+    expect(alert.classes()).toContain("fr-error-text");
+    expect(alert.text()).toBe("Impossible de charger l’application de référence. Le filtre reste appliqué.");
     await wrapper.get(".reference-tag").trigger("click");
     await flushPromises();
     expect(search.filters.value.relationAppId).toBeUndefined();
     expect(wrapper.find(".reference-tag").exists()).toBe(false);
-    expect(wrapper.get('[data-testid="relation-reference-error"]').text()).toBe("");
+    expect(alert.text()).toBe("");
+    expect(alert.classes()).not.toContain("fr-error-text");
   });
 
   function expectFirstPage() {

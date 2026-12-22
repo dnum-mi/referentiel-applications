@@ -274,7 +274,7 @@ jobs:
       - name: Seed backend database for E2E
         run: |
           for i in {1..10}; do
-            if IMAGE_TAG=${{ needs.build-backend.outputs.image_tag }} docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed; then
+            if IMAGE_TAG=${{ needs.build-backend.outputs.image_tag }} docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed; then
               exit 0
             fi
             echo "Seed attempt $i failed, retrying in 5s..."
@@ -343,8 +343,8 @@ jobs:
           exit 1
       - name: Seed authentication fixtures
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed:qa
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed:qa
       - name: Install frontend and generate API client
         working-directory: frontend
         run: |
@@ -405,9 +405,9 @@ jobs:
           exit 1
       - name: Seed correlation fixtures twice
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed:qa
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed:qa
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed:qa
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed:qa
       - name: Install frontend and generate API client
         working-directory: frontend
         run: |
@@ -468,8 +468,8 @@ jobs:
           exit 1
       - name: Seed deterministic accessibility data
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend pnpm db:seed:qa
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml exec -T backend node --run db:seed:qa
       - name: Install frontend and generate API client
         working-directory: frontend
         run: |

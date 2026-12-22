@@ -4884,7 +4884,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RelationApplicationDto"
+              $ref: "#/components/schemas/UpdateRelationDto"
       responses:
         "200":
           description: Relation mise à jour avec succès
@@ -12549,6 +12549,25 @@ components:
         - nodes
         - edges
         - rootId
+    UpdateRelationDto:
+      type: object
+      properties:
+        applicationTargetId:
+          type: string
+        type:
+          allOf:
+            - $ref: "#/components/schemas/relationType"
+        mediationServiceId:
+          type: string
+          nullable: true
+        applicationSourceId:
+          type: string
+          description: Application qui remplace la cible. Réservé aux remplacements. Si
+            absent, la source reste inchangée.
+      required:
+        - applicationTargetId
+        - type
+        - mediationServiceId
     CorrelationSuggestionStatus:
       type: string
       enum:

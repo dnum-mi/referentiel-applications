@@ -98,6 +98,7 @@ services:
   prisma-studio:
     build:
       context: ./backend
+      target: dev
     command: pnpm exec prisma studio
     environment:
       - DATABASE_URL=postgresql://postgres:password@postgres:5432/postgres
