@@ -24,7 +24,8 @@ import {
 import { Permission, RelationType } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PermissionGuard } from "src/common/guards/permission.guard";
-import { UserId } from "../common/decorators/user-id.decorator";
+import { User } from "src/common/decorators/user.decorator";
+import { Requestor } from "src/user/entities/user.entity";
 import {
   DeclareSuccessorDto,
   RelationApplicationDto,
@@ -59,9 +60,9 @@ export class RelationController {
   create(
     @Param("applicationId") applicationId: string,
     @Body() dto: RelationApplicationDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ): Promise<RelationDto> {
-    return this.relationService.create(applicationId, dto, userId);
+    return this.relationService.create(applicationId, dto, requestor);
   }
 
   @Post("successor")
@@ -74,7 +75,7 @@ export class RelationController {
   declareSuccessor(
     @Param("applicationId") applicationId: string,
     @Body() dto: DeclareSuccessorDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ): Promise<RelationDto> {
     if (dto.successorId === applicationId) {
       throw new BadRequestException({
@@ -89,7 +90,7 @@ export class RelationController {
         type: RelationType.in_replacement_of,
         mediationServiceId: dto.mediationServiceId ?? null,
       },
-      userId,
+      requestor,
     );
   }
 
@@ -106,9 +107,13 @@ export class RelationController {
       "Renvoie la liste de toutes les relations d'une application donnée.",
   })
   findAll(
+    @User() requestor: Requestor,
     @Param("applicationId") applicationId: string,
   ): Promise<RelationDto[]> {
-    return this.relationService.findAllForApplicationSource(applicationId);
+    return this.relationService.findAllForApplicationSource(
+      applicationId,
+      requestor,
+    );
   }
 
   @Get("graph")
@@ -130,11 +135,16 @@ export class RelationController {
     type: Number,
   })
   getRelationGraph(
+    @User() requestor: Requestor,
     @Param("applicationId") applicationId: string,
     @Query("depth") depth?: number,
   ): Promise<RelationGraphDto> {
     const maxDepth = depth ? Math.max(1, Math.min(Number(depth), 100)) : 1;
-    return this.relationService.getRelationGraph(applicationId, maxDepth);
+    return this.relationService.getRelationGraph(
+      applicationId,
+      maxDepth,
+      requestor,
+    );
   }
 
   @Get(":id")
@@ -148,10 +158,11 @@ export class RelationController {
   })
   @ApiParam({ name: "id", description: "Identifiant unique de la relation" })
   async findOne(
+    @User() requestor: Requestor,
     @Param("id") id: string,
     @Param("applicationId") applicationId: string,
   ): Promise<RelationDto> {
-    return this.relationService.findOne(id, applicationId);
+    return this.relationService.findOne(id, applicationId, requestor);
   }
 
   @Patch(":id")
@@ -166,12 +177,12 @@ export class RelationController {
     description: "Relation mise à jour avec succès",
   })
   update(
-    @UserId() userId: string,
+    @User() requestor: Requestor,
     @Param("id") id: string,
     @Param("applicationId") applicationId: string,
     @Body() dto: UpdateRelationDto,
   ): Promise<RelationDto> {
-    return this.relationService.update(id, applicationId, dto, userId);
+    return this.relationService.update(id, applicationId, dto, requestor);
   }
 
   @Delete(":id")
@@ -186,10 +197,10 @@ export class RelationController {
     description: "Identifiant unique de la relation à supprimer",
   })
   async delete(
-    @UserId() userId: string,
+    @User() requestor: Requestor,
     @Param("id") id: string,
     @Param("applicationId") applicationId: string,
   ): Promise<void> {
-    return this.relationService.delete(id, applicationId, userId);
+    return this.relationService.delete(id, applicationId, requestor);
   }
 }

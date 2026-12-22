@@ -136,11 +136,13 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
         1,
         where,
         orderBy,
+        undefined,
       );
       expect(findAllWithFullRelations).toHaveBeenNthCalledWith(
         2,
         where,
         orderBy,
+        undefined,
       );
       expect(executeWithApps).toHaveBeenCalledWith([]);
       expect(executeHtmlWithApps).toHaveBeenCalledWith([]);
@@ -241,6 +243,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
           ],
         },
         orderBy,
+        undefined,
       );
       expect(buildOrderBy).toHaveBeenCalledWith("label", "desc");
       const exporter =
@@ -302,6 +305,7 @@ describe("ApplicationExportService — lecture des technologies par fiche", () =
       expect(findAllWithFullRelations).toHaveBeenCalledWith(
         { AND: [] },
         { label: "desc" },
+        undefined,
       );
       expect(can).toHaveBeenCalledWith(
         [Permission.TechnologyRead],

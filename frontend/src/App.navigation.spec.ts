@@ -1,12 +1,17 @@
 import { enableAutoUnmount, flushPromises, shallowMount } from "@vue/test-utils";
-import { defineComponent } from "vue";
+import { Roles } from "@/client";
+import { defineComponent, reactive } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import App from "./App.vue";
 import { routeNames } from "./router/route-names";
 import { getConfig } from "./services/config";
 import { accessibilityDeclaration } from "./constants/accessibility-declaration";
 
-const { session } = vi.hoisted(() => ({
+const { session, resetStats, resetApplications, resetSuggestions, resetNotifications } = vi.hoisted(() => ({
+  resetStats: vi.fn(),
+  resetNotifications: vi.fn(),
+  resetSuggestions: vi.fn(),
+  resetApplications: vi.fn(),
   session: {
     user: { id: "user-1" },
     authenticated: false,
@@ -17,8 +22,11 @@ const { session } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/stores/userStore", () => ({ useUserStore: () => session }));
-vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => ({ emailPreview: null }) }));
+vi.mock("@/stores/userStore", () => ({ useUserStore: () => reactive(session) }));
+vi.mock("@/stores/applicationStore", () => ({ useApplicationStore: () => ({ resetApplications }) }));
+vi.mock("@/stores/correlationStore", () => ({ useCorrelationStore: () => ({ resetSuggestions }) }));
+vi.mock("@/stores/statisticsStore", () => ({ useStatisticsStore: () => ({ resetStats }) }));
+vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => ({ emailPreview: null, resetNotifications }) }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ messages: [] }) }));
 vi.mock("@/services/authentication", () => ({
   USER_MANAGER: { getUser: vi.fn().mockResolvedValue({}), signinRedirect: vi.fn() },
@@ -44,7 +52,7 @@ const baseConfig = {
 async function renderApp(renderFooter = false) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: "/", name: routeNames.ACCUEIL, component: { template: "<h1>Accueil</h1>" } }],
+    routes: [{ path: "/", name: routeNames.ACCUEIL, component: { name: "HomePage", template: "<h1>Accueil</h1>" } }],
   });
   await router.push("/");
   const wrapper = shallowMount(App, {
@@ -53,6 +61,7 @@ async function renderApp(renderFooter = false) {
       stubs: {
         DsfrHeader: defineComponent({ template: '<header><slot name="mainnav" /></header>' }),
         RouterView: false,
+        HomePage: false,
         RouterLink: renderFooter ? { template: "<a><slot /></a>" } : true,
         DsfrFooter: !renderFooter,
         DsfrFooterLink: !renderFooter,
@@ -65,7 +74,13 @@ async function renderApp(renderFooter = false) {
 }
 
 beforeEach(() => {
-  Object.assign(session, { authenticated: false, sessionInitialized: true, hasApplicationAccess: false, canListTechnologies: false });
+  Object.assign(session, {
+    user: { id: "user-1" },
+    authenticated: false,
+    sessionInitialized: true,
+    hasApplicationAccess: false,
+    canListTechnologies: false,
+  });
   vi.mocked(getConfig).mockResolvedValue(baseConfig);
 });
 
@@ -159,4 +174,42 @@ it("commence le titre de chaque lien externe par son intitulé, y compris les li
   }
   expect(links[3]?.attributes("title")).toBe("Documentation - nouvelle fenêtre - Guide du service");
   expect(links[4]?.attributes("title")).toBe("Assistance - nouvelle fenêtre");
+});
+
+it("recharge la vue et écarte les données globales quand un administrateur devient restreint", async () => {
+  const profile = reactive(session);
+  Object.assign(profile, { authenticated: true, hasApplicationAccess: true, user: { id: "user-1", role: Roles.ADMIN } });
+  const wrapper = await renderApp();
+  const home = wrapper.get("h1").element;
+  expect(wrapper.find('[data-testid="application-scope"]').exists()).toBe(false);
+
+  Object.assign(profile.user, { scopeOrganizationId: "org-1", scopeOrganization: { path: "MI/SG" } });
+  await flushPromises();
+
+  expect(wrapper.get('[data-testid="application-scope"]').text()).toContain("MI/SG");
+  expect(wrapper.get("h1").element).not.toBe(home);
+  expect(resetApplications).toHaveBeenCalled();
+  expect(resetStats).toHaveBeenCalled();
+  expect(resetSuggestions).toHaveBeenCalled();
+  expect(resetNotifications).toHaveBeenCalled();
+});
+
+it("indique la restriction même si le libellé du périmètre manque", async () => {
+  Object.assign(session, {
+    authenticated: true,
+    hasApplicationAccess: true,
+    user: { id: "user-1", role: Roles.ADMIN, scopeOrganizationId: "org-1" },
+  });
+  const wrapper = await renderApp();
+  expect(wrapper.get('[data-testid="application-scope"]').text()).toContain("Périmètre restreint");
+});
+
+it("ne présente pas le périmètre de contribution comme une restriction de visibilité", async () => {
+  Object.assign(session, {
+    authenticated: true,
+    hasApplicationAccess: true,
+    user: { id: "user-1", role: Roles.CONTRIBUTOR, scopeOrganizationId: "org-1", scopeOrganization: { path: "MI/SG" } },
+  });
+  const wrapper = await renderApp();
+  expect(wrapper.find('[data-testid="application-scope"]').exists()).toBe(false);
 });

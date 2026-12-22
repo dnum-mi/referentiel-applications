@@ -1,3 +1,4 @@
+import type { Requestor } from "src/user/entities/user.entity";
 import { StatsController } from "./stats.controller";
 import type { StatsService } from "../application/stats.service";
 import { BadRequestException } from "@nestjs/common";
@@ -17,13 +18,15 @@ it.each([
     const controller = new StatsController({
       getIqAvgGrouped,
     } as unknown as StatsService);
+    const requestor = { id: "admin" } as Requestor;
     await expect(
-      controller.getIqAvgGrouped(from, to, "month"),
+      controller.getIqAvgGrouped(from, to, "month", requestor),
     ).resolves.toEqual([{ label: "janvier", count: 2 }]);
     expect(getIqAvgGrouped).toHaveBeenCalledWith(
       expectedFrom,
       expectedTo,
       "month",
+      requestor,
     );
   },
 );

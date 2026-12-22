@@ -8,7 +8,11 @@ export const SERVICE_TOKEN_MODE = Symbol("service-token-mode");
 /** Jeton reconnu (#3021) : sert au log `api_token_call`, jamais sérialisé. */
 export const API_TOKEN = Symbol("api-token");
 
+/** Rôle du compte avant plafonnement, utilisé uniquement pour restreindre le périmètre. */
+export const TOKEN_ACCOUNT_ROLE = Symbol("token-account-role");
+
 export type TokenPrincipal = UserEntity & {
+  [TOKEN_ACCOUNT_ROLE]: Roles;
   [SERVICE_TOKEN_MODE]: ServiceTokenMode;
   [API_TOKEN]: { id: string; name: string };
 };

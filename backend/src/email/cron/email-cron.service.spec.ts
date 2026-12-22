@@ -249,6 +249,52 @@ describe("EmailDigestCronService — journées Europe/Paris", () => {
     );
   });
 
+  it("réévalue les anciens abonnements et ne transmet pas les libellés des relations", async () => {
+    const subscriber = {
+      id: "local",
+      email: "local@example.org",
+      role: "ADMIN",
+      scopeOrganizationId: "scope",
+      scopeOrganization: { path: "/SG" },
+    };
+    const external = {
+      ...subscriber,
+      id: "autre",
+      email: "autre@example.org",
+      scopeOrganization: { path: "/SGAMI" },
+    };
+    const incomplete = { ...external, id: "sans-org", scopeOrganization: null };
+    prisma.metadata.findMany.mockResolvedValue([
+      {
+        applicationId: "a",
+        action: "add",
+        description: "Création de la relation avec Annuaire",
+        createdAt: new Date(),
+      },
+    ]);
+    prisma.application.findMany.mockResolvedValue([
+      {
+        id: "a",
+        label: "A",
+        subscribers: [subscriber, external, incomplete],
+        actors: [{ organization: null }],
+        businessDivisions: [{ organizations: [{ path: "/SG/Service" }] }],
+      },
+    ]);
+    await service.sendDailyDigest();
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledTimes(1);
+    expect(email.sendDailyDigestNotification).toHaveBeenCalledWith(
+      subscriber.email,
+      [
+        expect.objectContaining({
+          changes: [
+            expect.objectContaining({ description: "Création de la relation" }),
+          ],
+        }),
+      ],
+    );
+  });
+
   it("ne tente aucun envoi quand l'application n'a plus d'abonnés", async () => {
     prisma.metadata.findMany.mockResolvedValue([
       {

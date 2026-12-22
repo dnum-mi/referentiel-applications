@@ -14,9 +14,12 @@ it("préserve les droits effectifs de la session lors d'un changement de préfé
     gristApiKey: "encrypted",
   };
   const updateOwnPreferences = jest.fn().mockResolvedValue(updated);
-  const hasGristApiKey = jest.fn().mockResolvedValue(true);
+  const getCurrentUser = jest.fn((user: Requestor) => ({
+    ...user,
+    hasGristApiKey: true,
+  }));
   const controller = new UserController(
-    { updateOwnPreferences, hasGristApiKey } as unknown as UserService,
+    { updateOwnPreferences, getCurrentUser } as unknown as UserService,
     undefined,
     undefined,
     undefined,
@@ -36,7 +39,9 @@ it("préserve les droits effectifs de la session lors d'un changement de préfé
     hasGristApiKey: true,
   });
   expect(updateOwnPreferences).toHaveBeenCalledWith(user.id, preferences);
-  expect(hasGristApiKey).toHaveBeenCalledWith(user.id);
+  expect(getCurrentUser).toHaveBeenCalledWith(
+    expect.objectContaining({ id: user.id, role: user.role }),
+  );
 });
 
 it("ajoute puis retire uniquement l'application suivie en conservant l'identité et les droits", async () => {

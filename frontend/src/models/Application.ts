@@ -18,6 +18,12 @@ import type {
   RelationType,
 } from "@/client/types.gen";
 
+export class ApplicationAccessDeniedError extends Error {
+  constructor() {
+    super("Vous n’avez pas accès à cette application.");
+  }
+}
+
 export type Application = ApplicationDto & {
   labels?: LabelDto[];
   organisationCode?: string;

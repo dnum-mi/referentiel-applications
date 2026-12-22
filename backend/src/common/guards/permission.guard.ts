@@ -22,15 +22,17 @@ export class PermissionGuard implements CanActivate {
       REQUIRED_PERMISSIONS,
       context.getHandler(),
     );
-    if (!required?.length) return true;
     const request = context
       .switchToHttp()
       .getRequest<{ user?: Requestor; params?: { applicationId?: string } }>();
     const user = request.user;
-    if (!user) {
-      return false;
+    const applicationId = request.params?.applicationId;
+    if (applicationId && user) {
+      // Un droit global ou supplémentaire ne peut pas étendre le périmètre.
+      await this.checkPermissions.assertApplicationInScope(user, applicationId);
     }
-    const applicationId = request?.params?.applicationId;
+    if (!required?.length) return true;
+    if (!user) return false;
     if (await this.checkPermissions.can(required, user, applicationId))
       return true;
     throw new ForbiddenException({

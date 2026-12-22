@@ -1,3 +1,5 @@
+import type { Requestor } from "src/user/entities/user.entity";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
@@ -27,6 +29,12 @@ export class CompliancesService extends BaseService<
     applicationService: ApplicationService,
   ) {
     super(prisma.compliance, prisma, metadataService, applicationService);
+  }
+
+  count(requestor: Requestor): Promise<number> {
+    return this.model.count({
+      where: { application: applicationScopeWhere(requestor) },
+    });
   }
 
   async findByApplicationId(applicationId: string): Promise<Compliance | null> {

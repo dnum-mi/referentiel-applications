@@ -1,3 +1,4 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { APPLICATION_NOT_FOUND } from "src/common/http/error-responses";
 import {
   ConflictException,
@@ -310,10 +311,12 @@ export class ApplicationService {
 
   async getApplicationsCountByMonth(
     lastMonths: number = 6,
+    requestor?: Requestor,
   ): Promise<{ month: string; total: number }[]> {
     const now = new Date();
     const applications = await this.prisma.application.findMany({
       where: {
+        ...applicationScopeWhere(requestor),
         currentStatus: {
           status: { not: "deleted" },
         },
@@ -348,10 +351,11 @@ export class ApplicationService {
     });
   }
 
-  async getApplicationsCountByIq() {
+  async getApplicationsCountByIq(requestor?: Requestor) {
     const result = await this.prisma.application.groupBy({
       by: ["quality"],
       where: {
+        ...applicationScopeWhere(requestor),
         quality: { not: null },
       },
       _count: { _all: true },
@@ -557,7 +561,9 @@ export class ApplicationService {
     // Par défaut, on présente le millésime de campagne le plus récent disponible.
     const millesime =
       searchParams.millesime ??
-      (await this.applicationRepository.findLatestMillesime()) ??
+      (await this.applicationRepository.findLatestMillesime(
+        applicationScopeWhere(requestor),
+      )) ??
       undefined;
 
     const hasMDITList = await this.checkPermissions.can(
@@ -602,13 +608,19 @@ export class ApplicationService {
     return [];
   }
 
-  public async getTechnicalDebtMillesimes(): Promise<number[]> {
-    return this.applicationRepository.findDistinctMillesimes();
+  public async getTechnicalDebtMillesimes(
+    requestor?: Requestor,
+  ): Promise<number[]> {
+    return this.applicationRepository.findDistinctMillesimes(
+      applicationScopeWhere(requestor),
+    );
   }
 
   public async getApplicationById(applicationId: string, user?: Requestor) {
-    const application =
-      await this.applicationRepository.findById(applicationId);
+    const application = await this.applicationRepository.findById(
+      applicationId,
+      applicationScopeWhere(user),
+    );
 
     if (!application) {
       throw new NotFoundException(APPLICATION_NOT_FOUND);

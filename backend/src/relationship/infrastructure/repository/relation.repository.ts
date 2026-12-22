@@ -1,6 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { Status } from "@prisma/client";
+import { ForbiddenException, Injectable } from "@nestjs/common";
+import { type Prisma, Status } from "@prisma/client";
 import { isDeleted } from "src/applications/constants/status-groups";
+import { APPLICATION_OUT_OF_SCOPE } from "src/common/utils/application-scope";
+import { relationScopeWhere } from "../../relation-scope";
 import { PrismaService } from "../../../prisma/prisma.service";
 import {
   GraphEdgeDto,
@@ -18,7 +20,26 @@ import type {
 export class RelationRepository implements IRelationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  public async create(data: RelationData): Promise<RelationDto> {
+  private async assertEndpointsInScope(
+    data: RelationData,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    if (!scope) return;
+    const ids = new Set([data.applicationSourceId, data.applicationTargetId]);
+    if (data.mediationServiceId != null) ids.add(data.mediationServiceId);
+    const count = await this.prisma.application.count({
+      where: { id: { in: [...ids] }, AND: scope },
+    });
+    if (count !== ids.size) {
+      throw new ForbiddenException(APPLICATION_OUT_OF_SCOPE);
+    }
+  }
+
+  public async create(
+    data: RelationData,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<RelationDto> {
+    await this.assertEndpointsInScope(data, scope);
     return await this.prisma.relation.create({
       data,
       include: {
@@ -37,9 +58,11 @@ export class RelationRepository implements IRelationRepository {
 
   public async findAllForApplicationSource(
     applicationId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<RelationDto[]> {
     return await this.prisma.relation.findMany({
       where: {
+        ...relationScopeWhere(scope),
         OR: [
           {
             applicationSourceId: applicationId,
@@ -63,9 +86,12 @@ export class RelationRepository implements IRelationRepository {
     });
   }
 
-  public async findOne(id: string): Promise<RelationDto> {
+  public async findOne(
+    id: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<RelationDto> {
     return await this.prisma.relation.findUnique({
-      where: { id },
+      where: { ...relationScopeWhere(scope), id },
       include: {
         sourceApplication: {
           select: { id: true, label: true },
@@ -83,9 +109,16 @@ export class RelationRepository implements IRelationRepository {
   public async update(
     { id, applicationSourceId, applicationTargetId }: RelationEndpoints,
     data: RelationData,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<RelationDto> {
+    await this.assertEndpointsInScope(data, scope);
     return await this.prisma.relation.update({
-      where: { id, applicationSourceId, applicationTargetId },
+      where: {
+        ...relationScopeWhere(scope),
+        id,
+        applicationSourceId,
+        applicationTargetId,
+      },
       data,
       include: {
         sourceApplication: {
@@ -101,15 +134,19 @@ export class RelationRepository implements IRelationRepository {
     });
   }
 
-  public async delete(id: string): Promise<void> {
+  public async delete(
+    id: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<void> {
     await this.prisma.relation.delete({
-      where: { id },
+      where: { ...relationScopeWhere(scope), id },
     });
   }
 
   public async getRelationGraph(
     applicationId: string,
     maxDepth: number,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<RelationGraphDto> {
     const nodesMap = new Map<string, GraphNodeDto>();
     const edgesMap = new Map<string, GraphEdgeDto>();
@@ -125,7 +162,7 @@ export class RelationRepository implements IRelationRepository {
       }
 
       const app = await this.prisma.application.findUnique({
-        where: { id: currentAppId },
+        where: { id: currentAppId, AND: scope },
         select: {
           id: true,
           label: true,
@@ -150,7 +187,7 @@ export class RelationRepository implements IRelationRepository {
 
       this.upsertNode(nodesMap, app.id, app.label, app.currentStatus?.status);
 
-      const relations = await this.findRelationsForApp(currentAppId);
+      const relations = await this.findRelationsForApp(currentAppId, scope);
 
       for (const rel of relations) {
         const nextAppId = this.processRelation(
@@ -173,9 +210,13 @@ export class RelationRepository implements IRelationRepository {
     };
   }
 
-  private findRelationsForApp(currentAppId: string) {
+  private findRelationsForApp(
+    currentAppId: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
     return this.prisma.relation.findMany({
       where: {
+        ...relationScopeWhere(scope),
         OR: [
           { applicationSourceId: currentAppId },
           { applicationTargetId: currentAppId },

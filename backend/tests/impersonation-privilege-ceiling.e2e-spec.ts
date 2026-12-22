@@ -296,8 +296,8 @@ describe("Impersonation — plafond de privilèges (#2925)", () => {
         .get(`/applications/${outsideApplicationId}/my-perms`)
         .set("Authorization", `Bearer ${getToken(scopedAdmin)}`)
         .set(IMPERSONATE_HEADER, target.id)
-        .expect(200);
-      expect(permissions.body).not.toContain(Permission.AppWrite);
+        .expect(403);
+      expect(permissions.body.code).toBe("APPLICATION_OUT_OF_SCOPE");
 
       await request(app().getHttpServer())
         .patch(`/applications/${outsideApplicationId}`)

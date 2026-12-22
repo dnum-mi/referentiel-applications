@@ -87,7 +87,7 @@ describe("Pilotage des applications", () => {
       { metadatas: [{ createdAt: new Date(2000, 0, 1) }] },
       { metadatas: [{ createdAt: new Date(2099, 0, 1) }] },
     ]);
-    const months = await controller.countByMonth();
+    const months = await controller.countByMonth(user);
     expect(months).toHaveLength(6);
     expect(months.every((m) => m.total === 1)).toBe(true);
     expect(new Set(months.map((m) => m.month)).size).toBe(months.length);
@@ -95,7 +95,7 @@ describe("Pilotage des applications", () => {
       { quality: 20, _count: { _all: 4 } },
       { quality: 55, _count: { _all: 1 } },
     ]);
-    await expect(controller.countByIq()).resolves.toEqual([
+    await expect(controller.countByIq(user)).resolves.toEqual([
       { iq: 55, total: 1 },
       { iq: 20, total: 4 },
     ]);

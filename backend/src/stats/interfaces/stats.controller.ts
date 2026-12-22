@@ -1,3 +1,5 @@
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import { BadRequestException, Controller, Get, Query } from "@nestjs/common";
 import { isISO8601 } from "class-validator";
 import {
@@ -35,7 +37,9 @@ export class StatsController {
   @ApiOperation({
     summary: "Récupérer la moyenne des IQ par période",
     description: `
-Permet de récupérer la moyenne des IQ par période.  
+Permet de récupérer la moyenne des IQ par période.
+Pour un administrateur de périmètre, seul le relevé du jour est disponible.
+Il est calculé à la demande sur les applications visibles, si la période inclut ce jour.
 Vous pouvez spécifier la période en utilisant les paramètres \`from\` et \`to\`,  
 ainsi que le regroupement souhaité avec \`groupBy\`.  
 
@@ -86,11 +90,13 @@ Authorization: Bearer <TOKEN>
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("groupBy") groupBy?: GroupBy,
+    @User() requestor?: Requestor,
   ) {
     return this.statsService.getIqAvgGrouped(
       parseOptionalDate(from, "from"),
       parseOptionalDate(to, "to"),
       groupBy,
+      requestor,
     );
   }
 }

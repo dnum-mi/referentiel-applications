@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Permission, type ConfigDto } from "@/client";
-import { ref, computed, nextTick } from "vue";
+import { ref, computed, nextTick, watch } from "vue";
 import { useTitle } from "@vueuse/core";
+import { useApplicationScope } from "@/composables/use-search-access-context";
 import { useAppUpdate } from "./composables/use-app-update";
 import { useToasterStore } from "./stores/toasterStore";
 import { routeNames } from "./router/route-names";
@@ -10,6 +11,9 @@ import { buildNavItems } from "./router/nav-items";
 import { getConfig } from "./services/config";
 import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/userStore";
+import { useApplicationStore } from "@/stores/applicationStore";
+import { useCorrelationStore } from "@/stores/correlationStore";
+import { useStatisticsStore } from "@/stores/statisticsStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useNotificationPolling } from "./composables/use-notification-polling";
 import { configureClients } from "./api/init-clients";
@@ -52,6 +56,25 @@ router.afterEach(async (to, from) => {
 
 const userStore = useUserStore();
 const notificationStore = useNotificationStore();
+const applicationScope = useApplicationScope();
+
+// Les vues et les données déjà chargées doivent suivre les changements de profil,
+// même si le compte et l’URL restent identiques. L’API seule décide des accès.
+const applicationContext = computed(() => {
+  const user = userStore.user;
+  return JSON.stringify([user?.id, user?.role, user?.scopeOrganizationId, user?.scopeOrganization?.path]);
+});
+watch(
+  applicationContext,
+  () => {
+    useApplicationStore().resetApplications();
+    useStatisticsStore().resetStats();
+    useCorrelationStore().resetSuggestions();
+    notificationStore.resetNotifications();
+  },
+  { flush: "sync" },
+);
+
 const appConfig = ref<ConfigDto>();
 const toaster = useToasterStore();
 const { maintenanceMode } = useMaintenanceMode();
@@ -61,7 +84,7 @@ configureClients(toaster, {
   onStrongAuthRequired: userStore.requireStrongAuth,
 });
 
-useNotificationPolling();
+useNotificationPolling(applicationContext);
 
 const appVersion = __APP_VERSION__;
 const environmentLabel = computed(() => appConfig.value?.environmentLabel);
@@ -268,7 +291,7 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
     <template v-if="userStore.hasApplicationAccess" #after-quick-links>
       <ul class="fr-btns-group">
         <li>
-          <NotificationBell />
+          <NotificationBell :key="applicationContext" />
         </li>
       </ul>
     </template>
@@ -282,10 +305,15 @@ const { needRefresh, updateServiceWorker } = useAppUpdate();
     <p ref="pageTitleAnnouncer" class="fr-sr-only" tabindex="-1" data-testid="page-title-announcer">
       {{ currentPageTitle }}
     </p>
+    <div v-if="userStore.hasApplicationAccess && applicationScope" class="fr-container" data-testid="application-scope">
+      <p class="fr-highlight fr-mb-3w" role="status">
+        <strong>Périmètre des applications : {{ applicationScope }}</strong> (organisations rattachées incluses)
+      </p>
+    </div>
     <WeakAuthBanner v-if="userStore.isAuthDowngraded" />
     <RouterView
       v-else-if="userStore.hasApplicationAccess || (userStore.sessionInitialized && !userStore.authenticated && !route.meta.requiresAuth)"
-      :key="`${userStore.user?.id ?? 'public'}:${String(route.params.id ?? '')}`"
+      :key="`${applicationContext}:${String(route.params.id ?? '')}`"
     />
     <div v-else class="fr-container" data-testid="access-verification">
       <p role="status">Vérification de votre accès au référentiel…</p>

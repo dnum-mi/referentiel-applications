@@ -1,3 +1,4 @@
+import { Roles } from "@/client/types.gen";
 import { computed } from "vue";
 import { useUserStore } from "@/stores/userStore";
 
@@ -21,5 +22,15 @@ export function useSearchAccessContext() {
       [...new Set(user?.permissions ?? [])].sort(compareCodes),
       [...new Set(user?.additionalPermissions ?? [])].sort(compareCodes),
     ]);
+  });
+}
+
+/** Périmètre indiqué dans les vues d’applications pour l’administrateur restreint. */
+export function useApplicationScope() {
+  const userStore = useUserStore();
+  return computed(() => {
+    const user = userStore.user;
+    if (user?.role !== Roles.ADMIN || !user.scopeOrganizationId) return null;
+    return user.scopeOrganization?.path || "Périmètre restreint";
   });
 }

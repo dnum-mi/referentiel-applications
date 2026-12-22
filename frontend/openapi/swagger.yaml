@@ -5629,7 +5629,7 @@ paths:
               schema:
                 type: number
         default: *a40
-      summary: Récupérer le nombre total d'acteurs (toutes applications)
+      summary: Récupérer le nombre total d'acteurs sur les applications visibles
       tags: *a41
   /api/v2/actors/{id}:
     patch:
@@ -6319,7 +6319,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
-      summary: Récupérer le nombre total de conformités (toutes applications)
+      summary: Récupérer le nombre total de conformités sur les applications visibles
       tags:
         - Compliances
   /api/v2/import/excel:
@@ -6537,7 +6537,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
-      summary: Récupérer le nombre total d'hébergements (toutes applications)
+      summary: Récupérer le nombre total d'hébergements sur les applications visibles
       tags:
         - Hostings
   /api/v2/grist/setup:
@@ -8918,7 +8918,13 @@ paths:
     get:
       description: "
 
-        Permet de récupérer la moyenne des IQ par période. \ 
+        Permet de récupérer la moyenne des IQ par période.
+
+        Pour un administrateur de périmètre, seul le relevé du jour est
+        disponible.
+
+        Il est calculé à la demande sur les applications visibles, si la période
+        inclut ce jour.
 
         Vous pouvez spécifier la période en utilisant les paramètres `from` et
         `to`, \ 

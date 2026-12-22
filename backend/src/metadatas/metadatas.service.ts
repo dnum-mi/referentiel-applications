@@ -1,3 +1,8 @@
+import {
+  applicationOrganizations,
+  subscriberSelect,
+  visibleSubscribers,
+} from "src/common/utils/application-subscribers";
 import { Injectable, Logger } from "@nestjs/common";
 import { NotificationType, Prisma, type Metadata } from "@prisma/client";
 import isEqual from "lodash/isEqual";
@@ -183,12 +188,13 @@ export class MetadatasService extends BaseService<
         where: { id: applicationId },
         select: {
           label: true,
-          subscribers: { select: { id: true } },
+          ...applicationOrganizations,
+          subscribers: { select: subscriberSelect },
         },
       });
       if (!application) return;
 
-      const subscriberIds = application.subscribers
+      const subscriberIds = visibleSubscribers(application)
         .map((subscriber) => subscriber.id)
         .filter((id) => id !== authorId);
       if (subscriberIds.length === 0) return;

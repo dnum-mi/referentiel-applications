@@ -1,4 +1,8 @@
 import {
+  applicationScopeWhere,
+  organizationApplicationsWhere,
+} from "src/common/utils/application-scope";
+import {
   Permission,
   Prisma,
   Roles,
@@ -8,7 +12,10 @@ import {
 import { API_TOKEN, SERVICE_TOKEN_MODE } from "./domain/token.entity";
 import { requestContext } from "src/common/request-context";
 import { StepDownException } from "src/auth-level/step-down.exception";
-import { DELEGATED_AUTH } from "src/permissions/delegated-auth";
+import {
+  DELEGATED_AUTH,
+  delegateToService,
+} from "src/permissions/delegated-auth";
 import { IMPERSONATION_AUTH } from "src/permissions/impersonation-auth";
 import type { Requestor } from "src/user/entities/user.entity";
 import { TokenStatus } from "./domain/token-status.entity";
@@ -100,6 +107,31 @@ describe("TokenService.findUserByToken — plafonnement", () => {
     const user = await service.findUserByToken("clear");
     expect(user?.role).toBe(Roles.VISITOR);
     expect(user?.additionalPermissions).toEqual([]);
+  });
+
+  it("conserve le périmètre du compte administrateur avec un ancien jeton lecteur", async () => {
+    const row = tokenRow(Roles.READER, Roles.ADMIN);
+    findUnique.mockResolvedValue({
+      ...row,
+      userImpersonate: {
+        ...row.userImpersonate,
+        scopeOrganizationId: "org",
+        scopeOrganization: { id: "org", path: "/A" },
+      },
+    });
+    const user = await service.findUserByToken("clear");
+    expect(user.role).toBe(Roles.READER);
+    expect(applicationScopeWhere(user)).toEqual(
+      organizationApplicationsWhere("/A"),
+    );
+    expect(
+      applicationScopeWhere(
+        delegateToService(
+          { role: Roles.READER, additionalPermissions: [] } as Requestor,
+          user,
+        ),
+      ),
+    ).toEqual(organizationApplicationsWhere("/A"));
   });
 
   it("limite à VISITOR un ancien jeton dont le rôle n'a pas été renseigné", async () => {

@@ -366,6 +366,14 @@ La méthode `CheckPermissions.getUserRolePermissions` détermine quelles applica
 
 « Dans le périmètre » a une définition unique depuis #2370 (`organizationWithinScope`, `backend/src/common/utils/organization-scope.utils.ts`) : le `path` de l'organisation est **égal** au chemin de scope ou en est un **descendant à une frontière de segment** (`scope + "/"`), sans tenir compte de la casse. Un simple préfixe ne suffit pas (`/SG` ne couvre ni `/SGAMI` ni `/AUTRE/SG-BIS`), et un `contains` est proscrit.
 
+#### Visibilité des applications pour un administrateur (US-14)
+
+Pour un **administrateur avec périmètre**, le rattachement défini ci-dessus conditionne aussi la visibilité de la fiche. Une permission individuelle, une affectation comme acteur ou un ancien abonnement ne permet pas de consulter une application hors périmètre. L’API refuse l’accès direct, la modification et l’export individuel avec un statut **403**. Le bandeau **Périmètre des applications** rappelle la branche active. Un administrateur global conserve la vue complète.
+
+Le serveur applique cette restriction avant la recherche, le tri, la pagination et le calcul des totaux. Elle vaut pour le portefeuille, TIME, les exports et les signalements liés à une application. Une relation n’est visible que si ses deux applications le sont. Les opérations réservées aux administrateurs globaux, dont la gestion des corrélations, restent réservées à ces comptes.
+
+Les relevés historiques d’indice de qualité sont globaux. Pour un administrateur avec périmètre, le graphique présente uniquement la moyenne du jour calculée sur les applications visibles, si la période inclut ce jour. Une période passée ne renvoie aucun relevé.
+
 ### 6.2. Effet sur l'administration des utilisateurs
 
 `ScopedPermissionService` (`backend/src/user/scope-permission/scoped-permission.service.ts`) applique le périmètre lors de la modification d'un utilisateur :

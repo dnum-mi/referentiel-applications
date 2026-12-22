@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { StatsType } from "@prisma/client";
+import { type Prisma, StatsType } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { IStatsRepository } from "./stats.repository-interface";
 
@@ -23,23 +23,14 @@ export class StatsRepository implements IStatsRepository {
     });
   }
 
-  async getAverageApplicationQuality(): Promise<number> {
-    // Récupère toutes les valeurs (certaines peuvent être null)
-    const records = await this.prisma.application.findMany({
-      select: { quality: true },
+  async getAverageApplicationQuality(
+    where?: Prisma.ApplicationWhereInput,
+  ): Promise<number | null> {
+    const { _avg } = await this.prisma.application.aggregate({
+      where,
+      _avg: { quality: true },
     });
-
-    // Filtrer les valeurs non-null
-    const valid = records
-      .map((r) => r.quality)
-      .filter((q): q is number => q !== null && q !== undefined);
-
-    if (valid.length === 0) {
-      return 0;
-    }
-
-    const sum = valid.reduce((acc, q) => acc + q, 0);
-    return Number((sum / valid.length).toFixed(2));
+    return _avg.quality === null ? null : Number(_avg.quality.toFixed(2));
   }
 
   /** Insère une stat */

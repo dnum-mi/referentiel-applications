@@ -2,7 +2,7 @@
 
 Ce protocole complète le [guide d’administration](./07-fonctionnalites.md) et
 la [description des droits effectifs](./06-permissions-et-securite.md). Il couvre
-les treize parcours de la fonctionnalité.
+les quatorze parcours de la fonctionnalité.
 
 ## Préparer la recette
 
@@ -39,6 +39,38 @@ Pour #3486, le jeu de test reproduit une permission individuelle historique
 `ComplianceWrite` en base. Le formulaire actuel ne permet pas de l’attribuer
 individuellement. Ne pas élargir les droits délégables pour préparer le test.
 
+## US-14 — Vérifier le périmètre des applications
+
+Préparer un administrateur limité à `/A`. Rattacher une fiche à `/A` par un
+acteur, une deuxième à `/A/Service` et une troisième par une direction métier
+liée à `/A`. Placer deux fiches témoins dans `/B` et `/AB`. Relever les
+identifiants et les indicateurs avec l’administrateur global, puis changer
+de profil dans le même navigateur.
+
+1. **Recherche et périmètre (CA14.1, 2, 8 et 10).** Vérifier que le bandeau
+   indique `/A` et que seules les trois premières fiches sont accessibles.
+   Rechercher le libellé exact d’un témoin, changer le tri, les filtres et la
+   page. Le total de cette recherche reste nul. Revenir au compte global et
+   vérifier que les deux témoins réapparaissent.
+2. **Accès direct (CA14.3).** Avec le profil limité, ouvrir le lien enregistré
+   d’une fiche témoin. Vérifier le refus sans affichage des données précédentes.
+   L’API répond 403 pour la lecture, les permissions, la modification et
+   l’export individuel. Vérifier avec le compte global que la fiche est intacte.
+3. **Portefeuille et TIME (CA14.4 à 6).** Comparer les lignes, les points du
+   diagramme et les compteurs aux valeurs des seules fiches visibles. Tester
+   une autre campagne. Pour l’indice de qualité, comparer la moyenne du jour
+   aux fiches visibles et vérifier qu’une période passée ne montre aucun
+   relevé global.
+4. **Exports (CA14.7).** Ouvrir les fichiers Excel et HTML ainsi que les
+   exports de dette technique et de fin de vie avec les permissions requises.
+   Comparer les fiches et les totaux à la vue filtrée. Rechercher aussi les
+   identifiants et libellés des témoins dans les relations exportées.
+5. **Liens et signalements (CA14.9).** Relier une fiche visible à un témoin,
+   créer un signalement sur chaque fiche et déplacer une fiche suivie hors
+   de `/A`. Vérifier que les relations, signalements et notifications ne
+   révèlent plus les fiches hors périmètre. Vérifier que le compte limité
+   ne peut pas ouvrir la gestion globale des corrélations.
+
 ## Rejouer les contrôles
 
 Avec le backend, le frontend, PostgreSQL et Keycloak de test configurés comme
@@ -50,7 +82,8 @@ exécuter les parcours séquentiellement sur Chromium, Firefox et WebKit.
 ```sh
 pnpm test:e2e tests/role-types.spec.ts tests/actor-type-role.spec.ts \
   tests/actor-role-reassignment.spec.ts tests/role-audit-diagnostic.spec.ts \
-  tests/functional-role-inheritance.spec.ts tests/permissions.spec.ts --workers=1
+  tests/functional-role-inheritance.spec.ts tests/permissions.spec.ts \
+  tests/scope-acteurs.spec.ts tests/time.spec.ts --workers=1
 ```
 
 La suite regroupe plusieurs tickets dans un même scénario et vérifie aussi

@@ -120,8 +120,11 @@ Vous devez fournir les informations suivantes :
     type: CountByMonthDto,
     isArray: true,
   })
-  async countByMonth(): Promise<CountByMonthDto[]> {
-    return this.applicationService.getApplicationsCountByMonth();
+  async countByMonth(@User() requestor: Requestor): Promise<CountByMonthDto[]> {
+    return this.applicationService.getApplicationsCountByMonth(
+      undefined,
+      requestor,
+    );
   }
 
   @Get("count-by-iq")
@@ -134,8 +137,8 @@ Vous devez fournir les informations suivantes :
     type: CountByIqDto,
     isArray: true,
   })
-  async countByIq(): Promise<CountByIqDto[]> {
-    return this.applicationService.getApplicationsCountByIq();
+  async countByIq(@User() requestor: Requestor): Promise<CountByIqDto[]> {
+    return this.applicationService.getApplicationsCountByIq(requestor);
   }
 
   @Get()
