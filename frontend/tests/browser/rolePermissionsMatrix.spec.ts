@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { allFalsePermissions } from "../../src/components/admin/role-permissions.fixture";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -133,17 +133,23 @@ for (const width of [1440, 1280, 375]) {
     const result = await new AxeBuilder({ page }).include('[data-testid="role-matrix"]').analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
     const dialog = page.getByRole("dialog");
+    async function closeWithEscape(trigger: Locator) {
+      // Le DSFR déplace le focus de façon asynchrone à l’ouverture et à la fermeture.
+      await expect(dialog.getByRole("button", { name: "Fermer", exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+
     const actor = archi.getByRole("button", { name: "Architecte Applicatif (AA)", exact: true });
     await actor.press("Enter");
     await expect(dialog.getByTestId("role-perm-value-Hosting")).toHaveText("Lecture et écriture");
     await expect(dialog).not.toContainText("LEGACY_");
-    await page.keyboard.press("Escape");
-    await expect(actor).toBeFocused();
+    await closeWithEscape(actor);
     const history = page.getByTestId("app-perms-history-btn");
     await history.press("Enter");
     await expect(dialog.getByTestId("app-perms-matrix-history-empty")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(history).toBeFocused();
+    await closeWithEscape(history);
     await expect(hosting).toHaveValue("Read");
     await save.press("Enter");
     await expect(dialog.getByRole("listitem")).toHaveText(["RSSI", "CSN", "Architecte Applicatif (AA)"]);
@@ -154,9 +160,7 @@ for (const width of [1440, 1280, 375]) {
     await expect(dialog).toBeHidden();
     await expect(save).toBeFocused();
     await save.press("Enter");
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await closeWithEscape(save);
     await expect(compliance).toHaveValue("Read");
     await page.getByTestId("role-matrix-cancel").press("Enter");
     await expect(save).toBeDisabled();
