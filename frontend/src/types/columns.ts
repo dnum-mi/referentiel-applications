@@ -37,7 +37,7 @@ export const AVAILABLE_COLUMNS: ColumnConfig[] = [
   restrictedColumn("pra", "PRA", 150),
   restrictedColumn("homologation", "Homologation", 180),
   restrictedColumn("homologationDateEnd", "Date de fin d'homologation", 220),
-  standardColumn("status", "Statut", 150),
+  standardColumn("status", "Statut", 200),
   standardColumn("applicationViews", "Nombre de consultations", 100),
   standardColumn("technicalMaturity", "Maturité technique", 150),
   standardColumn("businessMaturity", "Maturité métier", 150),

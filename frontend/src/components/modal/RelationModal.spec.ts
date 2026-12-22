@@ -190,6 +190,24 @@ describe("RelationModal", () => {
     wrapper.unmount();
   });
 
+  it("préserve le sens d’un remplacement entrant sans fermer avant la réponse du serveur", async () => {
+    const wrapper = renderModal("edit", "target");
+    await wrapper.setProps({ relation: { ...relation, type: RelationType.IN_REPLACEMENT_OF } });
+    expect(wrapper.getComponent({ name: "DsfrSelect" }).props("modelValue")).toBe("successor");
+    await wrapper.get('[data-testid="edit-relation-save-btn"]').trigger("click");
+    expect(wrapper.emitted("updateRelation")).toEqual([
+      [
+        expect.objectContaining({
+          applicationSourceId: "source",
+          applicationTargetId: "target",
+          type: RelationType.IN_REPLACEMENT_OF,
+        }),
+      ],
+    ]);
+    expect(wrapper.emitted("close")).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it("garde la source en lecture seule et le sens de stockage depuis la fiche cible", async () => {
     const wrapper = renderModal("edit", "target");
     expect(wrapper.get('[data-testid="relation-linked-application"]').text()).toContain("Application source");

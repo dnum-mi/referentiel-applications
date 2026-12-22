@@ -204,7 +204,7 @@ function onColumnResize(event: { field: string; width: string }) {
     </template>
 
     <template #body-status="{ data }">
-      {{ data.statusDisplay }}
+      <span class="multiline-cell">{{ data.statusDisplay }}</span>
     </template>
 
     <template #body-businessDivision="{ data }">

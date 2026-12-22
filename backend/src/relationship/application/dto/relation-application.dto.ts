@@ -19,6 +19,17 @@ export class RelationApplicationDto {
   mediationServiceId: string | null;
 }
 
+export class UpdateRelationDto extends RelationApplicationDto {
+  @ApiPropertyOptional({
+    description:
+      "Application qui remplace la cible. Réservé aux remplacements. Si absent, la source reste inchangée.",
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  applicationSourceId?: string;
+}
+
 export class DeclareSuccessorDto {
   @ApiProperty()
   @IsString()

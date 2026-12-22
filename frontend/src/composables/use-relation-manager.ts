@@ -229,6 +229,7 @@ export function useRelationManager(applicationId: MaybeRefOrGetter<string>) {
       if (!published || !isCurrent(context)) return;
       toaster.addSuccessMessage("Relation mise à jour avec succès!");
       closeEditRelationModal();
+      return true;
     } catch {
       // On garde la modale ouverte : l'utilisateur peut corriger et réessayer (#2383).
       if (isCurrent(context)) toaster.addErrorMessage("Erreur lors de la mise à jour de la relation.");

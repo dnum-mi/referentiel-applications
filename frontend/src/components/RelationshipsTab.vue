@@ -9,7 +9,7 @@ import { computed, onDeactivated, ref, watch } from "vue";
 import RefAppTable from "./RefAppTable.vue";
 import RelationshipGraph from "./RelationShipGraph.vue";
 import { Permission } from "@/client";
-import type { RelationCreate } from "@/models/relations";
+import type { RelationCreate, RelationUpdate } from "@/models/relations";
 import { useAppPermission } from "@/composables/use-app-permission";
 
 defineOptions({ inheritAttrs: false });
@@ -98,6 +98,9 @@ const addRelationButton = computed(() => ({
 // --- Fonctions actions ---
 async function onAddRelation(relation: RelationCreate) {
   if (await handleCreateRelation(relation)) emit("update:application");
+}
+async function onUpdateRelation(relation: RelationUpdate) {
+  if (await handleUpdateRelation(relation)) emit("update:application");
 }
 
 function onPage(event: DataTablePageEvent) {
@@ -331,7 +334,7 @@ watch(
     :application-label="props.application.label"
     data-testid="relation-edit-modal"
     @close="closeEditRelationModal"
-    @update-relation="handleUpdateRelation"
+    @update-relation="onUpdateRelation"
   />
   <DeleteConfirmationModal
     :opened="showDeleteConfirmation"
