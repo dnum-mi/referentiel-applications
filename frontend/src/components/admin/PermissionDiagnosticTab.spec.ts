@@ -251,7 +251,7 @@ describe("Diagnostic des droits (#3486)", () => {
       }),
     );
     await submit();
-    expect(wrapper.get('[data-testid="diagnostic-result"]').text()).toContain("Ce compte est bloqué");
+    expect(wrapper.get('[data-testid="diagnostic-result"] output').text()).toContain("Ce compte est bloqué");
     expect(wrapper.text()).toContain("Groupe");
     expect(wrapper.text()).toContain("Sans type d’acteur");
     expect(wrapper.text()).toContain("Type par défaut : Défaut");

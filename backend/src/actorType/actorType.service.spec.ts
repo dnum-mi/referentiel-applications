@@ -165,7 +165,14 @@ describe("ActorTypeService — historique des permissions", () => {
       $transaction: transaction,
     } as never);
     const getMatrix = jest.spyOn(service, "getPermsMatrix");
-    return { service, getMatrix, actorType, metadata, transaction };
+    return {
+      service,
+      getMatrix,
+      actorType,
+      appPermissions,
+      metadata,
+      transaction,
+    };
   }
 
   it("omet les anciens types sans rôle ni matrice et utilise les droits du rôle même sans ligne locale", async () => {
@@ -224,6 +231,28 @@ describe("ActorTypeService — historique des permissions", () => {
     expect(description).toContain("Informations - Lecture: Oui → Non");
     expect(description).toContain("Informations - Écriture: Non → Oui");
     expect(description).not.toContain("Type d'acteur new");
+  });
+
+  it("arrête les mises à jour de la matrice au premier échec sans écrire d’historique", async () => {
+    const { service, getMatrix, appPermissions, metadata } = setup();
+    const rows = ["a", "b", "c"].map(permissions);
+    getMatrix.mockResolvedValue(rows);
+    const error = new Error("Échec de la deuxième écriture");
+    appPermissions.update
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(error);
+
+    await expect(
+      service.updatePermsMatrix(
+        rows.map((row) => ({ ...row, ActorRead: true })),
+        "admin",
+      ),
+    ).rejects.toBe(error);
+
+    expect(
+      appPermissions.update.mock.calls.map(([args]) => args.where.actorTypeId),
+    ).toEqual(["a", "b"]);
+    expect(metadata.create).not.toHaveBeenCalled();
   });
 
   it("conserve le code fonctionnel du type quand il existe", async () => {

@@ -1,4 +1,5 @@
 import { MetadataTypes } from "src/utils/constants.util";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
 import { relationAddMetadata } from "../../../relation-add-metadata";
 import { normalizeCorrelationPair } from "../../correlation-pair.util";
 import { Injectable } from "@nestjs/common";
@@ -61,11 +62,7 @@ export class CorrelationSuggestionRepository implements ICorrelationSuggestionRe
     return { results, total };
   }
 
-  async review(
-    id: string,
-    status: "ACCEPTED" | "REJECTED",
-    reviewedById: string,
-  ) {
+  review(id: string, status: "ACCEPTED" | "REJECTED", reviewedById: string) {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.correlationSuggestion.updateMany({
         where: { id, status: "PENDING" },
@@ -87,21 +84,19 @@ export class CorrelationSuggestionRepository implements ICorrelationSuggestionRe
           skipDuplicates: true,
         });
         if (relation.count) {
-          for (const entry of relationAddMetadata(suggestion, reviewedById)) {
-            const description = `${MetadataTypes.add.label} ${entry.title}`;
+          const entries = relationAddMetadata(suggestion, reviewedById);
+          await forEachInSeries(entries, async ({ applicationId, title }) => {
+            const description = `${MetadataTypes.add.label} ${title}`;
             await tx.metadata.create({
               data: {
-                applicationId: entry.applicationId,
+                applicationId,
                 createdById: reviewedById,
                 action: MetadataTypes.add.dbAction,
                 description,
               },
             });
-            notifications.push({
-              applicationId: entry.applicationId,
-              description,
-            });
-          }
+            notifications.push({ applicationId, description });
+          });
         }
       }
       return { suggestion, applied: updated.count === 1, notifications };

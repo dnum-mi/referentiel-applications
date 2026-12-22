@@ -154,8 +154,8 @@ onBeforeUnmount(() => {
       <p class="fr-text--sm">
         Instantané du {{ formatDateFR(diagnostic.generatedAt) }}. Relancez la consultation après une modification des habilitations.
       </p>
-      <p v-if="diagnostic.user.isBlocked" role="status" class="fr-error-text">
-        Ce compte est bloqué : aucun accès ne peut être exercé. Les sources ci-dessous décrivent sa configuration.
+      <p v-if="diagnostic.user.isBlocked" class="fr-error-text">
+        <output>Ce compte est bloqué : aucun accès ne peut être exercé. Les sources ci-dessous décrivent sa configuration.</output>
       </p>
       <h4>Affectations applicables</h4>
       <div v-if="diagnostic.assignments.length" class="fr-table fr-table--bordered">

@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { MetadatasService } from "src/metadatas/metadatas.service";
 import { PaginatedResponseDto } from "src/common/dto";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
 import {
   CorrelationSignalsDto,
   CorrelationSuggestionDto,
@@ -78,13 +79,13 @@ export class CorrelationSuggestionService {
         params: { status: suggestion.status },
       });
     }
-    for (const { applicationId, description } of notifications) {
-      await this.metadatasService.notifyFollowedApplicationSubscribers(
+    await forEachInSeries(notifications, ({ applicationId, description }) =>
+      this.metadatasService.notifyFollowedApplicationSubscribers(
         applicationId,
         userId,
         description,
-      );
-    }
+      ),
+    );
     return toCorrelationSuggestionDto(suggestion);
   }
 }

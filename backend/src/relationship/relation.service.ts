@@ -1,4 +1,5 @@
 import { relationAddMetadata } from "./relation-add-metadata";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
 import {
   BadRequestException,
   Inject,
@@ -48,9 +49,10 @@ export class RelationService {
     const createdRelation = await this.relationRepository.create(
       relationData(applicationSourceId, dto),
     );
-    for (const entry of relationAddMetadata(createdRelation, requestorId)) {
-      await this.metadataService.createMetadata(entry);
-    }
+    const entries = relationAddMetadata(createdRelation, requestorId);
+    await forEachInSeries(entries, (entry) =>
+      this.metadataService.createMetadata(entry),
+    );
 
     return createdRelation;
   }
