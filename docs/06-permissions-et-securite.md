@@ -372,6 +372,10 @@ Pour un **administrateur avec périmètre**, le rattachement défini ci-dessus c
 
 Le serveur applique cette restriction avant la recherche, le tri, la pagination et le calcul des totaux. Elle vaut pour le portefeuille, TIME, les exports et les signalements liés à une application. Une relation n’est visible que si ses deux applications le sont. Les opérations réservées aux administrateurs globaux, dont la gestion des corrélations, restent réservées à ces comptes.
 
+Dans le catalogue de données, les sources et les usages n’affichent que les applications visibles. Une description partagée avec une fiche hors périmètre reste consultable, mais le compte limité ne peut ni la modifier ni la supprimer.
+
+Les compteurs des tags et des directions métier, les cibles des campagnes qualité et le bilan envoyé au sponsor portent sur les seules applications visibles. Pour ne pas révéler leur nombre global par l’ordre des résultats, le serveur trie les tags par nom par défaut. Pour ces administrateurs, une demande de tri des campagnes par nombre de cibles utilise le nom de la campagne puis son identifiant.
+
 Les relevés historiques d’indice de qualité sont globaux. Pour un administrateur avec périmètre, le graphique présente uniquement la moyenne du jour calculée sur les applications visibles, si la période inclut ce jour. Une période passée ne renvoie aucun relevé.
 
 ### 6.2. Effet sur l'administration des utilisateurs

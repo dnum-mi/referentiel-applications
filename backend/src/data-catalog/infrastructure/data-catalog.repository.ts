@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { APPLICATION_OUT_OF_SCOPE } from "src/common/utils/application-scope";
+import { ForbiddenException, Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -35,17 +36,54 @@ function buildDataApplicationOrderBy(
 export class DataCatalogPrismaRepository implements IDataCatalogRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  private static readonly dataDescriptionInclude = {
-    families: true,
-    tags: true,
-    applicationsSource: { select: { id: true, label: true } },
-  };
+  private descriptionInclude(scope?: Prisma.ApplicationWhereInput) {
+    return {
+      families: true,
+      tags: true,
+      applicationsSource: { where: scope, select: { id: true, label: true } },
+    };
+  }
 
   // =====================================================
   // DATA DESCRIPTION
   // =====================================================
 
-  async createDescription(dto: CreateDataDescriptionDto) {
+  // Les descriptions sont partagées. Une écriture ne doit ni ajouter une
+  // source inaccessible ni effacer un lien masqué par la lecture filtrée.
+  private async checkSources(
+    scope: Prisma.ApplicationWhereInput | undefined,
+    sources?: string[],
+    descriptionId?: string,
+  ) {
+    if (!scope) return;
+    if (sources?.length) {
+      const ids = [...new Set(sources)];
+      const count = await this.prisma.application.count({
+        where: { ...scope, id: { in: ids } },
+      });
+      if (count !== ids.length)
+        throw new ForbiddenException(APPLICATION_OUT_OF_SCOPE);
+    }
+    if (descriptionId) {
+      const hidden = await this.prisma.dataDescription.findFirst({
+        where: {
+          id: descriptionId,
+          OR: [
+            { applicationsSource: { some: { NOT: scope } } },
+            { dataApplications: { some: { application: { NOT: scope } } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (hidden) throw new ForbiddenException(APPLICATION_OUT_OF_SCOPE);
+    }
+  }
+
+  async createDescription(
+    dto: CreateDataDescriptionDto,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    await this.checkSources(scope, dto.applicationSourceIds);
     return this.prisma.dataDescription.create({
       data: {
         name: dto.name,
@@ -67,30 +105,36 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
             }
           : undefined,
       },
-      include: DataCatalogPrismaRepository.dataDescriptionInclude,
+      include: this.descriptionInclude(scope),
     });
   }
 
-  async findAllDescriptions(page: number, pageSize: number, name?: string) {
+  async findAllDescriptions(
+    page: number,
+    pageSize: number,
+    name?: string,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
     return this.prisma.dataDescription.findMany({
       skip: page * pageSize,
       take: pageSize,
       where: name
         ? { name: { contains: name, mode: "insensitive" } }
         : undefined,
-      include: DataCatalogPrismaRepository.dataDescriptionInclude,
+      include: this.descriptionInclude(scope),
       orderBy: {
         name: "asc",
       },
     });
   }
 
-  async findDescriptionById(id: string) {
+  async findDescriptionById(id: string, scope?: Prisma.ApplicationWhereInput) {
     return this.prisma.dataDescription.findUnique({
       where: { id },
       include: {
-        ...DataCatalogPrismaRepository.dataDescriptionInclude,
+        ...this.descriptionInclude(scope),
         dataApplications: {
+          where: { application: scope },
           include: {
             application: {
               select: { id: true, label: true },
@@ -101,7 +145,12 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
     });
   }
 
-  async updateDescription(id: string, dto: Partial<CreateDataDescriptionDto>) {
+  async updateDescription(
+    id: string,
+    dto: Partial<CreateDataDescriptionDto>,
+    scope?: Prisma.ApplicationWhereInput,
+  ) {
+    await this.checkSources(scope, dto.applicationSourceIds, id);
     return this.prisma.dataDescription.update({
       where: { id },
       data: {
@@ -127,11 +176,12 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
             }
           : undefined,
       },
-      include: DataCatalogPrismaRepository.dataDescriptionInclude,
+      include: this.descriptionInclude(scope),
     });
   }
 
-  async deleteDescription(id: string) {
+  async deleteDescription(id: string, scope?: Prisma.ApplicationWhereInput) {
+    await this.checkSources(scope, undefined, id);
     await this.prisma.dataDescription.delete({
       where: { id },
     });
@@ -140,6 +190,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
   async findOneApplicationData(
     applicationId: string,
     dataApplicationId: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     return this.prisma.dataApplication.findFirst({
       where: {
@@ -151,8 +202,9 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
         exposures: true,
         dataDescription: {
           include: {
-            ...DataCatalogPrismaRepository.dataDescriptionInclude,
+            ...this.descriptionInclude(scope),
             dataApplications: {
+              where: { application: scope },
               include: {
                 sensibility: true,
                 exposures: true,
@@ -176,33 +228,31 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
     pageSize: number,
     order: "asc" | "desc" = "asc",
     sortBy?: string,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     return this.prisma.dataApplication.paginate({
       where: { applicationId },
-      include: {
-        dataDescription: {
-          include: DataCatalogPrismaRepository.dataDescriptionInclude,
-        },
-        sensibility: true,
-        exposures: true,
-      },
+      include: this.applicationDataInclude(scope),
       orderBy: buildDataApplicationOrderBy(sortBy, order),
       page,
       pageSize,
     });
   }
 
-  private static readonly applicationDataInclude = {
-    dataDescription: {
-      include: DataCatalogPrismaRepository.dataDescriptionInclude,
-    },
-    sensibility: true,
-    exposures: true,
-  };
+  private applicationDataInclude(scope?: Prisma.ApplicationWhereInput) {
+    return {
+      dataDescription: {
+        include: this.descriptionInclude(scope),
+      },
+      sensibility: true,
+      exposures: true,
+    };
+  }
 
   async createApplicationData(
     applicationId: string,
     dto: CreateDataApplicationDto,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     return this.prisma.dataApplication.create({
       data: {
@@ -219,7 +269,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
         updateFrequency: dto.updateFrequency,
         conservation: dto.conservation,
       },
-      include: DataCatalogPrismaRepository.applicationDataInclude,
+      include: this.applicationDataInclude(scope),
     });
   }
 
@@ -227,6 +277,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
     applicationId: string,
     dataApplicationId: string,
     dto: Partial<CreateDataApplicationDto>,
+    scope?: Prisma.ApplicationWhereInput,
   ) {
     const result = await this.prisma.dataApplication.updateMany({
       where: { id: dataApplicationId, applicationId },
@@ -249,7 +300,7 @@ export class DataCatalogPrismaRepository implements IDataCatalogRepository {
 
     return this.prisma.dataApplication.findUnique({
       where: { id: dataApplicationId },
-      include: DataCatalogPrismaRepository.applicationDataInclude,
+      include: this.applicationDataInclude(scope),
     });
   }
 

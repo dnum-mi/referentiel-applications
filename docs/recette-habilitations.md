@@ -70,6 +70,13 @@ de profil dans le même navigateur.
    de `/A`. Vérifier que les relations, signalements et notifications ne
    révèlent plus les fiches hors périmètre. Vérifier que le compte limité
    ne peut pas ouvrir la gestion globale des corrélations.
+6. **Données partagées et campagnes (CA14.3, 6 et 10).** Associer un même
+   tag et une même donnée à une fiche visible et à un témoin. Vérifier le
+   compteur du tag, les sources et les usages de la donnée. Le compte limité
+   ne peut ni rattacher le témoin ni effacer le lien masqué. Avec la capacité
+   de gestion des campagnes, consulter une campagne déjà envoyée aux deux
+   fiches. Contrôler les cibles, la progression et le bilan du sponsor dans
+   la boîte de test. Seule la fiche visible doit contribuer aux résultats.
 
 ## Rejouer les contrôles
 

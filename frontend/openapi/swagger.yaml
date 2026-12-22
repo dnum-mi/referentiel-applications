@@ -3819,11 +3819,15 @@ paths:
 
         \  - Filtrage possible par nom.
 
+        \  - Le nombre d’applications associées à chaque tag tient compte du
+        périmètre administratif.
+
         \  - Tri possible par :
 
-        \    - `popularité` (défaut)
+        \    - `popularité` (par défaut sans restriction de périmètre
+        administratif)
 
-        \    - `name`
+        \    - `name` (par défaut pour un administrateur de périmètre)
 
         \    - `createdAt`
 
@@ -4019,7 +4023,8 @@ paths:
             type: string
       responses:
         "200":
-          description: Liste des tags trouvés
+          description: Liste des directions métier avec le nombre d’organisations et le
+            nombre d’applications visibles
           content:
             application/json:
               schema:
@@ -9434,6 +9439,10 @@ paths:
       tags: &a79
         - Quality Campaigns
     get:
+      description: Les indicateurs portent sur les applications visibles. Pour un
+        administrateur de périmètre, le tri targetCount utilise le nom de la
+        campagne puis son identifiant afin de ne pas révéler le nombre global de
+        cibles.
       operationId: QualityCampaignController_findAll
       parameters:
         - name: page
