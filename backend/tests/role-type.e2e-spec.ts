@@ -79,6 +79,11 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         .expect(403);
 
       await request(app().getHttpServer())
+        .get("/role-types/permissions/matrix")
+        .set("Authorization", `Bearer ${token}`)
+        .expect(403);
+
+      await request(app().getHttpServer())
         .get("/role-types/00000000-0000-0000-0000-000000000000")
         .set("Authorization", `Bearer ${token}`)
         .expect(403);
@@ -662,6 +667,15 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     expect(
       detailRes.body.actorTypes.map((at: { label: string }) => at.label),
     ).toEqual(["Animateur Local Sécurité", "Responsable Sécurité SI"]);
+
+    const matrix = await request(app().getHttpServer())
+      .get("/role-types/permissions/matrix")
+      .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`)
+      .expect(200);
+    expect(matrix.body).toEqual(
+      expect.arrayContaining([freeRes.body, detailRes.body]),
+    );
+    expect(matrix.body).toHaveLength(listRes.body.length);
 
     const blocked = await removeRole(sharedRoleId).expect(409);
     expect(blocked.body).toMatchObject({ code: "ROLE_TYPE_IN_USE" });

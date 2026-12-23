@@ -57,6 +57,18 @@ export class RoleTypeController {
     return this.roleTypeService.findAll();
   }
 
+  @Get("permissions/matrix")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Consulter la matrice des permissions par rôle" })
+  @ApiOkResponse({ type: RoleTypeDetailDto, isArray: true })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: "Permission GlobalAdminManage requise",
+  })
+  public getMatrix(): Promise<RoleTypeDetailDto[]> {
+    return this.roleTypeService.getMatrix();
+  }
+
   @Get(":id")
   @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({

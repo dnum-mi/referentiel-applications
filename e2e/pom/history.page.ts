@@ -118,7 +118,7 @@ export class MetadataDetailPage extends BasePage {
   private error = () => this.byTestId("metadata-error");
   private notFound = () => this.byTestId("metadata-not-found");
   // Pas de testid dédié pour ce sous-bloc : recherche par classe scopée à `metadata-description`
-  // (pattern déjà employé pour `app-perms-table`, cf. `AdminPage.expectPermsMatrixLegendVisible`).
+  // (pattern déjà employé pour `role-matrix-table`, cf. `AdminPage.expectPermsMatrixLegendVisible`).
   private descriptionDetails = () =>
     this.description().locator(".description-details");
   private descriptionDetailLines = () =>

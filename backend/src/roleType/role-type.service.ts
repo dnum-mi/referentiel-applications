@@ -99,6 +99,14 @@ export class RoleTypeService {
     }));
   }
 
+  public async getMatrix(): Promise<RoleTypeDetailDto[]> {
+    const roles = await this.prisma.roleType.findMany({
+      orderBy: [{ label: "asc" }, { code: "asc" }],
+      include: ROLE_TYPE_DETAIL_INCLUDE,
+    });
+    return roles.map(mapToRoleTypeDetailDto);
+  }
+
   public async findOne(id: string): Promise<RoleTypeDetailDto> {
     const role = await this.prisma.roleType.findUnique({
       where: { id },

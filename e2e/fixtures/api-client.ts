@@ -581,14 +581,15 @@ export class ApiClient {
     return this.get("/actorTypes?pageSize=0");
   }
 
-  permsMatrix(): Promise<PermsMatrixEntry[] | null> {
-    return this.get<PermsMatrixEntry[]>("/actorTypes/perms-matrix");
+  createRoleType(code: string, label: string) {
+    return this.post<{ id: string; code: string }>("/role-types", {
+      code,
+      label,
+    });
   }
 
-  updatePermsMatrix(
-    body: PermsMatrixEntry[],
-  ): Promise<PermsMatrixEntry[] | null> {
-    return this.patch<PermsMatrixEntry[]>("/actorTypes/perms-matrix", body);
+  deleteRoleType(id: string) {
+    return this.del(`/role-types/${id}`);
   }
 
   /**
@@ -752,11 +753,6 @@ export interface ComplianceShape {
   homologation_status: string | null;
   eco_index_target_url: string | null;
   eco_index_score: number | null;
-}
-
-export interface PermsMatrixEntry {
-  actorTypeId: string;
-  [perm: string]: string | boolean;
 }
 
 /** Entrée de l'historique des modifications (Metadata), champs utiles aux tests HIS-*. */

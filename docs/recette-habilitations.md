@@ -2,7 +2,7 @@
 
 Ce protocole complète le [guide d’administration](./07-fonctionnalites.md) et
 la [description des droits effectifs](./06-permissions-et-securite.md). Il couvre
-les treize parcours de la fonctionnalité.
+les treize premiers parcours et la préparation de plusieurs changements par rôle (#3638).
 
 ## Préparer la recette
 
@@ -28,7 +28,7 @@ personnelles ni de jetons.
 | #3478  | Retirer l’écriture sur la conformité au rôle partagé. Vérifier l’aperçu puis enregistrer.                                         | Seuls les deux types concernés sont annoncés. Après rechargement, ils passent à la lecture seule et le type témoin reste inchangé.                                                |
 | #3479  | Créer un type d’acteur. Essayer de valider sans rôle puis sélectionner un rôle.                                                   | La validation reste bloquée sans rôle. Les droits affichés avant enregistrement correspondent au rôle retrouvé après réouverture.                                                 |
 | #3480  | Prévisualiser le passage du rôle conformité au rôle technologies. Annuler puis recommencer et confirmer.                          | L’aperçu distingue gains, pertes et affectations. L’annulation conserve l’ancien rôle. La confirmation remplace les droits.                                                       |
-| #3481  | Consulter les droits hérités. Suivre deux fois le lien vers le rôle en revenant à la matrice entre les visites.                   | La matrice héritée est en lecture seule. Le bon rôle s’ouvre à chaque visite. Échap ferme la fiche et rend le focus au titre de l’onglet.                                         |
+| #3481  | Cliquer sur un type sous son rôle. Suivre deux fois le lien vers le rôle en revenant à la matrice entre les visites.              | La matrice héritée est en lecture seule. Le bon rôle s’ouvre à chaque visite. Échap ferme la fiche et rend le focus au titre de l’onglet.                                         |
 | #3482  | Affecter le lecteur comme RSSI sur A. Modifier une conformité sur A puis essayer sur B, dans l’interface et par API.              | La modification persiste sur A. Sur B, le bouton est désactivé, le PATCH renvoie 403 et la valeur initiale est conservée.                                                         |
 | #3483  | Sur A, cumuler deux fonctions donnant la lecture de la conformité. Retirer celle qui donne aussi l’écriture sur les technologies. | Le droit commun n’apparaît qu’une fois. Après rechargement, la lecture reste disponible et l’écriture sur les technologies disparaît.                                             |
 | #3484  | Suivre la [procédure de migration et de retour arrière](./operations-migration-roles.md) sur la copie dédiée.                     | Aucun écart de droits pour l’acteur et le profil par défaut. Les affectations sont conservées. Le retour restaure les rattachements initiaux et refuse d’effacer un rôle modifié. |
@@ -38,6 +38,17 @@ personnelles ni de jetons.
 Pour #3486, le jeu de test reproduit une permission individuelle historique
 `ComplianceWrite` en base. Le formulaire actuel ne permet pas de l’attribuer
 individuellement. Ne pas élargir les droits délégables pour préparer le test.
+
+## Matrice par rôle · [#3638](https://github.com/dnum-mi/referentiel-applications/issues/3638)
+
+- [ ] Avec un administrateur global, retrouver SSI (RSSI et CSN), Architecte et un rôle libre. Vérifier les dix domaines. Le rôle libre créé sans droit n’affiche aucune lecture propre, même sur les informations générales et les données.
+- [ ] Vérifier que les listes où la lecture est obligatoire ne proposent ni **Rien** ni **Choisir**. Dans **Signalements**, vérifier que **Publication** seule est distincte de **Lecture et publication** et que **Gestion** accorde les trois droits. Annuler.
+- [ ] Passer d’**Écriture** à **Lecture** au clavier dans les listes Conformités de SSI et Hébergements d’Architecte. Vérifier les deux mentions **Modifié**, le compteur et la conservation d’une éventuelle écriture seule sur un autre domaine.
+- [ ] Choisir **Enregistrer**. Seules les deux modifications doivent apparaître avec les types concernés. Vérifier qu’aucun changement n’est encore appliqué.
+- [ ] Revenir à la saisie puis annuler. Recharger la page et retrouver les deux autorisations d’écriture et le rôle témoin inchangé.
+- [ ] Vérifier que l’administrateur de périmètre ne voit pas l’onglet et que l’API refuse la lecture de la matrice par rôle (403).
+
+Le test Chromium sur données simulées se lance depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts`.
 
 ## Rejouer les contrôles
 

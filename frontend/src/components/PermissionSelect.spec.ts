@@ -53,7 +53,7 @@ describe("PermissionSelect", () => {
     const button = wrapper.get("button");
     expect(button.text()).toBe("RO");
 
-    await wrapper.setProps({ write: true });
+    await wrapper.setProps({ read: true, write: true });
     expect(button.text()).toBe("RW");
     await button.trigger("click");
     expect(button.text()).toBe("RO");
