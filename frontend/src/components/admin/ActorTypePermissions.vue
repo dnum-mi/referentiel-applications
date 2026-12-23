@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { InheritedPermissionsDto } from "@/client/types.gen";
+import { legacyRoleCode } from "./role-permissions";
 import RolePermissionsTable from "./RolePermissionsTable.vue";
 
 const props = defineProps<{ actorTypeId: string }>();
@@ -38,8 +39,10 @@ onBeforeUnmount(() => {
   </div>
   <template v-if="detail">
     <p v-if="detail.role">
-      Source : rôle <strong>{{ detail.role.label }} ({{ detail.role.code }})</strong>. Ces droits sont hérités et consultables en lecture
-      seule.
+      Source : rôle
+      <strong
+        >{{ detail.role.label }}<span v-if="!legacyRoleCode.test(detail.role.code)"> ({{ detail.role.code }})</span></strong
+      >. Ces droits sont hérités et consultables en lecture seule.
     </p>
     <p v-else>Source : matrice historique de ce type d’acteur, en attente de migration.</p>
     <RolePermissionsTable :permissions="detail.permissions" />

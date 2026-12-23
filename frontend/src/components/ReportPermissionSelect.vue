@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DsfrToggleSwitch } from "@gouvminint/vue-dsfr";
+import PermissionSwitch from "./PermissionSwitch.vue";
 
 type ReportPermissionValue = "Read" | "Post" | "Manage";
 const props = defineProps<{
@@ -7,6 +7,7 @@ const props = defineProps<{
   post: boolean;
   manage: boolean;
   id: string;
+  context: string;
 }>();
 
 const emits = defineEmits<{
@@ -30,26 +31,29 @@ function toggle(permission: ReportPermissionValue, enabled: boolean) {
 
 <template>
   <div class="report-permission-select" data-testid="report-permission-select">
-    <DsfrToggleSwitch
+    <PermissionSwitch
+      :id="`${id}-read`"
+      :context="context"
       :model-value="read || manage"
       label="Lecture"
-      no-text
       :disabled="manage"
       data-testid="report-permission-read"
       @update:model-value="toggle('Read', $event)"
     />
-    <DsfrToggleSwitch
+    <PermissionSwitch
+      :id="`${id}-post`"
+      :context="context"
       :model-value="post || manage"
       label="Publication"
-      no-text
       :disabled="manage"
       data-testid="report-permission-post"
       @update:model-value="toggle('Post', $event)"
     />
-    <DsfrToggleSwitch
+    <PermissionSwitch
+      :id="`${id}-manage`"
+      :context="context"
       :model-value="manage"
       label="Gestion"
-      no-text
       data-testid="report-permission-manage"
       @update:model-value="toggle('Manage', $event)"
     />

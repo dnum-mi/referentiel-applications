@@ -6,6 +6,7 @@ const props = withDefaults(
     read?: boolean;
     write?: boolean;
     id: string;
+    context?: string;
     permOrder?: PermissionValue[];
   }>(),
   {
@@ -28,42 +29,43 @@ const permDict = {
     text: "Lecture seule (RO)",
     class: "permission-Read",
   },
+  WriteOnly: {
+    label: "W",
+    text: "Écriture seule (W)",
+    class: "permission-Write",
+  },
   Write: {
     label: "RW",
     text: "Lecture et écriture (RW)",
     class: "permission-Write",
   },
 };
-const permOrder = props.permOrder;
+const currentState = ref<PermissionValue | "WriteOnly">("none");
 
-const permIndex = ref(0);
-
-// Conserve les clics optimistes tout en suivant les permissions rechargées par le parent.
+// Une écriture seule migrée est affichable, mais ne fait pas partie des choix proposés.
 watch(
   [() => props.read, () => props.write],
   ([read, write]) => {
-    const readPermission = read ? "Read" : "none";
-    const currentPermission = write ? "Write" : readPermission;
-    const foundIndex = permOrder.indexOf(currentPermission);
-    permIndex.value = foundIndex === -1 ? 0 : foundIndex;
+    if (write && !read) currentState.value = "WriteOnly";
+    else {
+      const value = write ? "Write" : read ? "Read" : "none";
+      currentState.value = props.permOrder.includes(value) ? value : props.permOrder[0];
+    }
   },
   { immediate: true },
 );
 
-const toggleTitle = computed(() => {
-  const current = permDict[permOrder[permIndex.value]];
-  const nextIndex = permIndex.value >= permOrder.length - 1 ? 0 : permIndex.value + 1;
-  const next = permDict[permOrder[nextIndex]];
-  return `Sélection actuelle : ${current.text}, après activation : ${next.text}`;
+const nextState = computed(() => {
+  const index = currentState.value === "WriteOnly" ? -1 : props.permOrder.indexOf(currentState.value);
+  return props.permOrder[(index + 1) % props.permOrder.length];
 });
+const toggleTitle = computed(
+  () => `Sélection actuelle : ${permDict[currentState.value].text}, après activation : ${permDict[nextState.value].text}`,
+);
 
 function togglePermission() {
-  if (permIndex.value >= permOrder.length - 1) {
-    permIndex.value = 0; // Reset to "read" if minimum read is required
-  } else {
-    permIndex.value++;
-  }
-  emit("update:model-value", permOrder[permIndex.value]);
+  currentState.value = nextState.value;
+  emit("update:model-value", currentState.value);
 }
 </script>
 
@@ -73,14 +75,14 @@ function togglePermission() {
     class="toggle-permission"
     tertiary
     small
-    :class="permDict[permOrder[permIndex]].class"
+    :class="permDict[currentState].class"
     :title="toggleTitle"
-    :aria-label="toggleTitle"
+    :aria-label="context ? `${context}, ${permDict[currentState].label}. ${toggleTitle}` : toggleTitle"
     data-testid="permission-toggle"
-    :data-state="permOrder[permIndex]"
+    :data-state="currentState"
     @click="togglePermission"
   >
-    {{ permDict[permOrder[permIndex]].label }}
+    {{ permDict[currentState].label }}
   </DsfrButton>
 </template>
 

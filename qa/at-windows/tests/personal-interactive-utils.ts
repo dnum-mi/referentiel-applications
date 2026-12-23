@@ -46,11 +46,9 @@ export function initialPersonalUser() {
   };
 }
 
-export const initialPersonalMatrix = {
-  actorTypeId: personalActorTypeId,
+const rolePermissions = {
   AppRead: true,
   AppWrite: false,
-  AppWritePriority: false,
   HostingRead: false,
   HostingWrite: false,
   LinkRead: false,
@@ -89,10 +87,8 @@ export async function personalNetwork(
     userMode: "error" as "error" | "success",
     syncMode: "error" as "error" | "success",
     suggestionMode: "error" as "error" | "success",
-    matrixMode: "error" as "error" | "success",
     delayMs: 900,
   };
-  let persistedMatrix = [{ ...initialPersonalMatrix }];
   const personalCalls: {
     method: string;
     pathname: string;
@@ -105,7 +101,7 @@ export async function personalNetwork(
     pathname: string;
     body?: unknown;
   }[] = [];
-  type ReplyKind = "suggestion" | "user" | "sync" | "matrix";
+  type ReplyKind = "suggestion" | "user" | "sync";
   const held = new Set<ReplyKind>();
   const pending: { kind: ReplyKind; resolve(): void }[] = [];
   async function pause(kind: ReplyKind) {
@@ -242,24 +238,17 @@ export async function personalNetwork(
       };
     } else if (
       method === "GET" &&
-      url.pathname === "/api/v2/actorTypes/perms-matrix"
+      url.pathname === "/api/v2/role-types/permissions/matrix"
     ) {
-      data = persistedMatrix.map((row) => ({ ...row }));
-    } else if (
-      method === "PATCH" &&
-      url.pathname === "/api/v2/actorTypes/perms-matrix"
-    ) {
-      body = request.postDataJSON() as unknown;
-      personalStarted.push({ method, pathname: url.pathname, body });
-      await pause("matrix");
-      await new Promise((resolve) => setTimeout(resolve, state.delayMs));
-      status = state.matrixMode === "success" ? 200 : 500;
-      if (status === 200) {
-        if (!Array.isArray(body))
-          throw new Error("Matrice fictive attendue en tableau");
-        persistedMatrix = body as typeof persistedMatrix;
-        data = persistedMatrix.map((row) => ({ ...row }));
-      } else data = { message: "Matrice fictivement refusée" };
+      data = [
+        {
+          id: "personal",
+          code: "MOA",
+          label: "Maîtrise fictive personnelle",
+          actorTypes: [],
+          permissions: rolePermissions,
+        },
+      ];
     } else return route.fallback();
     personalCalls.push({
       method,
@@ -277,7 +266,6 @@ export async function personalNetwork(
     personalStarted,
     pageErrors,
     target,
-    persistedMatrix: () => persistedMatrix,
     hold: (kind: ReplyKind) => held.add(kind),
     pending,
     release,

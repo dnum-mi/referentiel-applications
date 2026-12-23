@@ -18,7 +18,6 @@ import {
   mountPersonalScene,
   finishPersonal,
   observePersonal,
-  personalActorTypeId,
   personalUserId,
 } from "./personal-interactive-utils.js";
 
@@ -28,7 +27,7 @@ test.beforeEach(async ({}, info) => {
   info.annotations.push({
     type: "RGAA",
     description:
-      "7.1.2 — G1–G3 : véritables UserActions, UserPermissions et matrice persistée ; API fictive, seule la parole NVDA native qualifie la restitution",
+      "7.1.2 — G1–G3 : véritables UserActions, UserPermissions et aperçu des droits par rôle ; API fictive, seule la parole NVDA native qualifie la restitution",
   });
 });
 
@@ -106,7 +105,7 @@ async function releaseReply(
   page: Page,
   nvda: NVDAPlaywright,
   network: Awaited<ReturnType<typeof personalNetwork>>,
-  kind: "suggestion" | "user" | "sync" | "matrix",
+  kind: "suggestion" | "user" | "sync",
   settled: () => Promise<void>,
   step: string,
   info: TestInfo,
@@ -536,7 +535,7 @@ test("AT-PERSONAL-G2 — lecture des permissions par rôle/périmètre et sessio
   }
 });
 
-test("AT-PERSONAL-G3 — matrice, refus500, brouillon/focus puis persistance et relecture", async ({
+test("AT-PERSONAL-G3 — matrice par rôle, aperçu, retour au brouillon et annulation", async ({
   page,
   browser,
   nvda,
@@ -546,108 +545,46 @@ test("AT-PERSONAL-G3 — matrice, refus500, brouillon/focus puis persistance et 
     await mountPersonalScene(page, network, "matrix");
     await attachIdentity(nvda, browser.version(), info);
     await focusDocumentStart(page, nvda);
-    const link = page.getByTestId(
-      `app-perms-select-${personalActorTypeId}-Link`,
-    );
-    const control = await reach(nvda, link, "Sélection actuelle", info);
-    expect(control.text).toContain("bouton");
-    expect(control.text).toContain("aucun droit");
-    await activateCurrent(nvda, info, "personal-matrix-link-read");
-    await expect(link).toHaveAttribute("data-state", "Read");
-    const read = await captureStep(
+    const cell = page.getByTestId("role-matrix-personal-Link");
+    const select = cell.getByRole("combobox");
+    await expect(select).toHaveValue("none");
+    const speech = await reach(nvda, select, "Liens externes", info);
+    expect(speech.text).toContain("liens externes");
+    expect(speech.text).toContain("moa");
+    for (const [name, value] of [
+      ["Lecture", "Read"],
+      ["Écriture", "Write"],
+    ]) {
+      const selection = await captureStep(
+        nvda,
+        `personal-matrix-${name}`,
+        () => nvda.press("ArrowDown", { capture: true }),
+        info,
+      );
+      await expect(select).toHaveValue(value);
+      expect(selection.text).toContain(normalizeSpeech(name));
+    }
+    const save = page.getByTestId("role-matrix-save");
+    await reach(nvda, save, "Enregistrer", info);
+    await activateCurrent(nvda, info, "personal-matrix-preview");
+    const dialog = page.getByRole("dialog", {
+      name: "Aperçu des modifications",
+    });
+    await expect(dialog).toContainText("Aucun droit → Lecture et écriture");
+    await reach(
       nvda,
-      "personal-matrix-read-state",
-      () =>
-        nvda.perform(nvda.keyboardCommands.reportCurrentFocus, {
-          capture: true,
-        }),
+      page.getByTestId("role-matrix-back"),
+      "Revenir à la saisie",
       info,
     );
-    expect(read.text).toContain("lecture seule");
-    await activateCurrent(nvda, info, "personal-matrix-link-write");
-    await expect(link).toHaveAttribute("data-state", "Write");
-    const write = await captureStep(
-      nvda,
-      "personal-matrix-write-state",
-      () =>
-        nvda.perform(nvda.keyboardCommands.reportCurrentFocus, {
-          capture: true,
-        }),
-      info,
-    );
-    expect(write.text).toContain("lecture et ecriture");
-    const save = page.getByTestId("app-perms-save-btn");
-    await reach(nvda, save, "Enregistrer les modifications", info);
-    network.hold("matrix");
-    const waiting = await activateCurrent(
-      nvda,
-      info,
-      "personal-matrix-save-start",
-    );
-    await expect(save).toHaveAttribute("aria-disabled", "true");
+    await activateCurrent(nvda, info, "personal-matrix-back");
     await expect(save).toBeFocused();
-    expect(waiting.text).toContain("enregistrement de la matrice");
-    await activateCurrent(nvda, info, "personal-matrix-double-submit-guard");
-    expect(
-      network.personalStarted.filter((call) =>
-        call.pathname.endsWith("perms-matrix"),
-      ),
-    ).toHaveLength(1);
-    const refusal = await releaseReply(
-      page,
-      nvda,
-      network,
-      "matrix",
-      async () => {
-        await expect(page.getByTestId("app-perms-matrix-error")).toContainText(
-          "Votre saisie est conservée",
-        );
-      },
-      "personal-matrix500",
-      info,
-    );
-    expect(refusal.text).toContain(
-      "erreur lors de la mise a jour de la matrice",
-    );
-    expect(refusal.text).toContain("votre saisie est conservee");
-    await expect(save).toBeFocused();
-    await expect(link).toHaveAttribute("data-state", "Write");
-    await observePersonal(page, info, "personal-matrix500-fixed");
-    network.personalState.matrixMode = "success";
-    network.hold("matrix");
-    await reach(nvda, save, "Enregistrer les modifications", info);
-    await activateCurrent(nvda, info, "personal-matrix-retry-start");
-    const saved = await releaseReply(
-      page,
-      nvda,
-      network,
-      "matrix",
-      async () => {
-        await expect(page.getByTestId("app-perms-matrix-status")).toContainText(
-          "Matrice des permissions mise à jour avec succès",
-        );
-      },
-      "personal-matrix-reloaded-success",
-      info,
-    );
-    expect(saved.text).toContain(
-      "matrice des permissions mise a jour avec succes",
-    );
-    await expect(save).toBeFocused();
-    expect(network.persistedMatrix()[0].LinkWrite).toBe(true);
-    const persisted = await reach(nvda, link, "Sélection actuelle", info);
-    expect(persisted.text).toContain("lecture et ecriture");
-    expect(
-      network.personalStarted.filter((call) =>
-        call.pathname.endsWith("perms-matrix"),
-      ),
-    ).toHaveLength(2);
-    expect(
-      network.personalCalls.filter(
-        (call) =>
-          call.method === "GET" && call.pathname.endsWith("perms-matrix"),
-      ),
-    ).toHaveLength(2);
+    await expect(select).toHaveValue("Write");
+    await reach(nvda, page.getByTestId("role-matrix-cancel"), "Annuler", info);
+    await activateCurrent(nvda, info, "personal-matrix-cancel");
+    await expect(select).toHaveValue("none");
+    await expect(save).toBeDisabled();
+    expect(network.personalStarted).toHaveLength(0);
     await finishPersonal(page, network, info);
   } finally {
     network.cancelPending();
