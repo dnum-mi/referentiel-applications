@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
-import type { RolePermissionsDto, RoleTypeDetailDto } from "@/client/types.gen";
+import type { RolePermissionsDto, RoleMatrixRowDto } from "@/client/types.gen";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import RolePermissionInput from "./RolePermissionInput.vue";
 import RolePermissionsTable from "./RolePermissionsTable.vue";
 import { domainKeys, domains, legacyRoleCode, type Domain } from "./role-permissions";
 
-const roles = ref<RoleTypeDetailDto[]>([]);
+const roles = ref<RoleMatrixRowDto[]>([]);
 const loading = ref(false);
 const failed = ref(false);
 const preview = ref(false);
+const saving = ref(false);
+const notice = ref("");
+const confirmationError = ref("");
+const errorNotice = ref<HTMLElement>();
+const matrixStatus = ref<HTMLElement>();
 const selectedActorType = ref<string | null>(null);
 const drafts = ref<Record<string, Partial<RolePermissionsDto>>>({});
 
@@ -37,7 +42,8 @@ const rows = computed(() =>
 const modified = computed(() => rows.value.filter((row) => row.changes.length));
 const changeCount = computed(() => modified.value.reduce((sum, row) => sum + row.changes.length, 0));
 
-function edit(role: RoleTypeDetailDto, patch: Partial<RolePermissionsDto>) {
+function edit(role: RoleMatrixRowDto, patch: Partial<RolePermissionsDto>) {
+  notice.value = "";
   // Conserver le niveau complet de la cellule si la lecture change pendant une réactivation.
   const keys = Object.keys(patch) as (keyof RolePermissionsDto)[];
   const draft = (drafts.value[role.id] ??= {});
@@ -54,23 +60,93 @@ function revealPermission(event: FocusEvent) {
 function cancel() {
   drafts.value = {};
   preview.value = false;
+  notice.value = "";
+}
+
+function openPreview() {
+  confirmationError.value = "";
+  preview.value = true;
+}
+
+function closePreview() {
+  if (!saving.value) preview.value = false;
+}
+
+async function readMatrix() {
+  const response = await api.roleTypeControllerGetMatrix();
+  if (!isApiSuccess(response) || !response.data) throw new Error("Matrice indisponible");
+  roles.value = response.data;
+  // Une cellule déjà appliquée par un autre administrateur ne doit plus revenir dans le brouillon.
+  drafts.value = Object.fromEntries(
+    modified.value.map(({ role, changes }) => {
+      const pending = Object.entries(drafts.value[role.id]).filter(([field]) => changes.some((domain) => field.startsWith(domain)));
+      return [role.id, Object.fromEntries(pending)];
+    }),
+  );
 }
 
 async function load() {
-  if (loading.value) return;
+  if (loading.value || saving.value) return;
+  notice.value = "";
   preview.value = false;
   loading.value = true;
   failed.value = false;
   try {
-    const response = await api.roleTypeControllerGetMatrix();
-    if (!isApiSuccess(response) || !response.data) throw new Error();
-    roles.value = response.data;
+    await readMatrix();
   } catch {
     failed.value = true;
   } finally {
     loading.value = false;
   }
 }
+
+async function refreshPreview() {
+  try {
+    await readMatrix();
+  } catch {
+    preview.value = false;
+    failed.value = true;
+    return;
+  }
+  if (!changeCount.value) {
+    cancel();
+    notice.value = "La matrice a changé. Aucune modification ne reste à appliquer.";
+    return;
+  }
+  confirmationError.value =
+    "Les droits ou les types d’acteurs ont changé. Aucun changement appliqué. Vérifiez cet aperçu actualisé avant de confirmer à nouveau.";
+}
+
+async function confirmChanges() {
+  if (saving.value || !changeCount.value) return;
+  saving.value = true;
+  confirmationError.value = "";
+  const changes = modified.value.map(({ role }) => ({
+    roleTypeId: role.id,
+    revision: role.revision,
+    permissions: drafts.value[role.id],
+  }));
+  try {
+    const response = await api.roleTypeControllerUpdateMatrix({ body: { changes } });
+    if (response.response?.status === 409) {
+      await refreshPreview();
+    } else {
+      if (!isApiSuccess(response) || response.data?.length !== changes.length) throw new Error("Confirmation impossible");
+      const updated = new Map(response.data.map((role) => [role.id, role]));
+      roles.value = roles.value.map((role) => updated.get(role.id) ?? role);
+      cancel();
+      notice.value = "Les permissions ont été enregistrées.";
+    }
+  } catch {
+    confirmationError.value = "Impossible de confirmer l’enregistrement. Votre saisie est conservée. Réessayez.";
+  } finally {
+    saving.value = false;
+    await nextTick();
+    if (preview.value) errorNotice.value?.focus();
+    else matrixStatus.value?.focus();
+  }
+}
+
 onMounted(load);
 onActivated(load);
 onDeactivated(() => {
@@ -88,8 +164,9 @@ defineExpose({ load });
       ajoutent.
     </p>
     <slot name="actions" />
-    <output class="matrix-status" aria-live="polite" data-testid="role-matrix-status">
+    <output ref="matrixStatus" tabindex="-1" class="matrix-status" aria-live="polite" data-testid="role-matrix-status">
       <template v-if="loading">Chargement des permissions…</template>
+      <template v-else-if="notice">{{ notice }}</template>
       <template v-else-if="!failed && !roles.length">Aucun rôle enregistré.</template>
       <template v-else-if="!failed && changeCount"
         >{{ changeCount }} modification{{ changeCount > 1 ? "s" : "" }} en attente sur {{ modified.length }} rôle{{
@@ -154,11 +231,14 @@ defineExpose({ load });
       </div>
       <div class="matrix-actions">
         <DsfrButton secondary label="Annuler" data-testid="role-matrix-cancel" :disabled="!changeCount" @click="cancel" />
-        <DsfrButton label="Enregistrer" data-testid="role-matrix-save" :disabled="!changeCount" @click="preview = true" />
+        <DsfrButton label="Enregistrer" data-testid="role-matrix-save" :disabled="!changeCount" @click="openPreview" />
       </div>
-      <DsfrModal :opened="preview" title="Aperçu des modifications" data-testid="role-matrix-preview" size="lg" @close="preview = false">
+      <DsfrModal :opened="preview" title="Aperçu des modifications" data-testid="role-matrix-preview" size="lg" @close="closePreview">
         <template v-if="preview">
-          <p class="fr-notice fr-p-2w">Aucun droit n’a été modifié. La confirmation groupée n’est pas encore disponible.</p>
+          <p v-if="confirmationError" ref="errorNotice" role="alert" tabindex="-1" class="fr-alert fr-alert--error fr-mb-2w">
+            {{ confirmationError }}
+          </p>
+          <p>La confirmation applique toutes les modifications ci-dessous en une seule fois.</p>
           <section v-for="row in modified" :key="row.role.id">
             <h3 class="fr-h5 fr-mb-1w">
               {{ row.role.label }}<span v-if="row.code"> ({{ row.code }})</span>
@@ -167,10 +247,20 @@ defineExpose({ load });
               <li v-for="actor in row.actors" :key="actor.id">{{ actor.name }}</li>
             </ul>
             <p v-else>Aucun type associé</p>
-            <p v-if="row.role.actorTypes.some((type) => type.isDefault)">Ce rôle s’applique aussi aux utilisateurs sans affectation.</p>
+            <p v-if="row.role.actorTypes.some((type) => type.isDefault)">
+              Profil par défaut — ces droits s’appliquent aux utilisateurs sans affectation.
+            </p>
             <RolePermissionsTable :permissions="row.permissions" :previous="row.role.permissions" />
           </section>
-          <DsfrButton label="Revenir à la saisie" data-testid="role-matrix-back" @click="preview = false" />
+          <div class="matrix-actions">
+            <DsfrButton secondary label="Revenir à la saisie" data-testid="role-matrix-back" :disabled="saving" @click="closePreview" />
+            <DsfrButton
+              :label="saving ? 'Enregistrement en cours…' : 'Confirmer les modifications'"
+              data-testid="role-matrix-confirm"
+              :disabled="saving"
+              @click="confirmChanges"
+            />
+          </div>
         </template>
       </DsfrModal>
       <DsfrModal :opened="!!selectedActorType" title="Droits du type d’acteur" @close="selectedActorType = null">

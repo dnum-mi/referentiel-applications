@@ -6066,7 +6066,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/RoleTypeDetailDto"
+                  $ref: "#/components/schemas/RoleMatrixRowDto"
         "403":
           description: Permission GlobalAdminManage requise
           content:
@@ -6075,6 +6075,45 @@ paths:
                 $ref: "#/components/schemas/ApiErrorDto"
         default: *a44
       summary: Consulter la matrice des permissions par rôle
+      tags: *a45
+    patch:
+      operationId: RoleTypeController_updateMatrix
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleMatrixDto"
+      responses:
+        "200":
+          description: Rôles confirmés
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleMatrixRowDto"
+        "400":
+          description: Lot ou permissions invalides
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "403":
+          description: Permission GlobalAdminManage requise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        "409":
+          description: ROLE_MATRIX_STALE — actualiser et confirmer le nouvel aperçu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a44
+      summary: Confirmer ensemble les modifications des permissions par rôle
       tags: *a45
   /api/v2/role-types/{id}:
     get:
@@ -13923,6 +13962,129 @@ components:
         - code
         - label
         - isDefault
+    RoleMatrixRowDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type de rôle
+        code:
+          type: string
+          example: SSI
+          description: Code fonctionnel unique du type de rôle
+        label:
+          type: string
+          example: Sécurité des SI
+          description: Libellé d'affichage du type de rôle
+        description:
+          type: string
+          nullable: true
+          example: Habilitations partagées entre les acteurs de la filière SSI.
+          description: Description fonctionnelle du type de rôle
+        isSystem:
+          type: boolean
+          example: false
+          description: Indique s'il s'agit d'un type de rôle système nécessaire au
+            fonctionnement du référentiel
+        actorTypesCount:
+          type: number
+          example: 2
+          description: Nombre de types d'acteurs rattachés à ce type de rôle
+        permissions:
+          description: Matrice des permissions applicatives portée par ce type de rôle
+          allOf:
+            - $ref: "#/components/schemas/RolePermissionsDto"
+        actorTypes:
+          description: Types d'acteurs rattachés à ce type de rôle
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleTypeActorTypeDto"
+        revision:
+          type: string
+          description: Empreinte des droits et des types d’acteurs affichés
+      required:
+        - id
+        - code
+        - label
+        - description
+        - isSystem
+        - actorTypesCount
+        - permissions
+        - actorTypes
+        - revision
+    UpdateRolePermissionsDto:
+      type: object
+      properties:
+        AppRead:
+          type: boolean
+        AppWrite:
+          type: boolean
+        ActorRead:
+          type: boolean
+        ActorWrite:
+          type: boolean
+        ComplianceRead:
+          type: boolean
+        ComplianceWrite:
+          type: boolean
+        HostingRead:
+          type: boolean
+        HostingWrite:
+          type: boolean
+        MetadataRead:
+          type: boolean
+        DataRead:
+          type: boolean
+        DataWrite:
+          type: boolean
+        TechnologyRead:
+          type: boolean
+        TechnologyWrite:
+          type: boolean
+        RelationRead:
+          type: boolean
+        RelationWrite:
+          type: boolean
+        LinkRead:
+          type: boolean
+        LinkWrite:
+          type: boolean
+        ReportRead:
+          type: boolean
+        ReportPost:
+          type: boolean
+        ReportManage:
+          type: boolean
+    RoleMatrixChangeDto:
+      type: object
+      properties:
+        roleTypeId:
+          description: Identifiant du rôle existant, créé ou issu de la migration
+          oneOf:
+            - type: string
+              format: uuid
+            - type: string
+              pattern: ^legacy-3484-[A-Za-z0-9_-]+$
+        revision:
+          type: string
+        permissions:
+          $ref: "#/components/schemas/UpdateRolePermissionsDto"
+      required:
+        - roleTypeId
+        - revision
+        - permissions
+    UpdateRoleMatrixDto:
+      type: object
+      properties:
+        changes:
+          minItems: 1
+          uniqueItems: true
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleMatrixChangeDto"
+      required:
+        - changes
     RoleTypeDetailDto:
       type: object
       properties:
@@ -13970,49 +14132,6 @@ components:
         - actorTypesCount
         - permissions
         - actorTypes
-    UpdateRolePermissionsDto:
-      type: object
-      properties:
-        AppRead:
-          type: boolean
-        AppWrite:
-          type: boolean
-        ActorRead:
-          type: boolean
-        ActorWrite:
-          type: boolean
-        ComplianceRead:
-          type: boolean
-        ComplianceWrite:
-          type: boolean
-        HostingRead:
-          type: boolean
-        HostingWrite:
-          type: boolean
-        MetadataRead:
-          type: boolean
-        DataRead:
-          type: boolean
-        DataWrite:
-          type: boolean
-        TechnologyRead:
-          type: boolean
-        TechnologyWrite:
-          type: boolean
-        RelationRead:
-          type: boolean
-        RelationWrite:
-          type: boolean
-        LinkRead:
-          type: boolean
-        LinkWrite:
-          type: boolean
-        ReportRead:
-          type: boolean
-        ReportPost:
-          type: boolean
-        ReportManage:
-          type: boolean
     UpdateRoleTypeDto:
       type: object
       properties:

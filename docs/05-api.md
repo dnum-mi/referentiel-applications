@@ -262,6 +262,7 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 | `GET /actorTypes/perms-matrix/history`                                                                              | Consulter le journal des habilitations                                     |
 | `GET /role-types` · `GET /role-types/:id`                                                                           | Lister les rôles et consulter leur détail                                  |
 | `POST /role-types` · `PATCH /role-types/:id` · `DELETE /role-types/:id`                                             | Créer, modifier ou supprimer un rôle                                       |
+| `GET /role-types/permissions/matrix` · `PATCH /role-types/permissions/matrix`                                       | Consulter la matrice et confirmer un lot de changements par rôle           |
 | `PATCH /role-types/:id/permissions`                                                                                 | Modifier les droits partagés par les types rattachés                       |
 
 Les routes `/role-types`, les écritures sur `/actorTypes` et la consultation des matrices, des droits hérités et du journal exigent `GlobalAdminManage`. Un administrateur de périmètre reçoit `403` sur ces routes.
@@ -270,6 +271,8 @@ Les routes `/role-types`, les écritures sur `/actorTypes` et la consultation de
 
 - `GET /role-types` renvoie `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount`. Le détail ajoute les types rattachés (`actorTypes`) et les 20 booléens de `permissions`, hors `AppWritePriority`. Un rôle introuvable donne `404 ROLE_TYPE_NOT_FOUND`.
 - `POST /role-types` normalise le code et le libellé et initialise les droits à `false`. Un code déjà pris, même avec une casse différente, donne `409 DUPLICATE_ROLE_TYPE_CODE`. Le `PATCH /role-types/:id` accepte uniquement `label` et `description`. Envoyer `null` pour effacer la description.
+- `GET /role-types/permissions/matrix` renvoie les rôles avec leurs droits, leurs types d’acteurs et une `revision` par ligne. Conserver cette valeur avec les données présentées à l’administrateur.
+- `PATCH /role-types/permissions/matrix` reçoit un tableau `changes` non vide. Chaque élément contient un `roleTypeId` distinct, sa `revision` et les booléens `permissions` à modifier. La réponse contient les lignes actualisées. Une erreur de validation (`400`) ou un aperçu périmé (`409 ROLE_MATRIX_STALE`) annule tout le lot, journal compris. En cas de conflit, relire la matrice et demander une nouvelle confirmation avant tout nouvel envoi.
 - `PATCH /role-types/:id/permissions` accepte directement les booléens à modifier, par exemple `{"ComplianceRead": true, "ComplianceWrite": true}`. Les autres valeurs sont conservées. Pour chaque domaine modifié, l’écriture exige la lecture. Toute modification du domaine `App` ou `Data` exige que sa lecture soit activée après la mise à jour. La gestion des signalements exige `ReportRead` et `ReportPost`. Une combinaison invalide donne `400`. En cas de succès, la réponse contient le détail actualisé du rôle.
 - `DELETE /role-types/:id` supprime le rôle libre et sa matrice (`204`). Un rôle système donne `409 ROLE_TYPE_SYSTEM`. Pour un rôle utilisé, `409 ROLE_TYPE_IN_USE` fournit les types à réaffecter dans `params.actorTypes`.
 
