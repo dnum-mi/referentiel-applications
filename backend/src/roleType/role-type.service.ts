@@ -1,3 +1,9 @@
+import { createHash } from "node:crypto";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
+import type {
+  RoleMatrixRowDto,
+  UpdateRoleMatrixDto,
+} from "./dto/role-matrix.dto";
 import {
   auditObject,
   escapeHtml,
@@ -51,7 +57,7 @@ const ROLE_TYPE_DETAIL_INCLUDE = {
       label: true,
       isDefault: true,
     },
-    orderBy: [{ label: "asc" }, { code: "asc" }],
+    orderBy: [{ label: "asc" }, { code: "asc" }, { id: "asc" }],
   },
   _count: {
     select: { actorTypes: true },
@@ -73,6 +79,14 @@ function mapToRoleTypeDetailDto(role: RoleTypeWithDetail): RoleTypeDetailDto {
     permissions: role.permissions ?? defaultEditablePermissions,
     actorTypes: role.actorTypes,
   };
+}
+
+function matrixRow(detail: RoleTypeDetailDto): RoleMatrixRowDto {
+  const { id, label, code, permissions, actorTypes } = detail;
+  const revision = createHash("sha256")
+    .update(JSON.stringify([id, label, code, permissions, actorTypes]))
+    .digest("hex");
+  return { ...detail, revision };
 }
 
 @Injectable()
@@ -99,12 +113,51 @@ export class RoleTypeService {
     }));
   }
 
-  public async getMatrix(): Promise<RoleTypeDetailDto[]> {
+  public async getMatrix(): Promise<RoleMatrixRowDto[]> {
     const roles = await this.prisma.roleType.findMany({
       orderBy: [{ label: "asc" }, { code: "asc" }],
       include: ROLE_TYPE_DETAIL_INCLUDE,
     });
-    return roles.map(mapToRoleTypeDetailDto);
+    return roles.map((role) => matrixRow(mapToRoleTypeDetailDto(role)));
+  }
+
+  public updateMatrix({ changes }: UpdateRoleMatrixDto, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const ids = changes.map(({ roleTypeId }) => roleTypeId);
+      // Ordre commun aux lots concurrents. Le verrou parent bloque les nouveaux
+      // rattachements par clé étrangère, celui des types bloque les départs.
+      await tx.$queryRaw`SELECT id FROM "RoleType" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "ActorType" WHERE "roleTypeId" IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+      const roles = await tx.roleType.findMany({
+        where: { id: { in: ids } },
+        include: ROLE_TYPE_DETAIL_INCLUDE,
+      });
+      const current = new Map(
+        roles.map((role) => [role.id, mapToRoleTypeDetailDto(role)]),
+      );
+      const updated: RoleMatrixRowDto[] = [];
+      await forEachInSeries(
+        changes,
+        async ({ roleTypeId, permissions, revision }) => {
+          const detail = current.get(roleTypeId);
+          if (!detail || matrixRow(detail).revision !== revision) {
+            throw new ConflictException({
+              code: "ROLE_MATRIX_STALE",
+              message:
+                "Les droits ou les types d’acteurs ont changé. Vérifiez le nouvel aperçu.",
+            });
+          }
+          const result = await this.applyPermissions(
+            tx,
+            detail,
+            permissions,
+            userId,
+          );
+          updated.push(matrixRow(result));
+        },
+      );
+      return updated;
+    });
   }
 
   public async findOne(id: string): Promise<RoleTypeDetailDto> {
@@ -133,71 +186,85 @@ export class RoleTypeService {
         include: ROLE_TYPE_DETAIL_INCLUDE,
       });
       if (!role) throw new NotFoundException(ROLE_TYPE_NOT_FOUND);
-      const detail = mapToRoleTypeDetailDto(role);
-      const next = { ...detail.permissions, ...patch };
-      const changes = permissionChanges(detail.permissions, next);
-      if (!changes.length) return detail;
+      return this.applyPermissions(
+        tx,
+        mapToRoleTypeDetailDto(role),
+        patch,
+        userId,
+      );
+    });
+  }
 
-      for (const domain of [
-        "App",
-        "Actor",
-        "Compliance",
-        "Hosting",
-        "Data",
-        "Technology",
-        "Relation",
-        "Link",
-      ] as const) {
-        const read = `${domain}Read` as const;
-        const write = `${domain}Write` as const;
-        if (
-          next[read] === detail.permissions[read] &&
-          next[write] === detail.permissions[write]
-        )
-          continue;
-        if (
-          !next[read] &&
-          (next[write] || domain === "App" || domain === "Data")
-        ) {
-          throw new BadRequestException(
-            `La lecture est requise pour le domaine ${domain}.`,
-          );
-        }
-      }
-      const reportsChanged = (
-        ["ReportRead", "ReportPost", "ReportManage"] as const
-      ).some((field) => next[field] !== detail.permissions[field]);
+  private async applyPermissions(
+    tx: Pick<PrismaService, "rolePermissions" | "metadata">,
+    detail: RoleTypeDetailDto,
+    patch: UpdateRolePermissionsDto,
+    userId: string,
+  ): Promise<RoleTypeDetailDto> {
+    const { id } = detail;
+    const next = { ...detail.permissions, ...patch };
+    const changes = permissionChanges(detail.permissions, next);
+    if (!changes.length) return detail;
+
+    for (const domain of [
+      "App",
+      "Actor",
+      "Compliance",
+      "Hosting",
+      "Data",
+      "Technology",
+      "Relation",
+      "Link",
+    ] as const) {
+      const read = `${domain}Read` as const;
+      const write = `${domain}Write` as const;
       if (
-        reportsChanged &&
-        next.ReportManage &&
-        (!next.ReportRead || !next.ReportPost)
+        next[read] === detail.permissions[read] &&
+        next[write] === detail.permissions[write]
+      )
+        continue;
+      if (
+        !next[read] &&
+        (next[write] || domain === "App" || domain === "Data")
       ) {
         throw new BadRequestException(
-          "La gestion des signalements nécessite la lecture et la publication.",
+          `La lecture est requise pour le domaine ${domain}.`,
         );
       }
-      await tx.rolePermissions.upsert({
-        where: { roleTypeId: id },
-        update: patch,
-        create: { roleTypeId: id, ...patch },
-      });
-      await tx.metadata.create({
-        data: {
-          createdById: userId,
-          action: "update",
-          permissionAudit: {
-            operation: "rolePermissions",
-            objects: [auditObject(role, changes)],
-          },
-          description: [
-            MATRIX_HISTORY_DESCRIPTION_PREFIX,
-            `<b>Type de rôle ${escapeHtml(role.label)} (${escapeHtml(role.code)}) :</b>`,
-            ...changes.map(permissionLine),
-          ].join("\n"),
-        },
-      });
-      return { ...detail, permissions: next };
+    }
+    const reportsChanged = (
+      ["ReportRead", "ReportPost", "ReportManage"] as const
+    ).some((field) => next[field] !== detail.permissions[field]);
+    if (
+      reportsChanged &&
+      next.ReportManage &&
+      (!next.ReportRead || !next.ReportPost)
+    ) {
+      throw new BadRequestException(
+        "La gestion des signalements nécessite la lecture et la publication.",
+      );
+    }
+    await tx.rolePermissions.upsert({
+      where: { roleTypeId: id },
+      update: patch,
+      create: { roleTypeId: id, ...patch },
     });
+    await tx.metadata.create({
+      data: {
+        createdById: userId,
+        action: "update",
+        permissionAudit: {
+          operation: "rolePermissions",
+          objects: [auditObject(detail, changes)],
+        },
+        description: [
+          MATRIX_HISTORY_DESCRIPTION_PREFIX,
+          `<b>Type de rôle ${escapeHtml(detail.label)} (${escapeHtml(detail.code)}) :</b>`,
+          ...changes.map(permissionLine),
+        ].join("\n"),
+      },
+    });
+    return { ...detail, permissions: next };
   }
 
   public async remove(id: string, userId: string): Promise<void> {

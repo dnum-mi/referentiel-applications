@@ -3,12 +3,13 @@ import { defineComponent, ref } from "vue";
 import { allFalsePermissions } from "./role-permissions.fixture";
 import RolePermissionsMatrix from "./RolePermissionsMatrix.vue";
 
-const { getMatrix } = vi.hoisted(() => ({ getMatrix: vi.fn() }));
-vi.mock("@/api", () => ({ default: { roleTypeControllerGetMatrix: getMatrix } }));
+const { getMatrix, updateMatrix } = vi.hoisted(() => ({ getMatrix: vi.fn(), updateMatrix: vi.fn() }));
+vi.mock("@/api", () => ({ default: { roleTypeControllerGetMatrix: getMatrix, roleTypeControllerUpdateMatrix: updateMatrix } }));
 
 const roles = [
   {
     id: "ssi",
+    revision: "v1",
     code: "SSI",
     label: "Sécurité",
     actorTypes: [
@@ -17,10 +18,19 @@ const roles = [
     ],
     permissions: { ...allFalsePermissions, AppRead: true, DataWrite: true, ComplianceRead: true, ComplianceWrite: true, LinkWrite: true },
   },
-  { id: "free", code: "LEGACY_a885e7e7aeff2b3a724e62b72ab303df", label: "Libre", actorTypes: [], permissions: allFalsePermissions },
+  {
+    id: "free",
+    revision: "v2",
+    code: "LEGACY_a885e7e7aeff2b3a724e62b72ab303df",
+    label: "Libre",
+    actorTypes: [],
+    permissions: allFalsePermissions,
+  },
 ];
 const success = { response: { ok: true }, data: roles };
 const save = '[data-testid="role-matrix-save"]';
+const confirm = '[data-testid="role-matrix-confirm"]';
+const conflict = { response: { ok: false, status: 409 } };
 const cancel = '[data-testid="role-matrix-cancel"]';
 const control = (id: string) => `#matrix-${id}`;
 const host = defineComponent({
@@ -43,6 +53,7 @@ async function render() {
 
 enableAutoUnmount(afterEach);
 beforeEach(() => {
+  updateMatrix.mockReset();
   getMatrix.mockReset().mockResolvedValue(success);
 });
 
@@ -106,6 +117,7 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
   expect(wrapper.get(control("free-App")).element).toHaveValue("none");
   expect(wrapper.get(save).attributes("disabled")).toBeDefined();
   expect(roles[0].permissions.ComplianceWrite).toBe(true);
+  expect(updateMatrix).not.toHaveBeenCalled();
 });
 
 it("révèle toute la cellule au focus clavier sans déplacer la vue au clic", async () => {
@@ -233,4 +245,108 @@ it("distingue la liste vide d’un échec de transport", async () => {
   await wrapper.get('[data-testid="role-matrix-retry"]').trigger("click");
   await flushPromises();
   expect(wrapper.text()).toContain("Aucun rôle enregistré.");
+});
+
+it("confirme les deux rôles en une requête et empêche le double enregistrement", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("ssi-Compliance")).setValue("Read");
+  await wrapper.get(control("free-Hosting")).setValue("Write");
+  await wrapper.get(save).trigger("click");
+  expect(wrapper.get('[role="dialog"]').text()).toContain("Profil par défaut");
+  let finish: (value: unknown) => void;
+  updateMatrix.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const button = wrapper.get(confirm);
+  await Promise.all([button.trigger("click"), button.trigger("click")]);
+  expect(button.element).toBeDisabled();
+  wrapper.getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+  expect(updateMatrix).toHaveBeenCalledOnce();
+  expect(updateMatrix).toHaveBeenCalledWith({
+    body: {
+      changes: [
+        { roleTypeId: "ssi", revision: "v1", permissions: { ComplianceRead: true, ComplianceWrite: false } },
+        { roleTypeId: "free", revision: "v2", permissions: { HostingRead: true, HostingWrite: true } },
+      ],
+    },
+  });
+  finish!({
+    response: { ok: true },
+    data: [
+      { ...roles[0], revision: "v3", permissions: { ...roles[0].permissions, ComplianceWrite: false } },
+      { ...roles[1], revision: "v4", permissions: { ...allFalsePermissions, HostingRead: true, HostingWrite: true } },
+    ],
+  });
+  await flushPromises();
+  expect(wrapper.get('[data-testid="role-matrix-status"]').text()).toContain("enregistrées");
+  expect(wrapper.get(save).element).toBeDisabled();
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  expect(wrapper.get(control("ssi-Compliance")).element).toHaveValue("Read");
+  expect(wrapper.get(control("free-Hosting")).element).toHaveValue("Write");
+});
+
+it("actualise les rattachements et les différences sans reconfirmer automatiquement un seul rôle", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("free-Link")).setValue("Write");
+  await wrapper.get(control("free-Metadata")).setValue("Read");
+  await wrapper.get(save).trigger("click");
+  const refreshed = {
+    ...roles[1],
+    revision: "v3",
+    actorTypes: [{ id: "new", label: "Nouveau type" }],
+    permissions: { ...allFalsePermissions, LinkRead: true, MetadataRead: true },
+  };
+  getMatrix.mockResolvedValueOnce({ ...success, data: [roles[0], refreshed] });
+  updateMatrix
+    .mockResolvedValueOnce(conflict)
+    .mockResolvedValueOnce({ ...success, data: [{ ...refreshed, permissions: { ...refreshed.permissions, LinkWrite: true } }] });
+  await wrapper.get(confirm).trigger("click");
+  await flushPromises();
+  expect(updateMatrix).toHaveBeenCalledOnce();
+  const preview = wrapper.get('[role="dialog"]');
+  expect(preview.get('[role="alert"]').text()).toContain("aperçu actualisé");
+  expect(preview.text()).toContain("Nouveau type");
+  expect(preview.text()).toContain("Lecture seule → Lecture et écriture");
+  expect(preview.findAll("tbody tr")).toHaveLength(1);
+  await wrapper.get(confirm).trigger("click");
+  await flushPromises();
+  expect(updateMatrix).toHaveBeenLastCalledWith({
+    body: { changes: [{ roleTypeId: "free", revision: "v3", permissions: { LinkRead: true, LinkWrite: true } }] },
+  });
+  expect(wrapper.get(save).element).toBeDisabled();
+  expect(wrapper.get(control("free-Metadata")).element).toHaveValue("Read");
+});
+
+it("ferme l’aperçu si la modification a déjà été appliquée", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("free-Metadata")).setValue("Read");
+  await wrapper.get(save).trigger("click");
+  updateMatrix.mockResolvedValueOnce(conflict);
+  getMatrix.mockResolvedValueOnce({ ...success, data: [{ ...roles[1], permissions: { ...allFalsePermissions, MetadataRead: true } }] });
+  await wrapper.get(confirm).trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Aucune modification ne reste");
+  expect(wrapper.get(save).element).toBeDisabled();
+  expect(wrapper.find(confirm).exists()).toBe(false);
+});
+
+it("conserve le brouillon après un refus et interdit la confirmation si la relecture échoue", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("free-Metadata")).setValue("Read");
+  await wrapper.get(save).trigger("click");
+  updateMatrix.mockResolvedValueOnce({ response: { ok: false, status: 400 } }).mockResolvedValueOnce(conflict);
+  await wrapper.get(confirm).trigger("click");
+  await flushPromises();
+  expect(wrapper.get('[role="alert"]').text()).toContain("saisie est conservée");
+  getMatrix.mockRejectedValueOnce(new Error());
+  await wrapper.get(confirm).trigger("click");
+  await flushPromises();
+  expect(wrapper.find(confirm).exists()).toBe(false);
+  await wrapper.get('[data-testid="role-matrix-retry"]').trigger("click");
+  await flushPromises();
+  expect(wrapper.get(control("free-Metadata")).element).toHaveValue("Read");
 });
