@@ -1,28 +1,32 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { DsfrToggleSwitch } from "@gouvminint/vue-dsfr";
-import * as applicationSearch from "@/composables/use-application-search";
 import SidebarFilter from "./SidebarFilter.vue";
 
 const isMobile = ref(false);
 const route = { path: "/recherche-application" };
+const setFilter = vi.fn();
+const resetFilters = vi.fn();
+const hasActiveFilters = vi.fn();
 vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import("@vueuse/core")>()), useMediaQuery: () => isMobile }));
 const canListTechnologies = ref(false);
 beforeEach(() => {
   canListTechnologies.value = false;
   isMobile.value = false;
   route.path = "/recherche-application";
+  vi.clearAllMocks();
+  hasActiveFilters.mockReturnValue(false);
 });
-afterEach(() => vi.restoreAllMocks());
 
 vi.mock("@/composables/use-application-search", () => ({
   DEFAULT_FILTERS: {},
   useApplicationSearch: () => ({
     filters: ref({}),
-    hasActiveFilters: () => false,
+    hasActiveFilters,
     total: ref(45),
-    resetFilters: vi.fn(),
-    setFilter: vi.fn(),
+    resetFilters,
+    setFilter,
+    TIME_DEFAULT_FILTERS: { page: 0, pageSize: 0 },
   }),
 }));
 vi.mock("@/composables/use-mdit-campaigns", () => ({ useMditCampaigns: () => ({ latestYear: ref(2026) }) }));
@@ -65,6 +69,7 @@ function renderSidebar() {
 describe("SidebarFilter — vrais accordéons DSFR", () => {
   it("expose l’état fermé de chacun des dix panneaux dès le premier rendu", () => {
     const wrapper = renderSidebar();
+    expect(wrapper.find('[data-testid="sidebar-reset-filters-button"]').exists()).toBe(false);
     const buttons = wrapper.findAll(".fr-accordion__btn");
     expect(buttons).toHaveLength(10);
     for (const button of buttons) {
@@ -115,19 +120,9 @@ describe("SidebarFilter — vrais accordéons DSFR", () => {
   });
 });
 
-function renderFilteredSidebar() {
-  const search = {
-    ...applicationSearch.useApplicationSearch(),
-    filters: ref({ label: "Alpha" }),
-    hasActiveFilters: () => true,
-    TIME_DEFAULT_FILTERS: { page: 0, pageSize: 0, myApplications: false },
-  };
-  vi.spyOn(applicationSearch, "useApplicationSearch").mockReturnValueOnce(search);
-  return { wrapper: renderSidebar(), resetFilters: search.resetFilters, setFilter: search.setFilter };
-}
-
 it("rend le focus au bouton de filtres lors du passage en affichage mobile", async () => {
-  const { wrapper, resetFilters } = renderFilteredSidebar();
+  hasActiveFilters.mockReturnValue(true);
+  const wrapper = renderSidebar();
   const toggle = wrapper.get(".sidebar-toggle");
   const reset = wrapper.get<HTMLButtonElement>('[data-testid="sidebar-reset-filters-button"]');
   reset.element.focus();
@@ -148,11 +143,12 @@ it("rend le focus au bouton de filtres lors du passage en affichage mobile", asy
 
 it("réinitialise la vue TIME sur la campagne la plus récente et relaie les filtres de portefeuille", async () => {
   route.path = "/time";
-  const { wrapper, resetFilters, setFilter } = renderFilteredSidebar();
+  hasActiveFilters.mockReturnValue(true);
+  const wrapper = renderSidebar();
   await wrapper.setProps({ type: "technicalDebtPoints" });
   expect(wrapper.get(".total-count").text()).toContain("0 application(s)");
   await wrapper.get('[data-testid="sidebar-reset-filters-button"]').trigger("click");
-  expect(resetFilters).toHaveBeenLastCalledWith({ page: 0, pageSize: 0, myApplications: false, millesime: 2026 });
+  expect(resetFilters).toHaveBeenLastCalledWith({ page: 0, pageSize: 0, millesime: 2026, myApplications: false });
   const switches = wrapper.findAllComponents(DsfrToggleSwitch);
   for (const [index, key] of ["myApplications", "subscribersEmail"].entries()) {
     switches[index].vm.$emit("update:modelValue", true);
@@ -162,4 +158,15 @@ it("réinitialise la vue TIME sur la campagne la plus récente et relaie les fil
   }
   wrapper.getComponent({ name: "BusinessDivisionSearch" }).vm.$emit("update:businessDivisionIds", ["direction"]);
   expect(setFilter).toHaveBeenLastCalledWith({ businessDivisionId: ["direction"], page: 0 });
+});
+
+it("conserve le périmètre imposé lors de la réinitialisation de TIME", async () => {
+  route.path = "/time";
+  hasActiveFilters.mockReturnValue(true);
+  const wrapper = renderSidebar();
+  await wrapper.setProps({ isLockMyPermission: true });
+  expect(hasActiveFilters).toHaveBeenLastCalledWith(2026, true);
+  expect(wrapper.getComponent(DsfrToggleSwitch).props("disabled")).toBe(true);
+  await wrapper.get('[data-testid="sidebar-reset-filters-button"]').trigger("click");
+  expect(resetFilters).toHaveBeenLastCalledWith({ page: 0, pageSize: 0, millesime: 2026, myApplications: true });
 });

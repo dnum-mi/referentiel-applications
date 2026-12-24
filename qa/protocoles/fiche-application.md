@@ -49,7 +49,7 @@
 
 ### FIC-07 — Onglet Relations (graphe + navigation) ✅
 
-- **Datafeature** : application ayant ≥ 1 relation (sinon skip).
+- **Datafeature** : paire de corrélation déjà acceptée du navigateur courant, préparée par le seed QA.
 - **Action** : onglet `tab-relations`.
 - **Résultat attendu** : `relations-table` listée ; un `relation-target-link` mène vers l'app cible.
 

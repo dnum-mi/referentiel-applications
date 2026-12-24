@@ -145,7 +145,9 @@ it("affiche les auteurs et réinitialise la pagination lors d’une recherche ou
     wrapper.getComponent(LogTable).vm.$emit("page", { page: 1, rows: 20 });
     await flushPromises();
     expect(wrapper.getComponent(LogTable).props("first")).toBe(20);
-    const [search, from, to] = wrapper.findAll("input");
+    const search = wrapper.get('[data-testid="admin-action-logs-search"]');
+    const from = wrapper.get('[data-testid="admin-action-logs-date-from"]');
+    const to = wrapper.get('[data-testid="admin-action-logs-date-to"]');
     actionLogs.mockResolvedValue({ response: { ok: true }, data: { results: [log], total: 1 } });
     await search.setValue("action");
     await vi.advanceTimersByTimeAsync(310);

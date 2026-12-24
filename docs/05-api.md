@@ -250,13 +250,42 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 > `eolStatus` (`eol`, `eol-soon`, `eoas-passed` ou `null`, calculé à la lecture), comme
 > `GET /technologies/end-of-life`.
 
-### Acteurs & types d'acteurs
+### Acteurs, types d'acteurs & types de rôles
 
-| Verbe & chemin                                                                                                      | Rôle                                     |
-| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `GET /actors/count`                                                                                                 | Comptage des acteurs                     |
-| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs              |
-| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Matrice de permissions par type d'acteur |
+| Verbe & chemin                                                                                                      | Rôle                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /actors/count`                                                                                                 | Comptage des acteurs                                                       |
+| `POST /actorTypes` · `GET /actorTypes` · `GET /actorTypes/:id` · `PATCH /actorTypes/:id` · `DELETE /actorTypes/:id` | Gestion des types d'acteurs                                                |
+| `GET /actorTypes/perms-matrix` · `PATCH /actorTypes/perms-matrix`                                                   | Consulter la matrice par type et modifier les lignes historiques sans rôle |
+| `GET /actorTypes/:id/inherited-permissions`                                                                         | Consulter le rôle, la source (`role` ou `legacy`) et les droits du type    |
+| `POST /actorTypes/:id/role/preview` · `PATCH /actorTypes/:id/role`                                                  | Prévisualiser puis confirmer un changement de rôle                         |
+| `GET /actorTypes/perms-matrix/history`                                                                              | Consulter le journal des habilitations                                     |
+| `GET /role-types` · `GET /role-types/:id`                                                                           | Lister les rôles et consulter leur détail                                  |
+| `POST /role-types` · `PATCH /role-types/:id` · `DELETE /role-types/:id`                                             | Créer, modifier ou supprimer un rôle                                       |
+| `GET /role-types/permissions/matrix` · `PATCH /role-types/permissions/matrix`                                       | Consulter la matrice et confirmer un lot de changements par rôle           |
+| `PATCH /role-types/:id/permissions`                                                                                 | Modifier les droits partagés par les types rattachés                       |
+
+Les routes `/role-types`, les écritures sur `/actorTypes` et la consultation des matrices, des droits hérités et du journal exigent `GlobalAdminManage`. Un administrateur de périmètre reçoit `403` sur ces routes.
+
+#### Types de rôles
+
+- `GET /role-types` renvoie `id`, `code`, `label`, `description`, `isSystem` et `actorTypesCount`. Le détail ajoute les types rattachés (`actorTypes`) et les 20 booléens de `permissions`, hors `AppWritePriority`. Un rôle introuvable donne `404 ROLE_TYPE_NOT_FOUND`.
+- `POST /role-types` normalise le code et le libellé et initialise les droits à `false`. Un code déjà pris, même avec une casse différente, donne `409 DUPLICATE_ROLE_TYPE_CODE`. Le `PATCH /role-types/:id` accepte uniquement `label` et `description`. Envoyer `null` pour effacer la description.
+- `GET /role-types/permissions/matrix` renvoie les rôles avec leurs droits, leurs types d’acteurs et une `revision` par ligne. Conserver cette valeur avec les données présentées à l’administrateur.
+- `PATCH /role-types/permissions/matrix` reçoit un tableau `changes` non vide. Chaque élément contient un `roleTypeId` distinct, sa `revision` et les booléens `permissions` à modifier. La réponse contient les lignes actualisées. Une erreur de validation (`400`) ou un aperçu périmé (`409 ROLE_MATRIX_STALE`) annule tout le lot, journal compris. En cas de conflit, relire la matrice et demander une nouvelle confirmation avant tout nouvel envoi.
+- `PATCH /role-types/:id/permissions` accepte directement les booléens à modifier, par exemple `{"ComplianceRead": true, "ComplianceWrite": true}`. Les autres valeurs sont conservées. Pour chaque domaine modifié, l’écriture exige la lecture. Toute modification du domaine `App` ou `Data` exige que sa lecture soit activée après la mise à jour. La gestion des signalements exige `ReportRead` et `ReportPost`. Une combinaison invalide donne `400`. En cas de succès, la réponse contient le détail actualisé du rôle.
+- `DELETE /role-types/:id` supprime le rôle libre et sa matrice (`204`). Un rôle système donne `409 ROLE_TYPE_SYSTEM`. Pour un rôle utilisé, `409 ROLE_TYPE_IN_USE` fournit les types à réaffecter dans `params.actorTypes`.
+
+#### Rattachements et journal
+
+`POST /actorTypes` exige un `roleTypeId` existant et ne crée aucune ligne `AppPermissions`. Pour toute association, reprendre l’identifiant tel que fourni par `GET /role-types`, y compris un identifiant [issu de la migration](./operations-migration-roles.md) préfixé par `legacy-3484-`. Le `PATCH /actorTypes/:id` générique conserve le rattachement.
+
+1. Envoyer `roleTypeId` à `POST /actorTypes/:id/role/preview`. La réponse indique les rôles actuel et futur, les gains, les pertes, les affectations par application et la `revision`. Un rôle déjà associé donne `409 ROLE_ALREADY_ASSIGNED`.
+2. Après vérification, envoyer le même `roleTypeId` et la `revision` reçue à `PATCH /actorTypes/:id/role`. Le succès renvoie `204`. En cas de `409 ROLE_REASSIGNMENT_STALE`, refaire la prévisualisation et examiner le nouvel impact avant de confirmer.
+
+Une modification de droits hérités via `PATCH /actorTypes/perms-matrix` donne `409`. Modifier la matrice du rôle pour toucher tous les types associés, ou réaffecter uniquement le type concerné.
+
+`GET /actorTypes/perms-matrix/history` présente les événements du plus récent au plus ancien, avec date et auteur. Quand `details` est disponible, `operation` identifie l’action et `objects[].changes[]` contient les valeurs `before` et `after`. Les anciennes entrées peuvent ne comporter qu’une description.
 
 ### Conformités, hébergements & dette technique
 
@@ -304,6 +333,14 @@ Inventaire **par module / ressource** (résumé : verbes et chemins principaux, 
 | `PATCH /users/:id`                                                                         | Mise à jour (dont permissions)                                   |
 | `POST /users/:id/block` · `POST /users/:id/unblock`                                        | Bloquer / débloquer l'accès d'un utilisateur                     |
 | `GET /users`                                                                               | Liste des utilisateurs                                           |
+
+Par défaut, `GET /users` liste les comptes humains. Pour inclure les comptes techniques dans la recherche du diagnostic, utiliser `GET /users?type=human,bot` ou `GET /users?type=human&type=bot`. Une valeur de type inconnue ou vide entraîne un refus (`400`).
+
+### Diagnostic des droits effectifs (#3486)
+
+`GET /permission-diagnostics?userId=<uuid>&applicationId=<uuid>` exige `GlobalAdminManage`. Il renvoie le compte et l'application sélectionnés, l'horodatage, les affectations applicables avec leurs rôles, le type par défaut éventuel et toutes les permissions du catalogue (`granted`, `scope`, `sources`). Les sources distinguent rôle global, permission individuelle, projection du rôle, héritage d'acteur et droits par défaut ; plusieurs sources d'une même permission sont conservées.
+
+Le contexte `account` décrit le compte enregistré, hors restrictions de session, d'impersonation ou de jeton. Un compte bloqué a toutes ses décisions à `false` ; ses sources décrivent seulement sa configuration. Aucun secret utilisateur n'est exposé. L'accès est en lecture seule : aucune route POST/PATCH/DELETE. Réponses : 400 pour une requête invalide, 403 sans habilitation, 404 si le compte ou l'application manque, 409 `PERMISSIONS_CHANGED` si les sources divergent du moteur pendant le calcul (relancer la consultation).
 
 ### Revue des corrélations
 
@@ -396,6 +433,14 @@ Le compteur non lu est calculé directement en base par `userId` et `isRead`, co
 > sans dette technique ni contacts ; les textes longs sont conservés dans des diapositives
 > de détail. Les champs absents sont indiqués comme non renseignés.
 
+### Journal des actions (#2224, #2228)
+
+| Verbe & chemin     | Rôle                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `GET /action-logs` | Liste paginée du journal centralisé des requêtes mutantes (`GlobalAdminManage`) |
+
+La route est réservée aux administrateurs globaux (`GlobalAdminManage`) : visiteurs, lecteurs, contributeurs et administrateurs de périmètre reçoivent `403`. Les critères optionnels `createdAtGte`, `createdAtLte` (bornes ISO 8601 inclusives), `method` (`POST`, `PATCH`, `PUT`, `DELETE`), `userEmail` (email exact insensible à la casse de l'identité effective), `impersonatorEmail` (email exact insensible à la casse de l'administrateur réel), `impersonatedOnly` (`true` pour ne retenir que les actions sous impersonation) et `search` (recherche libre sur le chemin ou l'email de l'une ou l'autre identité) se combinent en intersection (`AND`). Le `total` de pagination est évalué sur les mêmes critères, et les résultats sont ordonnés par `createdAt` décroissant puis `id` décroissant. Les valeurs invalides (méthode hors liste, booléen non reconnu, date mal formée) sont refusées (`400`).
+
 ## Variables d'environnement
 
 Variables lues par le **backend** (`backend/src/config/configs/*.ts`, `main.ts`, middleware d'authentification, outils MAIA). Conformément aux règles de sécurité, seuls le **nom** et le **rôle** sont indiqués, jamais de valeur sensible. Le détail du déploiement figure dans [Exploitation & déploiement](./12-exploitation-deploiement.md).
@@ -486,3 +531,5 @@ Aucune valeur n'est codée en dur : le nom du claim et ses valeurs sont déclar�
 - [Architecture backend](./08-architecture-backend.md) — modules NestJS, génération du client.
 - [Permissions & sécurité](./06-permissions-et-securite.md) — rôles, matrice de permissions, `my-perms`.
 - [Exploitation & déploiement](./12-exploitation-deploiement.md) — topologie de prod, configuration d'environnement.
+
+`PATCH /role-types/:id` (#3476) accepte uniquement `label` et `description` (chaîne vide ou `null` pour effacer la description). Le code, les permissions et les rattachements restent inchangés. La modification et sa trace `Metadata` (auteur, date, identifiant du rôle, valeurs avant/après) sont atomiques. Une requête sans changement ne crée pas de trace supplémentaire.

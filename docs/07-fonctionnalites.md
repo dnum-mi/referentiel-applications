@@ -285,6 +285,8 @@ Les contributeurs et administrateurs consultent l'ensemble des signalements, les
 
 **Permission.** Tous les utilisateurs connectés (notifications scopées à l'utilisateur courant).
 
+**Choix des destinataires.** Pour les fins de vie (`TechnologyWrite`) et les nouveaux signalements (`ReportManage`), le service vérifie les droits du rôle fonctionnel actuel de chaque acteur individuel de l’application. Les anciens droits du type d’acteur s’appliquent uniquement en l’absence de rôle. Un rôle sans matrice de permissions n’accorde aucun droit. Les signalements sont aussi adressés aux contributeurs, aux administrateurs et aux utilisateurs disposant de la permission individuelle `ReportManage`. Le service retire les doublons et exclut l’auteur du signalement de cette alerte.
+
 **Fins de vie (#2236, #2519).** Le centre reçoit aussi les alertes `technology_end_of_life` : un cron propre (3 h 30, `TECHNOLOGY_EOL_NOTIFY_ENABLED`) prévient les acteurs porteurs de `TechnologyWrite` de chaque application dont une technologie franchit un palier (fin de vie, proche, hors support actif), une fois par technologie, statut et échéance (`NotificationLog`, cf. §2.9).
 
 ## 6. Historique global des modifications
@@ -453,11 +455,21 @@ Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé e
 - **Gestion des sources** (`admin/AdminLabelSourcesTab.vue`) : sources contextualisant les noms alternatifs (labels). Modules `backend/src/labels/`, `backend/src/label-source/`.
 - **Indice de qualité** (`admin/AdminQualityTab.vue`) : recalcul global de l'IQ (voir [section 3](#3-indice-de-qualité-iq)).
 - **Revue datasteward** (`admin/AdminCorrelationsTab.vue`) : suggestions de rapprochement entre applications proches (doublons potentiels), détectées automatiquement à partir de la similarité des noms, des données partagées et des acteurs communs. Chaque suggestion affiche la paire, le score et le détail des signaux ; l'administrateur accepte (la relation `is_correlated_with` apparaît alors sur les deux fiches) ou rejette (la paire n'est plus proposée). La détection peut aussi être lancée à la demande. Permission `GlobalAdminManage`. Module `backend/src/relationship/correlation/`.
-- **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) : pour chaque **type d'acteur** (MOA, MOE, TMA, RSSI, etc.), définition des droits de lecture/écriture conférés sur la fiche (informations générales, hébergements, conformités, acteurs, relations, liens, historique, priorité de redémarrage). C'est la **couche 3** du système de permissions ; voir [Permissions et sécurité](./06-permissions-et-securite.md).
+- **Types de rôles** (`admin/AdminRoleTypesTab.vue`) regroupe les rôles fonctionnels, leurs droits et leurs rattachements. Un nouveau rôle démarre sans droit. Modifier son libellé et sa description conserve son code, ses droits et ses rattachements. Voir [comment modifier les droits partagés](#modifier-les-droits-partagés-ou-supprimer-un-rôle).
+- **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) permet de [modifier ensemble les droits de plusieurs rôles](#préparer-des-modifications-sur-plusieurs-rôles-3638). Chaque ligne regroupe un rôle et les types d’acteurs qui héritent de ses droits. Voir les [règles d’héritage](./06-permissions-et-securite.md#5-permissions-par-type-dacteur).
+- **Journal des actions** (`admin/AdminActionLogsTab.vue`) : consultation paginée du journal centralisé des requêtes HTTP mutantes (`GET /action-logs`, réservé `GlobalAdminManage`), combinant période, méthode HTTP, identité effective, administrateur réel, filtre « sous impersonation uniquement » et recherche libre, avec fenêtre modale de détail en lecture seule (identifiant, horodatage complet, méthode, chemin, statut HTTP et identités distinctes). Module `backend/src/action-log/`.
 
 **Permission.** Le panneau requiert `AdminPanelManage` (utilisateurs, acteurs) ou `GlobalAdminManage` (tout le reste, #2446). La suppression d'application (`DELETE /applications/:applicationId`) et certaines actions (création de type d'acteur) relèvent également de droits administrateurs.
 
 **Suppression d'une application.** C'est un effacement définitif porté par les cascades du schéma Prisma (`onDelete: Cascade` sur toutes les relations vers `Application`, y compris `Report → ReportHistory` depuis #2542) : la fiche, ses métadonnées d'historique, ses signalements et leurs historiques disparaissent ensemble. Si une contrainte bloque malgré tout la cascade (relation sans règle `onDelete`), l'API répond `409 Conflict` en nommant la dépendance (`ApplicationService.mapDeleteError`) et le front relaie ce message, au lieu d'une erreur 500 opaque. Une suppression logique (conservation de l'historique, restauration) reste une évolution ouverte dans #2542.
+
+### Diagnostic des droits effectifs (#3486)
+
+Dans **Administration → Utilisateurs & droits → Diagnostic des droits**, un administrateur global recherche un utilisateur et une application, puis consulte leurs droits sans les modifier. Le résultat présente les affectations individuelles et de groupe, les rôles fonctionnels hérités et les décisions de lecture/écriture. Chaque droit est accompagné de toutes ses sources ; les droits applicatifs et les autres droits globaux sont présentés séparément.
+
+Choisir une autre application retire les sources propres à la précédente. Le résultat est effacé dès qu'un champ de sélection est retapé et à chaque changement d'onglet. Une erreur laisse les sélections disponibles pour réessayer. Les comptes bloqués sont signalés et tous leurs accès sont indiqués refusés.
+
+Ce diagnostic daté décrit les habilitations du compte enregistré. Les restrictions d'une session particulière, d'un jeton ou d'une impersonation ne sont pas simulées. Relancer la consultation après une modification des droits. L'onglet et son API exigent `GlobalAdminManage` ; les administrateurs de périmètre n'y ont pas accès. Voir [Permissions et sécurité](./06-permissions-et-securite.md#76-diagnostic-des-droits-dun-compte-3486).
 
 ## 10. Niveau d'authentification : carte agent ou double authentification
 
@@ -508,3 +520,43 @@ Un traitement horaire envoie une notification in-app au créateur humain d’un 
 Chaque échéance est notifiée au plus une fois, même après suppression de la notification ou redémarrage. Une régénération avec une autre échéance permet un nouveau rappel. Un jeton révoqué ou déjà expiré est ignoré. Un créateur bloqué ou non humain ne reçoit rien ; un compte débloqué avant expiration redevient éligible. Aucun destinataire de remplacement, email ou renouvellement automatique n’est prévu.
 
 Les rappels et leur journal sont enregistrés dans une même transaction. Un échec est journalisé puis retenté au passage suivant. Le backend doit fonctionner avant l’expiration ; le premier passage après déploiement traite aussi les jetons déjà dans la fenêtre de sept jours.
+
+## Rôle associé à un type d’acteur
+
+### Préparer des modifications sur plusieurs rôles (#3638)
+
+Dans **Administration → Utilisateurs & droits → Matrice des permissions**, chaque ligne présente un rôle et ses types d’acteurs, même si aucun type n’est encore associé. Le tableau affiche uniquement les droits accordés par le rôle. Le choix **Rien** indique que le rôle n’accorde aucun droit dans ce domaine. Les droits globaux restent applicables.
+
+1. Dans la liste déroulante de chaque cellule, choisissez **Rien**, **Lecture** ou **Écriture**. L’écriture inclut la lecture. Lorsque la lecture est obligatoire, la liste propose uniquement **Lecture** et **Écriture**. Au clavier, utilisez **Tabulation** pour passer d’une liste à l’autre.
+2. Repérez les cellules marquées **Modifié**. Pour l’historique, seuls **Rien** et **Lecture** sont proposés. Pour les signalements, choisissez **Rien**, **Lecture**, **Publication**, **Lecture et publication** ou **Gestion**. La gestion inclut la lecture et la publication. La mention **W** (écriture seule) signale un ancien droit, conservé tant que vous ne choisissez aucun niveau dans cette cellule.
+3. Choisissez **Enregistrer** pour comparer les anciennes et nouvelles valeurs et vérifier les types concernés. **Revenir à la saisie** conserve le brouillon. **Annuler** rétablit toutes les valeurs chargées.
+4. Vérifiez le **profil par défaut** s’il apparaît dans l’aperçu. Ces droits concernent les utilisateurs sans affectation sur l’application.
+5. Choisissez **Confirmer les modifications** pour appliquer le lot. Les types d’acteurs héritent immédiatement des nouveaux droits. **Voir l’historique** affiche une entrée par rôle modifié avec l’auteur, la date et les valeurs avant et après.
+
+Si un autre administrateur modifie les droits ou les rattachements d’un rôle concerné, l’enregistrement de tout le lot est suspendu. Relisez l’aperçu actualisé et confirmez à nouveau, même pour un seul rôle. Les changements déjà appliqués disparaissent de l’aperçu. En cas d’échec sur un rôle, aucun changement du lot n’est appliqué.
+
+### Modifier les droits partagés ou supprimer un rôle
+
+Dans **Administration → Utilisateurs & droits → Types de rôles**, ouvrez le détail du rôle puis choisissez **Modifier les permissions**. Après la saisie, cliquez sur **Prévisualiser** et vérifiez les changements et la liste des types d’acteurs concernés. **Confirmer les modifications** applique les droits à tous ces types, y compris pour leurs affectations existantes. Pour modifier un seul type, changez son rattachement.
+
+La suppression d’un rôle libre supprime sa matrice après confirmation. Si le rôle est utilisé, la liste des types à réaffecter s’affiche. Les rôles système sont protégés.
+
+### Associer un rôle ou en changer
+
+En haut de **Matrice des permissions**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
+
+Pour changer le rôle d’un type existant (#3480), ouvrez **Modifier le rôle d’un type d’acteur** dans la matrice. Choisissez le type et son nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
+
+### Consulter les droits d’un type d’acteur (#3481)
+
+Dans **Matrice des permissions**, cliquez sur le nom d’un type d’acteur sous son rôle pour ouvrir sa
+fiche de droits. Elle indique le rôle source (code et libellé), affiche sa
+matrice en lecture seule et propose un lien ouvrant ce rôle dans l’onglet
+**Types de rôles**. Ce parcours et l’API de consultation sont réservés aux
+administrateurs globaux. Les types sans rôle ne figurent pas dans cette matrice.
+
+### Vérifier une modification dans le journal des habilitations (#3485)
+
+En haut de **Matrice des permissions**, choisissez **Voir l’historique**. Repérez la modification du rôle ou du rattachement par sa date, son auteur et l’objet concerné. Le détail permet de comparer les anciennes et les nouvelles valeurs. Pour vérifier ce que l’utilisateur peut faire sur une application après le changement, relancez le [diagnostic des droits](#diagnostic-des-droits-effectifs-3486).
+
+Pour vérifier les parcours de bout en bout, suivre la [recette des habilitations par rôle](./recette-habilitations.md).

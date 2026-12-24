@@ -1,4 +1,10 @@
 import {
+  ConfirmRoleDto,
+  PreviewRoleDto,
+  RoleReassignmentPreviewDto,
+} from "./dto/role-reassignment.dto";
+import { RoleReassignmentService } from "./role-reassignment.service";
+import {
   Body,
   Controller,
   Delete,
@@ -14,9 +20,11 @@ import {
 } from "@nestjs/common";
 import {
   ApiBody,
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -24,6 +32,7 @@ import {
 import { ActorType, Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { UserId } from "src/common/decorators/user-id.decorator";
+import { ApiErrorDto } from "src/common/dto/api-error.dto";
 import { PaginatedResponseDto } from "src/common/dto";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import { ActorTypeService } from "./actorType.service";
@@ -35,6 +44,7 @@ import {
 } from "./dto/actorType.dto";
 import { AppPermsMatrixHistoryDto } from "./dto/app-perms-matrix-history.dto";
 import { AppPermsDto } from "./dto/app-perms-matrix.dto";
+import { InheritedPermissionsDto } from "./dto/inherited-permissions.dto";
 
 /**
  * Controller la gestion des types d'acteur
@@ -44,7 +54,10 @@ import { AppPermsDto } from "./dto/app-perms-matrix.dto";
 @UseGuards(PermissionGuard)
 @Controller("actorTypes")
 export class ActorTypeController {
-  constructor(private readonly actorTypeService: ActorTypeService) {}
+  constructor(
+    private readonly actorTypeService: ActorTypeService,
+    private readonly reassignment: RoleReassignmentService,
+  ) {}
 
   /**
    * Crée un nouveau type d'acteur
@@ -56,7 +69,7 @@ export class ActorTypeController {
    * @throws BadRequestException Si le token est invalide ou l'identifiant utilisateur est manquant
    */
   @Post()
-  @RequiredPermissions([Permission.ActorTypePost])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiBody({ type: CreateActorTypeDto })
   @ApiOperation({
     summary: "Créer un nouveau type d’acteur",
@@ -67,15 +80,23 @@ Vous devez fournir les informations suivantes :
 - **code**: Le code du type d’acteur
 - **label**: Le libellé du type d’acteur
 - **description**: La description du type d’acteur
+- **roleTypeId**: Un type de rôle existant, obligatoire (aucune matrice propre n’est créée)
     `,
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: "Rôle absent, inconnu ou demande invalide",
   })
   @HttpCode(201)
   @ApiCreatedResponse({
     description: "type d’acteur créé avec succès",
     type: ActorTypeDto,
   })
-  public async create(@Body() CreateActorTypeDto: CreateActorTypeDto) {
-    return this.actorTypeService.create(CreateActorTypeDto);
+  public async create(
+    @Body() dto: CreateActorTypeDto,
+    @UserId() userId: string,
+  ) {
+    return this.actorTypeService.createWithRole(dto, userId);
   }
 
   @Get("/perms-matrix")
@@ -97,10 +118,9 @@ Vous devez fournir les informations suivantes :
   @Get("/perms-matrix/history")
   @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({
-    summary:
-      "Récupérer l'historique des modifications de la matrice des permissions",
+    summary: "Consulter le journal des habilitations",
     description:
-      "Retourne l'historique des modifications apportées à la matrice des droits par type d'acteur, avec la date et l'email de l'auteur de chaque modification.",
+      "Rôles, droits et rattachements, avec la date, l’auteur et les valeurs avant et après chaque modification.",
   })
   @ApiOkResponse({
     type: AppPermsMatrixHistoryDto,
@@ -119,6 +139,16 @@ Vous devez fournir les informations suivantes :
    * @returns Le type d'acteur correspondant à l'ID spécifié
    * @throws NotFoundException Si le type d'acteur n'est pas trouvée
    */
+  @Get(":id/inherited-permissions")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Consulter les droits hérités d'un type d'acteur" })
+  @ApiOkResponse({ type: InheritedPermissionsDto })
+  public async inheritedPermissions(
+    @Param("id") id: string,
+  ): Promise<InheritedPermissionsDto> {
+    return this.actorTypeService.getInheritedPermissions(id);
+  }
+
   @Get(":id")
   @ApiOkResponse({
     type: ActorTypeDto,
@@ -188,7 +218,7 @@ Vous devez fournir les informations suivantes :
    * @returns Le type d'acteur mis à jour
    */
   @Patch(":id")
-  @RequiredPermissions([Permission.ActorTypeManage])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({
     summary: "Mettre à jour un type d’acteur",
     description: `
@@ -215,7 +245,7 @@ Les données de mise à jour doivent correspondre aux champs
   }
 
   @Delete(":id")
-  @RequiredPermissions([Permission.ActorTypeDelete])
+  @RequiredPermissions([Permission.GlobalAdminManage])
   @ApiOperation({ summary: "Supprimer un type d’acteur" })
   @HttpCode(204)
   @ApiNoContentResponse({
@@ -227,5 +257,37 @@ Les données de mise à jour doivent correspondre aux champs
   })
   public async delete(@Param("id") id: string) {
     return this.actorTypeService.delete(id);
+  }
+  @Post(":id/role/preview")
+  @HttpCode(200)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary:
+      "Prévisualiser les droits et affectations concernés par un changement de rôle",
+  })
+  @ApiOkResponse({ type: RoleReassignmentPreviewDto })
+  @ApiNotFoundResponse({ description: "Type d’acteur ou rôle introuvable" })
+  @ApiConflictResponse({ description: "Rôle déjà associé" })
+  previewRole(@Param("id") id: string, @Body() dto: PreviewRoleDto) {
+    return this.reassignment.preview(id, dto.roleTypeId);
+  }
+
+  @Patch(":id/role")
+  @HttpCode(204)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Confirmer le changement de rôle prévisualisé" })
+  @ApiNotFoundResponse({ description: "Type d’acteur ou rôle introuvable" })
+  @ApiNoContentResponse({
+    description: "Rôle remplacé et modification journalisée",
+  })
+  @ApiConflictResponse({
+    description: "Prévisualisation périmée ou rôle déjà associé",
+  })
+  confirmRole(
+    @Param("id") id: string,
+    @Body() dto: ConfirmRoleDto,
+    @UserId() userId: string,
+  ) {
+    return this.reassignment.confirm(id, dto, userId);
   }
 }

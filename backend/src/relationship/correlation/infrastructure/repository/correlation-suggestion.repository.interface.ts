@@ -21,10 +21,13 @@ export interface ICorrelationSuggestionRepository {
     results: CorrelationSuggestionWithApplications[];
     total: number;
   }>;
-  findOne(id: string): Promise<CorrelationSuggestionWithApplications | null>;
-  updateStatus(
+  review(
     id: string,
-    status: CorrelationSuggestionStatus,
+    status: "ACCEPTED" | "REJECTED",
     reviewedById: string,
-  ): Promise<CorrelationSuggestionWithApplications>;
+  ): Promise<{
+    suggestion: CorrelationSuggestionWithApplications | null;
+    applied: boolean;
+    notifications: { applicationId: string; description: string }[];
+  }>;
 }

@@ -32,6 +32,7 @@ test.describe("App.vue — Guest navigation", () => {
   test("should hide application search and its skip link for guests", async ({ page }) => {
     await page.goto(`${BASE_URL}/`);
     await expect(page.getByRole("banner").getByRole("link", { name: /Se connecter|Sign in/i })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("combobox", { name: "Recherche d’une application" })).toHaveCount(0);
     await expect(page.locator("#app-search-shortcut")).toHaveCount(0);
     await expect(page.locator('a[href="#app-search-shortcut"]')).toHaveCount(0);
   });

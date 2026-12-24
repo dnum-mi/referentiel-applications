@@ -104,7 +104,7 @@ describe("Catalogue et modifications d'hébergements", () => {
     vi.resetAllMocks();
   });
 
-  it("distingue le total reçu d'une réponse vide", async () => {
+  it("distingue un total positif, zéro hébergement et une réponse vide", async () => {
     api.hostingsControllerCountAllHostings
       .mockResolvedValueOnce({ response: { ok: true }, data: 12 })
       .mockResolvedValueOnce({ response: { ok: true }, data: 0 })

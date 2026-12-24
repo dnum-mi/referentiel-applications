@@ -39,7 +39,7 @@ Les domaines sont les suivants :
 - **Conformités** : axes DIMA, PDMA, homologation SSI, DSFR, RGPD et EcoIndex (`compliance.prisma`), ainsi que la conformité RGAA traitée à part (`rgaa-compliance.prisma`).
 - **Hébergement** : options d'hébergement mutualisées et instances rattachées aux applications (`hosting.prisma`).
 - **Catalogue de données** : familles, descriptions génériques, usages applicatifs, expositions et niveaux de sensibilité (`data.prisma`).
-- **Utilisateurs et acteurs** : comptes utilisateurs, acteurs métier/techniques et leurs types (`users.prisma`).
+- **Utilisateurs, acteurs et types de rôles** : comptes utilisateurs, acteurs métier/techniques, leurs types (`users.prisma`) et les types de rôles fonctionnels mutualisant la matrice d'habilitations (`role-type.prisma`).
 - **Organisations** : arborescence des structures et table d'override MAIA (`organization.prisma`), directions métier MOA (`business-division.prisma`).
 - **Audit** : journal transverse des modifications (`metadata.prisma`) et journal centralisé des actions HTTP mutantes (`action-log.prisma`, écrit par l'`ActionLogMiddleware` avec l'identité effective, l'éventuel impersonator réel et la session `ImpersonationLog` associée).
 - **Labels et tags** : étiquetage et catégorisation (`labels.prisma`, `tag.prisma`).
@@ -68,6 +68,7 @@ Les domaines sont les suivants :
 | `notification-log.prisma`    | `NotificationLog`                                                                     | —                                                              |
 | `notification.prisma`        | `Notification`                                                                        | `NotificationType`                                             |
 | `permissions.prisma`         | `AppPermissions`                                                                      | `Permission`                                                   |
+| `role-type.prisma`           | `RoleType`, `RolePermissions`, `ActorRoleMigrationBackup`                             | —                                                              |
 | `schema.prisma`              | configuration (generators, datasource)                                                | —                                                              |
 
 > Les fichiers `token.prisma`, `user-log.prisma` et `stats.prisma` complètent le modèle (jetons d'API, journaux de connexion / de permission, statistiques) ; ils restent périphériques par rapport à l'entité `Application` et ne sont pas détaillés ici.
@@ -207,9 +208,29 @@ Aucune fusion automatique de fiches n'a lieu : les deux applications restent dis
 
 ## 6. Acteurs
 
-Les acteurs (`Actor`, `backend/prisma/schema/users.prisma`) sont les personnes ou entités impliquées avec une application. Champs principaux : `firstname`, `lastname`, `email`, `isGroup` (distingue groupe et personne physique). Un acteur est rattaché à une `Application` (`onDelete: Cascade`), à une `Organization` (optionnelle) et à un `ActorType` (optionnel).
+Les acteurs (`Actor`, `backend/prisma/schema/users.prisma`) sont les personnes ou entités impliquées avec une application. Champs principaux : `firstname`, `lastname`, `email`, `isGroup` (distingue groupe et personne physique). Les liens vers `Application` (`onDelete: Cascade`), `Organization` et `ActorType` (`onDelete: Restrict`) sont facultatifs.
 
-`ActorType` définit le rôle (code, label, description) et porte les permissions par type via `AppPermissions`. Les codes documentés incluent notamment **MOA**, **MOE**, **RSSI**, **Architecte applicatif/technique**, **TMA**, **Exploitation**, **RSIMM**, **CPD**, **Correspondant Stratégique Métier (CSM)**, **Product Owner/Manager**, **Hébergement** et **Autre**.
+`ActorType` définit le rôle métier sur une application (code, label, description) et porte historiquement les permissions par type via `AppPermissions`. Les codes documentés incluent notamment **MOA**, **MOE**, **RSSI**, **Architecte applicatif/technique**, **TMA**, **Exploitation**, **RSIMM**, **CPD**, **Correspondant Stratégique Métier (CSM)**, **Product Owner/Manager**, **Hébergement** et **Autre**.
+
+### Types de rôles fonctionnels (`RoleType` et `RolePermissions`, #3437 / #3474)
+
+Plusieurs types d’acteurs peuvent partager les mêmes droits. Par exemple, les types **RSI** et **ALS** peuvent tous deux hériter du rôle **SSI**. Le [schéma Prisma des rôles](../backend/prisma/schema/role-type.prisma) distingue les données suivantes.
+
+- `RoleType` identifie le rôle par un `id` texte, un `code` stable et unique sans distinction de casse (50 caractères maximum), un `label` (255 caractères maximum) et une description facultative. Le marqueur `isSystem` protège le rôle de la suppression.
+- `RolePermissions` contient au plus une matrice par rôle. Sa clé primaire `roleTypeId` référence le rôle avec suppression en cascade. L’API crée la matrice avec tous les droits à `false`. Si la ligne manque, le rôle ne confère aucun droit.
+- `ActorType.roleTypeId` référence un seul rôle. L’API exige ce champ à la création. Il reste nullable en base pour les types historiques sans rôle et le retour arrière. Une référence empêche la suppression du rôle (`onDelete: Restrict`).
+
+```mermaid
+erDiagram
+    RoleType ||--o| RolePermissions : "matrice du rôle"
+    RoleType |o--o{ ActorType : "types d'acteurs rattachés"
+    ActorType |o--o{ Actor : "affectations"
+    ActorType ||--o| AppPermissions : "matrice historique"
+```
+
+La [migration des habilitations](./operations-migration-roles.md) crée un rôle par type sans rôle, sans regrouper les types ni modifier les affectations. L’identifiant du rôle repris est `legacy-3484-` suivi de l’identifiant du type d’acteur. Les rôles créés via l’API reçoivent un UUID.
+
+Pour chaque type repris, `ActorRoleMigrationBackup` conserve les identifiants du type et du rôle, les valeurs des permissions, la présence initiale d’une matrice, la date de reprise et celle d’un éventuel retour arrière. Le champ `hadPermissions` distingue une matrice dont tous les droits sont à `false` d’une matrice absente. Les anciennes lignes `AppPermissions` sont conservées et ne s’appliquent qu’en l’absence de rôle.
 
 À noter : la conformité (`Compliance`) référence directement un `Actor` comme **RSSI d'homologation** (`homologation_rssi`).
 

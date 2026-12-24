@@ -28,8 +28,8 @@ export class AdminPage extends BasePage {
 
   private adminTabs = () => this.byTestId("admin-tabs");
   private usersTable = () => this.byTestId("admin-users-table");
-  private permsTable = () => this.byTestId("app-perms-table");
-  private permsSave = () => this.byTestId("app-perms-save-btn");
+  private permsTable = () => this.byTestId("role-matrix-table");
+  private permsSave = () => this.byTestId("role-matrix-save");
   private userSearch = () => this.byTestId("admin-user-search");
 
   async open(): Promise<void> {
@@ -352,81 +352,58 @@ export class AdminPage extends BasePage {
     await expect(this.permsSave()).toBeVisible();
   }
 
-  private permsLegend = () => this.byTestId("app-perms-legend");
+  private permsLegend = () => this.byTestId("role-matrix-legend");
 
   /**
-   * Vérifie que la légende de la matrice (`-`/`RO`/`RW`) est visible et qu'elle précède la table
+   * Vérifie que l’aide au clavier est visible et qu’elle précède la table
    * dans le DOM — donc affichée au-dessus (PRM-13). Purement en lecture, aucune donnée requise.
    */
   async expectPermsMatrixLegendVisible(): Promise<void> {
     await expect(this.permsLegend()).toBeVisible();
-    await expect(this.permsLegend()).toContainText(/aucun droit/i);
+    await expect(this.permsLegend()).toContainText(/Tabulation/i);
     // `xpath=following::` : n'a de résultat que si la table suit la légende dans le DOM.
     await expect(
       this.permsLegend().locator(
-        'xpath=following::*[@data-testid="app-perms-table"]',
+        'xpath=following::*[@data-testid="role-matrix-table"]',
       ),
     ).toHaveCount(1);
   }
 
-  /** Enregistre le brouillon, puis vérifie la valeur après une vraie relecture de page. */
-  private async saveMatrixAndVerify(
-    toggleId: string,
-    value: string,
-  ): Promise<void> {
-    const saved = this.page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.endsWith("/actorTypes/perms-matrix") &&
-        response.request().method() === "PATCH",
-    );
+  async previewAndCancelMatrixEdit() {
+    const cell = this.permsTable()
+      .getByTestId(/-Compliance$/)
+      .first();
+    const select = cell.getByRole("combobox");
+    const previous = await select.inputValue();
+    const target = previous === "Write" ? "Read" : "Write";
+    await select.selectOption(target);
+    await expect(select).toHaveValue(target);
+    await expect(cell).toContainText("Modifié");
     await this.permsSave().click();
-    expect((await saved).ok()).toBe(true);
-    await expect(this.byTestId("app-perms-matrix-status")).toHaveText(
-      "Matrice des permissions mise à jour avec succès",
+    await expect(this.byTestId("role-matrix-preview")).toContainText(
+      "Conformités",
     );
-    await this.page.reload();
+    await this.byTestId("role-matrix-back").click();
+    await this.byTestId("role-matrix-cancel").click();
+    await expect(select).toHaveValue(previous);
+    await expect(this.permsSave()).toBeDisabled();
+  }
+
+  async grantComplianceRead(role: { id: string; code: string }) {
+    await this.openRoleTypesTab();
+    const detail = await this.openRoleTypeDetail(role.code);
+    await detail.getByTestId("role-edit").click();
+    const cell = detail.getByTestId("role-perm-value-Compliance");
+    await cell.getByRole("button").click();
+    await detail.getByTestId("role-preview").click();
+    await expect(cell).toContainText("Aucun droit → Lecture seule");
+    await detail.getByTestId("role-confirm").click();
+    await expect(cell).toHaveText("Lecture seule");
+    await this.page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await this.openPermsMatrixTab();
-    await expect(this.byTestId(toggleId)).toHaveText(value);
-  }
-
-  /** Modifie une cellule de la matrice, vérifie sa persistance, puis la rétablit (PRM-07). */
-  async editMatrixAndRestore(): Promise<void> {
-    const toggle = this.matrixPanel().locator('[data-testid$="-App"]').first();
-    await expect(toggle).toBeVisible();
-    const toggleId = await toggle.getAttribute("data-testid");
-    if (!toggleId)
-      throw new Error("Identifiant du sélecteur de matrice absent");
-    const original = (await toggle.innerText()).trim();
-
-    await toggle.click();
-    await expect(toggle).not.toHaveText(original);
-    const changed = (await toggle.innerText()).trim();
-    await this.saveMatrixAndVerify(toggleId, changed);
-
-    const persistedToggle = this.byTestId(toggleId);
-    for (
-      let i = 0;
-      i < 3 && (await persistedToggle.innerText()).trim() !== original;
-      i += 1
-    ) {
-      await persistedToggle.click();
-    }
-    await expect(persistedToggle).toHaveText(original);
-    await this.saveMatrixAndVerify(toggleId, original);
-  }
-
-  /** Modifie une cellule et vérifie sa persistance ; l'appelant restaure via API (PRM-12). */
-  async editMatrixAndSave(): Promise<void> {
-    const toggle = this.matrixPanel().locator('[data-testid$="-App"]').first();
-    await expect(toggle).toBeVisible();
-    const toggleId = await toggle.getAttribute("data-testid");
-    if (!toggleId)
-      throw new Error("Identifiant du sélecteur de matrice absent");
-    const original = (await toggle.innerText()).trim();
-
-    await toggle.click();
-    await expect(toggle).not.toHaveText(original);
-    await this.saveMatrixAndVerify(toggleId, (await toggle.innerText()).trim());
+    const rights = this.byTestId(`role-matrix-${role.id}-Compliance`);
+    await expect(rights.getByRole("combobox")).toHaveValue("Read");
   }
 
   /** Vérifie qu'on n'est PAS sur la page admin (cas non-admin). */
@@ -520,7 +497,7 @@ export class AdminPage extends BasePage {
     await expect(this.orgsTable()).toBeVisible();
   }
 
-  // --- Onglet « Journal des actions » (#2061) ---
+  // --- Onglet « Journal des actions » (#2061, #2228) ---
 
   private actionLogsTable = () => this.byTestId("admin-action-logs-table");
   private actionLogsSearch = () => this.byTestId("admin-action-logs-search");
@@ -536,10 +513,91 @@ export class AdminPage extends BasePage {
   }
 
   async searchActionLogs(value: string): Promise<void> {
+    const expected = value.trim();
+    const waitForLogs = this.page.waitForResponse((response) => {
+      if (response.request().method() !== "GET") return false;
+      const url = new URL(response.url());
+      if (url.pathname !== "/api/v2/action-logs") return false;
+      return (url.searchParams.get("search") ?? "") === expected;
+    });
     await this.actionLogsSearch().locator("input").fill(value);
     await this.actionLogsSearch()
       .getByRole("button", { name: /rechercher/i })
       .click();
+    await waitForLogs;
+  }
+
+  async filterActionLogs(filters: {
+    method?: "POST" | "PATCH" | "PUT" | "DELETE" | "";
+    userEmail?: string;
+    impersonatorEmail?: string;
+    impersonatedOnly?: boolean;
+  }): Promise<void> {
+    const waitForFilteredLogs = this.page.waitForResponse((response) => {
+      if (response.request().method() !== "GET") return false;
+      const url = new URL(response.url());
+      if (url.pathname !== "/api/v2/action-logs") return false;
+      if (
+        filters.method !== undefined &&
+        (url.searchParams.get("method") ?? "") !== filters.method
+      ) {
+        return false;
+      }
+      if (
+        filters.userEmail !== undefined &&
+        (url.searchParams.get("userEmail") ?? "") !== filters.userEmail.trim()
+      ) {
+        return false;
+      }
+      if (
+        filters.impersonatorEmail !== undefined &&
+        (url.searchParams.get("impersonatorEmail") ?? "") !==
+          filters.impersonatorEmail.trim()
+      ) {
+        return false;
+      }
+      if (filters.impersonatedOnly !== undefined) {
+        const expected = filters.impersonatedOnly ? "true" : "";
+        if ((url.searchParams.get("impersonatedOnly") ?? "") !== expected) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (filters.method !== undefined) {
+      await this.byTestId("admin-action-logs-method").selectOption(
+        filters.method,
+      );
+    }
+    if (filters.userEmail !== undefined) {
+      await this.byTestId("admin-action-logs-user-email").fill(
+        filters.userEmail,
+      );
+    }
+    if (filters.impersonatorEmail !== undefined) {
+      await this.byTestId("admin-action-logs-impersonator-email").fill(
+        filters.impersonatorEmail,
+      );
+    }
+    if (filters.impersonatedOnly !== undefined) {
+      const checkbox = this.byTestId(
+        "admin-action-logs-impersonated-only",
+      ).locator('input[type="checkbox"]');
+      if (filters.impersonatedOnly) {
+        await this.checkDsfrCheckbox(checkbox);
+      } else if (await checkbox.isChecked()) {
+        const id = await checkbox.getAttribute("id");
+        if (id) {
+          await this.page.locator(`label[for="${id}"]`).click();
+        } else {
+          await checkbox.uncheck();
+        }
+        await expect(checkbox).not.toBeChecked();
+      }
+    }
+
+    await waitForFilteredLogs;
   }
 
   async searchOrganization(value: string): Promise<void> {
@@ -919,31 +977,46 @@ export class AdminPage extends BasePage {
     await expect(this.byTestId("admin-import-report")).toBeVisible();
   }
 
-  // --- Onglet « Gestion des acteurs » (ADM-16 to ADM-20) ---
+  // --- Onglet « Gestion des acteurs » (ADM-17 à ADM-21) ---
 
   private actorsTable = () => this.byTestId("admin-actors-table");
   private actorSearch = () => this.byTestId("admin-actor-search");
 
+  private async waitForActors(
+    search: string | null,
+    action: () => Promise<void>,
+  ): Promise<void> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((res) => {
+        const url = new URL(res.url());
+        return (
+          res.request().method() === "GET" &&
+          url.pathname.endsWith("/actors") &&
+          url.searchParams.get("search") === search
+        );
+      }),
+      action(),
+    ]);
+    expect([200, 304]).toContain(response.status());
+    await expect(this.actorsTable()).toBeVisible();
+  }
+
   async openActorsTab(): Promise<void> {
     await this.switchToTheme("users-rights");
-    await this.adminTabs()
-      .getByRole("tab", { name: /gestion des acteurs/i })
-      .click();
+    // Une saisie avant le premier chargement peut déclencher deux recherches
+    // identiques et réinitialiser une modale déjà ouverte.
+    await this.waitForActors(null, () =>
+      this.adminTabs()
+        .getByRole("tab", { name: /gestion des acteurs/i })
+        .click(),
+    );
     await expect(this.byTestId("admin-actors-title")).toBeVisible();
   }
 
   async searchActor(value: string): Promise<void> {
-    const refetch = this.page
-      .waitForResponse(
-        (r) =>
-          /\/actors\?/.test(r.url()) &&
-          r.url().includes("search") &&
-          r.request().method() === "GET",
-        { timeout: 10_000 },
-      )
-      .catch(() => null);
-    await this.actorSearch().locator("input").fill(value);
-    await refetch;
+    const input = this.actorSearch().locator("input");
+    if ((await input.inputValue()) === value) return;
+    await this.waitForActors(value, () => input.fill(value));
   }
 
   async expectActorRow(email: string): Promise<void> {
@@ -960,22 +1033,36 @@ export class AdminPage extends BasePage {
     return this.actorsTable().locator("tr", { hasText: email });
   }
 
-  /** Ouvre le modal de modification d'un acteur unique, change le nom, enregistre (ADM-17). */
-  async editActorAndSave(email: string, newLastname: string): Promise<void> {
+  /** Modifie un acteur unique et vérifie le nom après rechargement (ADM-18). */
+  async editActorAndSave(
+    email: string,
+    newLastname: string,
+    organizationId: string,
+  ): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);
-    await row.getByTestId("admin-actor-edit-btn").first().click();
-    await expect(this.byTestId("actor-form")).toBeVisible();
-    await this.page.getByLabel("Nom", { exact: true }).fill(newLastname);
+    await row.getByTestId("admin-actor-edit-btn").click();
+    const form = this.visibleDialog().getByTestId("actor-form");
+    await expect(form).toBeVisible();
+    // Le select obligatoire reste vide jusqu'au chargement de l'organisation.
+    await expect(
+      form.getByTestId("actor-organization").getByRole("combobox"),
+    ).toHaveValue(organizationId);
+    const lastname = form.getByLabel("Nom", { exact: true });
+    await lastname.fill(newLastname);
+    await expect(lastname).toHaveValue(newLastname);
     await this.confirmPersonalEdit(
-      this.page.getByRole("button", { name: /Enregistrer/i }),
+      form.getByRole("button", { name: "Enregistrer", exact: true }),
       "Confirmer la modification des coordonnées de cet acteur ?",
       [newLastname, email],
     );
     await this.expectToaster(/mis à jour avec succès/i);
+    await expect(
+      row.getByRole("cell", { name: newLastname, exact: true }),
+    ).toBeVisible();
   }
 
-  /** Ouvre le modal de suppression d'un acteur unique, confirme (ADM-18). */
+  /** Ouvre le modal de suppression d'un acteur unique, confirme (ADM-19). */
   async deleteActorAndConfirm(email: string): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);
@@ -986,7 +1073,7 @@ export class AdminPage extends BasePage {
     await this.expectToaster(/supprimé avec succès/i);
   }
 
-  /** Ouvre le modal « Modifier tous » par email, change le prénom, enregistre (ADM-19). */
+  /** Ouvre le modal « Modifier tous » par email, change le prénom, enregistre (ADM-20). */
   async editAllActorsAndSave(
     email: string,
     newFirstname: string,
@@ -1005,7 +1092,7 @@ export class AdminPage extends BasePage {
     await this.expectToaster(/acteur\(s\) mis à jour avec succès/i);
   }
 
-  /** Ouvre le modal « Supprimer tous » par email, confirme (ADM-20). */
+  /** Ouvre le modal « Supprimer tous » par email, confirme (ADM-21). */
   async deleteAllActorsAndConfirm(email: string): Promise<void> {
     await this.expectActorRow(email);
     const row = this.actorRow(email);
@@ -1079,5 +1166,209 @@ export class AdminPage extends BasePage {
   /** Vérifie que le détail du rapport (par ligne) contient un texte (ex. motif d'erreur). */
   async expectImportReportContains(text: string | RegExp): Promise<void> {
     await expect(this.byTestId("admin-import-report")).toContainText(text);
+  }
+
+  // --- Types de rôles fonctionnels (#3474, #3475) ---
+
+  async openRoleTypesTab(): Promise<void> {
+    const response = this.page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.endsWith("/role-types") &&
+        res.request().method() === "GET",
+      { timeout: 60_000 },
+    );
+    await this.switchToTheme("users-rights");
+    await this.adminTabs()
+      .getByRole("tab", { name: "Types de rôles", exact: true })
+      .click();
+    expect([200, 304]).toContain((await response).status());
+    await expect(this.byTestId("admin-role-types-title")).toBeVisible();
+  }
+
+  async createRoleTypeFromModal(
+    input: { code: string; label: string; description?: string },
+    expectedStatus: 201 | 409 = 201,
+  ): Promise<void> {
+    await this.byTestId("admin-role-type-create-btn").click();
+    const modal = this.byTestId("admin-role-type-create-modal");
+    await expect(modal).toBeVisible();
+    await modal.getByLabel(/Code \(obligatoire\)/i).fill(input.code);
+    await modal.getByLabel(/Libellé \(obligatoire\)/i).fill(input.label);
+    if (input.description) {
+      await modal.getByLabel(/^Description/i).fill(input.description);
+    }
+    const created = this.page.waitForResponse(
+      (res) =>
+        new URL(res.url()).pathname.endsWith("/role-types") &&
+        res.request().method() === "POST",
+    );
+    await modal.getByRole("button", { name: "Créer le rôle" }).click();
+    expect((await created).status()).toBe(expectedStatus);
+    if (expectedStatus === 409) {
+      await expect(modal).toContainText(
+        "Un type de rôle portant ce code existe déjà.",
+      );
+      await modal.getByRole("button", { name: "Annuler" }).click();
+    }
+    await expect(modal).toBeHidden();
+  }
+
+  async expectRoleTypeSummaryRow(expected: {
+    code: string;
+    label: string;
+    description: string;
+    actorTypesCount: number;
+  }): Promise<void> {
+    await expect(this.byTestId(`role-type-code-${expected.code}`)).toHaveText(
+      expected.code,
+    );
+    await expect(this.byTestId(`role-type-label-${expected.code}`)).toHaveText(
+      expected.label,
+    );
+    await expect(
+      this.byTestId(`role-type-description-${expected.code}`),
+    ).toHaveText(expected.description);
+    await expect(
+      this.byTestId(`role-type-actor-count-${expected.code}`),
+    ).toHaveText(String(expected.actorTypesCount));
+  }
+
+  async openRoleTypeDetail(
+    code: string,
+    expected?: { label: string; description: string },
+  ): Promise<Locator> {
+    const detailLoaded = this.page.waitForResponse(
+      (res) =>
+        /\/role-types\/[^/]+$/.test(new URL(res.url()).pathname) &&
+        res.request().method() === "GET",
+    );
+    await this.byTestId(`admin-role-type-detail-btn-${code}`).click();
+    expect((await detailLoaded).status()).toBe(200);
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    if (expected) {
+      await expect(modal.getByTestId("role-type-detail-label")).toHaveText(
+        expected.label,
+      );
+      await expect(
+        modal.getByTestId("role-type-detail-description"),
+      ).toHaveText(expected.description);
+    }
+    return modal;
+  }
+
+  async expectEmptyRole(code: string): Promise<void> {
+    const modal = await this.openRoleTypeDetail(code);
+    await expect(modal.getByTestId("role-type-detail-description")).toHaveText(
+      "Aucune description renseignée.",
+    );
+    await expect(
+      modal.getByTestId("role-type-detail-actor-types"),
+    ).toContainText("Aucun type d'acteur associé");
+    await expect(modal.getByTestId(/^role-perm-value-/)).toHaveText(
+      Array(10).fill("Aucun droit"),
+    );
+    await this.page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+  }
+
+  async expectInheritedRights(
+    actorTypeId: string,
+    role: { label: string; code: string },
+    compliance: string,
+    followRole = false,
+  ): Promise<void> {
+    await this.byTestId(`role-matrix-actor-${actorTypeId}`).click();
+    const modal = this.page.getByRole("dialog", {
+      name: "Droits du type d’acteur",
+    });
+    await expect(modal).toContainText(`${role.label} (${role.code})`);
+    await expect(modal.getByTestId("role-perm-value-Compliance")).toHaveText(
+      compliance,
+    );
+    await expect(
+      modal.getByTestId("role-permissions-table").getByRole("button"),
+    ).toHaveCount(0);
+    if (followRole) {
+      await modal
+        .getByRole("link", { name: `Paramétrer le rôle ${role.label}` })
+        .click();
+      const detail = this.byTestId("admin-role-type-detail-modal");
+      await expect(detail.getByTestId("role-type-detail-code")).toHaveText(
+        role.code,
+      );
+      await expect(detail.getByTestId("role-perm-value-Compliance")).toHaveText(
+        compliance,
+      );
+      await this.page.keyboard.press("Escape");
+      await expect(detail).toBeHidden();
+      await expect(this.byTestId("admin-role-types-title")).toBeFocused();
+    } else {
+      await this.page.keyboard.press("Escape");
+    }
+    await expect(modal).toBeHidden();
+  }
+
+  async editRoleTypeDetail(
+    input: { label: string; description: string },
+    cancel = false,
+  ): Promise<void> {
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await modal.getByRole("button", { name: "Modifier", exact: true }).click();
+    await modal.getByLabel("Libellé (obligatoire)").fill(input.label);
+    await modal
+      .getByLabel("Description", { exact: true })
+      .fill(input.description);
+    if (cancel) {
+      await modal.getByRole("button", { name: "Annuler", exact: true }).click();
+      return;
+    }
+    const saved = this.page.waitForResponse(
+      (response) =>
+        /\/role-types\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        response.request().method() === "PATCH",
+    );
+    await modal
+      .getByRole("button", { name: "Enregistrer", exact: true })
+      .click();
+    expect((await saved).status()).toBe(200);
+    await expect(modal.getByTestId("role-type-detail-label")).toHaveText(
+      input.label,
+    );
+  }
+  async expectRoleTypeDeletionBlocked(
+    code: string,
+    actors: string[],
+  ): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    for (const actor of actors) await expect(modal).toContainText(actor);
+    await expect(modal.getByTestId("delete-confirm-btn")).toHaveCount(0);
+    await this.page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+  }
+
+  async cancelRoleTypeDeletion(code: string): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await modal.getByTestId("delete-cancel-btn").click();
+    await expect(modal).toBeHidden();
+    await expect(this.byTestId(`role-type-code-${code}`)).toBeVisible();
+  }
+
+  async deleteRoleType(code: string): Promise<void> {
+    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await expect(modal).toBeVisible();
+    const deleted = this.page.waitForResponse(
+      (response) =>
+        /\/role-types\/[^/]+$/.test(new URL(response.url()).pathname) &&
+        response.request().method() === "DELETE",
+    );
+    await modal.getByTestId("delete-confirm-btn").click();
+    expect((await deleted).status()).toBe(204);
+    await expect(modal).toBeHidden();
+    await expect(this.byTestId(`role-type-code-${code}`)).toHaveCount(0);
   }
 }

@@ -2,15 +2,12 @@ import { Injectable } from "@nestjs/common";
 import { Permission, UserType } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import { Requestor } from "src/user/entities/user.entity";
-import {
-  APP_PERMISSIONS,
-  AppPermissionsValues,
-  transformAppPermissionsObjectToArray,
-} from "../utils/types";
+import { APP_PERMISSIONS, AppPermissionsValues } from "../utils/types";
 import {
   READ_APP_PERMISSIONS,
   roleToAppPermissions,
 } from "src/permissions/role-to-permissions";
+import { actorTypePermissions } from "../utils/actor-type-permissions";
 import { QueryBuilderGroupActor } from "./prisma-query-builder.service";
 import { organizationWithinScope } from "src/common/utils/organization-scope.utils";
 import { emailEquals } from "src/common/utils/email.utils";
@@ -22,6 +19,11 @@ import {
 
 /** Permissions applicatives conservées par une session rétrogradée (#1985) : lectures seules. */
 const STEP_DOWN_APP_PERMISSIONS: ReadonlySet<string> = READ_APP_PERMISSIONS;
+
+const actorPermissionsInclude = {
+  appPermissions: true,
+  roleType: { select: { permissions: true } },
+} as const;
 
 @Injectable()
 export class CheckPermissions {
@@ -117,7 +119,9 @@ export class CheckPermissions {
       this.getUserAppPermissions(applicationId, user),
       this.getUserRolePermissions(applicationId, user),
     ]);
-    const permissions = [...actorPermissions, ...userRolePermissions];
+    const permissions = [
+      ...new Set([...actorPermissions, ...userRolePermissions]),
+    ];
     // #1985 : la couche 3 ne dépend ni du rôle ni du périmètre (acteur par e-mail ou par
     // groupe, type par défaut) : elle survit à la réécriture du principal. Sous session
     // faible, un « utilisateur standard » ne conserve que les LECTURES sur ses applications —
@@ -142,7 +146,7 @@ export class CheckPermissions {
           email: emailEquals(user.email),
           isGroup: false,
         },
-        include: { actorType: { include: { appPermissions: true } } },
+        include: { actorType: { include: actorPermissionsInclude } },
         distinct: ["actorTypeId"],
       }),
       userOrganization === null
@@ -159,7 +163,7 @@ export class CheckPermissions {
       groupActorTypeIds.length > 0
         ? await this.prisma.actorType.findMany({
             where: { id: { in: groupActorTypeIds } },
-            include: { appPermissions: true },
+            include: actorPermissionsInclude,
           })
         : [];
 
@@ -172,26 +176,18 @@ export class CheckPermissions {
 
     // Un acteur historique sans type reste un acteur, mais n'accorde aucun droit de matrice.
     return [
-      ...emailActors.flatMap((actor) =>
-        (actor.actorType?.appPermissions ?? []).flatMap((perm) =>
-          transformAppPermissionsObjectToArray(perm),
-        ),
-      ),
-      ...groupActorTypes.flatMap((actorType) =>
-        actorType.appPermissions.flatMap((perm) =>
-          transformAppPermissionsObjectToArray(perm),
-        ),
-      ),
+      ...emailActors.flatMap((actor) => actorTypePermissions(actor.actorType)),
+      ...groupActorTypes.flatMap(actorTypePermissions),
     ];
   }
 
   private async getDefaultActorTypePermissions(): Promise<APP_PERMISSIONS[]> {
-    const defaultPermissions = await this.prisma.appPermissions.findFirst({
-      where: { actorType: { isDefault: true } },
-    });
-    return defaultPermissions
-      ? transformAppPermissionsObjectToArray(defaultPermissions)
-      : [];
+    return actorTypePermissions(
+      await this.prisma.actorType.findFirst({
+        where: { isDefault: true },
+        include: actorPermissionsInclude,
+      }),
+    );
   }
 
   private async getUserRolePermissions(
@@ -223,6 +219,14 @@ export class CheckPermissions {
     }
 
     return [];
+  }
+
+  /** Projection du rôle du compte, réutilisée pour expliquer une décision sans la recalculer ailleurs. */
+  public projectedRolePermissions(
+    applicationId: string,
+    user: Requestor,
+  ): Promise<APP_PERMISSIONS[]> {
+    return this.getUserRolePermissions(applicationId, user);
   }
 
   private async hasBusinessDivisionScope(

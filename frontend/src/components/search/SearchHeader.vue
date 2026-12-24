@@ -21,16 +21,23 @@ const onCatalogue = computed(() => route.name === routeNames.SEARCHAPP);
 const appliedQuery = computed(() => (onCatalogue.value ? filters.value.q : undefined));
 const searchRef = ref<{ clear?: (value?: string) => void; focus?: () => void } | null>(null);
 const openBtnRef = ref<HTMLButtonElement | null>(null);
-const navigationError = ref("");
 const closeBtnRef = ref<HTMLButtonElement | null>(null);
 const panelRef = ref<HTMLDialogElement | HTMLDivElement | null>(null);
 const isMobile = useMediaQuery("(max-width: 768px)");
 const showInput = ref(!isMobile.value);
 const accessContext = useSearchAccessContext();
+const navigationError = ref("");
 
 // clear() retire les suggestions et invalide aussi une réponse encore en vol.
 // Une revalidation de session avec les mêmes droits conserve la saisie.
-watch(accessContext, () => searchRef.value?.clear?.(appliedQuery.value), { flush: "sync" });
+watch(
+  accessContext,
+  () => {
+    navigationError.value = "";
+    searchRef.value?.clear?.(appliedQuery.value);
+  },
+  { flush: "sync" },
+);
 
 // Bascule desktop⇄mobile : ne pas laisser surgir l'overlay plein écran sur un
 // simple redimensionnement (il ne doit s'ouvrir que sur action explicite).
@@ -52,6 +59,7 @@ async function focusSearch() {
 }
 
 function closeSearch() {
+  navigationError.value = "";
   if (panelRef.value instanceof HTMLDialogElement && panelRef.value.open) panelRef.value.close();
   searchRef.value?.clear?.();
   showInput.value = false;
@@ -108,6 +116,7 @@ function keepMobileFocus(event: MouseEvent) {
 // VueDSFR émet « search » dès la touche Entrée, avant la sélection éventuelle
 // d’une suggestion. Seule la soumission native confirme les mots entiers.
 function submitSearch(value: string) {
+  navigationError.value = "";
   const q = value.trim();
   searchRef.value?.focus?.();
   if ((!q && !appliedQuery.value) || Array.from(q).length > 200) return;
@@ -169,7 +178,6 @@ async function onConfirm(selection: ApplicationOption | null) {
         Recherche en texte intégral par mots entiers. <span :class="{ 'fr-sr-only': !isMobile }">Une suggestion ouvre la fiche.</span>
       </span>
       <div :class="{ 'overlay-header': isMobile }">
-        <p v-if="navigationError" role="alert">{{ navigationError }}</p>
         <AccessibleAutocomplete
           ref="searchRef"
           id="app-search"
@@ -218,6 +226,7 @@ async function onConfirm(selection: ApplicationOption | null) {
           <span class="fr-icon-close-line" aria-hidden="true" />
         </button>
       </div>
+      <p v-if="navigationError" role="alert">{{ navigationError }}</p>
     </component>
   </div>
 </template>

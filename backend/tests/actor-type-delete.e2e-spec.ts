@@ -136,17 +136,22 @@ describe("DELETE /actorTypes/:id — préserver les types utilisés (#2503)", ()
   it.each([
     { role: Roles.VISITOR, scoped: false, status: 403 },
     { role: Roles.READER, scoped: false, status: 403 },
-    { role: Roles.CONTRIBUTOR, scoped: false, status: 204 },
+    { role: Roles.CONTRIBUTOR, scoped: false, status: 403 },
     { role: Roles.ADMIN, scoped: false, status: 204 },
-    { role: Roles.ADMIN, scoped: true, status: 204 },
+    { role: Roles.ADMIN, scoped: true, status: 403 },
   ])(
-    "conserve l'autorisation de $role (périmètre : $scoped) et la cascade d'un type inutilisé",
+    "vérifie la suppression d'un type inutilisé pour $role (périmètre : $scoped)",
     async ({ role, scoped, status }) => {
       const actorType = await ActorTypeFaker.create([Permission.ActorRead]);
       const permissionsBefore = await prisma.appPermissions.findUniqueOrThrow({
         where: { actorTypeId: actorType.id },
       });
-      const user = await UserFaker.create({ role });
+      const user = await UserFaker.create({
+        role,
+        // Une ancienne attribution individuelle ne doit pas rouvrir le catalogue.
+        additionalPermissions:
+          role === Roles.CONTRIBUTOR ? [Permission.ActorTypeDelete] : [],
+      });
       if (scoped) {
         const organization = await prisma.organization.create({
           data: { path: `${prefix}/scope/${randomUUID()}` },

@@ -35,10 +35,13 @@
 
 ### HIS-04 — « Voir plus » ouvre le détail d'une modification ✅
 
-- **Datafeature** : ≥ 1 entrée dans le journal des modifications.
-- **Action** : cliquer « Voir plus » sur la première ligne.
-- **Résultat attendu** : navigation vers `/metadatas/:id` ; le détail affiche type, auteur, date et
-  description.
+Les cas HIS-04 à HIS-07, HIS-10 et HIS-12 créent chacun une application et récupèrent l'identifiant
+de sa modification par l'API. Chaque test supprime son application après les contrôles. Les autres tests
+peuvent ainsi supprimer leurs données sans affecter l'entrée consultée.
+
+- Cliquer sur « Voir plus » dans la ligne de la modification créée par le compte administrateur.
+- Vérifier que le détail `/metadatas/:id` correspond à cette modification et affiche le type, l'auteur,
+  la date et la description.
 
 ### HIS-05 — Le détail d'une modification (URL directe) affiche ses champs ✅
 
@@ -57,8 +60,7 @@
 
 - **Datafeature** : une entrée de modification rattachée à une application.
 - **Action** : sur le détail, cliquer le lien vers l'application.
-- **Résultat attendu** : navigation vers la fiche `/applications/:id`. (Cas `skipped` si la
-  modification n'est pas rattachée à une application.)
+- Vérifier que la fiche `/applications/:id` affiche le nom de l'application créée pour ce test.
 
 ### HIS-08 — Le détail d'un identifiant inexistant affiche une erreur ✅
 
@@ -75,10 +77,9 @@
 
 ### HIS-10 — « Voir plus » depuis l'onglet Modifications d'une fiche ouvre le détail ✅
 
-- **Datafeature** : 1ʳᵉ application ayant au moins une modification.
-- **Action** : ouvrir l'onglet `tab-modifications` d'une fiche puis cliquer « Voir plus ».
-- **Résultat attendu** : navigation vers `/metadatas/:id` ; le détail s'affiche. (Cas `skipped` si
-  l'application n'a aucune modification.)
+- Ouvrir l'onglet `tab-modifications` de la fiche créée pour ce test et vérifier la présence d'au
+  moins une modification.
+- Cliquer sur « Voir plus » et vérifier que le détail s'affiche sur `/metadatas/:id`.
 
 ### HIS-11 — La pagination de l'historique change de page ✅
 
@@ -89,12 +90,9 @@
 
 ### HIS-12 — Le bloc de détails de description n'apparaît que pour une description multi-ligne ✅
 
-- **Datafeature** : une entrée d'historique à description mono-ligne (`ensureMonoLineMetadata`) et
-  une à description multi-ligne (`ensureMultiLineMetadata`) ; chacune résout d'abord une entrée
-  existante, sinon sème une application de test dédiée (nettoyée en `finally`).
-- **Action** : ouvrir directement `/metadatas/:id` pour l'entrée mono-ligne, puis pour l'entrée
-  multi-ligne.
-- **Résultat attendu** : pour l'entrée mono-ligne, le sous-bloc `description-details` (dans
-  `metadata-description`) n'est pas présent ; pour l'entrée multi-ligne, il est présent et contient
-  au moins une ligne de détail. (Cas `skipped` si aucun profil mono ou multi-ligne n'est trouvable ni
-  créable.)
+- Créer une application dédiée et ouvrir le détail de sa création. Vérifier que la description tient
+  sur une ligne et que le bloc `description-details` est absent.
+- Renommer cette même application. Vérifier que son historique contient une nouvelle entrée, puis
+  ouvrir le détail de cette modification. Le bloc `description-details` doit être visible et contenir
+  au moins une ligne de détail.
+- Supprimer l’application de test après les deux vérifications.

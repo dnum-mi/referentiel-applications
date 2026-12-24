@@ -93,35 +93,49 @@ it("ouvre le formulaire depuis « Ajouter une application » avec le droit de cr
   expect(push).toHaveBeenCalledExactlyOnceWith({ name: routeNames.CREATEAPP });
 });
 
-it("garde les autres actions ouvertes pendant le parcours interne et les ferme à la sortie du menu", async () => {
-  await renderWith([Permission.BETA_FEATURES, Permission.CREATE_APPLICATION]);
-  const toggle = screen.getByTestId("catalogue-other-actions");
-  const sync = screen.getByTestId("grist-sync-btn");
-  const create = screen.getByTestId("create-application-btn");
-  toggle.focus();
-  sync.focus();
-  await flushPromises();
-  expect(sync).toHaveFocus();
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  sync.blur();
-  await flushPromises();
-  expect(toggle).toHaveAttribute("aria-expanded", "true");
-  sync.focus();
-  create.focus();
-  await flushPromises();
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(create).toHaveFocus();
-});
+describe("ApplicationSearchActions — navigation au clavier", () => {
+  it.each([
+    { actionId: "application-export-view-btn", permissions: [Permission.DATA_EXPORT, Permission.BETA_FEATURES] },
+    { actionId: "grist-sync-btn", permissions: [Permission.BETA_FEATURES] },
+  ])("maintient le groupe ouvert puis rend le focus à Autres actions sur Échap depuis $actionId", async ({ actionId, permissions }) => {
+    await renderWith(permissions);
+    const toggle = screen.getByRole("button", { name: "Autres actions" });
+    const action = screen.getByTestId(actionId);
+    toggle.focus();
+    action.focus();
+    await flushPromises();
+    expect(action).toHaveFocus();
+    expect(action).toBeVisible();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-it("ferme les autres actions avec Échap et rend le focus au bouton qui les ouvre", async () => {
-  await renderWith([Permission.BETA_FEATURES]);
-  const sync = screen.getByTestId("grist-sync-btn");
-  sync.focus();
-  await fireEvent.keyDown(sync, { key: "Escape" });
-  const toggle = screen.getByTestId("catalogue-other-actions");
-  expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(toggle).toHaveFocus();
-  expect(sync).not.toBeVisible();
+    await fireEvent.keyDown(action, { key: "Escape" });
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(action).not.toBeVisible();
+    expect(downloadExcel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { actionId: "create-quality-campaign-btn", permission: Permission.QUALITY_CAMPAIGN_MANAGE },
+    { actionId: "grist-sync-btn", permission: Permission.BETA_FEATURES },
+  ])("ignore une perte de focus sans destination et se ferme en quittant le groupe depuis $actionId", async ({ actionId, permission }) => {
+    await renderWith([Permission.CREATE_APPLICATION, permission]);
+    const toggle = screen.getByRole("button", { name: "Autres actions" });
+    const action = screen.getByTestId(actionId);
+    const outside = screen.getByTestId("create-application-btn");
+    action.focus();
+    action.blur();
+    await flushPromises();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(action).toBeVisible();
+
+    action.focus();
+    outside.focus();
+    await flushPromises();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(action).not.toBeVisible();
+    expect(outside).toHaveFocus();
+  });
 });
 
 describe("ApplicationSearchActions — synchronisation Grist", () => {
@@ -577,6 +591,7 @@ describe("ApplicationSearchActions — actions sans autorisation", () => {
     expect(screen.queryByTestId("application-export-btn")).toBeNull();
   });
 });
+
 it("n'exporte rien si la seule colonne de la vue n'est plus autorisée après revalidation", async () => {
   total.value = 1;
   useColumnPreferences().setVisibleColumns(["moa"]);
@@ -592,6 +607,7 @@ it("n'exporte rien si la seule colonne de la vue n'est plus autorisée après re
   expect(fetchUser).toHaveBeenCalled();
   expect(downloadExcel).not.toHaveBeenCalled();
 });
+
 it("annonce les changements de statut du signalement global", async () => {
   await renderWith([Permission.CREATE_GLOBAL_REPORT]);
   const opener = screen.getByTestId("report-missing-app");

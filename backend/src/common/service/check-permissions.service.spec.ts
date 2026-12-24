@@ -49,6 +49,7 @@ type MakeServiceOptions = {
   businessDivision?: unknown | null;
   /** Matrice du type d'acteur par défaut (`getDefaultActorTypePermissions`). */
   defaultActorTypePermissions?: unknown | null;
+  defaultActorType?: unknown | null;
 };
 
 const makeService = ({
@@ -58,6 +59,7 @@ const makeService = ({
   scopeActors = [],
   businessDivision = null,
   defaultActorTypePermissions = null,
+  defaultActorType = null,
 }: MakeServiceOptions = {}) => {
   const prisma = {
     actor: {
@@ -69,9 +71,16 @@ const makeService = ({
           Promise.resolve(where?.email ? emailActors : scopeActors),
         ),
     },
-    actorType: { findMany: jest.fn().mockResolvedValue(groupActorTypes) },
-    appPermissions: {
-      findFirst: jest.fn().mockResolvedValue(defaultActorTypePermissions),
+    actorType: {
+      findMany: jest.fn().mockResolvedValue(groupActorTypes),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          defaultActorType ??
+            (defaultActorTypePermissions
+              ? { appPermissions: [defaultActorTypePermissions] }
+              : null),
+        ),
     },
     businessDivision: {
       findFirst: jest.fn().mockResolvedValue(businessDivision),
@@ -104,10 +113,42 @@ it("autorise une opération sans permission requise sans consulter les acteurs",
   const { service, prisma } = makeService();
   await expect(service.can([], baseUser(), "app-1")).resolves.toBe(true);
   expect(prisma.actor.findMany).not.toHaveBeenCalled();
-  expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+  expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
 });
 
 describe("CheckPermissions.getUserAppPermissions", () => {
+  it("résout le rôle du type par défaut et ne reprend jamais sa matrice historique", async () => {
+    const { service } = makeService({
+      defaultActorType: {
+        roleTypeId: "default-role",
+        roleType: { permissions: READ_ONLY_MATRIX },
+        appPermissions: [{ ...READ_ONLY_MATRIX, AppWrite: true }],
+      },
+    });
+    expect(await service.can([Permission.AppRead], baseUser(), "app-1")).toBe(
+      true,
+    );
+    expect(await service.can([Permission.AppWrite], baseUser(), "app-1")).toBe(
+      false,
+    );
+  });
+
+  it("refuse les droits d'un rôle sans matrice au lieu de retomber sur les anciens droits", async () => {
+    const { service } = makeService({
+      emailActors: [
+        {
+          actorType: {
+            roleTypeId: "empty-role",
+            roleType: { permissions: null },
+            appPermissions: [READ_ONLY_MATRIX],
+          },
+        },
+      ],
+    });
+    expect(await service.resolveAppPermissions("app-1", baseUser())).toEqual(
+      [],
+    );
+  });
   it("acteur : dispose exactement des droits de la matrice de son type (lecture seule)", async () => {
     const { service } = makeService({ emailActors: [emailActor()] });
     const user = baseUser();
@@ -185,7 +226,7 @@ describe("CheckPermissions.getUserAppPermissions", () => {
       expect(
         await service.can([Permission.DeleteApplication], user, "app-1"),
       ).toBe(false);
-      expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+      expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
       expect(prisma.actorType.findMany).not.toHaveBeenCalled();
     },
   );
@@ -199,7 +240,7 @@ describe("CheckPermissions.getUserAppPermissions", () => {
 
     expect(await service.can([Permission.AppRead], user, "app-1")).toBe(true);
     expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
-    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+    expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
   });
 
   it("conserve les droits des groupes valides et exclut leurs identifiants de type nuls", async () => {
@@ -217,9 +258,12 @@ describe("CheckPermissions.getUserAppPermissions", () => {
     expect(await service.can([Permission.AppWrite], user, "app-1")).toBe(false);
     expect(prisma.actorType.findMany).toHaveBeenCalledWith({
       where: { id: { in: ["at-1"] } },
-      include: { appPermissions: true },
+      include: {
+        appPermissions: true,
+        roleType: { select: { permissions: true } },
+      },
     });
-    expect(prisma.appPermissions.findFirst).not.toHaveBeenCalled();
+    expect(prisma.actorType.findFirst).not.toHaveBeenCalled();
   });
 
   it.each(["individuel", "groupe"])(

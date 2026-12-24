@@ -1,91 +1,85 @@
 <script setup lang="ts">
-import { isApiSuccess } from "@/api/api-result";
-import { computed, ref, onMounted } from "vue";
-import api from "@/api";
-import type { AppPermsDto } from "@/client/types.gen";
-import AppPermsMatrix from "@/components/admin/AppPermsMatrix.vue";
-import { useSubmissionFocus } from "@/composables/use-submission-focus";
+import { ref, onDeactivated } from "vue";
+import { useActorTypeStore } from "@/stores/actorTypeStore";
+import { useToasterStore } from "@/stores/toasterStore";
+import ReassignActorRole from "./ReassignActorRole.vue";
+import CreateActorTypeForm from "./CreateActorTypeForm.vue";
+import RolePermissionsMatrix from "./RolePermissionsMatrix.vue";
+import AppPermsMatrixHistory from "./AppPermsMatrixHistory.vue";
 
-const loading = ref(false);
-const isSaving = ref(false);
-const error = ref<string | null>(null);
-const saveError = ref("");
-const confirmationMessage = ref("");
-const appPermsMatrix = ref<AppPermsDto[] | null>(null);
-useSubmissionFocus(isSaving);
-const statusMessage = computed(() =>
-  isSaving.value ? "Enregistrement de la matrice des permissions…" : loading.value ? "Chargement…" : confirmationMessage.value,
-);
+const roleMatrix = ref<InstanceType<typeof RolePermissionsMatrix>>();
+const actorTypeStore = useActorTypeStore();
+const toaster = useToasterStore();
+const creating = ref(false);
+const reassigning = ref(false);
+const historyOpen = ref(false);
 
-async function load() {
-  loading.value = true;
-  error.value = null;
-  try {
-    const res = await api.actorTypeControllerGetMatrix();
-    if (!isApiSuccess(res) || !res.data) throw res.error ?? new Error("HTTP error");
-    appPermsMatrix.value = res.data;
-    return true;
-  } catch (e) {
-    error.value = "Erreur lors du chargement de la matrice des permissions";
-    console.error(e);
-    return false;
-  } finally {
-    loading.value = false;
-  }
+onDeactivated(() => {
+  historyOpen.value = false;
+});
+
+async function openReassignment() {
+  if (await actorTypeStore.fetchAll(true)) reassigning.value = true;
+  else toaster.addErrorMessage("Impossible de charger les types d’acteurs. Réessayez.");
 }
-async function reload() {
-  if (isSaving.value || loading.value) return;
-  confirmationMessage.value = "";
-  await load();
+function actorTypeSaved() {
+  toaster.addSuccessMessage(creating.value ? "Type d'acteur créé avec succès" : "Le rôle du type d’acteur a été modifié.");
+  creating.value = false;
+  reassigning.value = false;
+  roleMatrix.value?.load();
 }
-async function save(body: AppPermsDto[]) {
-  if (isSaving.value || loading.value) return;
-  isSaving.value = true;
-  error.value = null;
-  saveError.value = "";
-  confirmationMessage.value = "";
-  // La saisie reste disponible pendant l'attente : la requête porte uniquement
-  // sur le brouillon explicitement soumis, pas sur ses modifications ultérieures.
-  const submitted = body.map((row) => ({ ...row }));
-  try {
-    const res = await api.actorTypeControllerUpdateMatrix({ body: submitted });
-    if (!isApiSuccess(res)) throw res.error ?? new Error("HTTP error");
-    const reloaded = await load();
-    confirmationMessage.value = reloaded
-      ? "Matrice des permissions mise à jour avec succès"
-      : "Matrice des permissions enregistrée. La relecture n'a pas abouti.";
-  } catch (e) {
-    saveError.value = "Erreur lors de la mise à jour de la matrice des permissions. Votre saisie est conservée.";
-    console.error(e);
-  } finally {
-    isSaving.value = false;
-  }
-}
-onMounted(load);
 </script>
 
 <template>
-  <div>
-    <output class="matrix-loading-status" aria-live="polite" aria-atomic="true" data-testid="app-perms-matrix-status">{{
-      statusMessage
-    }}</output>
-    <div role="alert" aria-live="assertive" aria-atomic="true" data-testid="app-perms-matrix-error">
-      <p v-if="error || saveError" class="fr-error-text">{{ error || saveError }}</p>
-      <DsfrButton v-if="error && !loading" size="sm" @click="reload"> Réessayer </DsfrButton>
-    </div>
-    <div v-if="appPermsMatrix" :aria-busy="loading || isSaving">
-      <AppPermsMatrix
-        :app-perms-matrix="appPermsMatrix"
-        :is-saving="isSaving || loading"
-        @reload="reload"
-        @update:app-perms-matrix="save"
-      />
-    </div>
-  </div>
+  <RolePermissionsMatrix ref="roleMatrix">
+    <template #actions>
+      <div class="actor-actions">
+        <DsfrButton
+          secondary
+          size="sm"
+          label="Modifier le rôle d’un type d’acteur"
+          data-testid="app-perms-reassign-actor-type-btn"
+          :disabled="actorTypeStore.isLoading"
+          @click="openReassignment"
+        />
+        <DsfrButton
+          secondary
+          size="sm"
+          label="Ajouter un type d'acteur"
+          data-testid="app-perms-create-actor-type-btn"
+          :disabled="actorTypeStore.isLoading"
+          @click="creating = true"
+        />
+        <DsfrButton
+          secondary
+          size="sm"
+          label="Voir l’historique"
+          aria-label="Voir l’historique des modifications de la matrice des permissions"
+          data-testid="app-perms-history-btn"
+          @click="historyOpen = true"
+        />
+      </div>
+    </template>
+  </RolePermissionsMatrix>
+  <ReassignActorRole v-if="reassigning" :actor-types="actorTypeStore.actorTypes" @close="reassigning = false" @saved="actorTypeSaved" />
+  <DsfrModal :opened="creating" title="Ajouter un type d'acteur" data-testid="create-actor-type-modal" @close="creating = false">
+    <CreateActorTypeForm v-if="creating" @created="actorTypeSaved" @cancel="creating = false" />
+  </DsfrModal>
+  <DsfrModal
+    :opened="historyOpen"
+    size="xl"
+    title="Historique des modifications de la matrice des permissions"
+    data-testid="app-perms-history-modal"
+    @close="historyOpen = false"
+  >
+    <AppPermsMatrixHistory v-if="historyOpen" />
+  </DsfrModal>
 </template>
 
 <style scoped>
-.matrix-loading-status {
-  display: block;
+.actor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 </style>

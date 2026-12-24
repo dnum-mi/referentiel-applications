@@ -1,18 +1,34 @@
 <script setup lang="ts">
 import { usePaginatedTable } from "@/composables/use-paginated-table";
+import { focusTarget } from "@/utils/focus-target";
 import api from "@/api/index";
-import type { ActionLogDto } from "@/client/types.gen";
+import type { ActionLogControllerFindAllData, ActionLogDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
-import { formatDateFR } from "@/composables/use-date";
 import type { TableColumn } from "@/types/table";
 import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
-import { watchDebounced } from "@vueuse/core";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+
+type ActionLogMethodFilter = NonNullable<NonNullable<ActionLogControllerFindAllData["query"]>["method"]>;
+
+const methodOptions: { value: ActionLogMethodFilter | ""; text: string }[] = [
+  { value: "", text: "Toutes les méthodes" },
+  { value: "POST", text: "POST" },
+  { value: "PATCH", text: "PATCH" },
+  { value: "PUT", text: "PUT" },
+  { value: "DELETE", text: "DELETE" },
+];
 
 const search = ref("");
+const method = ref<ActionLogMethodFilter | "">("");
+const userEmail = ref("");
+const impersonatorEmail = ref("");
 const createdAtGte = ref("");
 const createdAtLte = ref("");
+const impersonatedOnly = ref(false);
+const isResetting = ref(false);
 
-const { data, isLoading, hasLoadedOnce, errorMessage, itemsPerPage, firstIndex, onPage, refresh, resetPage } =
+const { data, isLoading, hasLoadedOnce, errorMessage, itemsPerPage, firstIndex, onPage, refresh, resetPage, cancelPending } =
   usePaginatedTable<ActionLogDto>(
     20,
     (query) =>
@@ -20,8 +36,12 @@ const { data, isLoading, hasLoadedOnce, errorMessage, itemsPerPage, firstIndex, 
         query: {
           ...query,
           search: search.value || undefined,
-          createdAtGte: createdAtGte.value ? new Date(createdAtGte.value).toISOString() : undefined,
-          createdAtLte: createdAtLte.value ? new Date(createdAtLte.value).toISOString() : undefined,
+          method: method.value || undefined,
+          userEmail: userEmail.value || undefined,
+          impersonatorEmail: impersonatorEmail.value || undefined,
+          impersonatedOnly: impersonatedOnly.value || undefined,
+          createdAtGte: convertLocalToUTC(createdAtGte.value),
+          createdAtLte: convertLocalToUTC(createdAtLte.value),
         },
       }),
     "Erreur lors du chargement du journal des actions.",
@@ -33,15 +53,48 @@ const statusMessage = computed(() => {
   if (data.value.total === 0) return "Aucune action journalisée.";
   return `${data.value.total} action${data.value.total > 1 ? "s" : ""} journalisée${data.value.total > 1 ? "s" : ""}.`;
 });
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    search.value ||
+    method.value ||
+    userEmail.value ||
+    impersonatorEmail.value ||
+    createdAtGte.value ||
+    createdAtLte.value ||
+    impersonatedOnly.value,
+  ),
+);
+
+const selectedLog = ref<ActionLogDto | null>(null);
+const detailTriggerEl = ref<HTMLElement | null>(null);
+const detailModalOrigin = {
+  focus: () => detailTriggerEl.value?.focus(),
+};
+
 const columns: TableColumn[] = [
   { field: "date", header: "Date", sortable: false },
   { field: "method", header: "Méthode", sortable: false },
   { field: "path", header: "Chemin", sortable: false },
   { field: "statusCode", header: "Statut", sortable: false },
-  { field: "user", header: "Utilisateur", sortable: false },
+  { field: "user", header: "Identité effective", sortable: false },
+  { field: "actions", header: "Actions", sortable: false },
 ];
 
-// Signalement créé sous impersonation : afficher aussi l'admin réel (#2061), comme
+function convertLocalToUTC(localDateTimeString: string): string | undefined {
+  const timestamp = Date.parse(localDateTimeString);
+  return Number.isNaN(timestamp) ? undefined : new Date(timestamp).toISOString();
+}
+
+function formatActionDateTime(value: string | Date): string {
+  return format(new Date(value), "dd/MM/yyyy HH:mm:ss", { locale: fr });
+}
+
+function toIsoTimestamp(value: string | Date): string {
+  return new Date(value).toISOString();
+}
+
+// Action créée sous impersonation : afficher aussi l'admin réel (#2061, #2228), comme
 // pour les Modifications et les Signalements.
 function formatUser(log: ActionLogDto): string {
   return log.impersonator?.email ? `${log.user.email} (via ${log.impersonator.email})` : log.user.email;
@@ -50,16 +103,67 @@ function formatUser(log: ActionLogDto): string {
 const tableRows = computed(() =>
   data.value.results.map((log: ActionLogDto) => ({
     id: log.id,
-    date: formatDateFR(new Date(log.createdAt)),
+    date: formatActionDateTime(log.createdAt),
+    isoDate: toIsoTimestamp(log.createdAt),
     method: log.method,
     path: log.path,
     statusCode: log.statusCode,
     user: formatUser(log),
+    userEmail: log.user.email,
+    impersonatorEmail: log.impersonator?.email ?? null,
+    raw: log,
   })),
 );
 
-watchDebounced(search, resetPage, { debounce: 300 });
-watch([createdAtGte, createdAtLte], resetPage);
+function openDetail(log: ActionLogDto, event: Event) {
+  detailTriggerEl.value = focusTarget(event.currentTarget);
+  // WebKit ne focalise pas les boutons au clic. La modale doit mémoriser le bon élément avant son ouverture.
+  detailModalOrigin.focus();
+  selectedLog.value = log;
+}
+
+function closeDetail() {
+  selectedLog.value = null;
+}
+
+let textFilterTimer: ReturnType<typeof setTimeout> | undefined;
+
+function submitSearch() {
+  clearTimeout(textFilterTimer);
+  return resetPage();
+}
+
+async function resetFilters() {
+  isResetting.value = true;
+  search.value = "";
+  method.value = "";
+  userEmail.value = "";
+  impersonatorEmail.value = "";
+  createdAtGte.value = "";
+  createdAtLte.value = "";
+  impersonatedOnly.value = false;
+  await nextTick();
+  isResetting.value = false;
+  return submitSearch();
+}
+
+watch([search, userEmail, impersonatorEmail], () => {
+  if (isResetting.value) return;
+  clearTimeout(textFilterTimer);
+  textFilterTimer = setTimeout(submitSearch, 300);
+});
+
+watch([method, createdAtGte, createdAtLte, impersonatedOnly], () => {
+  if (!isResetting.value) return submitSearch();
+});
+
+function cancelPendingWork() {
+  clearTimeout(textFilterTimer);
+  cancelPending();
+}
+
+onDeactivated(cancelPendingWork);
+onBeforeUnmount(cancelPendingWork);
 
 // L'onglet est gardé en vie par le <KeepAlive> d'AdminPage : onMounted ne se déclenche
 // qu'une fois. onActivated couvre le montage initial ET chaque retour sur l'onglet.
@@ -72,16 +176,38 @@ onActivated(refresh);
     <p>Journal centralisé de toutes les requêtes mutantes de l'application (créations, modifications, suppressions).</p>
 
     <div class="fr-grid-row fr-grid-row--gutters fr-mb-2w">
-      <div class="fr-col-12 fr-col-md-6">
+      <div class="fr-col-12 fr-col-md-8">
         <DsfrSearchBar
           v-model.trim="search"
           label="Rechercher"
           placeholder="Recherche par chemin ou par email"
           button-text="Rechercher"
           data-testid="admin-action-logs-search"
+          @search="submitSearch"
         />
       </div>
-      <div class="fr-col-6 fr-col-md-3">
+      <div class="fr-col-12 fr-col-md-4">
+        <DsfrSelect v-model="method" :options="methodOptions" label="Méthode HTTP" data-testid="admin-action-logs-method" />
+      </div>
+      <div class="fr-col-12 fr-col-md-6">
+        <DsfrInputGroup
+          v-model.trim="userEmail"
+          label="Identité effective"
+          label-visible
+          placeholder="Email de l'utilisateur effectif"
+          data-testid="admin-action-logs-user-email"
+        />
+      </div>
+      <div class="fr-col-12 fr-col-md-6">
+        <DsfrInputGroup
+          v-model.trim="impersonatorEmail"
+          label="Administrateur réel"
+          label-visible
+          placeholder="Email de l'administrateur réel"
+          data-testid="admin-action-logs-impersonator-email"
+        />
+      </div>
+      <div class="fr-col-12 fr-col-md-4">
         <DsfrInputGroup
           v-model="createdAtGte"
           label="Date de début"
@@ -90,13 +216,33 @@ onActivated(refresh);
           data-testid="admin-action-logs-date-from"
         />
       </div>
-      <div class="fr-col-6 fr-col-md-3">
+      <div class="fr-col-12 fr-col-md-4">
         <DsfrInputGroup
           v-model="createdAtLte"
           label="Date de fin"
           label-visible
           type="datetime-local"
           data-testid="admin-action-logs-date-to"
+        />
+      </div>
+      <div class="fr-col-12 fr-col-md-4 action-logs-filter-actions">
+        <div data-testid="admin-action-logs-impersonated-only">
+          <DsfrCheckbox
+            id="admin-action-logs-impersonated-only-input"
+            v-model="impersonatedOnly"
+            name="impersonatedOnly"
+            :value="true"
+            label="Sous impersonation uniquement"
+          />
+        </div>
+        <DsfrButton
+          type="button"
+          label="Réinitialiser les filtres"
+          secondary
+          size="sm"
+          :disabled="!hasActiveFilters"
+          data-testid="admin-action-logs-reset"
+          @click="resetFilters"
         />
       </div>
     </div>
@@ -135,7 +281,103 @@ onActivated(refresh);
         :total-records="data.total"
         data-testid="admin-action-logs-table"
         @page="onPage"
-      />
+      >
+        <template #body-date="{ data: row }">
+          <time :datetime="row.isoDate">{{ row.date }}</time>
+        </template>
+
+        <template #body-user="{ data: row }">
+          <div>
+            <span :data-testid="`action-log-row-${row.id}-user`">{{ row.userEmail }}</span>
+            <template v-if="row.impersonatorEmail">
+              <br />
+              <span class="fr-text--sm fr-text-mention--grey" :data-testid="`action-log-row-${row.id}-impersonator`">
+                Administrateur réel (via {{ row.impersonatorEmail }})
+              </span>
+            </template>
+          </div>
+        </template>
+
+        <template #body-actions="{ data: row }">
+          <DsfrButton
+            label="Voir"
+            size="sm"
+            secondary
+            data-testid="admin-action-log-detail-btn"
+            :title="`Voir le détail de l'action ${row.method} ${row.path}`"
+            :aria-label="`Voir le détail de l'action ${row.method} ${row.path}`"
+            @click="openDetail(row.raw, $event)"
+          />
+        </template>
+      </RefAppTable>
     </div>
+
+    <Teleport to="body">
+      <DsfrModal
+        :opened="selectedLog !== null"
+        :origin="detailModalOrigin"
+        size="md"
+        title="Détail de l'action journalisée"
+        data-testid="admin-action-log-detail-modal"
+        @close="closeDetail"
+      >
+        <dl v-if="selectedLog" class="action-log-detail-meta fr-mb-0">
+          <dt>Identifiant</dt>
+          <dd data-testid="action-log-detail-id">
+            <code>{{ selectedLog.id }}</code>
+          </dd>
+
+          <dt>Horodatage</dt>
+          <dd data-testid="action-log-detail-date">
+            <time :datetime="toIsoTimestamp(selectedLog.createdAt)">{{ formatActionDateTime(selectedLog.createdAt) }}</time>
+          </dd>
+
+          <dt>Méthode HTTP</dt>
+          <dd data-testid="action-log-detail-method">{{ selectedLog.method }}</dd>
+
+          <dt>Chemin</dt>
+          <dd data-testid="action-log-detail-path">
+            <code>{{ selectedLog.path }}</code>
+          </dd>
+
+          <dt>Statut HTTP</dt>
+          <dd data-testid="action-log-detail-status">{{ selectedLog.statusCode }}</dd>
+
+          <dt>Identité effective</dt>
+          <dd data-testid="action-log-detail-user">{{ selectedLog.user.email }}</dd>
+
+          <template v-if="selectedLog.impersonator?.email">
+            <dt>Administrateur réel</dt>
+            <dd data-testid="action-log-detail-impersonator">{{ selectedLog.impersonator.email }}</dd>
+          </template>
+        </dl>
+      </DsfrModal>
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.action-logs-filter-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.action-log-detail-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+}
+
+.action-log-detail-meta dt {
+  font-weight: 700;
+}
+
+.action-log-detail-meta dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

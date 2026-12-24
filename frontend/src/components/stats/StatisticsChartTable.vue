@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vScrollable } from "@/directives/scrollable";
 import { computed, ref } from "vue";
 import type { TableColumn } from "@/types/table";
 
@@ -29,7 +30,7 @@ function sortBy(field: string) {
 </script>
 
 <template>
-  <section :id="id" class="fr-table statistics-table" :aria-label="caption" tabindex="0">
+  <section :id="id" class="fr-table statistics-table" :aria-label="caption" v-scrollable>
     <table>
       <caption>
         {{

@@ -713,6 +713,7 @@ erDiagram
   String id PK
   DateTime createdAt
   String description "nullable"
+  Json permissionAudit "nullable"
   MetadataAction action
   String applicationId FK "nullable"
   String createdById FK
@@ -741,6 +742,7 @@ Properties as follows:
 - `id`: Identifiant unique
 - `createdAt`: Quand cette entrée de métadonnée a été créée
 - `description`: Description ou raison optionnelle du changement
+- `permissionAudit`: Événement d’habilitation global, indépendant des objets supprimés
 - `action`: Type d'action (ajout, mise à jour, suppression)
 - `applicationId`:
 - `createdById`:
@@ -900,6 +902,39 @@ erDiagram
   Boolean ReportManage
   String actorTypeId FK,UK
 }
+"RoleType" {
+  String id PK
+  String(50) code UK
+  String(255) label
+  String description "nullable"
+  Boolean isSystem
+  DateTime createdAt
+  DateTime updatedAt
+}
+"RolePermissions" {
+  String roleTypeId PK,FK
+  Boolean AppRead
+  Boolean AppWrite
+  Boolean AppWritePriority
+  Boolean ActorRead
+  Boolean ActorWrite
+  Boolean ComplianceRead
+  Boolean ComplianceWrite
+  Boolean HostingRead
+  Boolean HostingWrite
+  Boolean MetadataRead
+  Boolean DataRead
+  Boolean DataWrite
+  Boolean TechnologyRead
+  Boolean TechnologyWrite
+  Boolean RelationRead
+  Boolean RelationWrite
+  Boolean LinkRead
+  Boolean LinkWrite
+  Boolean ReportRead
+  Boolean ReportPost
+  Boolean ReportManage
+}
 "Token" {
   String id PK
   Roles role "nullable"
@@ -956,16 +991,19 @@ erDiagram
   String(255) label
   String description "nullable"
   Boolean isDefault
+  String roleTypeId FK "nullable"
 }
 "_ApplicationToUser" {
   String A FK
   String B FK
 }
 "AppPermissions" |o--|| "ActorType" : actorType
+"RolePermissions" |o--|| "RoleType" : roleType
 "Token" }o--|| "User" : userImpersonate
 "Token" }o--|| "User" : createdBy
 "SavedFilter" }o--|| "User" : user
 "Actor" }o--o| "ActorType" : actorType
+"ActorType" }o--o| "RoleType" : roleType
 "_ApplicationToUser" }o--|| "User" : User
 ```
 
@@ -998,6 +1036,55 @@ Properties as follows:
 - `ReportPost`: Peut créer des signalements
 - `ReportManage`: Peut gérer (mettre à jour/supprimer) les signalements
 - `actorTypeId`:
+
+### `RoleType`
+
+Type de rôle fonctionnel mutualisant la matrice d'habilitations applicatives
+entre un ou plusieurs types d'acteurs (#3437, #3474).
+
+Properties as follows:
+
+- `id`: Identifiant unique
+- `code`
+  > Code fonctionnel stable et unique du rôle (ex. SSI, ARCHI, MOA, MOE, STD).
+  > L'unicité insensible à la casse est également garantie en base par l'index unique
+  > fonctionnel `RoleType_code_lower_idx` (`ON "RoleType" (LOWER("code"))`) — ne pas le
+  > supprimer lors d'un `migrate diff`.
+- `label`: Libellé d'affichage du rôle
+- `description`: Description fonctionnelle optionnelle du rôle
+- `isSystem`: Rôle système nécessaire au fonctionnement du référentiel (suppression interdite)
+- `createdAt`: Date de création
+- `updatedAt`: Date de dernière modification
+
+### `RolePermissions`
+
+Matrice des permissions applicatives portée en 1:1 par un `RoleType` (#3437, #3474).
+Toutes les permissions démarrent à `false` à la création d'un rôle (#3475).
+
+Properties as follows:
+
+- `roleTypeId`:
+- `AppRead`:
+- `AppWrite`:
+- `AppWritePriority`:
+- `ActorRead`:
+- `ActorWrite`:
+- `ComplianceRead`:
+- `ComplianceWrite`:
+- `HostingRead`:
+- `HostingWrite`:
+- `MetadataRead`:
+- `DataRead`:
+- `DataWrite`:
+- `TechnologyRead`:
+- `TechnologyWrite`:
+- `RelationRead`:
+- `RelationWrite`:
+- `LinkRead`:
+- `LinkWrite`:
+- `ReportRead`:
+- `ReportPost`:
+- `ReportManage`:
 
 ### `Token`
 
@@ -1125,6 +1212,9 @@ Properties as follows:
   > Un seul type d'acteur porte `isDefault: true` : garanti en base par l'index unique
   > PARTIEL `ActorType_single_default_idx` (migration 20260904100000, #2510) — Prisma ne sait
   > pas l'exprimer ici, ne pas le supprimer lors d'un `migrate diff`.
+- `roleTypeId`
+  > Type de rôle fonctionnel associé dont ce type d'acteur hérite les permissions (#3437, #3474).
+  > Nullable pendant la transition précédant la reprise des types existants (#3484).
 
 ### `_ApplicationToUser`
 
@@ -1383,6 +1473,14 @@ erDiagram
   DateTime sentAt
   Boolean wasSent
 }
+"ActorRoleMigrationBackup" {
+  String actorTypeId PK
+  String roleTypeId UK
+  Json permissions
+  Boolean hadPermissions
+  DateTime createdAt
+  DateTime rolledBackAt "nullable"
+}
 "TokenExpirationReminder" {
   String tokenId FK
   DateTime expiresAt
@@ -1451,6 +1549,20 @@ Properties as follows:
 - `wasSent`
   > Faux si généré alors que les envois SMTP étaient désactivés : le contenu reste consultable
   > (notification in-app, historique admin) mais aucun e-mail réel n'est parti (#2411).
+
+### `ActorRoleMigrationBackup`
+
+Sauvegarde de la reprise iso-droits #3484. Sans relation destructive :
+une suppression/réaffectation ultérieure doit pouvoir être détectée au rollback.
+
+Properties as follows:
+
+- `actorTypeId`:
+- `roleTypeId`:
+- `permissions`:
+- `hadPermissions`:
+- `createdAt`:
+- `rolledBackAt`:
 
 ### `TokenExpirationReminder`
 

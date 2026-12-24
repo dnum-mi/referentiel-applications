@@ -40,6 +40,17 @@ import {
   formatPermissionList,
 } from "src/permissions/permission-labels";
 
+function isEmailConflict(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== "P2002"
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  return Array.isArray(target) && target.length === 1 && target[0] === "email";
+}
+
 @Injectable()
 export class UserService {
   constructor(
@@ -100,7 +111,7 @@ export class UserService {
       data.organizationId = organization.id;
     }
 
-    const user = await this.prisma.user.create({
+    const insert = this.prisma.user.create({
       data,
       include: {
         organization: true,
@@ -108,6 +119,19 @@ export class UserService {
         scopeOrganization: true,
       },
     });
+
+    let user: Awaited<typeof insert>;
+    try {
+      user = await insert;
+    } catch (error) {
+      // Deux requêtes SSO peuvent constater simultanément l'absence du compte.
+      // Seule la création gagnante journalise le rôle initial.
+      if (isEmailConflict(error)) {
+        const existing = await this.findByEmailWithRelations(email);
+        if (existing) return existing;
+      }
+      throw error;
+    }
 
     await this.userPermissionLogService.log(user);
     return user;

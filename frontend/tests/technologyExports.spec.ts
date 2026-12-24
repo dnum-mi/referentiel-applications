@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Download, type Page } from "@playwright/test";
+import { tabKey } from "./utils";
 
 const authority = "https://sso.example.test";
 const excelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -252,14 +253,14 @@ test("sur mobile, le menu et la personnalisation des colonnes se ferment indépe
   await page.evaluate(() => document.fonts.ready);
   const top = await columns.evaluate((el) => el.getBoundingClientRect().top);
   await toggle.press("Enter");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   await expect(page.getByTestId("application-export-view-btn")).toBeFocused();
   expect(await columns.evaluate((el) => el.getBoundingClientRect().top)).toBe(top);
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   await expect(columns).toBeFocused();
   await columns.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Personnaliser les colonnes" });

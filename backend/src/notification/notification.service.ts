@@ -154,31 +154,26 @@ export class NotificationService {
   }
 
   /**
-   * Résout les utilisateurs habilités à gérer les signalements (Permission.ReportManage),
-   * globalement ou pour une application donnée. Aucun helper inverse n'existe côté
-   * CheckPermissions (qui ne fait que "cet utilisateur a-t-il la permission ?") : on
-   * recombine ici les deux couches qui accordent ReportManage.
-   *
-   * Hors scope : le canal "acteur groupe" (organisation entière via QueryBuilderGroupActor)
-   * n'est pas reproduit ici, le rôle global CONTRIBUTOR+ couvrant déjà la majorité des cas.
+   * Comme dans actorTypePermissions, le rôle remplace les droits historiques
+   * dès son rattachement, même si sa matrice est absente.
    */
-  /**
-   * Utilisateurs à prévenir d'une fin de vie sur une application (#2236) : les acteurs qui peuvent
-   * agir sur sa stack technique, c'est-à-dire ceux dont le type d'acteur porte `TechnologyWrite`.
-   *
-   * Volontairement PAS de repli sur les rôles globaux, contrairement aux signalements : une fin de
-   * vie appelle une action sur une application précise, et prévenir tous les administrateurs à
-   * chaque technologie périmée du référentiel noierait le signal.
-   */
-  async findUsersToNotifyForTechnology(
+  private async findActorUsers(
     applicationId: string,
-  ): Promise<string[]> {
+    permission:
+      typeof Permission.TechnologyWrite | typeof Permission.ReportManage,
+  ) {
+    const required = { [permission]: true };
     const actors = await this.prisma.actor.findMany({
       where: {
         applicationId,
         isGroup: false,
         email: { not: null },
-        actorType: { appPermissions: { some: { TechnologyWrite: true } } },
+        actorType: {
+          OR: [
+            { roleType: { permissions: required } },
+            { roleTypeId: null, appPermissions: { some: required } },
+          ],
+        },
       },
       select: { email: true },
     });
@@ -186,14 +181,25 @@ export class NotificationService {
       .map((actor) => actor.email)
       .filter((email): email is string => Boolean(email));
     if (emails.length === 0) return [];
-    const users = await this.prisma.user.findMany({
+    return this.prisma.user.findMany({
       // #2501 : `in` est strict sur la casse.
       where: emailIn(emails),
       select: { id: true },
     });
+  }
+
+  /** Les fins de vie ciblent uniquement les acteurs de l'application (#2236). */
+  async findUsersToNotifyForTechnology(
+    applicationId: string,
+  ): Promise<string[]> {
+    const users = await this.findActorUsers(
+      applicationId,
+      Permission.TechnologyWrite,
+    );
     return [...new Set(users.map((user) => user.id))];
   }
 
+  /** Les signalements ciblent aussi les gestionnaires globaux et individuels. */
   async findUsersWithReportManagePermission(
     applicationId?: string,
   ): Promise<string[]> {
@@ -208,28 +214,7 @@ export class NotificationService {
           select: { id: true },
         }),
         applicationId
-          ? this.prisma.actor
-              .findMany({
-                where: {
-                  applicationId,
-                  isGroup: false,
-                  email: { not: null },
-                  actorType: {
-                    appPermissions: { some: { ReportManage: true } },
-                  },
-                },
-                select: { email: true },
-              })
-              .then((actors) =>
-                this.prisma.user.findMany({
-                  where: emailIn(
-                    actors
-                      .map((actor) => actor.email)
-                      .filter((email): email is string => Boolean(email)),
-                  ),
-                  select: { id: true },
-                }),
-              )
+          ? this.findActorUsers(applicationId, Permission.ReportManage)
           : Promise.resolve([]),
       ]);
 

@@ -174,4 +174,18 @@ describe("GlobalStats — compteur des fins de vie", () => {
     expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("3");
     expect(screen.queryByText("Indisponible")).not.toBeInTheDocument();
   });
+
+  it("ignore une erreur tardive après le retrait des droits", async () => {
+    const pending = Promise.withResolvers<never>();
+    userStore.canListTechnologies = true;
+    findEndOfLife.mockReturnValueOnce(pending.promise);
+    renderStats();
+    await screen.findByTestId("global-stats-data");
+    expect(screen.getByTestId("global-stats-item-4")).toHaveTextContent("Chargement…");
+    userStore.canListTechnologies = false;
+    pending.reject(new Error("Ancienne requête"));
+    await flushPromises();
+    expect(screen.queryByTestId("global-stats-item-4")).not.toBeInTheDocument();
+    expect(screen.getByTestId("global-stats-data")).not.toHaveTextContent("Indisponible");
+  });
 });

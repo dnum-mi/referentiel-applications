@@ -23,7 +23,7 @@ const global = {
     RefAppTable: {
       props: ["items"],
       template:
-        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }} {{item.Rôle}} {{item["Modifié par"]}}<slot name="body-Date" :data="item"/><slot name="body-Detail" :data="item"/></td></tr></tbody></table>',
+        '<table><tbody><tr v-for="item in items" :key="item.id"><td>{{ item.id }}</td><td>{{ item.Rôle }}</td><td><slot name="body-Date" :data="item" /></td><td><slot name="body-Detail" :data="item" /></td><td>{{ item["Modifié par"] }}</td></tr></tbody></table>',
     },
   },
 };
@@ -134,4 +134,49 @@ it("restitue les auteurs d’une modification par délégation même si leur com
   expect(table).toHaveTextContent("Non renseigné");
   expect(table).toHaveTextContent("Système / utilisateur supprimé (via via@example.test)");
   expect(table).toHaveTextContent("admin@example.test (via via@example.test)");
+});
+
+it("affiche les valeurs et les auteurs comme texte dans le journal des habilitations", async () => {
+  const createdAt = new Date(2026, 9, 12, 14, 37);
+  const object = {
+    id: "type-1",
+    code: null,
+    label: "<b>Pilote</b>",
+    changes: [
+      { field: "label", label: "Libellé", before: null, after: "<i>Rôle</i>" },
+      { field: "MetadataRead", label: "Historique", before: false, after: true },
+    ],
+  };
+  matrixHistory.mockResolvedValue({
+    response: { ok: true },
+    data: [
+      {
+        id: "a",
+        createdAt,
+        changedByEmail: "a@test.fr",
+        impersonatorEmail: "b@test.fr",
+        details: { operation: "roleAssigned", objects: [object] },
+      },
+      { id: "b", createdAt, changedByEmail: "b@test.fr", details: { operation: "roleCreated", objects: [{ ...object, code: "PIL" }] } },
+      { id: "c", createdAt, description: "<b>Ancien</b> &lt;texte&gt; &amp; suite" },
+      { id: "d", createdAt, impersonatorEmail: "d@test.fr", description: "historique" },
+    ],
+  });
+  render(AppPermsMatrixHistory, { global });
+  const table = await screen.findByRole("table");
+  for (const value of [
+    "14:37",
+    "Rattachement du type d’acteur",
+    "<b>Pilote</b> (type-1)",
+    "Libellé : — → <i>Rôle</i>",
+    "Historique : Non → Oui",
+    "a@test.fr (via b@test.fr)",
+    "Création du rôle",
+    "<b>Pilote</b> (PIL)",
+    "Ancien <texte> & suite",
+    "Système / utilisateur supprimé",
+    "Système / utilisateur supprimé (via d@test.fr)",
+  ])
+    expect(table).toHaveTextContent(value);
+  expect(table.querySelector("b, i")).toBeNull();
 });

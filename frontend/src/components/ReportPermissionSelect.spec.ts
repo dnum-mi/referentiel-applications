@@ -1,30 +1,37 @@
 import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
-import { DsfrToggleSwitch } from "@gouvminint/vue-dsfr";
+import PermissionSwitch from "./PermissionSwitch.vue";
 import ReportPermissionSelect from "./ReportPermissionSelect.vue";
 import ActorActions from "./ActorActions.vue";
 
 enableAutoUnmount(afterEach);
-it.each([true, false])("garde lecture et publication disponibles si la gestion les implique (%s)", async (manage) => {
+it("suit les droits du parent et active lecture et publication avec la gestion", async () => {
   const w = mount(ReportPermissionSelect, {
-    props: { id: "report", manage, post: false, read: false },
-    global: { stubs: { DsfrToggleSwitch: true } },
+    props: { id: "report", context: "Signalements", manage: false, post: false, read: false },
+    global: { stubs: { PermissionSwitch: true } },
   });
-  const [read, post, manager] = w.findAllComponents(DsfrToggleSwitch);
-  expect(read.props("disabled")).toBe(manage);
-  expect(post.props("disabled")).toBe(manage);
-  const change = async (index: number, value: boolean) => {
-    [read, post, manager][index].vm.$emit("update:modelValue", value);
+  const [read, post, manager] = w.findAllComponents(PermissionSwitch);
+  const change = async (control: typeof read, value: boolean) => {
+    control.vm.$emit("update:modelValue", value);
     await flushPromises();
     return w.emitted("update:model-value")?.at(-1)?.[0];
   };
-  if (!manage) {
-    expect(await change(2, true)).toEqual(["Read", "Post", "Manage"]);
-    expect(await change(2, false)).toEqual([]);
+  expect(read.props("disabled")).toBe(false);
+  expect(post.props("disabled")).toBe(false);
+  expect(await change(read, true)).toEqual(["Read"]);
+  await w.setProps({ read: true });
+  expect(await change(post, true)).toEqual(["Read", "Post"]);
+  await w.setProps({ read: false, post: true });
+  expect(await change(manager, true)).toEqual(["Read", "Post", "Manage"]);
+  await w.setProps({ manage: true, post: false });
+  for (const control of [read, post]) {
+    expect(control.props("modelValue")).toBe(true);
+    expect(control.props("disabled")).toBe(true);
   }
-  expect(await change(2, false)).toEqual(manage ? ["Read", "Post"] : []);
-  expect(await change(0, true)).toEqual(manage ? ["Read", "Post"] : ["Read"]);
-  expect(await change(1, true)).toEqual(["Read", "Post"]);
+  expect(await change(manager, false)).toEqual([]);
+  await w.setProps({ read: true, post: true });
+  expect(await change(manager, false)).toEqual(["Read", "Post"]);
 });
+
 it("distingue modification et suppression de l’acteur", async () => {
   const w = mount(ActorActions, {
     props: { actor: { id: "actor" } },

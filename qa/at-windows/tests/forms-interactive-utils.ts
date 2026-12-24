@@ -240,8 +240,9 @@ export async function mountFormsScene(
     const toasterComponent = (await import(paths.appToaster)) as {
       default: unknown;
     };
-    const root = document.getElementById("app") as
-      (HTMLElement & { __vue_app__?: BrowserApp }) | null;
+    const root = document.querySelector<
+      HTMLElement & { __vue_app__?: BrowserApp }
+    >("#app");
     root?.__vue_app__?.unmount();
     window.__rgaaAtHost?.app.unmount();
     window.__rgaaFormsHost?.app.unmount();

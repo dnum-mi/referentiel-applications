@@ -42,11 +42,18 @@ test.describe("RGAA — accessibilité", () => {
             if (route.request().method() !== "GET") {
               writes.push(route.request().url());
               await route.abort();
-            } else if (route.request().url().endsWith("/compliances")) {
+            } else if (
+              form === "dima" &&
+              route.request().url().endsWith("/compliances")
+            ) {
               const response = await route.fetch();
+              expect(response.status()).toBe(200);
+              // L'API renvoie un corps vide en l'absence de fiche de conformité.
+              const body = await response.text();
+              const compliance = body ? JSON.parse(body) : {};
               await route.fulfill({
                 response,
-                json: { ...(await response.json()), dima_duration_hours: null },
+                json: { ...compliance, dima_duration_hours: null },
               });
             } else await route.continue();
           },
@@ -62,8 +69,12 @@ test.describe("RGAA — accessibilité", () => {
           },
         );
         const app = new ApplicationPage(page);
-        await app.open(application.id);
-        await app.expectNamedValidationErrors(form, keyboard);
+        try {
+          await app.open(application.id);
+          await app.expectNamedValidationErrors(form, keyboard);
+        } finally {
+          await page.unrouteAll({ behavior: "wait" });
+        }
         expect(writes).toEqual([]);
       });
     }
