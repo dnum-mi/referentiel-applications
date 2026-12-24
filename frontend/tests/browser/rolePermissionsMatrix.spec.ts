@@ -177,3 +177,73 @@ for (const width of [1440, 1280, 375]) {
     ]);
   });
 }
+
+test("une réaffectation impose de relire l’aperçu au clavier avant de confirmer le lot", async ({ page }) => {
+  const role = {
+    id: "ssi",
+    code: "SSI",
+    label: "Sécurité",
+    revision: "initiale",
+    actorTypes: [{ id: "rssi", label: "RSSI" }],
+    permissions: { ...allFalsePermissions, ComplianceRead: true, ComplianceWrite: true },
+  };
+  const architect = {
+    id: "archi",
+    code: "ARCHI",
+    label: "Architecte",
+    revision: "archi",
+    actorTypes: [{ id: "aa", label: "Architecte applicatif" }],
+    permissions: { ...allFalsePermissions, HostingRead: true, HostingWrite: true },
+  };
+  const batches: unknown[] = [];
+  await page.route("**/api/v2/role-types/permissions/matrix", async (route) => {
+    if (route.request().method() === "PATCH") {
+      batches.push(route.request().postDataJSON());
+      if (batches.length === 1) {
+        role.actorTypes.push({ id: "aqssi", label: "AQSSI" });
+        role.revision = "actualisée";
+        return route.fulfill({ status: 409, json: { code: "ROLE_MATRIX_STALE" } });
+      }
+      role.permissions.ComplianceWrite = false;
+      architect.permissions.HostingWrite = false;
+    }
+    await route.fulfill({ json: [role, architect] });
+  });
+  await page.route("**/api/v2/actorTypes/aqssi/inherited-permissions", (route) =>
+    route.fulfill({ json: { role, permissions: role.permissions } }),
+  );
+  await page.goto("/tests/browser/fixtures/rolePermissionsMatrix.html");
+  for (const cell of ["ssi-Compliance", "archi-Hosting"]) {
+    const select = page.getByTestId("role-matrix-" + cell).getByRole("combobox");
+    await select.press("l");
+    await expect(select).toHaveValue("Read");
+  }
+  const save = page.getByTestId("role-matrix-save");
+  await save.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Fermer", exact: true })).toBeFocused();
+  await expect(dialog.getByRole("listitem")).toHaveText(["RSSI", "Architecte applicatif"]);
+  const confirm = dialog.getByRole("button", { name: "Confirmer les modifications" });
+  await confirm.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeFocused();
+  await expect(dialog.getByRole("listitem")).toHaveText(["RSSI", "AQSSI", "Architecte applicatif"]);
+  expect(batches).toHaveLength(1);
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("role-matrix-back")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(confirm).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("role-matrix-status")).toBeFocused();
+  await expect(save).toBeDisabled();
+  expect(batches).toEqual(
+    ["initiale", "actualisée"].map((revision) => ({
+      changes: [
+        { roleTypeId: "ssi", revision, permissions: { ComplianceRead: true, ComplianceWrite: false } },
+        { roleTypeId: "archi", revision: "archi", permissions: { HostingRead: true, HostingWrite: false } },
+      ],
+    })),
+  );
+  await page.getByTestId("role-matrix-actor-aqssi").press("Enter");
+  await expect(dialog.getByTestId("role-perm-value-Compliance")).toHaveText("Lecture seule");
+});

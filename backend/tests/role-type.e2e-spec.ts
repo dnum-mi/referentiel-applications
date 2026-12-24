@@ -1,3 +1,4 @@
+import type { RoleMatrixRowDto } from "src/roleType/dto/role-matrix.dto";
 import { ApplicationFaker } from "./fakers/application.faker";
 import type { AppPermsMatrixHistoryDto } from "src/actorType/dto/app-perms-matrix-history.dto";
 import { initialRolePermissions } from "src/roleType/initial-role-permissions";
@@ -81,6 +82,12 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
       await request(app().getHttpServer())
         .get("/role-types/permissions/matrix")
         .set("Authorization", `Bearer ${token}`)
+        .expect(403);
+
+      await request(app().getHttpServer())
+        .patch("/role-types/permissions/matrix")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ changes: [] })
         .expect(403);
 
       await request(app().getHttpServer())
@@ -181,6 +188,143 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         data: { code: code.toLowerCase(), label: "Doublon SQL" },
       }),
     ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("confirme le lot et son journal ensemble, après révision des rattachements et des droits", async () => {
+    const server = request(app().getHttpServer());
+    const auth = { Authorization: `Bearer ${GLOBAL_ADMIN_TOKEN}` };
+    const path = "/role-types/permissions/matrix";
+    const [ssi, archi, witness] = await Promise.all(
+      ["SSI", "ARCHI", "MOA"].map((label) =>
+        prisma.roleType.create({
+          data: {
+            label,
+            code: `BATCH_${label}_${suffix}`,
+            permissions: {
+              create: {
+                ComplianceRead: true,
+                ComplianceWrite: true,
+                HostingRead: true,
+                HostingWrite: true,
+              },
+            },
+          },
+        }),
+      ),
+    );
+    const ids = [ssi.id, archi.id, witness.id];
+    createdRoleIds.push(...ids);
+    async function attach(roleTypeId: string, label: string) {
+      const type = await prisma.actorType.create({
+        data: { roleTypeId, label },
+      });
+      createdActorTypeIds.push(type.id);
+      return type.id;
+    }
+    const ssiTypes = await Promise.all(
+      ["RSSI", "CSN", "AQSSI"].map((label) => attach(ssi.id, label)),
+    );
+    const architectTypes = await Promise.all(
+      ["Technique", "Fonctionnel"].map((label) => attach(archi.id, label)),
+    );
+    async function preview() {
+      const { body } = await server.get(path).set(auth).expect(200);
+      const rows = body as RoleMatrixRowDto[];
+      return [ssi, archi].map(({ id }) => ({
+        roleTypeId: id,
+        revision: rows.find((row) => row.id === id)!.revision,
+        permissions:
+          id === ssi.id ? { ComplianceWrite: false } : { HostingWrite: false },
+      }));
+    }
+    const confirm = (changes: unknown[]) =>
+      server.patch(path).set(auth).send({ changes });
+    const history = async () => {
+      const { body } = await server
+        .get("/actorTypes/perms-matrix/history")
+        .set(auth)
+        .expect(200);
+      return (body as AppPermsMatrixHistoryDto[]).filter((row) =>
+        row.details?.objects.some((obj) => ids.includes(obj.id)),
+      );
+    };
+    const stored = () =>
+      prisma.rolePermissions.findMany({
+        where: { roleTypeId: { in: ids } },
+        orderBy: { roleTypeId: "asc" },
+      });
+    const before = await stored();
+    const original = await preview();
+    for (const changes of [
+      [],
+      [null],
+      [original[0], original[0]],
+      [{ ...original[0], revision: "" }],
+      ...[{}, null, { AppWritePriority: true }, { HostingRead: "true" }].map(
+        (permissions) => [{ ...original[0], permissions }],
+      ),
+    ]) {
+      await confirm(changes).expect(400);
+    }
+    ssiTypes.push(await attach(ssi.id, "Responsable sécurité"));
+    await confirm(original)
+      .expect(409)
+      .expect(({ body }) => expect(body.code).toBe("ROLE_MATRIX_STALE"));
+    const refreshed = await preview();
+    await confirm([
+      refreshed[0],
+      { ...refreshed[1], permissions: { ReportManage: true } },
+    ]).expect(400);
+    expect(await stored()).toEqual(before);
+    expect(await history()).toEqual([]);
+
+    const attempts = await Promise.all([
+      confirm(refreshed),
+      confirm([...refreshed].reverse()),
+    ]);
+    expect(attempts.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const result = attempts.find(({ status }) => status === 200)!
+      .body as RoleMatrixRowDto[];
+    expect(result).toHaveLength(2);
+    const saved = result.find((row) => row.id === ssi.id)!;
+    expect(saved.revision).not.toBe(refreshed[0].revision);
+    expect(saved.actorTypes).toHaveLength(4);
+    expect(
+      result.find((row) => row.id === archi.id)!.permissions.HostingWrite,
+    ).toBe(false);
+    await confirm([refreshed[1]]).expect(409);
+    expect(
+      (await stored()).find((row) => row.roleTypeId === witness.id),
+    ).toEqual(before.find((row) => row.roleTypeId === witness.id));
+    for (const id of [...ssiTypes, ...architectTypes]) {
+      const { body } = await server
+        .get(`/actorTypes/${id}/inherited-permissions`)
+        .set(auth)
+        .expect(200);
+      expect(body.permissions).toMatchObject({
+        ComplianceWrite: architectTypes.includes(id),
+        HostingWrite: ssiTypes.includes(id),
+      });
+    }
+    const events = await history();
+    expect(events).toHaveLength(2);
+    for (const change of refreshed) {
+      const entry = events.find(
+        (row) => row.details.objects[0].id === change.roleTypeId,
+      );
+      expect(entry.changedByEmail).toBe(globalAdmin.email);
+      expect(Date.parse(String(entry.createdAt))).toBeGreaterThanOrEqual(
+        suffix - 1000,
+      );
+      expect(entry.details.operation).toBe("rolePermissions");
+      expect(entry.details.objects[0].changes).toMatchObject([
+        {
+          field: Object.keys(change.permissions)[0],
+          before: true,
+          after: false,
+        },
+      ]);
+    }
   });
 
   it("propage les droits aux deux types du rôle, protège les autres et journalise chaque changement", async () => {
@@ -673,7 +817,10 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
       .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`)
       .expect(200);
     expect(matrix.body).toEqual(
-      expect.arrayContaining([freeRes.body, detailRes.body]),
+      expect.arrayContaining([
+        expect.objectContaining(freeRes.body),
+        expect.objectContaining(detailRes.body),
+      ]),
     );
     expect(matrix.body).toHaveLength(listRes.body.length);
 

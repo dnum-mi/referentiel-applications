@@ -2,7 +2,7 @@
 
 Ce protocole complète le [guide d’administration](./07-fonctionnalites.md) et
 la [description des droits effectifs](./06-permissions-et-securite.md). Il couvre
-les treize premiers parcours et la préparation de plusieurs changements par rôle (#3638).
+les treize premiers parcours et la préparation et la confirmation de changements sur plusieurs rôles (#3638 et #3639).
 
 ## Préparer la recette
 
@@ -47,6 +47,16 @@ individuellement. Ne pas élargir les droits délégables pour préparer le test
 - [ ] Choisir **Enregistrer**. Seules les deux modifications doivent apparaître avec les types concernés. Vérifier qu’aucun changement n’est encore appliqué.
 - [ ] Revenir à la saisie puis annuler. Recharger la page et retrouver les deux autorisations d’écriture et le rôle témoin inchangé.
 - [ ] Vérifier que l’administrateur de périmètre ne voit pas l’onglet et que l’API refuse la lecture de la matrice par rôle (403).
+
+## Confirmation groupée · [#3639](https://github.com/dnum-mi/referentiel-applications/issues/3639)
+
+Utiliser deux sessions d’administration globale sur une base de recette.
+
+- [ ] Dans la première session, passer les conformités de SSI et les hébergements d’Architecte d’**Écriture** à **Lecture**. Choisir **Enregistrer**. Vérifier les deux différences, les trois types SSI (RSSI, CSN, AQSSI) et les deux types Architecte (technique et fonctionnel). MOA reste hors de l’aperçu.
+- [ ] Dans la seconde session, rattacher un quatrième type à SSI. Dans la première, choisir **Confirmer les modifications**. Vérifier que la confirmation est suspendue et que le nouvel aperçu cite les six types. Dans la seconde session, vérifier que les deux droits d’écriture sont intacts et que le journal ne contient aucune modification de droits pour ce lot.
+- [ ] Confirmer l’aperçu actualisé. Ouvrir les six types pour contrôler leurs droits hérités. Vérifier que MOA est inchangé. Dans **Voir l’historique**, vérifier une entrée par rôle modifié avec la date, l’auteur et le passage de l’écriture de **Oui** à **Non**.
+- [ ] Refaire l’essai sur un seul rôle en modifiant ses droits dans la seconde session. Vérifier que la première session demande une nouvelle confirmation pour les différences restantes.
+- [ ] Préparer une modification du profil par défaut. Vérifier que l’aperçu mentionne les utilisateurs sans affectation. Fermer avec Échap, puis annuler et vérifier qu’aucun droit n’a changé.
 
 Le test Chromium sur données simulées se lance depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts`.
 
