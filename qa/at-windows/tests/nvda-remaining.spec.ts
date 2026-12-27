@@ -312,7 +312,7 @@ test("AT-REM-Conformites — six formulaires, homologation conditionnelle, alert
   await finishRemaining(page, network, info);
 });
 
-test("AT-REM-Permissions — listes déroulantes par rôle, signalements et alerte locale de création", async ({
+test("AT-REM-Permissions — listes déroulantes par rôle et signalements", async ({
   page,
   browser,
   nvda,
@@ -363,6 +363,19 @@ test("AT-REM-Permissions — listes déroulantes par rôle, signalements et aler
   }
   await nvda.press("Home", { capture: false });
   await expect(reports).toHaveValue("none");
+  await finishRemaining(page, network, info);
+});
+
+test("AT-REM-ActorTypes — alerte locale de création d’un type d’acteur", async ({
+  page,
+  browser,
+  nvda,
+}, info) => {
+  const network = await simulatedRemainingNetwork(page);
+  await page.goto(network.base);
+  await mountRemainingScene(page, "actorTypes");
+  await attachIdentity(nvda, browser.version(), info);
+  await focusDocumentStart(page, nvda);
   await reachControl(
     nvda,
     page.getByTestId("app-perms-create-actor-type-btn"),

@@ -39,6 +39,7 @@ export class FunctionalRolesPage extends AdminPage {
   }
 
   async setComplianceWrite(
+    roleId: string,
     enabled: boolean,
     impact?: { included: string[]; excluded: string },
   ) {
@@ -47,24 +48,12 @@ export class FunctionalRolesPage extends AdminPage {
     const read = "Lecture seule";
     const write = "Lecture et écriture";
     await expect(compliance).toHaveText(enabled ? read : write);
-    await detail.getByTestId("role-edit").click();
-    // Le bouton fait défiler aucun droit, lecture, puis lecture et écriture.
-    await compliance.getByRole("button").click();
-    if (!enabled) await compliance.getByRole("button").click();
-    await detail.getByTestId("role-preview").click();
-    await expect(compliance).toContainText(
+    await this.editRoleCompliance(
+      roleId,
+      enabled ? "Write" : "Read",
       enabled ? `${read} → ${write}` : `${write} → ${read}`,
+      impact,
     );
-    if (impact) {
-      const preview = detail.getByTestId("role-permission-impact");
-      for (const name of impact.included)
-        await expect(preview).toContainText(name);
-      await expect(preview).not.toContainText(impact.excluded);
-    }
-    await detail.getByTestId("role-confirm").click();
-    await expect(compliance).toHaveText(enabled ? write : read);
-    await this.page.keyboard.press("Escape");
-    await expect(detail).toBeHidden();
   }
 
   async reassignRole(
@@ -72,10 +61,11 @@ export class FunctionalRolesPage extends AdminPage {
     role: string,
     options?: { cancel: boolean; change: RegExp; assignments: string[] },
   ) {
-    const name = "Modifier le rôle d’un type d’acteur";
-    await this.page.getByRole("button", { name }).click();
-    const dialog = this.page.getByRole("dialog", { name });
-    await dialog.getByLabel("Type d’acteur").selectOption(type);
+    await this.openActorTypesTab();
+    await this.byTestId(`actor-type-reassign-${type}`).click();
+    const dialog = this.page.getByRole("dialog", {
+      name: /Modifier le rôle de/,
+    });
     await dialog.getByLabel("Nouveau rôle").selectOption(role);
     await dialog.getByRole("button", { name: "Prévisualiser" }).click();
     if (options) {
@@ -93,6 +83,7 @@ export class FunctionalRolesPage extends AdminPage {
       })
       .click();
     await expect(dialog).toBeHidden();
+    await this.openPermsMatrixTab();
   }
 
   async openPermissionHistory() {

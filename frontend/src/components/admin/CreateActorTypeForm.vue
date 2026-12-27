@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { CreateActorTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import { roleLabel } from "./role-permissions";
 import RolePermissionsTable from "./RolePermissionsTable.vue";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
 
@@ -19,7 +20,7 @@ const error = ref("");
 let active = true;
 let detailRequest = 0;
 useSubmissionFocus(saving);
-const options = computed(() => roles.value.map((role) => ({ text: `${role.label} (${role.code})`, value: role.id })));
+const options = computed(() => roles.value.map((role) => ({ text: roleLabel(role), value: role.id })));
 const valid = computed(
   () => !!form.value.code?.trim() && !!form.value.label.trim() && selectedRole.value?.id === form.value.roleTypeId && !loadingDetail.value,
 );
@@ -134,7 +135,7 @@ onBeforeUnmount(() => {
       <DsfrButton v-if="detailError" type="button" label="Réessayer le chargement des permissions" @click="loadRole" />
     </div>
     <section v-if="selectedRole" aria-label="Permissions héritées">
-      <h3 class="fr-h6">Permissions héritées de {{ selectedRole.label }} ({{ selectedRole.code }})</h3>
+      <h3 class="fr-h6">Permissions héritées de {{ roleLabel(selectedRole) }}</h3>
       <RolePermissionsTable :permissions="selectedRole.permissions" />
     </section>
     <p>Les permissions proviennent du rôle sélectionné. Aucune matrice propre au type d'acteur n'est créée.</p>

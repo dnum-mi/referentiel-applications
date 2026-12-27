@@ -81,7 +81,7 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
   expect(header.get("strong").text()).toBe("Sécurité");
   expect(header.text()).toContain("(SSI)");
   expect(header.findAll("li").map((item) => item.text())).toEqual(["Sécurité SI (RSSI)", "Par défaut"]);
-  expect(wrapper.text()).toContain("Aucun type associé");
+  expect(wrapper.text()).toContain("Aucun type d’acteur associé");
   const link = wrapper.get('[data-testid="role-matrix-ssi-Link"]');
   expect(link.text()).toContain("Écriture seule (historique)");
   expect(link.get("select").element).toHaveValue("");
@@ -98,7 +98,7 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
   const preview = wrapper.get('[role="dialog"]');
   expect(wrapper.text()).not.toContain("LEGACY_");
   expect(preview.text()).toContain("utilisateurs sans affectation");
-  expect(preview.text()).toContain("Aucun type associé");
+  expect(preview.text()).toContain("Aucun type d’acteur associé");
   expect(preview.text()).toContain("Lecture et écriture → Aucun droit");
   expect(preview.findAll("tbody tr")).toHaveLength(3);
   expect(preview.text()).not.toContain("Liens externes");
@@ -349,4 +349,44 @@ it("conserve le brouillon après un refus et interdit la confirmation si la rele
   await wrapper.get('[data-testid="role-matrix-retry"]').trigger("click");
   await flushPromises();
   expect(wrapper.get(control("free-Metadata")).element).toHaveValue("Read");
+});
+
+it.each(["succès", "échec"])("ignore la lecture lancée avant le changement de rattachement (%s)", async (outcome) => {
+  const pending = Promise.withResolvers<typeof success>();
+  getMatrix.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  wrapper.vm.active = false;
+  await flushPromises();
+  getMatrix.mockResolvedValueOnce({ ...success, data: [roles[1]] });
+  wrapper.vm.active = true;
+  await flushPromises();
+  if (outcome === "succès") pending.resolve(success);
+  else pending.reject(new Error("lecture périmée"));
+  await flushPromises();
+  expect(wrapper.find("table").exists()).toBe(true);
+  expect(wrapper.find(control("ssi-App")).exists()).toBe(false);
+});
+
+it.each(["ssi", "supprimé"])("place le focus sur le rôle demandé ou signale son absence (%s)", async (targetRoleId) => {
+  const wrapper = mount(RolePermissionsMatrix, {
+    attachTo: document.body,
+    props: { targetRoleId },
+    global: { stubs: { DsfrModal: true } },
+  });
+  const scroll = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    await flushPromises();
+    if (targetRoleId === "ssi") {
+      expect(wrapper.get("#matrix-role-ssi").element).toHaveFocus();
+      expect(scroll).toHaveBeenCalledWith({ block: "center", inline: "nearest" });
+    } else {
+      const status = wrapper.get('[data-testid="role-matrix-status"]');
+      expect(status.element).toHaveFocus();
+      expect(status.text()).toContain("ne figure plus");
+    }
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original;
+  }
 });

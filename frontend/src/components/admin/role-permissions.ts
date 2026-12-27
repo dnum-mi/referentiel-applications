@@ -1,5 +1,11 @@
 export const legacyRoleCode = /^LEGACY_[0-9a-f]{32}$/i;
 
+export function roleLabel(role: { code: string; label: string } | string) {
+  // L’aperçu de réaffectation fournit le libellé et le code déjà assemblés.
+  if (typeof role === "string") return role.replace(/ \(LEGACY_[0-9a-f]{32}\)$/i, "");
+  return legacyRoleCode.test(role.code) ? role.label : `${role.label} (${role.code})`;
+}
+
 export const domains = {
   App: "Informations générales",
   Hosting: "Hébergements",

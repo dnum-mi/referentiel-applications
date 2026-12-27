@@ -2,7 +2,7 @@
 
 Ce protocole complète le [guide d’administration](./07-fonctionnalites.md) et
 la [description des droits effectifs](./06-permissions-et-securite.md). Il couvre
-les treize premiers parcours et la préparation et la confirmation de changements sur plusieurs rôles (#3638 et #3639).
+les treize premiers parcours, la modification groupée des permissions (#3638 et #3639) et la gestion des rattachements (#3640).
 
 ## Préparer la recette
 
@@ -13,7 +13,7 @@ le contrôle de portée, vérifier que le lecteur ne reçoit aucun droit d’éc
 par une autre source. Utiliser une **copie distincte avant migration** pour #3484.
 
 Dans **Administration → Utilisateurs & droits**, partir des onglets **Types de
-rôles**, **Matrice des permissions** et **Diagnostic des droits**. Consigner la
+rôles**, **Types d’acteurs**, **Matrice des permissions** et **Diagnostic des droits**. Consigner la
 version, les profils, les actions et les résultats sans exporter de données
 personnelles ni de jetons.
 
@@ -58,7 +58,16 @@ Utiliser deux sessions d’administration globale sur une base de recette.
 - [ ] Refaire l’essai sur un seul rôle en modifiant ses droits dans la seconde session. Vérifier que la première session demande une nouvelle confirmation pour les différences restantes.
 - [ ] Préparer une modification du profil par défaut. Vérifier que l’aperçu mentionne les utilisateurs sans affectation. Fermer avec Échap, puis annuler et vérifier qu’aucun droit n’a changé.
 
-Le test Chromium sur données simulées se lance depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts`.
+## Rattachement des types d’acteurs · [#3640](https://github.com/dnum-mi/referentiel-applications/issues/3640)
+
+- [ ] Dans **Types d’acteurs**, ouvrir **Droits hérités** pour RSSI. Vérifier que les droits proviennent de SSI, sont en lecture seule et que le lien place le focus sur SSI dans la matrice.
+- [ ] Dans **Types de rôles**, consulter SSI puis choisir **Modifier les permissions**. Vérifier que la même ligne s’ouvre sans modification en attente.
+- [ ] Revenir dans **Types d’acteurs**. Pour RSSI, choisir **Modifier le rôle**, puis Architecte. Vérifier les gains, les pertes et les affectations avant de confirmer.
+- [ ] Vérifier que RSSI hérite des droits d’Architecte, que CSN et AQSSI restent sur SSI et que les permissions des deux rôles sont intactes. Dans la matrice, ouvrir **Voir l’historique** et retrouver le changement de RSSI, son auteur et sa date.
+- [ ] Simuler une erreur de relecture après confirmation. Les données incertaines doivent disparaître. **Réessayer** doit afficher le nouveau rattachement sans deuxième écriture.
+- [ ] Avec un administrateur de périmètre, vérifier que **Gestion des acteurs** reste accessible et que **Types d’acteurs** est inaccessible, y compris par lien direct.
+
+Les tests Chromium sur données simulées se lancent depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts actorTypes.spec.ts`.
 
 ## Rejouer les contrôles
 

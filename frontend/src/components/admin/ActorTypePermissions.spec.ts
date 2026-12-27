@@ -34,13 +34,13 @@ beforeEach(() => {
   read.mockReset();
   read.mockResolvedValue(response);
 });
-async function render() {
+async function render(fromMatrix = false) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/administration", component: { template: "<div />" } }],
   });
   await router.push("/administration");
-  const wrapper = mount(ActorTypePermissions, { props: { actorTypeId: "type-1" }, global: { plugins: [router] } });
+  const wrapper = mount(ActorTypePermissions, { props: { actorTypeId: "type-1", fromMatrix }, global: { plugins: [router] } });
   await flushPromises();
   return wrapper;
 }
@@ -50,6 +50,10 @@ it("présente la source et une matrice sans contrôle d'édition, avec lien vers
   expect(wrapper.text()).toContain("Sécurité (SSI)");
   expect(wrapper.get('[data-testid="role-perm-value-Compliance"]').text()).toBe("Lecture seule");
   expect(wrapper.find("select,input,textarea").exists()).toBe(false);
+  expect(wrapper.get("a").attributes("href")).toBe("/administration?tab=tab-app-perms-matrix&roleTypeId=role-1");
+});
+it("permet toujours de consulter le rôle depuis la matrice", async () => {
+  const wrapper = await render(true);
   expect(wrapper.get("a").attributes("href")).toBe("/administration?tab=tab-role-types&roleTypeId=role-1");
 });
 it("masque le code technique d’un rôle migré dans la fiche des droits", async () => {

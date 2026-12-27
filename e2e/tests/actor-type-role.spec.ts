@@ -22,7 +22,7 @@ test("rattache un nouveau type d'acteur au rôle prévisualisé, puis consulte s
     await loginAs(page, "admin");
     const admin = new AdminPage(page);
     await admin.open();
-    await admin.openPermsMatrixTab();
+    await admin.openActorTypesTab();
     const actorId = await new ActorTypeRoleForm(page).create({
       code: actorCode,
       label: "E2E Responsable SSI",

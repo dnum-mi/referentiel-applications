@@ -1,0 +1,20 @@
+import { createApp } from "vue";
+import { createPinia } from "pinia";
+import { RouterView } from "vue-router";
+import router from "./router";
+import PrimeVue from "primevue/config";
+import { client } from "../../../src/client/client.gen";
+import { useUserStore } from "../../../src/stores/userStore";
+import AdminPage from "../../../src/views/AdminPage.vue";
+import "@gouvfr/dsfr/dist/core/core.main.min.css";
+import "@gouvfr/dsfr/dist/component/component.main.min.css";
+import "@gouvfr/dsfr/dist/utility/utility.main.min.css";
+import "@gouvminint/vue-dsfr/styles";
+import "../../../src/main.css";
+
+client.setConfig({ baseUrl: location.origin });
+const pinia = createPinia();
+await useUserStore(pinia).fetchUser();
+router.addRoute({ path: "/administration", component: AdminPage, props: (route) => ({ initialTab: route.query.tab }) });
+await router.push("/administration?tab=tab-actor-types");
+createApp(RouterView).use(pinia).use(router).use(PrimeVue).mount("#app");

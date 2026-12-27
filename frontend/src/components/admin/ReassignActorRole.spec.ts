@@ -1,15 +1,15 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import ReassignActorRole from "./ReassignActorRole.vue";
 
-const { list, read, save } = vi.hoisted(() => ({ list: vi.fn(), read: vi.fn(), save: vi.fn() }));
+const { read, save } = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn() }));
 vi.mock("@/api", () => ({
-  default: { roleTypeControllerFindAll: list, actorTypeControllerPreviewRole: read, actorTypeControllerConfirmRole: save },
+  default: { actorTypeControllerPreviewRole: read, actorTypeControllerConfirmRole: save },
 }));
 const ok = (data?: unknown) => ({ response: { ok: true }, data });
 const roles = [
   { id: "c", code: "C", label: "Conformité" },
   { id: "t", code: "T", label: "Technologie" },
-];
+].map((role) => ({ ...role, description: null, isSystem: false, actorTypesCount: 0 }));
 const impact = {
   revision: "v1",
   currentRole: "Conformité (C)",
@@ -24,17 +24,16 @@ const impact = {
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   vi.resetAllMocks();
-  list.mockResolvedValue(ok(roles));
   read.mockResolvedValue(ok(impact));
   save.mockResolvedValue(ok());
 });
-async function render() {
+async function render(system = false, availableRoles = roles) {
   const wrapper = mount(ReassignActorRole, {
     props: {
-      actorTypes: [
-        { id: "actor", label: "Architecte", code: "A", isDefault: false, roleTypeId: "c" },
-        { id: "system", label: "Par défaut", code: "SYS", isDefault: true, roleTypeId: null },
-      ],
+      roles: availableRoles,
+      actorType: system
+        ? { id: "system", label: "Par défaut", code: "SYS", isDefault: true, roleTypeId: null }
+        : { id: "actor", label: "Architecte", code: "A", isDefault: false, roleTypeId: "c" },
     },
     global: { stubs: { DsfrModal: { name: "DsfrModal", template: "<section><slot /></section>" } } },
   });
@@ -44,15 +43,15 @@ async function render() {
 
 it("valide la sélection, détaille les gains, les pertes et les affectations et annule sans écriture", async () => {
   const wrapper = await render();
-  const [type, role] = wrapper.findAll("select");
-  await wrapper.get("form").trigger("submit");
-  await type.setValue("actor");
+  const role = wrapper.get("select");
   await wrapper.get("form").trigger("submit");
   expect(read).not.toHaveBeenCalled();
   expect(role.text()).not.toContain("Conformité (C)");
+  read.mockResolvedValueOnce(ok({ ...impact, currentRole: "Conformité (LEGACY_a885e7e7aeff2b3a724e62b72ab303df)" }));
   await role.setValue("t");
   await wrapper.get("form").trigger("submit");
   await flushPromises();
+  expect(wrapper.text()).toContain("Conformité → Technologie (T)");
   for (const label of ["Écriture technologie", "Écriture conformité", "Alpha — 1 affectation", "Bêta — 2 affectations"])
     expect(wrapper.text()).toContain(label);
   await wrapper.get('button[type="button"]').trigger("click");
@@ -61,17 +60,15 @@ it("valide la sélection, détaille les gains, les pertes et les affectations et
 });
 
 it("invalide l’aperçu au changement de sélection et affiche aussi un périmètre vide ou système", async () => {
-  const wrapper = await render();
-  const [type, role] = wrapper.findAll("select");
-  await type.setValue("actor");
+  const wrapper = await render(true);
+  const role = wrapper.get("select");
   await role.setValue("t");
   await wrapper.get("form").trigger("submit");
   await flushPromises();
-  await type.setValue("system");
-  expect(wrapper.text()).not.toContain("Confirmer le changement de rôle");
-  expect(role.element.value).toBe("");
-  read.mockResolvedValueOnce(ok({ ...impact, applications: [], gains: [], losses: [] }));
   await role.setValue("c");
+  expect(wrapper.text()).not.toContain("Confirmer le changement de rôle");
+  expect(role.element.value).toBe("c");
+  read.mockResolvedValueOnce(ok({ ...impact, applications: [], gains: [], losses: [] }));
   await wrapper.get("form").trigger("submit");
   await flushPromises();
   for (const label of ["Aucun droit gagné", "Aucun droit perdu", "Aucune affectation", "sans affectation"])
@@ -79,17 +76,8 @@ it("invalide l’aperçu au changement de sélection et affiche aussi un périm�
 });
 
 it("permet de retenter les lectures et exige une nouvelle confirmation après un conflit", async () => {
-  list.mockResolvedValueOnce({ response: { ok: false } }).mockResolvedValueOnce(ok());
   const wrapper = await render();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await wrapper
-      .findAll("button")
-      .find((b) => b.text() === "Réessayer")!
-      .trigger("click");
-    await flushPromises();
-  }
-  const [type, role] = wrapper.findAll("select");
-  await type.setValue("actor");
+  const role = wrapper.get("select");
   await role.setValue("t");
   const submit = () => wrapper.get("form").trigger("submit");
   for (const response of [{ response: { ok: false } }, ok()]) {
@@ -116,8 +104,7 @@ it("permet de retenter les lectures et exige une nouvelle confirmation après un
 
 it("empêche les doubles soumissions et la fermeture pendant l’enregistrement", async () => {
   const wrapper = await render();
-  const [type, role] = wrapper.findAll("select");
-  await type.setValue("actor");
+  const role = wrapper.get("select");
   await role.setValue("t");
   let finish!: (value: unknown) => void;
   read.mockImplementationOnce(
@@ -149,8 +136,6 @@ it("empêche les doubles soumissions et la fermeture pendant l’enregistrement"
 });
 
 it("explique l’absence d’autre rôle disponible", async () => {
-  list.mockResolvedValueOnce(ok([roles[0]]));
-  const wrapper = await render();
-  await wrapper.get("select").setValue("actor");
+  const wrapper = await render(false, [roles[0]]);
   expect(wrapper.text()).toContain("Aucun autre rôle disponible");
 });
