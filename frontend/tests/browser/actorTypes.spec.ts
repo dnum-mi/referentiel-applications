@@ -206,7 +206,9 @@ test("réaffecte les acteurs depuis une suppression bloquée, avec aperçu oblig
   await page.keyboard.press("Escape");
   await expect(direct).toBeFocused();
   await page.getByTestId("actor-type-delete-src").press("Enter");
-  await expect(dialog).toContainText("encore utilisé");
+  await expect(dialog.getByRole("alert")).toContainText("3 affectations en cours");
+  const warningAudit = await new AxeBuilder({ page }).include("dialog").analyze();
+  expect(warningAudit.violations.map((v) => v.id)).toEqual([]);
   await dialog.getByRole("button", { name: "Réaffecter les acteurs" }).press("Enter");
   await expect(dialog.getByRole("button", { name: "Prévisualiser" })).toBeDisabled();
   await dialog.getByRole("combobox").selectOption("dest");

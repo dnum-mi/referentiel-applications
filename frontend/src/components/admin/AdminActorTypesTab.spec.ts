@@ -53,7 +53,7 @@ function render() {
           DsfrModal: {
             name: "DsfrModal",
             props: { opened: Boolean },
-            template: `<section v-show="opened" :role="opened ? 'dialog' : null"><slot/></section>`,
+            template: `<section v-show="opened" :role="opened ? 'dialog' : null"><slot/><slot name="footer"/></section>`,
           },
           ActorTypePermissions: true,
           ReassignActorRole: true,
@@ -217,6 +217,21 @@ it("modifie uniquement le libellé et la description, sans toucher au rôle ni a
   expect(notify).toHaveBeenCalledWith("Le type d’acteur a été modifié.");
 });
 
+it.each([
+  [1, "1 affectation"],
+  [3, "3 affectations"],
+] as const)("explique le blocage pour %i affectation(s) sans lancer la suppression", async (actorCount, expected) => {
+  fetchAll.mockResolvedValueOnce(ok([{ ...actor, code: "MOA", actorCount }]));
+  const wrapper = render();
+  await flushPromises();
+  await wrapper.get('[data-testid="actor-type-delete-moa"]').trigger("click");
+  const alert = wrapper.get('[role="dialog"] [role="alert"]');
+  expect(alert.get("h2").text()).toBe(`${expected} en cours`);
+  expect(alert.text()).toContain("Maîtrise d’ouvrage (MOA)");
+  expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+  expect(remove).not.toHaveBeenCalled();
+});
+
 it("annule sans supprimer et explique le blocage d’un type utilisé", async () => {
   const wrapper = render();
   await flushPromises();
@@ -230,10 +245,10 @@ it("annule sans supprimer et explique le blocage d’un type utilisé", async ()
   remove.mockResolvedValueOnce({ response: { ok: false, status: 409 }, error: { code: "ACTOR_TYPE_IN_USE" } });
   await wrapper.get("form").trigger("submit");
   await flushPromises();
-  expect(wrapper.get('form [role="alert"]').text()).toContain("Réaffectez ou retirez les acteurs");
-  await wrapper.get("form").trigger("submit");
+  expect(wrapper.get('[role="dialog"] [role="alert"] h2').text()).toBe("Ce type est encore utilisé");
+  expect(wrapper.find("form").exists()).toBe(false);
   expect(remove).toHaveBeenCalledOnce();
-  await wrapper.findAll("form button").at(-1)!.trigger("click");
+  await wrapper.get('[role="dialog"] button').trigger("click");
   expect(wrapper.text()).toContain("Créez un autre type");
   await wrapper.get('form button[type="button"]').trigger("click");
   expect(wrapper.find("form").exists()).toBe(false);
