@@ -85,3 +85,77 @@ test("ouvre le rôle depuis les deux fiches, réaffecte uniquement RSSI et rées
   await expect(ssi.getByRole("listitem")).toHaveText(["CSN (CSN)", "AQSSI (AQSSI)"]);
   expect(writes).toEqual(["POST /api/v2/actorTypes/RSSI/role/preview", "PATCH /api/v2/actorTypes/RSSI/role"]);
 });
+
+test("gère un type au clavier et actualise les rattachements de la matrice sans y dupliquer les actions", async ({ page }) => {
+  const role = { id: "ssi", code: "SSI", label: "Sécurité", permissions: { ...allFalsePermissions, ComplianceRead: true } };
+  const types = [{ id: "rssi", label: "Responsable", code: "RSSI", roleTypeId: role.id }];
+  const writes: string[] = [];
+  await page.route("**/api/v2/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (req.method() !== "GET") writes.push(req.method());
+    if (pathname.endsWith("/config")) return route.fulfill({ json: { oidcConfigUrl: "https://oidc.example.invalid", oidcClientId: "qa" } });
+    if (pathname.endsWith("/users/me")) return route.fulfill({ json: { id: "admin", role: "ADMIN", permissions: ["GlobalAdminManage"] } });
+    if (pathname.endsWith("/role-types/permissions/matrix")) return route.fulfill({ json: [{ ...role, actorTypes: types }] });
+    if (pathname.endsWith("/role-types")) return route.fulfill({ json: [role] });
+    if (pathname.endsWith("/role-types/ssi")) return route.fulfill({ json: role });
+    if (pathname.endsWith("/actorTypes")) {
+      if (req.method() === "POST") {
+        types.push({ ...req.postDataJSON(), id: "recette" });
+        return route.fulfill({ status: 201, json: types[1] });
+      }
+      return route.fulfill({ json: { results: types, total: types.length } });
+    }
+    if (pathname.endsWith("/actorTypes/recette") && req.method() === "PATCH") {
+      Object.assign(types[1], req.postDataJSON());
+      return route.fulfill({ json: types[1] });
+    }
+    if (pathname.endsWith("/actorTypes/recette") && req.method() === "DELETE") {
+      types.pop();
+      return route.fulfill({ status: 204 });
+    }
+    await route.abort();
+  });
+  await page.goto("/tests/browser/fixtures/actorTypes.html");
+  const dialog = page.getByRole("dialog");
+  const matrix = page.getByRole("tab", { name: "Matrice des permissions" });
+  const title = page.getByRole("heading", { name: "Types d’acteurs", exact: true });
+  const catalog = page.getByRole("tab", { name: "Types d’acteurs" });
+  const row = page.getByTestId("role-matrix-row-ssi");
+  await page.getByTestId("app-perms-create-actor-type-btn").press("Enter");
+  await dialog.getByLabel(/^Code/).fill("QA");
+  await dialog.getByLabel(/^Libellé/).fill("Recette");
+  await expect(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  await dialog.getByRole("combobox").selectOption(role.id);
+  await expect(dialog.getByTestId("role-perm-value-Compliance")).toHaveText("Lecture seule");
+  await dialog.getByRole("button", { name: "Créer" }).press("Enter");
+  await expect(page.getByTestId("actor-type-edit-recette")).toBeVisible();
+  await expect(page.getByTestId("app-perms-create-actor-type-btn")).toBeFocused();
+  await matrix.press("Enter");
+  await expect(row.getByRole("listitem")).toHaveText(["Responsable (RSSI)", "Recette (QA)"]);
+  await expect(page.getByRole("tabpanel").getByRole("button", { name: /^(Ajouter|Modifier|Supprimer)/ })).toHaveCount(0);
+  await catalog.press("Enter");
+  await page.getByRole("button", { name: "Modifier le type d’acteur Recette" }).press("Enter");
+  await dialog.getByLabel(/^Libellé/).fill("Contrôle");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByLabel("Description")).toBeFocused();
+  await dialog.getByRole("button", { name: "Enregistrer" }).press("Enter");
+  const remove = page.getByRole("button", { name: "Supprimer le type d’acteur Contrôle" });
+  await expect(remove).toBeVisible();
+  await expect(title).toBeFocused();
+  await matrix.press("Enter");
+  await expect(row.getByRole("listitem")).toHaveText(["Responsable (RSSI)", "Contrôle (QA)"]);
+  await catalog.press("Enter");
+  await remove.press("Enter");
+  await dialog.getByRole("button", { name: "Annuler" }).press("Enter");
+  await expect(remove).toBeFocused();
+  expect(writes).toEqual(["POST", "PATCH"]);
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Confirmer la suppression" }).press("Enter");
+  await expect(page.getByTestId("actor-type-rights-rssi")).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await expect(title).toBeFocused();
+  await matrix.press("Enter");
+  await expect(row.getByRole("listitem")).toHaveText(["Responsable (RSSI)"]);
+  expect(writes).toEqual(["POST", "PATCH", "DELETE"]);
+});

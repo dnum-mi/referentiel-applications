@@ -2,8 +2,10 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { allFalsePermissions as permissions } from "./role-permissions.fixture";
 import AdminActorTypesTab from "./AdminActorTypesTab.vue";
 
-const { create, listRoles, roleDetail, notify, fetchAll } = vi.hoisted(() => ({
+const { create, update, remove, listRoles, roleDetail, notify, fetchAll } = vi.hoisted(() => ({
   create: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
   listRoles: vi.fn(),
   roleDetail: vi.fn(),
   notify: vi.fn(),
@@ -13,6 +15,8 @@ vi.mock("@/api", () => ({
   default: {
     actorTypeControllerFindAll: fetchAll,
     actorTypeControllerCreate: create,
+    actorTypeControllerUpdate: update,
+    actorTypeControllerDelete: remove,
     roleTypeControllerFindAll: listRoles,
     roleTypeControllerFindOne: roleDetail,
   },
@@ -27,7 +31,7 @@ beforeEach(() => {
   listRoles.mockResolvedValue(ok([{ id: "role-1", label: "Direction", code: "DIR" }]));
 });
 
-function render(stubs = {}) {
+function render() {
   return mount(
     {
       components: { AdminActorTypesTab },
@@ -38,13 +42,17 @@ function render(stubs = {}) {
       global: {
         stubs: {
           RefAppTable: {
+            inheritAttrs: false,
             props: ["items"],
             template: `<div v-for="row in items" :key="row.id"><slot name="body-label" :data="row"/><slot name="body-role" :data="row"/><slot name="body-actions" :data="row"/></div>`,
           },
-          DsfrModal: true,
+          DsfrModal: {
+            name: "DsfrModal",
+            props: { opened: Boolean },
+            template: `<section v-show="opened" :role="opened ? 'dialog' : null"><slot/></section>`,
+          },
           ActorTypePermissions: true,
           ReassignActorRole: true,
-          ...stubs,
         },
       },
     },
@@ -59,13 +67,7 @@ it("crée un type rattaché à un rôle après refus et incident réseau sans pe
     .mockResolvedValueOnce({ response: { ok: false } })
     .mockRejectedValueOnce(new Error("réseau"))
     .mockResolvedValueOnce({ response: { ok: true } });
-  const wrapper = render({
-    DsfrModal: {
-      name: "DsfrModal",
-      props: ["opened"],
-      template: `<section v-show="opened" :role="opened ? 'dialog' : null"><slot/></section>`,
-    },
-  });
+  const wrapper = render();
   await flushPromises();
   expect(fetchAll).toHaveBeenCalledOnce();
   const open = wrapper.get('[data-testid="app-perms-create-actor-type-btn"]');
@@ -141,12 +143,14 @@ it("ignore une réponse tardive lors du retour dans l’onglet et distingue les 
   await flushPromises();
   expect(wrapper.text()).toContain("Matrice historique");
   expect(wrapper.text()).toContain("Système");
+  expect(wrapper.text()).toContain("Impossible de supprimer le type d’acteur par défaut");
+  expect(wrapper.find('[data-testid="actor-type-delete-moa"]').exists()).toBe(false);
   expect(wrapper.text()).not.toContain("Direction");
 });
 
 it("ouvre et ferme la fiche du type choisi même si le rôle est absent de la liste", async () => {
   fetchAll.mockResolvedValueOnce(ok({ results: [actor, { ...actor, id: "aa", label: "Architecte", code: "AA", roleTypeId: "absent" }] }));
-  const wrapper = render({ DsfrModal: { name: "DsfrModal", props: ["opened"], template: '<div v-if="opened"><slot/></div>' } });
+  const wrapper = render();
   await flushPromises();
   expect(wrapper.text()).toContain("Architecte (AA)");
   expect(wrapper.text()).toContain("Rôle indisponible");
@@ -179,4 +183,72 @@ it("refuse les listes incomplètes et ignore un échec après désactivation", a
   pending.reject(new Error("ancienne lecture"));
   await flushPromises();
   expect(wrapper.text()).toContain("Direction (DIR)");
+});
+
+it("modifie uniquement le libellé et la description, sans toucher au rôle ni au code", async () => {
+  fetchAll.mockResolvedValueOnce(ok({ results: [{ ...actor, code: "MOA", description: "Ancienne" }] }));
+  const wrapper = render();
+  await flushPromises();
+  await wrapper.get('[data-testid="actor-type-edit-moa"]').trigger("click");
+  const form = wrapper.get("form");
+  expect(form.get("input").element).toHaveValue(actor.label);
+  expect(form.get("textarea").element).toHaveValue("Ancienne");
+  expect(form.find("select").exists()).toBe(false);
+  await form.get("input").setValue("   ");
+  await form.trigger("submit");
+  expect(update).not.toHaveBeenCalled();
+  await form.get("input").setValue(" Direction métier ");
+  await form.get("textarea").setValue("");
+  update.mockRejectedValueOnce(new Error("réseau")).mockResolvedValueOnce(ok({}));
+  await form.trigger("submit");
+  await flushPromises();
+  expect(form.get('p[role="alert"]').text()).toContain("Impossible de modifier");
+  expect(form.get("input").element).toHaveValue(" Direction métier ");
+  fetchAll.mockResolvedValueOnce(ok({ results: [{ ...actor, label: "Direction métier" }] }));
+  await form.trigger("submit");
+  await flushPromises();
+  expect(update).toHaveBeenLastCalledWith({ path: { id: actor.id }, body: { label: "Direction métier", description: "" } });
+  expect(wrapper.find("form").exists()).toBe(false);
+  expect(wrapper.text()).toContain("Direction métier");
+  expect(notify).toHaveBeenCalledWith("Le type d’acteur a été modifié.");
+});
+
+it("annule sans supprimer et explique le blocage d’un type utilisé", async () => {
+  const wrapper = render();
+  await flushPromises();
+  const open = wrapper.get('[data-testid="actor-type-delete-moa"]');
+  await open.trigger("click");
+  expect(wrapper.get("form").text()).toContain("Direction (DIR)");
+  await wrapper.get('form button[type="button"]').trigger("click");
+  expect(wrapper.find("form").exists()).toBe(false);
+  expect(remove).not.toHaveBeenCalled();
+  await open.trigger("click");
+  remove.mockResolvedValueOnce({ response: { ok: false, status: 409 }, error: { code: "ACTOR_TYPE_IN_USE" } });
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+  expect(wrapper.get('form [role="alert"]').text()).toContain("Réaffectez ou retirez les acteurs");
+  expect(fetchAll).toHaveBeenCalledOnce();
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it("attend la suppression confirmée avant de fermer et recharger une seule fois", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  remove.mockReturnValueOnce(pending.promise);
+  fetchAll.mockResolvedValueOnce(ok({ results: [{ ...actor, roleTypeId: null }] })).mockResolvedValueOnce(ok({ results: [] }));
+  const wrapper = render();
+  await flushPromises();
+  await wrapper.get('[data-testid="actor-type-delete-moa"]').trigger("click");
+  const form = wrapper.get("form");
+  await form.trigger("submit");
+  await form.trigger("submit");
+  wrapper.getComponent({ name: "ActorTypeActionModal" }).getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.find("form").exists()).toBe(true);
+  expect(remove).toHaveBeenCalledExactlyOnceWith({ path: { id: actor.id } });
+  pending.resolve(ok(undefined));
+  await flushPromises();
+  expect(wrapper.find("form").exists()).toBe(false);
+  expect(wrapper.text()).not.toContain(actor.label);
+  expect(notify).toHaveBeenCalledWith("Le type d’acteur a été supprimé.");
+  expect(fetchAll).toHaveBeenCalledTimes(2);
 });

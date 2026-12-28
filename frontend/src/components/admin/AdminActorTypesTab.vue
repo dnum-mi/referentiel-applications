@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, ref } from "vue";
+import { computed, nextTick, onActivated, onDeactivated, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto, RoleTypeSummaryDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import { useToasterStore } from "@/stores/toasterStore";
 import type { TableColumn } from "@/types/table";
+import { errorMessages } from "@/utils/api-error-messages";
+import ActorTypeActionModal from "./ActorTypeActionModal.vue";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import CreateActorTypeForm from "./CreateActorTypeForm.vue";
 import ReassignActorRole from "./ReassignActorRole.vue";
@@ -22,6 +24,7 @@ const roles = ref<RoleTypeSummaryDto[]>([]);
 const loading = ref(false);
 const failed = ref(false);
 const creating = ref(false);
+const action = ref<{ type: ActorTypeDto; mode: "edit" | "delete" }>();
 const detail = ref<ActorTypeDto>();
 const reassigning = ref<ActorTypeDto>();
 const title = ref<HTMLElement>();
@@ -58,13 +61,14 @@ async function load() {
 }
 
 function reload() {
-  title.value?.focus();
+  void nextTick(() => title.value?.focus());
   void load();
 }
 
-function saved() {
-  toaster.addSuccessMessage(creating.value ? "Type d'acteur créé avec succès" : "Le rôle du type d’acteur a été modifié.");
+function saved(message: string) {
+  toaster.addSuccessMessage(message);
   creating.value = false;
+  action.value = undefined;
   reassigning.value = undefined;
   reload();
 }
@@ -72,6 +76,7 @@ function saved() {
 onActivated(load);
 onDeactivated(() => {
   request++;
+  action.value = undefined;
   creating.value = false;
   detail.value = undefined;
   reassigning.value = undefined;
@@ -121,21 +126,53 @@ onDeactivated(() => {
           <DsfrButton
             secondary
             size="sm"
+            label="Modifier"
+            :aria-label="`Modifier le type d’acteur ${type.label}`"
+            :data-testid="`actor-type-edit-${type.id}`"
+            @click="action = { type, mode: 'edit' }"
+          />
+          <DsfrButton
+            secondary
+            size="sm"
             label="Modifier le rôle"
             :aria-label="`Modifier le rôle de ${type.label}`"
             :data-testid="`actor-type-reassign-${type.id}`"
             @click="reassigning = type"
           />
+          <span v-if="type.isDefault" class="fr-text--sm fr-mb-0">{{ errorMessages.DEFAULT_ACTOR_TYPE_REQUIRED }}</span>
+          <DsfrButton
+            v-else
+            secondary
+            size="sm"
+            label="Supprimer"
+            :aria-label="`Supprimer le type d’acteur ${type.label}`"
+            :data-testid="`actor-type-delete-${type.id}`"
+            @click="action = { type, mode: 'delete' }"
+          />
         </div>
       </template>
     </RefAppTable>
     <DsfrModal :opened="creating" title="Ajouter un type d'acteur" data-testid="create-actor-type-modal" @close="creating = false">
-      <CreateActorTypeForm v-if="creating" @created="saved" @cancel="creating = false" />
+      <CreateActorTypeForm v-if="creating" @created="saved(`Type d'acteur créé avec succès`)" @cancel="creating = false" />
     </DsfrModal>
     <DsfrModal :opened="!!detail" :title="detail ? `Droits hérités de ${detail.label}` : 'Droits hérités'" @close="detail = undefined">
       <ActorTypePermissions v-if="detail" :key="detail.id" :actor-type-id="detail.id" :duplicate-labels="duplicates" />
     </DsfrModal>
-    <ReassignActorRole v-if="reassigning" :actor-type="reassigning" :roles="roles" @close="reassigning = undefined" @saved="saved" />
+    <ActorTypeActionModal
+      v-if="action"
+      :actor-type="action.type"
+      :mode="action.mode"
+      :role="currentRole(action.type)"
+      @close="action = undefined"
+      @saved="saved"
+    />
+    <ReassignActorRole
+      v-if="reassigning"
+      :actor-type="reassigning"
+      :roles="roles"
+      @close="reassigning = undefined"
+      @saved="saved('Le rôle du type d’acteur a été modifié.')"
+    />
   </section>
 </template>
 
