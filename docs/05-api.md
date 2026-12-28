@@ -391,7 +391,7 @@ avec son application, son produit, sa version, ses échéances et son statut cal
 résolution externe des dates n'est déclenchée par l'export.
 Seules les technologies retenues par le filtre sont restituées, triées par gravité décroissante.
 
-Ces deux routes exigent `TechnologyList`. Les administrateurs en disposent par leur rôle.
+Ces deux routes et le filtre `technologyEolStatus` du catalogue exigent `TechnologyList`. Les administrateurs en disposent par leur rôle.
 Les lecteurs et contributeurs doivent la recevoir explicitement. Le serveur applique le périmètre
 fonctionnel avant le tri, la pagination, le calcul du total et l'export. Le chemin de l'organisation
 est comparé littéralement, y compris les caractères `_`, `%` et `\`. Ainsi, `POLE_1` inclut
