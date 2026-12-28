@@ -20,34 +20,7 @@ export class StatsAggregator {
       const dateAtParisMidnight = StatsHelper.getUtcMidnightForParis(
         entry.date,
       );
-      let label: string;
-
-      switch (groupBy) {
-        case "day":
-          label = dateAtParisMidnight.toISOString().substring(0, 10);
-          break;
-        case "week": {
-          // Trouver le lundi de cette semaine (ISO, début lundi)
-          const day = dateAtParisMidnight.getUTCDay(); // 0=Dimanche, 1=Lundi
-          const diffToMonday = (day + 6) % 7;
-          const monday = new Date(dateAtParisMidnight);
-          monday.setUTCDate(dateAtParisMidnight.getUTCDate() - diffToMonday);
-          label = monday.toISOString().substring(0, 10);
-          break;
-        }
-        case "month": {
-          const year = dateAtParisMidnight.getUTCFullYear();
-          const month = String(dateAtParisMidnight.getUTCMonth() + 1).padStart(
-            2,
-            "0",
-          );
-          label = `${year}-${month}`;
-          break;
-        }
-        case "year":
-          label = String(dateAtParisMidnight.getUTCFullYear());
-          break;
-      }
+      const label = StatsAggregator.periodLabel(dateAtParisMidnight, groupBy);
 
       const bucket = grouped.get(label) ?? [];
       bucket.push(entry.valeur);
@@ -64,5 +37,21 @@ export class StatsAggregator {
         count: valeurs.length,
       };
     });
+  }
+
+  static periodLabel(day: Date, groupBy: GroupBy): string {
+    switch (groupBy) {
+      case "day":
+        return day.toISOString().slice(0, 10);
+      case "week": {
+        const monday = new Date(day);
+        monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+        return monday.toISOString().slice(0, 10);
+      }
+      case "month":
+        return day.toISOString().slice(0, 7);
+      case "year":
+        return String(day.getUTCFullYear());
+    }
   }
 }

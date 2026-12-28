@@ -1,6 +1,12 @@
 import { test, expect } from "../fixtures/test";
 import type { Page } from "@playwright/test";
-import { AdminPage, ApplicationPage, loginAs, switchTo } from "../pom";
+import {
+  AdminPage,
+  ApplicationPage,
+  loginAs,
+  SearchPage,
+  switchTo,
+} from "../pom";
 import { ApiClient } from "../fixtures/api-client";
 import { DataFeature } from "../fixtures/datafeature";
 
@@ -36,16 +42,27 @@ test.describe("Périmètres admin & groupes d'acteurs", () => {
     await fiche.expectInfoEditAvailable();
   });
 
-  test("SCP-02 - admin scopé TOTO/ n'est PAS admin sur une app à acteur ABCD/*", async ({
+  test("SCP-02 - la recherche et le lien direct excluent ABCD pour l’administrateur TOTO", async ({
     page,
+    data,
   }) => {
-    await loginAs(page, "scope-admin");
-    const app = await appByLabel(page, "QA-SCOPE-ABCD");
+    // Seul le compte global peut résoudre la fiche hors périmètre avant la bascule.
+    const app = await data.applicationByLabel("QA-SCOPE-ABCD");
     expect(app, SEED_HINT).toBeTruthy();
+    await switchTo(page, "scope-admin");
+
+    const api = await ApiClient.fromPage(page);
+    const results = await api.applications("search=QA-SCOPE-ABCD&pageSize=0");
+    expect(results).toMatchObject({ results: [], total: 0 });
+
+    const search = new SearchPage(page);
+    await search.open();
+    await search.expectListLoaded();
+    await search.submitFullTextSearch("QA-SCOPE-ABCD");
+    await expect.poll(() => search.totalCount()).toBe(0);
 
     const fiche = new ApplicationPage(page);
-    await fiche.open(app!.id, "tab-infos");
-    await fiche.expectInfoEditDisabled();
+    await fiche.expectAccessDenied(app!.id, "TOTO");
   });
 
   test("SCP-05 - un membre de TOTO/TUTU est acteur via un groupe TOTO/", async ({
@@ -80,7 +97,7 @@ test.describe("Périmètres admin & groupes d'acteurs", () => {
    * application qui ne le concerne pas.
    *
    * METADATA_READ ne vient QUE de la projection par application (il n'est dans aucun socle
-   * global), alors qu'AppRead est global : tout le monde peut ouvrir n'importe quelle fiche,
+   * global). Le membre de TOTO peut ouvrir les deux fiches,
    * mais seuls les acteurs en voient le bloc de metadatas. D'où ce scénario en deux temps.
    */
   test("SCP-07 - une fiche hors périmètre n'hérite pas des metadatas de la précédente", async ({

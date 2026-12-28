@@ -5,7 +5,10 @@ import type {
   PrismaPaginationArgs,
   PrismaService,
 } from "src/prisma/prisma.service";
+import type { Requestor } from "src/user/entities/user.entity";
 import { NotificationService } from "./notification.service";
+
+const requestor = { id: "user-1" } as Requestor;
 
 describe("NotificationService", () => {
   it("creates a notification for a single user", async () => {
@@ -73,7 +76,7 @@ describe("NotificationService", () => {
       notification: { paginate },
     } as unknown as PrismaService);
 
-    await service.findAllForUser("user-1", { page: 1, pageSize: 10 });
+    await service.findAllForUser(requestor, { page: 1, pageSize: 10 });
 
     expect(paginate).toHaveBeenCalledWith({
       where: { userId: "user-1" },
@@ -89,7 +92,7 @@ describe("NotificationService", () => {
       notification: { paginate },
     } as unknown as PrismaService);
 
-    await service.findAllForUser("user-1", {
+    await service.findAllForUser(requestor, {
       page: 0,
       pageSize: 10,
       order: "asc",
@@ -116,7 +119,7 @@ describe("NotificationService", () => {
         notification: { paginate },
       } as unknown as PrismaService);
 
-      await service.findAllForUser("user-1", {
+      await service.findAllForUser(requestor, {
         page: 0,
         pageSize: 2,
         isRead,
@@ -142,7 +145,7 @@ describe("NotificationService", () => {
       notification: { count },
     } as unknown as PrismaService);
 
-    await expect(service.countUnread("user-1")).resolves.toEqual({
+    await expect(service.countUnread(requestor)).resolves.toEqual({
       count: 3,
     });
     expect(count).toHaveBeenCalledWith({
@@ -156,7 +159,7 @@ describe("NotificationService", () => {
       notification: { updateMany },
     } as unknown as PrismaService);
 
-    await service.markAsRead("user-1", "notif-1");
+    await service.markAsRead(requestor, "notif-1");
 
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: "notif-1", userId: "user-1" },
@@ -170,7 +173,7 @@ describe("NotificationService", () => {
       notification: { updateMany },
     } as unknown as PrismaService);
 
-    await expect(service.markAsRead("user-1", "notif-1")).rejects.toThrow(
+    await expect(service.markAsRead(requestor, "notif-1")).rejects.toThrow(
       NotFoundException,
     );
   });
@@ -181,7 +184,7 @@ describe("NotificationService", () => {
       notification: { updateMany },
     } as unknown as PrismaService);
 
-    await service.markAllAsRead("user-1");
+    await service.markAllAsRead(requestor);
 
     expect(updateMany).toHaveBeenCalledWith({
       where: { userId: "user-1", isRead: false },
@@ -195,7 +198,7 @@ describe("NotificationService", () => {
       notification: { deleteMany },
     } as unknown as PrismaService);
 
-    await service.delete("user-1", "notif-1");
+    await service.delete(requestor, "notif-1");
 
     expect(deleteMany).toHaveBeenCalledWith({
       where: { id: "notif-1", userId: "user-1" },
@@ -208,7 +211,7 @@ describe("NotificationService", () => {
       notification: { deleteMany },
     } as unknown as PrismaService);
 
-    await expect(service.delete("user-1", "notif-1")).rejects.toThrow(
+    await expect(service.delete(requestor, "notif-1")).rejects.toThrow(
       NotFoundException,
     );
   });
@@ -219,7 +222,7 @@ describe("NotificationService", () => {
       notification: { deleteMany },
     } as unknown as PrismaService);
 
-    await service.deleteMany("user-1", ["notif-1", "notif-2"]);
+    await service.deleteMany(requestor, ["notif-1", "notif-2"]);
 
     expect(deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ["notif-1", "notif-2"] }, userId: "user-1" },
@@ -240,7 +243,7 @@ describe("NotificationService", () => {
       } as unknown as PrismaService);
 
       const result = await service.findEmailForNotification(
-        "user-1",
+        requestor,
         "notif-1",
       );
 
@@ -261,7 +264,7 @@ describe("NotificationService", () => {
       } as unknown as PrismaService);
 
       await expect(
-        service.findEmailForNotification("user-1", "notif-1"),
+        service.findEmailForNotification(requestor, "notif-1"),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -274,7 +277,7 @@ describe("NotificationService", () => {
       } as unknown as PrismaService);
 
       await expect(
-        service.findEmailForNotification("user-1", "notif-1"),
+        service.findEmailForNotification(requestor, "notif-1"),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -298,13 +301,13 @@ describe("NotificationService", () => {
 
       expect(userFindMany).toHaveBeenNthCalledWith(1, {
         where: { role: { in: [Roles.CONTRIBUTOR, Roles.ADMIN] } },
-        select: { id: true },
+        select: { id: true, role: true, scopeOrganizationId: true },
       });
       expect(userFindMany).toHaveBeenNthCalledWith(2, {
         where: {
           additionalPermissions: { has: Permission.ReportManage },
         },
-        select: { id: true },
+        select: { id: true, role: true, scopeOrganizationId: true },
       });
       expect(actorFindMany).toHaveBeenCalledWith({
         where: {
@@ -359,9 +362,9 @@ it("refuse l'accès à un e-mail supprimé après la création de la notificatio
     },
     emailLog: { findUnique: jest.fn().mockResolvedValue(null) },
   } as unknown as PrismaService);
-  await expect(service.findEmailForNotification("u", "n")).rejects.toThrow(
-    NotFoundException,
-  );
+  await expect(
+    service.findEmailForNotification({ id: "u" } as Requestor, "n"),
+  ).rejects.toThrow(NotFoundException);
 });
 
 it("résout les utilisateurs à notifier d'une technologie à partir des seuls acteurs habilités", async () => {
@@ -417,11 +420,39 @@ it("utilise les filtres par défaut pour les notifications de l'utilisateur", as
   const service = new NotificationService({
     notification: { paginate },
   } as unknown as PrismaService);
-  await service.findAllForUser("user-1", {});
+  await service.findAllForUser(requestor, {});
   expect(paginate).toHaveBeenCalledWith(
     expect.objectContaining({
       where: { userId: "user-1" },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
   );
+});
+
+it("inclut les directions métier des fiches pour les destinataires des notifications", async () => {
+  const prisma = {
+    application: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        actors: [{ organization: null }],
+        businessDivisions: [{ organizations: [{ path: "MI/DNUM/Bureau" }] }],
+      }),
+    },
+    organization: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: "a", path: "MI/DNUM" },
+        { id: "b", path: "MI/DNU" },
+      ]),
+    },
+  };
+  const service = new NotificationService(prisma as unknown as PrismaService);
+  const local = { id: "local", role: Roles.ADMIN, scopeOrganizationId: "a" };
+  const outside = {
+    id: "outside",
+    role: Roles.ADMIN,
+    scopeOrganizationId: "b",
+  };
+  const global = { id: "global", role: Roles.ADMIN, scopeOrganizationId: null };
+  await expect(
+    service.recipientIdsForApplication([local, outside, global, local], "app"),
+  ).resolves.toEqual(["local", "global"]);
 });

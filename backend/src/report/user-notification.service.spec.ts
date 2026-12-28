@@ -16,12 +16,20 @@ const report = {
 
 const makeService = () => {
   const sendSignalementUpdateEmail = jest.fn();
+  const recipientIdsForApplication = jest
+    .fn()
+    .mockResolvedValue([report.notifierId]);
   const create = jest.fn().mockResolvedValue(undefined);
   const service = new UserNotificationService(
     { sendSignalementUpdateEmail } as unknown as EmailService,
-    { create } as unknown as NotificationService,
+    { create, recipientIdsForApplication } as unknown as NotificationService,
   );
-  return { service, sendSignalementUpdateEmail, create };
+  return {
+    service,
+    sendSignalementUpdateEmail,
+    create,
+    recipientIdsForApplication,
+  };
 };
 
 describe("UserNotificationService — notification de changement de statut (#2377)", () => {
@@ -55,6 +63,23 @@ describe("UserNotificationService — notification de changement de statut (#237
       expect.any(String),
       expect.objectContaining({ emailLogId: undefined }),
     );
+  });
+
+  it("ne communique ni courriel ni notification au déclarant sorti du périmètre", async () => {
+    const {
+      service,
+      sendSignalementUpdateEmail,
+      create,
+      recipientIdsForApplication,
+    } = makeService();
+    recipientIdsForApplication.mockResolvedValue([]);
+    await service.notifyUserOnStatusChange(true, report as never);
+    expect(recipientIdsForApplication).toHaveBeenCalledWith(
+      [report.notifier],
+      report.applicationId,
+    );
+    expect(sendSignalementUpdateEmail).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("ne notifie pas quand le statut ne l'exige pas", async () => {

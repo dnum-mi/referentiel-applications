@@ -1,3 +1,5 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import { relationScopeWhere } from "src/relationship/relation-scope";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { Permission, Prisma } from "@prisma/client";
 import type { RelationType } from "@prisma/client";
@@ -78,6 +80,9 @@ export class PrismaQueryBuilder {
     // Build a single comprehensive where clause with all filters
     const where: { AND: Prisma.ApplicationWhereInput[] } = { AND: [] };
 
+    const scope = applicationScopeWhere(requestor);
+    if (scope) where.AND.push(scope);
+
     if (filters.technologyEolStatus) {
       // Un filtre sur les technologies constitue une lecture transverse, même
       // lorsqu'aucune colonne de technologie n'est retournée par la recherche.
@@ -85,7 +90,7 @@ export class PrismaQueryBuilder {
       where.AND.push({
         technologies: { some: eolStatusWhere(filters.technologyEolStatus) },
       });
-      if (technologyScope) where.AND.push(technologyScope);
+      if (technologyScope && !scope) where.AND.push(technologyScope);
     }
 
     // Applications couvertes par un acteur groupe d'une organisation ancêtre. On résout
@@ -532,19 +537,20 @@ export class PrismaQueryBuilder {
 
     // Filtre IQ : la plage iqGte/iqLte s'applique aux applications notées ;
     // iq__isNull ajoute (ou non) les applications sans IQ (décommissionnées/supprimées).
-    where.AND.push({
-      OR: [
-        {
-          quality: {
-            gte: filters.iqGte,
-            lte: filters.iqLte,
+    where.AND.push(
+      {
+        OR: [
+          {
+            quality: {
+              gte: filters.iqGte,
+              lte: filters.iqLte,
+            },
           },
-        },
-        ...(filters.iq__isNull === true ? [{ quality: null }] : []),
-      ],
-    });
-
-    where.AND.push(this.buildRelationsQuery(filters));
+          ...(filters.iq__isNull === true ? [{ quality: null }] : []),
+        ],
+      },
+      this.buildRelationsQuery(filters, scope),
+    );
 
     return where;
   }
@@ -565,7 +571,9 @@ export class PrismaQueryBuilder {
 
   private buildRelationsQuery(
     filters: ApplicationSearchFilters,
+    scope?: Prisma.ApplicationWhereInput,
   ): Prisma.ApplicationWhereInput {
+    const visibleRelation = relationScopeWhere(scope);
     const includeQueries: Prisma.ApplicationWhereInput[] = [];
     const excludeQueries: Prisma.ApplicationWhereInput[] = [];
     const RELATION_TYPE_TO_SIDE = {
@@ -600,6 +608,7 @@ export class PrismaQueryBuilder {
       const query: Prisma.ApplicationWhereInput = {
         [relationTypeToSide.side]: {
           some: {
+            ...visibleRelation,
             [relationTypeToSide.foreignKey]: relationAppId,
             type,
           },
@@ -633,12 +642,20 @@ export class PrismaQueryBuilder {
         OR: [
           {
             relationsAsSource: {
-              some: { applicationTargetId: relationAppId, type },
+              some: {
+                ...visibleRelation,
+                applicationTargetId: relationAppId,
+                type,
+              },
             },
           },
           {
             relationsAsTarget: {
-              some: { applicationSourceId: relationAppId, type },
+              some: {
+                ...visibleRelation,
+                applicationSourceId: relationAppId,
+                type,
+              },
             },
           },
         ],
@@ -665,10 +682,14 @@ export class PrismaQueryBuilder {
       const query: Prisma.ApplicationWhereInput = {
         OR: [
           {
-            relationsAsSource: { some: { mediationServiceId: relationAppId } },
+            relationsAsSource: {
+              some: { ...visibleRelation, mediationServiceId: relationAppId },
+            },
           },
           {
-            relationsAsTarget: { some: { mediationServiceId: relationAppId } },
+            relationsAsTarget: {
+              some: { ...visibleRelation, mediationServiceId: relationAppId },
+            },
           },
         ],
       };

@@ -40,16 +40,20 @@ function fixture(
     }: {
       where: {
         OR: {
-          applicationSourceId?: string;
-          applicationTargetId?: string;
+          applicationSourceId?: { in: string[] };
+          applicationTargetId?: { in: string[] };
         }[];
       };
     }) =>
       relations.filter((relation) =>
         where.OR.some(
           (condition) =>
-            condition.applicationSourceId === relation.applicationSourceId ||
-            condition.applicationTargetId === relation.applicationTargetId,
+            condition.applicationSourceId?.in.includes(
+              relation.applicationSourceId,
+            ) ||
+            condition.applicationTargetId?.in.includes(
+              relation.applicationTargetId,
+            ),
         ),
       ),
   );
@@ -114,8 +118,23 @@ describe("RelationRepository.getRelationGraph", () => {
     ]);
     expect(
       findUnique.mock.calls.map(([query]) => query.where.id).sort(),
-    ).toEqual(["A", "B", "C", "D"]);
-    expect(findMany).toHaveBeenCalledTimes(4);
+    ).toEqual(["A"]);
+    expect(
+      findMany.mock.calls.map(
+        ([query]) => query.where.OR[0].applicationSourceId?.in,
+      ),
+    ).toEqual([["A"], ["B", "C"], ["D"]]);
+  });
+
+  it("ne lit aucune donnée à profondeur nulle", async () => {
+    const { repository, findUnique, findMany } = fixture(triangleAndChain);
+    expect(await repository.getRelationGraph("A", 0)).toEqual({
+      nodes: [],
+      edges: [],
+      rootId: "A",
+    });
+    expect(findUnique).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
   });
 
   it("includes only root edges at depth 1 and preserves incoming orientation", async () => {
@@ -149,8 +168,8 @@ describe("RelationRepository.getRelationGraph", () => {
       "B>C",
       "C>A",
     ]);
-    expect(findUnique).toHaveBeenCalledTimes(3);
-    expect(findMany).toHaveBeenCalledTimes(3);
+    expect(findUnique).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledTimes(2);
   });
 
   it("does not cross deleted applications but traverses decommissioned and statusless ones", async () => {

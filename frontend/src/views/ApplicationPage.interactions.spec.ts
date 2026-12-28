@@ -2,7 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, reactive } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { Permission, Status } from "@/client";
-import { FULL_READ_APP_PERMISSIONS } from "@/models/Application";
+import { ApplicationAccessDeniedError, FULL_READ_APP_PERMISSIONS } from "@/models/Application";
 import ApplicationPage from "./ApplicationPage.vue";
 
 const { fetchApplication, remove, subscribe, unsubscribe, find, success, error, title } = vi.hoisted(() => ({
@@ -228,4 +228,31 @@ it("ne supprime pas la fiche si l'action est invoquée sans nom confirmé", asyn
   expect(action.disabled).toBe(true);
   await action.onClick();
   expect(remove).not.toHaveBeenCalled();
+});
+
+it("refuse la fiche sans annoncer le libellé en cache et propose le retour au catalogue", async () => {
+  state.first = { createdAt: "2026-03-14" };
+  fetchApplication.mockRejectedValueOnce(new ApplicationAccessDeniedError());
+  const { wrapper } = await render();
+  expect(wrapper.get('[role="alert"] h1').text()).toBe("Accès refusé");
+  expect(wrapper.get('[role="alert"] a').attributes("href")).toBe("/recherche-application");
+  expect(wrapper.text()).not.toContain("Portail");
+  expect(wrapper.find('[data-testid="application-profile"]').exists()).toBe(false);
+  expect(wrapper.find('[data-testid="application-metadata-highlight"]').exists()).toBe(false);
+  expect(title).toHaveBeenCalledExactlyOnceWith("Accès refusé");
+  expect(find).not.toHaveBeenCalled();
+});
+
+it("ignore un refus reçu après avoir quitté la fiche", async () => {
+  let refuse!: (err: Error) => void;
+  fetchApplication.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      refuse = reject;
+    }),
+  );
+  const { wrapper } = await render();
+  wrapper.unmount();
+  refuse(new ApplicationAccessDeniedError());
+  await flushPromises();
+  expect(title).not.toHaveBeenCalled();
 });

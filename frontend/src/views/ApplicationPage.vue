@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { backendErrorMessage } from "@/utils/api-error";
-import { hasFullReadAppPermissions, type ApplicationWithPerms } from "@/models/Application";
+import { ApplicationAccessDeniedError, hasFullReadAppPermissions, type ApplicationWithPerms } from "@/models/Application";
 import ApplicationOverview from "@/components/ApplicationOverview.vue";
 import ApplicationProductExport from "@/components/ApplicationProductExport.vue";
 import { computed, onMounted, onBeforeUnmount, ref, watch, nextTick } from "vue";
@@ -34,8 +34,9 @@ const catalogueLink =
   typeof previous === "string" && (previous === cataloguePath || previous.startsWith(cataloguePath + "?")) ? previous : cataloguePath;
 const id = route.params.id as string;
 const application = computed<ApplicationWithPerms>(() => applicationStore.applicationsById[id]);
-const isLoading = ref(false);
+const isLoading = ref(true);
 const errorMessage = ref("");
+const errorTitle = ref("Chargement impossible");
 
 // Affiché tant que l'utilisateur n'a pas la lecture totale de la fiche (droits limités par son
 // périmètre) — fermable pour la session de consultation, comme la version initiale de cette
@@ -71,7 +72,7 @@ const deleteConfirmationInput = ref("");
 const isDeleting = ref(false);
 const deletionError = ref("");
 useSubmissionFocus(isDeleting);
-const applicationLabel = computed(() => application.value?.label ?? "");
+const applicationLabel = computed(() => (isLoading.value || errorMessage.value ? "" : application.value?.label));
 
 // RGAA-007 : titre de page explicite reprenant le nom de l'application.
 watch(
@@ -161,6 +162,14 @@ async function loadApplication() {
   try {
     await refreshApplication();
   } catch (err) {
+    if (disposed) return;
+    if (err instanceof ApplicationAccessDeniedError) {
+      metadataStore.resetFirstAndLastMetadata();
+      errorTitle.value = "Accès refusé";
+      errorMessage.value = err.message;
+      setPageTitle(errorTitle.value);
+      return;
+    }
     console.error("Failed to load application:", err);
     errorMessage.value = "Impossible de charger les données de l'application.";
   } finally {
@@ -238,7 +247,9 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
     <AppLoader v-if="isLoading" data-testid="application-loading" label="Chargement de l'application…" />
 
     <div v-else-if="errorMessage" data-testid="application-error" role="alert" class="fr-alert fr-alert--error fr-m-2w">
-      {{ errorMessage }}
+      <h1 class="fr-alert__title">{{ errorTitle }}</h1>
+      <p>{{ errorMessage }}</p>
+      <RouterLink :to="catalogueLink" class="fr-link">Retour à la liste des applications</RouterLink>
     </div>
 
     <div v-else-if="application" class="application-profile" data-testid="application-profile" aria-labelledby="application-title">

@@ -30,6 +30,10 @@ export interface IApplicationRepository {
     orderBy: Prisma.ApplicationOrderByWithRelationInput,
     millesime?: number,
   ) => Promise<TechnicalDebtPointDto[]>;
-  findLatestMillesime: () => Promise<number | null>;
-  findDistinctMillesimes: () => Promise<number[]>;
+  findLatestMillesime: (
+    scope?: Prisma.ApplicationWhereInput,
+  ) => Promise<number | null>;
+  findDistinctMillesimes: (
+    scope?: Prisma.ApplicationWhereInput,
+  ) => Promise<number[]>;
 }
