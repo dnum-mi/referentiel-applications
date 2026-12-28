@@ -784,6 +784,7 @@ test.describe("Administration des référentiels", () => {
     await admin.expectTabVisible(/gestion des utilisateurs/i);
     await admin.expectTabVisible(/gestion des acteurs/i);
     await admin.expectTabAbsent(/matrice des permissions/i);
+    await admin.expectTabAbsent(/types de rôles/i);
     await admin.expectTabAbsent(/gestion des organisations/i);
     await admin.expectTabAbsent(/directions métier/i);
 

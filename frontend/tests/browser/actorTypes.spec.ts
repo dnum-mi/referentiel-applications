@@ -64,6 +64,9 @@ test("ouvre le rôle depuis les deux fiches, réaffecte uniquement RSSI et rées
   const ssi = page.getByTestId("role-matrix-row-ssi");
   await expect(ssi.getByRole("rowheader")).toBeFocused();
   await page.getByRole("tab", { name: "Types de rôles" }).click();
+  await expect(page.getByTestId("admin-role-types-table")).toBeVisible();
+  const rolesAudit = await new AxeBuilder({ page }).include('[data-testid="panel-role-types"]').analyze();
+  expect(rolesAudit.violations.map((v) => v.id)).toEqual([]);
   await page.getByTestId("admin-role-type-detail-btn-SSI").press("Enter");
   await dialog.getByRole("button", { name: "Modifier les permissions" }).press("Enter");
   await expect(ssi.getByRole("rowheader")).toBeFocused();
