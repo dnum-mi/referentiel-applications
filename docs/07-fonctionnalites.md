@@ -252,6 +252,8 @@ Les contributeurs et administrateurs consultent l'ensemble des signalements, les
 - Front : `frontend/src/views/ReportsPage.vue` ; onglet de fiche `frontend/src/components/ApplicationReportsTab.vue` ; composants `frontend/src/components/Report/`.
 - Back : `backend/src/report/report.controller.ts` (`GET`/`POST`/`PATCH`/`DELETE`), `report.service.ts`, et `user-notification.service.ts` (envoi d'email via `EmailService` à la transition de statut, conditionné par les préférences).
 
+Depuis **Mes Signalements** ou **Tous les Signalements**, le lien de l’application ouvre son onglet **Signalements**. Si votre rôle donne le droit de gestion sur cette fiche, vous pouvez y modifier les notes et le statut. Les commandes dépendent des droits sur chaque application. Après la modification ou le retrait de votre affectation, la fiche actualise ses onglets et ses commandes.
+
 **Permissions.**
 
 - Lecture des signalements : `ReportRead` (socle Visiteur).
@@ -540,11 +542,11 @@ Si un autre administrateur modifie les droits ou les rattachements d’un rôle 
 
 Dans **Administration → Utilisateurs & droits → Types de rôles**, ouvrez le détail du rôle puis choisissez **Modifier les permissions**. La matrice s’ouvre sur la ligne de ce rôle. Après la saisie, cliquez sur **Enregistrer** et vérifiez les changements et la liste des types d’acteurs concernés. **Confirmer les modifications** applique les droits à tous ces types, y compris pour leurs affectations existantes. Pour modifier un seul type, changez son rattachement.
 
-La suppression d’un rôle libre supprime sa matrice après confirmation. Si le rôle est utilisé, la liste des types à réaffecter s’affiche. Les rôles système sont protégés.
+La suppression d’un rôle libre supprime sa matrice après confirmation. Si le rôle est utilisé, la liste des types à réaffecter s’affiche. Les rôles système sont protégés. Le détail indique aussi les types qui leur sont rattachés.
 
 ### Associer un rôle ou en changer
 
-Dans **Administration → Utilisateurs & droits → Types d’acteurs**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
+Dans **Administration → Utilisateurs & droits → Types d’acteurs**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Lorsque deux rôles portent le même nom, leur code permet de les distinguer, y compris pour les rôles issus de la migration. Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
 
 Pour changer le rôle d’un type existant (#3480), cliquez sur **Modifier le rôle** sur la ligne du type concerné. Choisissez le nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
 
@@ -563,5 +565,7 @@ administrateurs globaux. Les types sans rôle ne figurent pas dans cette matrice
 ### Vérifier une modification dans le journal des habilitations (#3485)
 
 En haut de **Matrice des permissions**, choisissez **Voir l’historique**. Repérez la modification du rôle ou du rattachement par sa date, son auteur et l’objet concerné. Le détail permet de comparer les anciennes et les nouvelles valeurs. Pour vérifier ce que l’utilisateur peut faire sur une application après le changement, relancez le [diagnostic des droits](#diagnostic-des-droits-effectifs-3486).
+
+Lors de la suppression d’un type d’acteur rattaché à un rôle, l’historique conserve une entrée **Fin du rattachement du type d’acteur**. Elle indique le type supprimé, son ancien rôle et l’auteur de la suppression.
 
 Pour vérifier les parcours de bout en bout, suivre la [recette des habilitations par rôle](./recette-habilitations.md).
