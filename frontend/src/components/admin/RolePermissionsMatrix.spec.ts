@@ -390,3 +390,35 @@ it.each(["ssi", "supprimé"])("place le focus sur le rôle demandé ou signale s
     HTMLElement.prototype.scrollIntoView = original;
   }
 });
+
+it("distingue les rôles migrés homonymes dans les lignes, les noms accessibles et l’aperçu", async () => {
+  const migrated = ["a", "b"].map((id) => ({ ...roles[1], id, code: "LEGACY_" + id.repeat(32) }));
+  getMatrix.mockResolvedValueOnce({ ...success, data: migrated });
+  const wrapper = await render();
+  for (const { id, code } of migrated) {
+    expect(wrapper.get(`[data-testid="role-matrix-row-${id}"] th`).text()).toContain(code);
+    expect(wrapper.get(`label[for="matrix-${id}-Compliance"]`).text()).toContain(code);
+    await wrapper.get(control(`${id}-Compliance`)).setValue("Read");
+  }
+  await wrapper.get(save).trigger("click");
+  expect(wrapper.findAll('[role="dialog"] h3').map((h) => h.text())).toEqual(migrated.map(({ label, code }) => `${label} (${code})`));
+});
+
+it("retire définitivement une cellule appliquée ailleurs et conserve le reste du brouillon après deux réactivations", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("free-Compliance")).setValue("Write");
+  await wrapper.get(control("free-Hosting")).setValue("Read");
+  for (const applied of [true, false]) {
+    wrapper.vm.active = false;
+    await flushPromises();
+    getMatrix.mockResolvedValueOnce({
+      ...success,
+      data: [{ ...roles[1], permissions: { ...allFalsePermissions, ComplianceRead: applied, ComplianceWrite: applied } }],
+    });
+    wrapper.vm.active = true;
+    await flushPromises();
+    expect(wrapper.get(control("free-Compliance")).element).toHaveValue(applied ? "Write" : "none");
+    expect(wrapper.get(control("free-Hosting")).element).toHaveValue("Read");
+    expect(wrapper.text()).toContain("1 modification en attente sur 1 rôle");
+  }
+});

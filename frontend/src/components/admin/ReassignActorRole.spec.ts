@@ -139,3 +139,18 @@ it("explique l’absence d’autre rôle disponible", async () => {
   const wrapper = await render(false, [roles[0]]);
   expect(wrapper.text()).toContain("Aucun autre rôle disponible");
 });
+
+it("distingue les rôles migrés homonymes dans le choix et la confirmation, y compris le rôle actuel", async () => {
+  const migrated = ["c", "a", "b"].map((id) => ({ ...roles[0], id, code: "LEGACY_" + id.repeat(32) }));
+  const [current, first, second] = migrated.map(({ label, code }) => `${label} (${code})`);
+  const wrapper = await render(false, migrated);
+  expect(wrapper.get('option[value="a"]').text()).toBe(first);
+  expect(wrapper.get('option[value="b"]').text()).toBe(second);
+  read.mockResolvedValueOnce(ok({ ...impact, currentRole: current, nextRole: second }));
+  await wrapper.get("select").setValue("b");
+  await wrapper.get("form").trigger("submit");
+  await flushPromises();
+  expect(wrapper.get('[aria-live="polite"] p').text()).toBe(`${current} → ${second}`);
+  await wrapper.get("form").trigger("submit");
+  expect(save).toHaveBeenCalledWith({ path: { id: "actor" }, body: { roleTypeId: "b", revision: "v1" } });
+});

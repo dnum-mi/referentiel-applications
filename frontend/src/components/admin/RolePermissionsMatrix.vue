@@ -6,7 +6,7 @@ import type { RolePermissionsDto, RoleMatrixRowDto } from "@/client/types.gen";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import RolePermissionInput from "./RolePermissionInput.vue";
 import RolePermissionsTable from "./RolePermissionsTable.vue";
-import { domainKeys, domains, legacyRoleCode, type Domain } from "./role-permissions";
+import { domainKeys, domains, duplicateRoleLabels, visibleRoleCode, type Domain } from "./role-permissions";
 
 const props = defineProps<{ targetRoleId?: string }>();
 const roles = ref<RoleMatrixRowDto[]>([]);
@@ -27,6 +27,7 @@ function changed(domain: Domain, before: RolePermissionsDto, after: RolePermissi
   return domain !== "Metadata" && before[`${domain}Write`] !== after[`${domain}Write`];
 }
 
+const duplicates = computed(() => duplicateRoleLabels(roles.value));
 const rows = computed(() =>
   roles.value.map((role) => {
     const draft = drafts.value[role.id];
@@ -34,7 +35,7 @@ const rows = computed(() =>
     return {
       role,
       permissions,
-      code: legacyRoleCode.test(role.code) ? null : role.code,
+      code: visibleRoleCode(role, duplicates.value),
       actors: role.actorTypes.map(({ id, label, code }) => ({ id, name: code ? `${label} (${code})` : label })),
       changes: domainKeys.filter((key) => changed(key, role.permissions, permissions)),
     };
@@ -280,7 +281,13 @@ onDeactivated(() => {
         </template>
       </DsfrModal>
       <DsfrModal :opened="!!selectedActorType" title="Droits du type d’acteur" @close="selectedActorType = null">
-        <ActorTypePermissions v-if="selectedActorType" :key="selectedActorType" :actor-type-id="selectedActorType" from-matrix />
+        <ActorTypePermissions
+          v-if="selectedActorType"
+          :key="selectedActorType"
+          :actor-type-id="selectedActorType"
+          :duplicate-labels="duplicates"
+          from-matrix
+        />
       </DsfrModal>
     </template>
   </section>

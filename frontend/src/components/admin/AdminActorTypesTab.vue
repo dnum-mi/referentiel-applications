@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onActivated, onDeactivated, ref } from "vue";
+import { computed, onActivated, onDeactivated, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto, RoleTypeSummaryDto } from "@/client/types.gen";
@@ -9,7 +9,7 @@ import type { TableColumn } from "@/types/table";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import CreateActorTypeForm from "./CreateActorTypeForm.vue";
 import ReassignActorRole from "./ReassignActorRole.vue";
-import { roleLabel } from "./role-permissions";
+import { duplicateRoleLabels, roleLabel } from "./role-permissions";
 
 const toaster = useToasterStore();
 const columns: TableColumn[] = [
@@ -27,10 +27,11 @@ const reassigning = ref<ActorTypeDto>();
 const title = ref<HTMLElement>();
 let request = 0;
 
+const duplicates = computed(() => duplicateRoleLabels(roles.value));
 function currentRole(type: ActorTypeDto) {
   if (!type.roleTypeId) return "Matrice historique";
   const role = roles.value.find((role) => role.id === type.roleTypeId);
-  return role ? roleLabel(role) : "Rôle indisponible";
+  return role ? roleLabel(role, duplicates.value) : "Rôle indisponible";
 }
 
 async function load() {
@@ -132,7 +133,7 @@ onDeactivated(() => {
       <CreateActorTypeForm v-if="creating" @created="saved" @cancel="creating = false" />
     </DsfrModal>
     <DsfrModal :opened="!!detail" :title="detail ? `Droits hérités de ${detail.label}` : 'Droits hérités'" @close="detail = undefined">
-      <ActorTypePermissions v-if="detail" :key="detail.id" :actor-type-id="detail.id" />
+      <ActorTypePermissions v-if="detail" :key="detail.id" :actor-type-id="detail.id" :duplicate-labels="duplicates" />
     </DsfrModal>
     <ReassignActorRole v-if="reassigning" :actor-type="reassigning" :roles="roles" @close="reassigning = undefined" @saved="saved" />
   </section>

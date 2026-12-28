@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto, RoleReassignmentPreviewDto, RoleTypeSummaryDto } from "@/client/types.gen";
-import { roleLabel } from "./role-permissions";
+import { duplicateRoleLabels, roleLabel } from "./role-permissions";
 
 const props = defineProps<{ actorType: ActorTypeDto; roles: RoleTypeSummaryDto[] }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
@@ -12,8 +12,11 @@ const preview = ref<RoleReassignmentPreviewDto>();
 const pending = ref(false);
 const saving = ref(false);
 const error = ref("");
+const duplicates = computed(() => duplicateRoleLabels(props.roles));
 const roleOptions = computed(() =>
-  props.roles.filter((role) => role.id !== props.actorType.roleTypeId).map((role) => ({ value: role.id, text: roleLabel(role) })),
+  props.roles
+    .filter((role) => role.id !== props.actorType.roleTypeId)
+    .map((role) => ({ value: role.id, text: roleLabel(role, duplicates.value) })),
 );
 
 function clearPreview() {
@@ -70,7 +73,7 @@ function close() {
       <p v-if="!roleOptions.length">Aucun autre rôle disponible.</p>
       <div v-if="preview" aria-live="polite">
         <p>
-          {{ roleLabel(preview.currentRole) }} → <strong>{{ roleLabel(preview.nextRole) }}</strong>
+          {{ roleLabel(preview.currentRole, duplicates) }} → <strong>{{ roleLabel(preview.nextRole, duplicates) }}</strong>
         </p>
         <h3 class="fr-h6">Droits gagnés</h3>
         <ul v-if="preview.gains.length">

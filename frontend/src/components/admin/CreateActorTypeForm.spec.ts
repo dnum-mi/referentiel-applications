@@ -201,3 +201,14 @@ it.each(["succès", "refus"])("évite le double envoi et ignore une création ap
   await flushPromises();
   expect(wrapper.emitted("created")).toBeUndefined();
 });
+
+it("identifie le rôle migré choisi parmi deux homonymes jusque dans les droits hérités", async () => {
+  const migrated = ["a", "b"].map((id) => ({ ...role, id, code: "LEGACY_" + id.repeat(32) }));
+  list.mockResolvedValueOnce(success(migrated));
+  detail.mockResolvedValueOnce(success(migrated[1]));
+  const wrapper = await render();
+  for (const { id, code } of migrated) expect(wrapper.get(`option[value="${id}"]`).text()).toContain(code);
+  await wrapper.get("select").setValue("b");
+  await flushPromises();
+  expect(wrapper.get('[aria-label="Permissions héritées"]').text()).toContain(migrated[1].code);
+});
