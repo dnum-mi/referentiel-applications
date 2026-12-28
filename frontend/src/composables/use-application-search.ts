@@ -133,6 +133,14 @@ let latestStoredSearchId = 0;
 let currentAccessContext: string | undefined;
 let accessGeneration = 0;
 
+function clearSearchResults() {
+  results.value = [];
+  technicalDebtPoints.value = [];
+  total.value = 0;
+  averageIq.value = 0;
+  useStatisticsStore().countTechnicalDebtPoints(0);
+}
+
 function invalidateSearchAccess(context: string) {
   // Le composable est partagé entre la page, ses filtres et les suggestions : une seule
   // invalidation par contexte, même lorsque plusieurs instances l'observent.
@@ -141,11 +149,7 @@ function invalidateSearchAccess(context: string) {
   accessGeneration++;
   latestStoredSearchId++;
   pendingSearch.value = undefined;
-  results.value = [];
-  technicalDebtPoints.value = [];
-  total.value = 0;
-  averageIq.value = 0;
-  useStatisticsStore().countTechnicalDebtPoints(0);
+  clearSearchResults();
   error.value = null;
   isLoading.value = false;
 }
@@ -399,6 +403,9 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
       if (generation !== accessGeneration) throw new Error("Le contexte d'accès à la recherche a changé.");
 
       if (!isApiSuccess(response) || !response.data) {
+        // Le serveur peut refuser la recherche avant que le profil local soit actualisé.
+        const status = response.response?.status;
+        if (store && isCurrent() && (status === 401 || status === 403)) clearSearchResults();
         throw new Error("Erreur lors de la recherche d'applications");
       }
 

@@ -21,10 +21,13 @@ export function organizationWithinScope(
   const normalizedScope = trimTrailingSlashes(scope);
   if (!normalizedScope) return { id: { in: [] } };
 
+  // Prisma traduit aussi l'égalité insensible à la casse en ILIKE sur PostgreSQL.
+  // Le chemin est littéral : POLE_1 ne doit jamais couvrir POLE-1 (#3643).
+  const literalScope = normalizedScope.replace(/[\\%_]/g, "\\$&");
   return {
     OR: [
-      { path: { equals: normalizedScope, mode: "insensitive" } },
-      { path: { startsWith: `${normalizedScope}/`, mode: "insensitive" } },
+      { path: { equals: literalScope, mode: "insensitive" } },
+      { path: { startsWith: `${literalScope}/`, mode: "insensitive" } },
     ],
   };
 }
