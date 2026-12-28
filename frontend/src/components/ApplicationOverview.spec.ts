@@ -65,8 +65,25 @@ it("lit l’URL, garde l’onglet demandé et synchronise la fiche mise à jour"
   replace.mockClear();
   t.vm.$emit("update:modelValue", -1);
   await flushPromises();
+  await w.setProps({ application: { id: "app", quality: null, myPerms: new Set() } as ApplicationWithPerms });
+  expect(t.props("modelValue")).toBe(-1);
   expect(replace).not.toHaveBeenCalled();
 });
+it("conserve l’onglet actif lors du recalcul des droits et ferme les onglets devenus interdits", async () => {
+  route.params.tab = "tab-actors";
+  const w = render();
+  const t = w.getComponent({ name: "DsfrTabs" });
+  expect(t.props("modelValue")).toBe(3);
+  hasPermissions.mockImplementation((needed: string[], granted: string[]) => !needed.length || needed.some((p) => granted.includes(p)));
+  await w.setProps({ application: { id: "app", quality: null, myPerms: new Set(["AppRead", "ActorRead"]) } as ApplicationWithPerms });
+  expect(t.props("modelValue")).toBe(1);
+  expect(w.findComponent({ name: "ActorTab" }).exists()).toBe(true);
+  await w.setProps({ application: { id: "app", quality: null, myPerms: new Set(["AppRead"]) } as ApplicationWithPerms });
+  expect(t.props("modelValue")).toBe(0);
+  expect(t.props("tabTitles")).not.toContainEqual(expect.objectContaining({ tabId: "tab-actors" }));
+  expect(replace).toHaveBeenLastCalledWith(expect.objectContaining({ params: { id: "app", tab: "tab-infos" } }));
+});
+
 it("ignore les onglets invisibles sans indice et les valeurs inconnues", () => {
   route.params.tab = "tab-quality";
   const t = render(null).getComponent({ name: "DsfrTabs" });

@@ -50,8 +50,7 @@ test("retrouve les changements de droits dans le journal puis vérifie leurs sou
     await test.step("#3485 — modifier le droit, réaffecter le type et relire les deux événements", async () => {
       await admin.openRoleTypesTab();
       await admin.openRoleTypeDetail(role);
-      await admin.setComplianceWrite(true);
-      await admin.openPermsMatrixTab();
+      await admin.setComplianceWrite(role, true);
       await admin.reassignRole(type, role);
       await admin.openPermissionHistory();
       for (const [id, operation, object, change] of [

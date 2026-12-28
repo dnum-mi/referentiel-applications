@@ -8,7 +8,7 @@ import { useActorTypeStore } from "@/stores/actorTypeStore";
 import type { TableColumn } from "@/types/table";
 import type { DsfrDataTableHeaderCellObject } from "@gouvminint/vue-dsfr";
 import { watchDebounced } from "@vueuse/core";
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onMounted, ref } from "vue";
 import AdminActorActions from "./AdminActorActions.vue";
 
 const actorTypeStore = useActorTypeStore();
@@ -82,6 +82,13 @@ const tableRows = computed(() =>
 onMounted(async () => {
   await actorTypeStore.fetchAll();
   await fetchActors();
+});
+
+// KeepAlive conserve la page et ses filtres. Un type peut avoir été créé dans un autre onglet.
+let firstActivation = true;
+onActivated(() => {
+  if (!firstActivation) void actorTypeStore.fetchAll();
+  firstActivation = false;
 });
 </script>
 

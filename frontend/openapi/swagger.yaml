@@ -13704,6 +13704,7 @@ components:
             - rolePermissions
             - actorPermissions
             - roleAssigned
+            - roleUnassigned
           type: string
         objects:
           type: array

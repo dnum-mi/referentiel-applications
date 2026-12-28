@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import RolePermissionInput from "./RolePermissionInput.vue";
 import { domains, domainKeys, type Domain } from "./role-permissions";
 import type { RolePermissionsDto } from "@/client/types.gen";
 
 const props = defineProps<{
   permissions: RolePermissionsDto;
-  editing?: boolean;
   previous?: RolePermissionsDto;
 }>();
-const emit = defineEmits<{ change: [patch: Partial<RolePermissionsDto>] }>();
 function formatReadWrite(
   read: boolean,
   write: boolean,
@@ -104,17 +101,7 @@ const rows = computed(() =>
         <tr v-for="row in rows" :key="row.key" :data-testid="`role-perm-row-${row.key}`">
           <th scope="row">{{ row.label }}</th>
           <td :data-testid="`role-perm-value-${row.key}`">
-            <RolePermissionInput
-              v-if="editing"
-              :domain="row.key"
-              :permissions="permissions"
-              :id="`role-${row.key}`"
-              :context="row.label"
-              @change="emit('change', $event)"
-            />
-            <template v-else
-              ><span v-if="row.previous">{{ row.previous }} → </span><span :class="row.badgeClass">{{ row.accessLabel }}</span></template
-            >
+            <span v-if="row.previous">{{ row.previous }} → </span><span :class="row.badgeClass">{{ row.accessLabel }}</span>
           </td>
         </tr>
       </tbody>

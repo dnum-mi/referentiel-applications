@@ -34,13 +34,16 @@ beforeEach(() => {
   read.mockReset();
   read.mockResolvedValue(response);
 });
-async function render() {
+async function render(fromMatrix = false, duplicateLabels = new Set<string>()) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/administration", component: { template: "<div />" } }],
   });
   await router.push("/administration");
-  const wrapper = mount(ActorTypePermissions, { props: { actorTypeId: "type-1" }, global: { plugins: [router] } });
+  const wrapper = mount(ActorTypePermissions, {
+    props: { actorTypeId: "type-1", fromMatrix, duplicateLabels },
+    global: { plugins: [router] },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -50,6 +53,10 @@ it("présente la source et une matrice sans contrôle d'édition, avec lien vers
   expect(wrapper.text()).toContain("Sécurité (SSI)");
   expect(wrapper.get('[data-testid="role-perm-value-Compliance"]').text()).toBe("Lecture seule");
   expect(wrapper.find("select,input,textarea").exists()).toBe(false);
+  expect(wrapper.get("a").attributes("href")).toBe("/administration?tab=tab-app-perms-matrix&roleTypeId=role-1");
+});
+it("permet toujours de consulter le rôle depuis la matrice", async () => {
+  const wrapper = await render(true);
   expect(wrapper.get("a").attributes("href")).toBe("/administration?tab=tab-role-types&roleTypeId=role-1");
 });
 it("masque le code technique d’un rôle migré dans la fiche des droits", async () => {
@@ -93,4 +100,12 @@ it.each(["succès", "refus"])("ignore la réponse après fermeture du panneau (%
   await flushPromises();
   expect(read).toHaveBeenCalledTimes(1);
   expect(wrapper.emitted("error")).toBeUndefined();
+});
+
+it("conserve le code du rôle migré homonyme sur la fiche et le lien vers la matrice", async () => {
+  const role = { ...response.data.role, code: "LEGACY_a885e7e7aeff2b3a724e62b72ab303df" };
+  read.mockResolvedValueOnce({ ...response, data: { ...response.data, role } });
+  const wrapper = await render(false, new Set(["sécurité"]));
+  expect(wrapper.get("strong").text()).toContain(role.code);
+  expect(wrapper.get("a").text()).toContain(role.code);
 });

@@ -81,6 +81,16 @@ describe("Commandes de signalement", () => {
     expect(wrapper.emitted("refresh")).toHaveLength(1);
   });
 
+  it("transmet la fiche du signalement lors de la modification de la note", async () => {
+    const wrapper = renderNotes();
+    await wrapper.setProps({ applicationId: "app-A" });
+    await wrapper.get('[data-testid="actor-edit-notes"]').trigger("click");
+    await wrapper.get("textarea").setValue("Résolu");
+    await wrapper.get('[data-testid="valid-dialog-button"]').trigger("click");
+    await flushPromises();
+    expect(updateNotes).toHaveBeenCalledExactlyOnceWith("report-1", "Résolu", false, "app-A");
+  });
+
   it("rétablit le statut refusé sans rejouer la requête et suit les changements du parent sans appel", async () => {
     updateReport.mockRejectedValue(new Error("API refusée"));
     const wrapper = mount(ReportStatusTag, { props: { report, isEditing: true } });

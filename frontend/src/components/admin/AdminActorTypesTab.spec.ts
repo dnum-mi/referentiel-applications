@@ -1,0 +1,182 @@
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { allFalsePermissions as permissions } from "./role-permissions.fixture";
+import AdminActorTypesTab from "./AdminActorTypesTab.vue";
+
+const { create, listRoles, roleDetail, notify, fetchAll } = vi.hoisted(() => ({
+  create: vi.fn(),
+  listRoles: vi.fn(),
+  roleDetail: vi.fn(),
+  notify: vi.fn(),
+  fetchAll: vi.fn(),
+}));
+vi.mock("@/api", () => ({
+  default: {
+    actorTypeControllerFindAll: fetchAll,
+    actorTypeControllerCreate: create,
+    roleTypeControllerFindAll: listRoles,
+    roleTypeControllerFindOne: roleDetail,
+  },
+}));
+vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: notify }) }));
+const actor = { id: "moa", label: "Maîtrise d’ouvrage", roleTypeId: "role-1" };
+const ok = (data: unknown) => ({ response: { ok: true }, data });
+enableAutoUnmount(afterEach);
+beforeEach(() => {
+  vi.resetAllMocks();
+  fetchAll.mockResolvedValue(ok({ results: [actor] }));
+  listRoles.mockResolvedValue(ok([{ id: "role-1", label: "Direction", code: "DIR" }]));
+});
+
+function render(stubs = {}) {
+  return mount(
+    {
+      components: { AdminActorTypesTab },
+      data: () => ({ active: true }),
+      template: '<KeepAlive><AdminActorTypesTab v-if="active" /></KeepAlive>',
+    },
+    {
+      global: {
+        stubs: {
+          RefAppTable: {
+            props: ["items"],
+            template: `<div v-for="row in items" :key="row.id"><slot name="body-label" :data="row"/><slot name="body-role" :data="row"/><slot name="body-actions" :data="row"/></div>`,
+          },
+          DsfrModal: true,
+          ActorTypePermissions: true,
+          ReassignActorRole: true,
+          ...stubs,
+        },
+      },
+    },
+  );
+}
+
+it("crée un type rattaché à un rôle après refus et incident réseau sans perdre la saisie", async () => {
+  const role = { id: "role-1", code: "DIR", label: "Direction", permissions };
+  listRoles.mockResolvedValue({ response: { ok: true }, data: [role] });
+  roleDetail.mockResolvedValueOnce({ response: { ok: true }, data: role });
+  create
+    .mockResolvedValueOnce({ response: { ok: false } })
+    .mockRejectedValueOnce(new Error("réseau"))
+    .mockResolvedValueOnce({ response: { ok: true } });
+  const wrapper = render({
+    DsfrModal: {
+      name: "DsfrModal",
+      props: ["opened"],
+      template: `<section v-show="opened" :role="opened ? 'dialog' : null"><slot/></section>`,
+    },
+  });
+  await flushPromises();
+  expect(fetchAll).toHaveBeenCalledOnce();
+  const open = wrapper.get('[data-testid="app-perms-create-actor-type-btn"]');
+  await open.trigger("click");
+  wrapper.getComponent({ name: "DsfrModal" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  await open.trigger("click");
+  await wrapper.get('[data-testid="create-actor-type-cancel-btn"]').trigger("click");
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  await open.trigger("click");
+  await flushPromises();
+  const submit = wrapper.get('[data-testid="create-actor-type-submit-btn"]');
+  await wrapper.get('[data-testid="create-actor-type-code-input"]').setValue(" MET ");
+  await wrapper.get('[data-testid="create-actor-type-label-input"]').setValue(" Métier ");
+  expect(submit.element).toBeDisabled();
+  await wrapper.get("form select").setValue(role.id);
+  await flushPromises();
+  expect(wrapper.get('[aria-label="Permissions héritées"]').text()).toContain("Direction (DIR)");
+  expect(submit.element).not.toBeDisabled();
+  const form = wrapper.get("form");
+  await form.trigger("submit");
+  await flushPromises();
+  expect(create).toHaveBeenLastCalledWith({ body: { code: "MET", label: "Métier", description: undefined, roleTypeId: role.id } });
+  const alert = wrapper.get('[data-testid="create-actor-type-error"]');
+  expect(alert.attributes("role")).toBe("alert");
+  expect(alert.text()).toContain("saisie est conservée");
+  await wrapper.get('[data-testid="create-actor-type-description-input"]').setValue(" Équipe ");
+  await form.trigger("submit");
+  await flushPromises();
+  expect(alert.text()).toContain("saisie est conservée");
+  expect(wrapper.get("form select").element).toHaveValue(role.id);
+  expect(fetchAll).toHaveBeenCalledOnce();
+  await form.trigger("submit");
+  await flushPromises();
+  expect(create).toHaveBeenLastCalledWith({ body: { code: "MET", label: "Métier", description: "Équipe", roleTypeId: role.id } });
+  expect(notify).toHaveBeenCalledWith("Type d'acteur créé avec succès");
+  expect(fetchAll).toHaveBeenCalledTimes(2);
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+});
+
+it("masque les anciens rattachements après confirmation et réessaie sans nouvelle écriture", async () => {
+  const wrapper = render();
+  await flushPromises();
+  expect(fetchAll).toHaveBeenCalledWith({ query: { pageSize: 0, includeSystem: true } });
+  expect(wrapper.text()).toContain("Direction (DIR)");
+  const edit = '[data-testid="actor-type-reassign-moa"]';
+  await wrapper.get(edit).trigger("click");
+  const modal = wrapper.getComponent({ name: "ReassignActorRole" });
+  expect(modal.props("actorType")).toEqual(actor);
+  fetchAll.mockRejectedValueOnce(new Error("réseau"));
+  modal.vm.$emit("saved");
+  await flushPromises();
+  expect(notify).toHaveBeenCalledWith("Le rôle du type d’acteur a été modifié.");
+  expect(wrapper.text()).not.toContain("Direction");
+  expect(wrapper.find(edit).exists()).toBe(false);
+  fetchAll.mockResolvedValueOnce(ok({ results: [{ ...actor, roleTypeId: "archi" }] }));
+  listRoles.mockResolvedValueOnce(ok([{ id: "archi", code: "ARCHI", label: "Architecte" }]));
+  await wrapper.get('[role="alert"] button').trigger("click");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Architecte (ARCHI)");
+  expect(notify).toHaveBeenCalledOnce();
+});
+
+it("ignore une réponse tardive lors du retour dans l’onglet et distingue les profils historiques", async () => {
+  const pending = Promise.withResolvers<unknown>();
+  fetchAll.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(ok({ results: [{ ...actor, roleTypeId: null, isDefault: true }] }));
+  const wrapper = render();
+  await wrapper.setData({ active: false });
+  await wrapper.setData({ active: true });
+  await flushPromises();
+  pending.resolve(ok({ results: [actor] }));
+  await flushPromises();
+  expect(wrapper.text()).toContain("Matrice historique");
+  expect(wrapper.text()).toContain("Système");
+  expect(wrapper.text()).not.toContain("Direction");
+});
+
+it("ouvre et ferme la fiche du type choisi même si le rôle est absent de la liste", async () => {
+  fetchAll.mockResolvedValueOnce(ok({ results: [actor, { ...actor, id: "aa", label: "Architecte", code: "AA", roleTypeId: "absent" }] }));
+  const wrapper = render({ DsfrModal: { name: "DsfrModal", props: ["opened"], template: '<div v-if="opened"><slot/></div>' } });
+  await flushPromises();
+  expect(wrapper.text()).toContain("Architecte (AA)");
+  expect(wrapper.text()).toContain("Rôle indisponible");
+  await wrapper.get('[data-testid="actor-type-rights-aa"]').trigger("click");
+  expect(wrapper.getComponent({ name: "ActorTypePermissions" }).props("actorTypeId")).toBe("aa");
+  wrapper.findAllComponents({ name: "DsfrModal" })[1].vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.findComponent({ name: "ActorTypePermissions" }).exists()).toBe(false);
+  await wrapper.get('[data-testid="actor-type-reassign-aa"]').trigger("click");
+  wrapper.getComponent({ name: "ReassignActorRole" }).vm.$emit("close");
+  await flushPromises();
+  expect(wrapper.findComponent({ name: "ReassignActorRole" }).exists()).toBe(false);
+  expect(fetchAll).toHaveBeenCalledOnce();
+});
+
+it("refuse les listes incomplètes et ignore un échec après désactivation", async () => {
+  fetchAll.mockResolvedValueOnce(ok({}));
+  const wrapper = render();
+  await flushPromises();
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible");
+  listRoles.mockResolvedValueOnce({ response: { ok: false } });
+  await wrapper.get('[role="alert"] button').trigger("click");
+  await flushPromises();
+  const pending = Promise.withResolvers<unknown>();
+  fetchAll.mockReturnValueOnce(pending.promise);
+  await wrapper.get('[role="alert"] button').trigger("click");
+  await wrapper.setData({ active: false });
+  await wrapper.setData({ active: true });
+  await flushPromises();
+  pending.reject(new Error("ancienne lecture"));
+  await flushPromises();
+  expect(wrapper.text()).toContain("Direction (DIR)");
+});

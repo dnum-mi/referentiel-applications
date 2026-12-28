@@ -113,11 +113,10 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
            SELECT $1, $2, id FROM "RoleType" WHERE code = $3`,
           [actorTypeCId, "E2E Type témoin", freeCode],
         );
-        await admin.setComplianceWrite(false, {
+        await admin.setComplianceWrite(sharedId, false, {
           included: actors,
           excluded: "E2E Type témoin",
         });
-        await admin.openPermsMatrixTab();
         await admin.expectMatrixRight(actorTypeAId, "Compliance", "RO");
         await admin.openPermissionHistory();
         await admin.expectPermissionEvent(

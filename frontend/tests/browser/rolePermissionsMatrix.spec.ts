@@ -40,13 +40,13 @@ for (const width of [1440, 1280, 375]) {
     await expect(table.getByRole("row")).toHaveCount(4);
     await expect(page.getByTestId("actor-matrix-section")).toHaveCount(0);
     await expect(page.getByTestId("app-perms-table")).toHaveCount(0);
-    for (const action of ["app-perms-reassign-actor-type-btn", "app-perms-create-actor-type-btn", "app-perms-history-btn"]) {
-      const button = page.getByTestId(action);
-      await expect(button).toBeVisible();
-      const bounds = await button.boundingBox();
-      expect(bounds!.y + bounds!.height).toBeLessThan((await table.boundingBox())!.y);
-    }
-    await expect(page.getByTestId("role-matrix-row-moa")).toContainText("Aucun type associé");
+    await expect(page.getByTestId("app-perms-reassign-actor-type-btn")).toHaveCount(0);
+    await expect(page.getByTestId("app-perms-create-actor-type-btn")).toHaveCount(0);
+    const history = page.getByTestId("app-perms-history-btn");
+    await expect(history).toBeVisible();
+    const bounds = await history.boundingBox();
+    expect(bounds!.y + bounds!.height).toBeLessThan((await table.boundingBox())!.y);
+    await expect(page.getByTestId("role-matrix-row-moa")).toContainText("Aucun type d’acteur associé");
     const archi = page.getByTestId("role-matrix-row-archi");
     await expect(archi).not.toContainText("LEGACY_");
     await expect(archi.locator("strong")).toHaveText("Architecte Applicatif");
@@ -146,7 +146,6 @@ for (const width of [1440, 1280, 375]) {
     await expect(dialog.getByTestId("role-perm-value-Hosting")).toHaveText("Lecture et écriture");
     await expect(dialog).not.toContainText("LEGACY_");
     await closeWithEscape(actor);
-    const history = page.getByTestId("app-perms-history-btn");
     await history.press("Enter");
     await expect(dialog.getByTestId("app-perms-matrix-history-empty")).toBeVisible();
     await closeWithEscape(history);

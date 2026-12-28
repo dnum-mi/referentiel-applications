@@ -67,16 +67,17 @@ describe("ActorTypeService — suppression concurrente", () => {
 
   function serviceRejectingDelete(error: Error) {
     const prisma = {
+      $queryRaw: jest.fn(),
       actorType: {
         findUnique: jest.fn().mockResolvedValue({
           id: "actor-type",
           label: "Type temporaire",
           isDefault: false,
+          _count: { actors: 0 },
         }),
         delete: jest.fn().mockRejectedValue(error),
       },
-      // La vérification précède le rattachement concurrent couvert par la FK.
-      actor: { count: jest.fn().mockResolvedValue(0) },
+      $transaction: (work) => work(prisma),
     };
     return new ActorTypeService(prisma as unknown as PrismaService);
   }
@@ -88,13 +89,15 @@ describe("ActorTypeService — suppression concurrente", () => {
     );
 
     await expect(
-      serviceRejectingDelete(error).delete("actor-type"),
+      serviceRejectingDelete(error).delete("actor-type", { userId: "admin" }),
     ).rejects.toThrow(ConflictException);
   });
 
   it("renvoie aussi 409 pour le refus RESTRICT de PostgreSQL 18 non normalisé par Prisma", async () => {
     await expect(
-      serviceRejectingDelete(restrictionError()).delete("actor-type"),
+      serviceRejectingDelete(restrictionError()).delete("actor-type", {
+        userId: "admin",
+      }),
     ).rejects.toThrow(ConflictException);
   });
 
@@ -115,7 +118,7 @@ describe("ActorTypeService — suppression concurrente", () => {
     "ne transforme pas une autre erreur de suppression (%s)",
     async (error) => {
       await expect(
-        serviceRejectingDelete(error).delete("actor-type"),
+        serviceRejectingDelete(error).delete("actor-type", { userId: "admin" }),
       ).rejects.toBe(error);
     },
   );

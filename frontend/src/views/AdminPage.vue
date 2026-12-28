@@ -3,6 +3,7 @@ import AdminUsersTab from "@/components/admin/AdminUsersTab.vue";
 import AdminTagsTab from "@/components/admin/AdminTagsTab.vue";
 import AdminBatchData from "@/components/admin/AdminBatchData.vue";
 import AdminOrganizationsTab from "@/components/admin/AdminOrganizationsTab.vue";
+import AdminActorTypesTab from "@/components/admin/AdminActorTypesTab.vue";
 import AdminActorsTab from "@/components/admin/AdminActorsTab.vue";
 import { markRaw, ref, watch, type Component } from "vue";
 import AdminPermsMatrixTab from "@/components/admin/AdminPermsMatrixTab.vue";
@@ -56,7 +57,8 @@ const themes: AdminTheme[] = [
   {
     id: "users-rights",
     title: "Utilisateurs & droits",
-    description: "Utilisateurs, organisations, directions métier, acteurs, types de rôles, matrice et diagnostic des droits.",
+    description:
+      "Utilisateurs, organisations, directions métier, acteurs, types de rôles, types d’acteurs, matrice et diagnostic des droits.",
   },
   {
     id: "campaigns",
@@ -113,6 +115,14 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-role-types",
     panelId: "panel-role-types",
     component: markRaw(AdminRoleTypesTab),
+    themeId: "users-rights",
+  },
+  {
+    title: "Types d’acteurs",
+    icon: "ri-user-star-line",
+    tabId: "tab-actor-types",
+    panelId: "panel-actor-types",
+    component: markRaw(AdminActorTypesTab),
     themeId: "users-rights",
   },
   {

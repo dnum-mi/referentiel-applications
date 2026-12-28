@@ -1,55 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto, RoleReassignmentPreviewDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import { duplicateRoleLabels, roleLabel } from "./role-permissions";
 
-const props = defineProps<{ actorTypes: ActorTypeDto[] }>();
+const props = defineProps<{ actorType: ActorTypeDto; roles: RoleTypeSummaryDto[] }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
-const typeId = ref("");
 const roleId = ref("");
-const roles = ref<RoleTypeSummaryDto[]>([]);
 const preview = ref<RoleReassignmentPreviewDto>();
 const pending = ref(false);
 const saving = ref(false);
 const error = ref("");
-const rolesFailed = ref(false);
-const selectedType = computed(() => props.actorTypes.find((type) => type.id === typeId.value));
-const typeOptions = computed(() => props.actorTypes.map((type) => ({ value: type.id, text: type.label })));
+const duplicates = computed(() => duplicateRoleLabels(props.roles));
 const roleOptions = computed(() =>
-  roles.value
-    .filter((role) => role.id !== selectedType.value?.roleTypeId)
-    .map((role) => ({ value: role.id, text: `${role.label} (${role.code})` })),
+  props.roles
+    .filter((role) => role.id !== props.actorType.roleTypeId)
+    .map((role) => ({ value: role.id, text: roleLabel(role, duplicates.value) })),
 );
-
-async function loadRoles() {
-  pending.value = true;
-  rolesFailed.value = false;
-  try {
-    const res = await api.roleTypeControllerFindAll();
-    if (!isApiSuccess(res) || !res.data) throw new Error("Failed to fetch role types");
-    roles.value = res.data;
-  } catch {
-    rolesFailed.value = true;
-  } finally {
-    pending.value = false;
-  }
-}
-onMounted(loadRoles);
 
 function clearPreview() {
   preview.value = undefined;
   error.value = "";
 }
-function changeType() {
-  roleId.value = "";
-  clearPreview();
-}
 
 async function submit() {
-  if (!typeId.value || !roleId.value || pending.value || saving.value) return;
+  if (!roleId.value || pending.value || saving.value) return;
   error.value = "";
-  const path = { id: typeId.value };
+  const path = { id: props.actorType.id };
   const body = { roleTypeId: roleId.value };
   if (!preview.value) {
     pending.value = true;
@@ -82,31 +60,20 @@ function close() {
 </script>
 
 <template>
-  <DsfrModal opened title="Modifier le rôle d’un type d’acteur" @close="close">
+  <DsfrModal opened :title="`Modifier le rôle de ${actorType.label}`" @close="close">
     <form @submit.prevent="submit">
-      <DsfrSelect
-        v-model="typeId"
-        label="Type d’acteur"
-        :options="typeOptions"
-        required
-        :disabled="pending || saving"
-        @update:model-value="changeType"
-      />
       <DsfrSelect
         v-model="roleId"
         label="Nouveau rôle"
         :options="roleOptions"
         required
-        :disabled="!typeId || pending || saving"
+        :disabled="pending || saving"
         @update:model-value="clearPreview"
       />
-      <p v-if="rolesFailed" role="alert">
-        Impossible de charger les rôles. <DsfrButton type="button" secondary @click="loadRoles">Réessayer</DsfrButton>
-      </p>
-      <p v-else-if="typeId && !pending && !roleOptions.length">Aucun autre rôle disponible.</p>
+      <p v-if="!roleOptions.length">Aucun autre rôle disponible.</p>
       <div v-if="preview" aria-live="polite">
         <p>
-          {{ preview.currentRole }} → <strong>{{ preview.nextRole }}</strong>
+          {{ roleLabel(preview.currentRole, duplicates) }} → <strong>{{ roleLabel(preview.nextRole, duplicates) }}</strong>
         </p>
         <h3 class="fr-h6">Droits gagnés</h3>
         <ul v-if="preview.gains.length">
@@ -119,9 +86,7 @@ function close() {
         </ul>
         <p v-else>Aucun droit perdu.</p>
         <h3 class="fr-h6">Affectations concernées</h3>
-        <p v-if="selectedType?.isDefault">
-          Ce type système définit aussi les droits des utilisateurs sans affectation sur une application.
-        </p>
+        <p v-if="actorType.isDefault">Ce type système définit aussi les droits des utilisateurs sans affectation sur une application.</p>
         <ul v-if="preview.applications.length">
           <li v-for="app in preview.applications" :key="app.id">
             {{ app.label }} — {{ app.assignments }} affectation{{ app.assignments > 1 ? "s" : "" }}

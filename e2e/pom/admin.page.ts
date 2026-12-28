@@ -389,21 +389,54 @@ export class AdminPage extends BasePage {
     await expect(this.permsSave()).toBeDisabled();
   }
 
+  async openActorTypesTab() {
+    await this.adminTabs()
+      .getByRole("tab", { name: "Types d’acteurs" })
+      .click();
+    await expect(this.byTestId("admin-actor-types-table")).toBeVisible();
+  }
+
+  async editRoleCompliance(
+    id: string,
+    level: "Read" | "Write",
+    change: string,
+    impact?: { included: string[]; excluded: string },
+  ) {
+    const detail = this.byTestId("admin-role-type-detail-modal");
+    await detail.getByTestId("role-edit").click();
+    await expect(detail).toBeHidden();
+    const row = this.byTestId(`role-matrix-row-${id}`);
+    await expect(row.getByRole("rowheader")).toBeFocused();
+    const select = row
+      .getByTestId(`role-matrix-${id}-Compliance`)
+      .getByRole("combobox");
+    await select.selectOption(level);
+    await this.permsSave().click();
+    const preview = this.byTestId("role-matrix-preview");
+    await expect(
+      preview.getByTestId("role-perm-value-Compliance"),
+    ).toContainText(change);
+    if (impact) {
+      for (const name of impact.included)
+        await expect(preview).toContainText(name);
+      await expect(preview).not.toContainText(impact.excluded);
+    }
+    await preview.getByTestId("role-matrix-confirm").click();
+    await expect(preview).toBeHidden();
+    await expect(this.byTestId("role-matrix-status")).toContainText(
+      "enregistrées",
+    );
+    await expect(select).toHaveValue(level);
+  }
+
   async grantComplianceRead(role: { id: string; code: string }) {
     await this.openRoleTypesTab();
-    const detail = await this.openRoleTypeDetail(role.code);
-    await detail.getByTestId("role-edit").click();
-    const cell = detail.getByTestId("role-perm-value-Compliance");
-    await cell.getByRole("button").click();
-    await detail.getByTestId("role-preview").click();
-    await expect(cell).toContainText("Aucun droit → Lecture seule");
-    await detail.getByTestId("role-confirm").click();
-    await expect(cell).toHaveText("Lecture seule");
-    await this.page.keyboard.press("Escape");
-    await expect(detail).toBeHidden();
-    await this.openPermsMatrixTab();
-    const rights = this.byTestId(`role-matrix-${role.id}-Compliance`);
-    await expect(rights.getByRole("combobox")).toHaveValue("Read");
+    await this.openRoleTypeDetail(role.code);
+    await this.editRoleCompliance(
+      role.id,
+      "Read",
+      "Aucun droit → Lecture seule",
+    );
   }
 
   /** Vérifie qu'on n'est PAS sur la page admin (cas non-admin). */

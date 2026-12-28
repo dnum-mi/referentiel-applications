@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { isApiSuccess } from "@/api/api-result";
 import api from "@/api/index";
-import type { CreateRoleTypeDto, RolePermissionsDto, RoleTypeDetailDto, RoleTypeSummaryDto, UpdateRoleTypeDto } from "@/client/types.gen";
+import type { CreateRoleTypeDto, RoleTypeDetailDto, RoleTypeSummaryDto, UpdateRoleTypeDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
 import CreateRoleTypeForm from "@/components/admin/CreateRoleTypeForm.vue";
 import EditRoleTypeForm from "@/components/admin/EditRoleTypeForm.vue";
@@ -75,7 +75,7 @@ const isDetailModalOpen = ref(false);
 const deleteMode = ref(false);
 const isDeleting = ref(false);
 const deleteError = ref("");
-const deleteBlock = ref("");
+const deleteBlock = ref<"ROLE_TYPE_SYSTEM" | "ROLE_TYPE_IN_USE" | null>(null);
 const conflictActorNames = ref<string[]>([]);
 const systemProtection = "Ce rôle système est nécessaire au fonctionnement du référentiel et ne peut pas être supprimé.";
 const inUseMessage = "Réaffectez les types d’acteurs suivants avant de supprimer ce rôle.";
@@ -87,53 +87,17 @@ useSubmissionFocus(isSaving);
 const detailError = ref("");
 const selectedSummary = ref<RoleTypeSummaryDto | null>(null);
 const selectedRole = ref<RoleTypeDetailDto | null>(null);
-const draft = ref<RolePermissionsDto | null>(null);
-const preview = ref(false);
-const savingPermissions = ref(false);
-const permissionError = ref("");
-useSubmissionFocus(savingPermissions);
-const permissionPatch = computed(() => {
-  const patch: Partial<RolePermissionsDto> = {};
-  if (draft.value && selectedRole.value) {
-    for (const key of Object.keys(draft.value) as (keyof RolePermissionsDto)[]) {
-      if (draft.value[key] !== selectedRole.value.permissions[key]) patch[key] = draft.value[key];
-    }
-  }
-  return patch;
-});
-function cancelPermissions() {
-  draft.value = null;
-  preview.value = false;
-  permissionError.value = "";
-}
-async function savePermissions() {
-  if (!selectedRole.value || savingPermissions.value || !Object.keys(permissionPatch.value).length) return;
-  const request = latestDetailRequest;
-  savingPermissions.value = true;
-  permissionError.value = "";
-  try {
-    const response = await api.roleTypeControllerUpdatePermissions({ path: { id: selectedRole.value.id }, body: permissionPatch.value });
-    if (request !== latestDetailRequest) return;
-    if (!isApiSuccess(response) || !response.data) throw new Error("Failed to update role permissions");
-    selectedRole.value = response.data;
-    cancelPermissions();
-    toaster.addSuccessMessage("Permissions du rôle enregistrées.");
-  } catch {
-    if (request === latestDetailRequest) permissionError.value = "Échec de l’enregistrement des permissions. Votre saisie est conservée.";
-  } finally {
-    if (request === latestDetailRequest) savingPermissions.value = false;
-  }
-}
 function actorName(actor: { label: string; code?: string | null }) {
   return actor.code ? `${actor.label} (${actor.code})` : actor.label;
 }
 const blockingActorNames = computed(() =>
   conflictActorNames.value.length ? conflictActorNames.value : (selectedRole.value?.actorTypes.map(actorName) ?? []),
 );
+const isSystemRole = computed(() => (selectedRole.value ?? selectedSummary.value)?.isSystem || deleteBlock.value === "ROLE_TYPE_SYSTEM");
 const deleteProtection = computed(() => {
-  if ((selectedRole.value ?? selectedSummary.value)?.isSystem) return systemProtection;
+  if (isSystemRole.value) return systemProtection;
   if (blockingActorNames.value.length) return inUseMessage;
-  return deleteBlock.value;
+  return deleteBlock.value === "ROLE_TYPE_IN_USE" ? "Un rattachement a empêché la suppression de ce rôle." : "";
 });
 const detailTriggerEl = ref<HTMLElement | null>(null);
 const detailModalOrigin = {
@@ -153,20 +117,24 @@ const detailModalTitle = computed(() => {
 
 let latestDetailRequest = 0;
 
-async function openDetailModal(summary: RoleTypeSummaryDto, event?: MouseEvent, deleting = false) {
-  cancelPermissions();
+function modalTrigger(event?: MouseEvent) {
+  const target = event?.currentTarget;
+  return target instanceof HTMLElement ? target : titleEl.value;
+}
+
+async function openDetailModal(summary: RoleTypeSummaryDto, trigger: HTMLElement | null, deleting = false) {
   deleteMode.value = deleting;
   deleteError.value = "";
-  deleteBlock.value = "";
+  deleteBlock.value = null;
   conflictActorNames.value = [];
-  detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
+  detailTriggerEl.value = trigger;
   isEditing.value = false;
   editError.value = "";
   selectedSummary.value = summary;
   selectedRole.value = null;
   detailError.value = "";
   isDetailModalOpen.value = true;
-  if (!deleting || (!summary.isSystem && summary.actorTypesCount > 0)) await loadRoleDetail(summary.id);
+  if (!deleting || summary.isSystem || summary.actorTypesCount > 0) await loadRoleDetail(summary.id);
 }
 
 async function loadRoleDetail(id: string) {
@@ -211,14 +179,12 @@ async function confirmDelete() {
       return;
     }
     const error = response.error;
-    if (error?.code === "ROLE_TYPE_SYSTEM") {
-      deleteBlock.value = systemProtection;
-    } else if (error?.code === "ROLE_TYPE_IN_USE") {
+    if (error?.code === "ROLE_TYPE_SYSTEM" || error?.code === "ROLE_TYPE_IN_USE") {
       const actors = error.params?.actorTypes;
       if (Array.isArray(actors)) {
         conflictActorNames.value = actors.filter((actor) => typeof actor?.label === "string").map(actorName);
       }
-      deleteBlock.value = "Un rattachement a empêché la suppression de ce rôle.";
+      deleteBlock.value = error.code;
     } else {
       deleteError.value = backendErrorMessage(error, "Erreur lors de la suppression du type de rôle.");
     }
@@ -230,7 +196,7 @@ async function confirmDelete() {
 }
 
 function closeDetailModal() {
-  if (isDeleting.value || savingPermissions.value) return;
+  if (isDeleting.value) return;
   // Le lien de la matrice doit déclencher une nouvelle navigation à la prochaine consultation.
   if (route.query.tab === "tab-role-types" && route.query.roleTypeId) {
     void router.replace({ query: { ...route.query, tab: undefined, roleTypeId: undefined } });
@@ -294,7 +260,7 @@ useSubmissionFocus(isCreating);
 let latestCreateRequest = 0;
 
 function openCreateModal(event?: MouseEvent) {
-  createTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
+  createTriggerEl.value = modalTrigger(event);
   createCodeError.value = "";
   createError.value = "";
   isCreateModalOpen.value = true;
@@ -348,8 +314,6 @@ function cancelPendingWork() {
   isEditing.value = false;
   isSaving.value = false;
   editError.value = "";
-  savingPermissions.value = false;
-  cancelPermissions();
   latestRequest++;
   latestDetailRequest++;
   latestCreateRequest++;
@@ -372,11 +336,12 @@ function cancelPendingWork() {
 async function activateTab() {
   isTabActive = true;
   await fetchRoleTypes();
-  const requested = roleTypes.value.find((role) => role.id === route?.query.roleTypeId);
+  if (route.query.tab !== "tab-role-types") return;
+  const requested = roleTypes.value.find((role) => role.id === route.query.roleTypeId);
   if (isTabActive && requested) {
     // Sans bouton déclencheur, le DSFR doit mémoriser le titre comme point de retour avant d’ouvrir la modale.
     titleEl.value?.focus();
-    await openDetailModal(requested);
+    await openDetailModal(requested, titleEl.value);
   }
 }
 
@@ -460,7 +425,7 @@ onActivated(activateTab);
             :data-testid="`admin-role-type-detail-btn-${row.code}`"
             :title="`Consulter le type de rôle ${row.label} (${row.code})`"
             :aria-label="`Consulter le type de rôle ${row.label} (${row.code})`"
-            @click="openDetailModal(row, $event)"
+            @click="openDetailModal(row, modalTrigger($event))"
           />
           <DsfrButton
             label="Supprimer"
@@ -469,7 +434,7 @@ onActivated(activateTab);
             class="fr-ml-1w"
             :aria-label="`Supprimer le type de rôle ${row.label} (${row.code})`"
             :data-testid="`admin-role-type-delete-btn-${row.code}`"
-            @click="openDetailModal(row, $event, true)"
+            @click="openDetailModal(row, modalTrigger($event), true)"
           />
         </template>
       </RefAppTable>
@@ -512,6 +477,7 @@ onActivated(activateTab);
           <div role="alert">
             <p v-if="deleteError">{{ deleteError }}</p>
             <p v-if="deleteProtection">{{ deleteProtection }}</p>
+            <p v-if="isSystemRole && blockingActorNames.length">Types d’acteurs rattachés au rôle système</p>
             <ul v-if="blockingActorNames.length">
               <li v-for="(name, index) in blockingActorNames" :key="index">{{ name }}</li>
             </ul>
@@ -532,14 +498,7 @@ onActivated(activateTab);
           @cancel="cancelEdit"
         />
         <template v-else-if="selectedRole">
-          <DsfrButton
-            v-if="!draft"
-            data-testid="role-type-edit-btn"
-            label="Modifier"
-            secondary
-            class="fr-mb-2w"
-            @click="isEditing = true"
-          />
+          <DsfrButton data-testid="role-type-edit-btn" label="Modifier" secondary class="fr-mb-2w" @click="isEditing = true" />
           <dl class="role-type-detail-meta fr-mb-3w">
             <dt>Code</dt>
             <dd data-testid="role-type-detail-code">
@@ -570,48 +529,14 @@ onActivated(activateTab);
             </dd>
           </dl>
 
-          <h3 class="fr-h6 fr-mb-1w">{{ preview ? "Modifications à confirmer" : "Permissions applicatives" }}</h3>
-          <RolePermissionsTable
-            :permissions="draft ?? selectedRole.permissions"
-            :editing="!!draft && !preview"
-            :previous="preview ? selectedRole.permissions : undefined"
-            @change="Object.assign(draft!, $event)"
+          <h3 class="fr-h6 fr-mb-1w">Permissions applicatives</h3>
+          <RolePermissionsTable :permissions="selectedRole.permissions" />
+          <DsfrButton
+            label="Modifier les permissions"
+            class="fr-mt-2w"
+            data-testid="role-edit"
+            @click="router.push({ query: { tab: 'tab-app-perms-matrix', roleTypeId: selectedRole.id } })"
           />
-          <p v-if="preview" data-testid="role-permission-impact">
-            {{
-              selectedRole.actorTypes.length
-                ? "Types d’acteurs concernés : " + selectedRole.actorTypes.map(actorName).join(", ")
-                : "Aucun type d’acteur concerné."
-            }}
-          </p>
-          <p v-if="permissionError" role="alert">{{ permissionError }}</p>
-          <div class="fr-mt-2w">
-            <DsfrButton
-              v-if="!draft"
-              label="Modifier les permissions"
-              data-testid="role-edit"
-              @click="draft = { ...selectedRole.permissions }"
-            />
-            <template v-else>
-              <DsfrButton secondary label="Annuler" data-testid="role-cancel" :disabled="savingPermissions" @click="cancelPermissions" />
-              <DsfrButton
-                v-if="!preview"
-                class="fr-ml-1w"
-                label="Prévisualiser"
-                data-testid="role-preview"
-                :disabled="!Object.keys(permissionPatch).length"
-                @click="preview = true"
-              />
-              <DsfrButton
-                v-else
-                class="fr-ml-1w"
-                label="Confirmer les modifications"
-                data-testid="role-confirm"
-                :disabled="savingPermissions"
-                @click="savePermissions"
-              />
-            </template>
-          </div>
         </template>
       </DsfrModal>
 

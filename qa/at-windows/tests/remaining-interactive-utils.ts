@@ -208,6 +208,10 @@ export const remainingScenes = {
     path: "/src/components/admin/AdminPermsMatrixTab.vue",
     props: {},
   },
+  actorTypes: {
+    path: "/src/components/admin/AdminActorTypesTab.vue",
+    props: {},
+  },
   wizard: {
     path: "/src/components/form/ApplicationForm.vue",
     props: {
@@ -327,9 +331,7 @@ export async function mountRemainingScene(
       const directive = (await import(pathsToLoad.mermaid)) as {
         vUseMermaid: unknown;
       };
-      const app = window.__rgaaAtHost?.app as unknown as
-        { directive(name: string, value: unknown): unknown } | undefined;
-      app?.directive("use-mermaid", directive.vUseMermaid);
+      window.__rgaaAtHost?.app.directive("use-mermaid", directive.vUseMermaid);
     }
   }, scene);
 }

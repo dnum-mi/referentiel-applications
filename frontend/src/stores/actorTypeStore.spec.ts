@@ -53,6 +53,31 @@ describe("Types d'acteurs", () => {
     expect(store.isLoading).toBe(false);
   });
 
+  it.each(["succès", "échec"])("ignore une réponse tardive lors du retour dans Gestion des acteurs (%s)", async (outcome) => {
+    const store = useActorTypeStore();
+    const previous = Promise.withResolvers<unknown>();
+    const current = Promise.withResolvers<unknown>();
+    const created = { id: "rssi", label: "RSSI" };
+    api.actorTypeControllerFindAll.mockReturnValueOnce(previous.promise).mockReturnValueOnce(current.promise);
+    const first = store.fetchAll();
+    const second = store.fetchAll();
+    if (outcome === "succès") {
+      current.resolve({ response: { ok: true }, data: { results: [actorType, created] } });
+      await second;
+      previous.resolve({ response: { ok: true }, data: { results: [actorType] } });
+    } else {
+      previous.reject(new Error("Ancienne lecture"));
+      await first;
+      expect(store.isLoading).toBe(true);
+      current.resolve({ response: { ok: true }, data: { results: [actorType, created] } });
+    }
+    await expect(first).resolves.toBe(false);
+    await expect(second).resolves.toBe(true);
+    expect(store.actorTypes).toEqual([actorType, created]);
+    expect(store.isLoading).toBe(false);
+    expect(store.error).toBeNull();
+  });
+
   it("récupère un type par identifiant sans remplacer la liste", async () => {
     api.actorTypeControllerFindOne.mockResolvedValue({ response: { ok: true }, data: actorType });
     const store = useActorTypeStore();

@@ -81,7 +81,7 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
   expect(header.get("strong").text()).toBe("Sécurité");
   expect(header.text()).toContain("(SSI)");
   expect(header.findAll("li").map((item) => item.text())).toEqual(["Sécurité SI (RSSI)", "Par défaut"]);
-  expect(wrapper.text()).toContain("Aucun type associé");
+  expect(wrapper.text()).toContain("Aucun type d’acteur associé");
   const link = wrapper.get('[data-testid="role-matrix-ssi-Link"]');
   expect(link.text()).toContain("Écriture seule (historique)");
   expect(link.get("select").element).toHaveValue("");
@@ -98,7 +98,7 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
   const preview = wrapper.get('[role="dialog"]');
   expect(wrapper.text()).not.toContain("LEGACY_");
   expect(preview.text()).toContain("utilisateurs sans affectation");
-  expect(preview.text()).toContain("Aucun type associé");
+  expect(preview.text()).toContain("Aucun type d’acteur associé");
   expect(preview.text()).toContain("Lecture et écriture → Aucun droit");
   expect(preview.findAll("tbody tr")).toHaveLength(3);
   expect(preview.text()).not.toContain("Liens externes");
@@ -122,8 +122,12 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
 
 it("révèle toute la cellule au focus clavier sans déplacer la vue au clic", async () => {
   const wrapper = await render();
+  const table = wrapper.get<HTMLTableElement>('[data-testid="role-matrix-table"]');
+  expect(table.element.tabIndex).toBe(-1);
+  expect(table.attributes("aria-describedby")).toBe("role-matrix-legend");
   const cell = wrapper.get<HTMLElement>('[data-testid="role-matrix-ssi-Link"] .permission-cell');
   const input = cell.get("select");
+  expect(input.element.tabIndex).toBe(0);
   cell.element.scrollIntoView = vi.fn();
   const matches = vi.spyOn(input.element, "matches");
   matches.mockReturnValue(false);
@@ -349,4 +353,76 @@ it("conserve le brouillon après un refus et interdit la confirmation si la rele
   await wrapper.get('[data-testid="role-matrix-retry"]').trigger("click");
   await flushPromises();
   expect(wrapper.get(control("free-Metadata")).element).toHaveValue("Read");
+});
+
+it.each(["succès", "échec"])("ignore la lecture lancée avant le changement de rattachement (%s)", async (outcome) => {
+  const pending = Promise.withResolvers<typeof success>();
+  getMatrix.mockReturnValueOnce(pending.promise);
+  const wrapper = await render();
+  wrapper.vm.active = false;
+  await flushPromises();
+  getMatrix.mockResolvedValueOnce({ ...success, data: [roles[1]] });
+  wrapper.vm.active = true;
+  await flushPromises();
+  if (outcome === "succès") pending.resolve(success);
+  else pending.reject(new Error("lecture périmée"));
+  await flushPromises();
+  expect(wrapper.find("table").exists()).toBe(true);
+  expect(wrapper.find(control("ssi-App")).exists()).toBe(false);
+});
+
+it.each(["ssi", "supprimé"])("place le focus sur le rôle demandé ou signale son absence (%s)", async (targetRoleId) => {
+  const wrapper = mount(RolePermissionsMatrix, {
+    attachTo: document.body,
+    props: { targetRoleId },
+    global: { stubs: { DsfrModal: true } },
+  });
+  const scroll = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    await flushPromises();
+    if (targetRoleId === "ssi") {
+      expect(wrapper.get("#matrix-role-ssi").element).toHaveFocus();
+      expect(scroll).toHaveBeenCalledWith({ block: "center", inline: "nearest" });
+    } else {
+      const status = wrapper.get('[data-testid="role-matrix-status"]');
+      expect(status.element).toHaveFocus();
+      expect(status.text()).toContain("ne figure plus");
+    }
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original;
+  }
+});
+
+it("distingue les rôles migrés homonymes dans les lignes, les noms accessibles et l’aperçu", async () => {
+  const migrated = ["a", "b"].map((id) => ({ ...roles[1], id, code: "LEGACY_" + id.repeat(32) }));
+  getMatrix.mockResolvedValueOnce({ ...success, data: migrated });
+  const wrapper = await render();
+  for (const { id, code } of migrated) {
+    expect(wrapper.get(`[data-testid="role-matrix-row-${id}"] th`).text()).toContain(code);
+    expect(wrapper.get(`label[for="matrix-${id}-Compliance"]`).text()).toContain(code);
+    await wrapper.get(control(`${id}-Compliance`)).setValue("Read");
+  }
+  await wrapper.get(save).trigger("click");
+  expect(wrapper.findAll('[role="dialog"] h3').map((h) => h.text())).toEqual(migrated.map(({ label, code }) => `${label} (${code})`));
+});
+
+it("retire définitivement une cellule appliquée ailleurs et conserve le reste du brouillon après deux réactivations", async () => {
+  const wrapper = await render();
+  await wrapper.get(control("free-Compliance")).setValue("Write");
+  await wrapper.get(control("free-Hosting")).setValue("Read");
+  for (const applied of [true, false]) {
+    wrapper.vm.active = false;
+    await flushPromises();
+    getMatrix.mockResolvedValueOnce({
+      ...success,
+      data: [{ ...roles[1], permissions: { ...allFalsePermissions, ComplianceRead: applied, ComplianceWrite: applied } }],
+    });
+    wrapper.vm.active = true;
+    await flushPromises();
+    expect(wrapper.get(control("free-Compliance")).element).toHaveValue(applied ? "Write" : "none");
+    expect(wrapper.get(control("free-Hosting")).element).toHaveValue("Read");
+    expect(wrapper.text()).toContain("1 modification en attente sur 1 rôle");
+  }
 });

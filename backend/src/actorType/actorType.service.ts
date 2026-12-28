@@ -19,6 +19,7 @@ import { ActorType, Prisma } from "@prisma/client";
 import { BaseService } from "src/common/base.service";
 import { PaginatedResponseDto } from "src/common/dto";
 import { forEachInSeries } from "src/common/utils/for-each-in-series";
+import type { ServiceOptions } from "src/common/utils/types";
 import { PrismaService } from "src/prisma/prisma.service";
 import { ActorTypeFiltersDto } from "./dto/actor-type-filters.dto";
 import {
@@ -46,7 +47,7 @@ export class ActorTypeService extends BaseService<
   // Surcharge de BaseService.findAll : exclut par défaut le type d'acteur système (isDefault),
   // non assignable à un acteur réel (cf. `includeSystem`, utilisé par la matrice des permissions
   // qui a besoin de tous les types, système compris, pour résoudre les libellés des lignes).
-  public async findAll({
+  public findAll({
     includeSystem,
     ...pagination
   }: ActorTypeFiltersDto): Promise<PaginatedResponseDto<ActorType>> {
@@ -97,38 +98,66 @@ export class ActorTypeService extends BaseService<
 
   // Le type système et les types utilisés restent nécessaires à la résolution
   // des droits ; supprimer un type utilisé ne doit jamais détacher ses acteurs.
-  public async delete(id: string): Promise<ActorType> {
-    const actorType = await this.findOne(id);
-    if (actorType.isDefault) {
-      throw new BadRequestException({
-        code: "DEFAULT_ACTOR_TYPE_REQUIRED",
-        message:
-          "The default actor type is required for users without an actor assignment.",
+  public delete(
+    id: string,
+    {
+      userId,
+    }: ServiceOptions<ActorType, PrismaService["actorType"]> & {
+      userId: string;
+    },
+  ): Promise<ActorType> {
+    return this.prisma.$transaction(async (tx) => {
+      // Figer le rattachement avant de lire l'ancien rôle à journaliser.
+      await tx.$queryRaw`SELECT id FROM "ActorType" WHERE id = ${id} FOR UPDATE`;
+      const current = await tx.actorType.findUnique({
+        where: { id },
+        include: { roleType: true, _count: { select: { actors: true } } },
       });
-    }
-    if (await this.prisma.actor.count({ where: { actorTypeId: id } })) {
-      throw new ConflictException(ACTOR_TYPE_IN_USE);
-    }
-
-    try {
-      return await super.delete(id);
-    } catch (error) {
-      // La FK restrictive couvre aussi un acteur rattaché après le contrôle.
-      // PostgreSQL 18 renvoie SQLSTATE 23001 pour RESTRICT ; Prisma 6 ne le
-      // normalise pas en P2003. Limiter ce repli à la contrainte des acteurs.
-      const isActorRestriction =
-        error instanceof Prisma.PrismaClientUnknownRequestError &&
-        error.message.includes('PostgresError { code: "23001"') &&
-        /\bActor_actorTypeId_fkey\b/.test(error.message);
-      if (
-        (error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2003") ||
-        isActorRestriction
-      ) {
-        throw new ConflictException(ACTOR_TYPE_IN_USE);
+      if (!current)
+        throw new NotFoundException({
+          code: "RESOURCE_NOT_FOUND",
+          message: "The requested resource was not found.",
+        });
+      if (current.isDefault) {
+        throw new BadRequestException({
+          code: "DEFAULT_ACTOR_TYPE_REQUIRED",
+          message:
+            "The default actor type is required for users without an actor assignment.",
+        });
       }
-      throw error;
-    }
+      if (current._count.actors) throw new ConflictException(ACTOR_TYPE_IN_USE);
+
+      const deleted = await tx.actorType
+        .delete({ where: { id } })
+        .catch((error) => {
+          // La FK restrictive couvre aussi un acteur rattaché après le contrôle.
+          // PostgreSQL 18 renvoie SQLSTATE 23001 pour RESTRICT ; Prisma 6 ne le
+          // normalise pas en P2003. Limiter ce repli à la contrainte des acteurs.
+          const isActorRestriction =
+            error instanceof Prisma.PrismaClientUnknownRequestError &&
+            error.message.includes('PostgresError { code: "23001"') &&
+            /\bActor_actorTypeId_fkey\b/.test(error.message);
+          if (
+            (error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2003") ||
+            isActorRestriction
+          ) {
+            throw new ConflictException(ACTOR_TYPE_IN_USE);
+          }
+          throw error;
+        });
+      if (current.roleType) {
+        await tx.metadata.create({
+          data: {
+            action: "delete",
+            createdById: userId,
+            description: `Fin du rattachement du type d’acteur ${escapeHtml(deleted.label)} au rôle ${escapeHtml(current.roleType.label)}`,
+            permissionAudit: assignmentAudit(deleted, current.roleType, null),
+          },
+        });
+      }
+      return deleted;
+    });
   }
 
   public async getPermsMatrix(
@@ -194,7 +223,7 @@ export class ActorTypeService extends BaseService<
     };
   }
 
-  public async updatePermsMatrix(
+  public updatePermsMatrix(
     matrix: AppPermsDto[],
     requestorId: string,
   ): Promise<AppPermsDto[]> {

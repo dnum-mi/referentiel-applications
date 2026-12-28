@@ -255,8 +255,8 @@ Les données de mise à jour doivent correspondre aux champs
     description:
       "Type d'acteur encore utilisé : réaffecter ou retirer les acteurs concernés avant de réessayer",
   })
-  public async delete(@Param("id") id: string) {
-    return this.actorTypeService.delete(id);
+  public async delete(@Param("id") id: string, @UserId() userId: string) {
+    return this.actorTypeService.delete(id, { userId });
   }
   @Post(":id/role/preview")
   @HttpCode(200)
