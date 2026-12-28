@@ -517,6 +517,36 @@ export class ActorService {
     return { organization: newOrg };
   }
 
+  // Les effets externes ne doivent partir qu’après validation de la transaction.
+  async afterTransfer(
+    actors: Pick<
+      ActorWithRelations,
+      "email" | "firstname" | "lastname" | "applicationId"
+    >[],
+    applications: { id: string }[],
+    userId: string,
+  ) {
+    for (const { id } of applications) {
+      try {
+        await this.applicationService.updateApplicationQuality(id);
+        await this.applicationService.recordQualityCampaignActions(id, userId);
+      } catch (error) {
+        Logger.warn(
+          `Actor transfer quality refresh failed for ${id}: ${errorKind(error)}`,
+        );
+      }
+    }
+    for (const actor of actors) {
+      try {
+        await this.sendActorNotificationIfEnabled(actor, "updated", [
+          "Type d'acteur",
+        ]);
+      } catch (error) {
+        Logger.warn(`Actor transfer notification failed: ${errorKind(error)}`);
+      }
+    }
+  }
+
   private async sendActorNotificationIfEnabled(
     actor: Pick<
       ActorWithRelations,

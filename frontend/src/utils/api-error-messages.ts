@@ -5,6 +5,11 @@ export const errorMessages: Record<string, string> = {
   ACTIVE_TOKEN_LIMIT_REACHED:
     "Limite de {limit} tokens actifs atteinte. Vous en avez {count}. Révoquez un token inutilisé avant d’en créer un autre.",
   ACTOR_NOT_FOUND: "Acteur introuvable",
+  ACTOR_TYPE_NOT_FOUND: "Ce type d’acteur n’existe plus. Actualisez la liste.",
+  ACTOR_TRANSFER_EMPTY: "Ce type n’a plus d’affectation à réaffecter. Actualisez la liste.",
+  ACTOR_TRANSFER_INVALID: "Choisissez un autre type d’acteur, hors type par défaut.",
+  ACTOR_TRANSFER_STALE: "Les affectations, les types ou les droits ont changé. Vérifiez à nouveau l’aperçu.",
+  ACTOR_TRANSFER_DUPLICATE: "Des affectations seraient en double. Vérifiez à nouveau l’aperçu.",
   ACTOR_TYPE_IN_USE:
     "Impossible de supprimer un type d'acteur encore utilisé. Réaffectez ou retirez les acteurs concernés avant de réessayer.",
   ADMIN_REQUIRED: "Cette action est réservée aux administrateurs",

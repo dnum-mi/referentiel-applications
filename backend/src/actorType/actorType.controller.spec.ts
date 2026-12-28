@@ -10,6 +10,7 @@ describe("Administration des types d'acteur", () => {
         updatePermsMatrix,
       } as unknown as ActorTypeService,
       {} as never,
+      {} as never,
     );
     await expect(controller.updateMatrix([], "admin")).resolves.toEqual([]);
     expect(updatePermsMatrix).toHaveBeenCalledWith([], "admin");
@@ -38,6 +39,7 @@ describe("Administration des types d'acteur", () => {
         metadata,
         $transaction: (work) => work({ actorType, metadata }),
       } as never),
+      {} as never,
       {} as never,
     );
     return { controller, actorType, metadata };

@@ -2,13 +2,15 @@
 import { ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
-import type { ActorTypeDto } from "@/client/types.gen";
+import type { ManagedActorTypeDto } from "@/client/types.gen";
 import { useSubmissionFocus } from "@/composables/use-submission-focus";
+import { errorMessages } from "@/utils/api-error-messages";
 import { backendErrorMessage } from "@/utils/api-error";
 
-const props = defineProps<{ actorType: ActorTypeDto; mode: "edit" | "delete"; role: string }>();
-const emit = defineEmits<{ close: []; saved: [message: string] }>();
+const props = defineProps<{ actorType: ManagedActorTypeDto; mode: "edit" | "delete"; role: string }>();
+const emit = defineEmits<{ close: []; transfer: []; saved: [message: string] }>();
 const deleting = props.mode === "delete";
+const inUse = ref(deleting && props.actorType.actorCount > 0);
 const label = ref(props.actorType.label);
 const description = ref(props.actorType.description ?? "");
 const saving = ref(false);
@@ -20,7 +22,7 @@ function close() {
 }
 
 async function submit() {
-  if (saving.value || (!deleting && !label.value.trim())) return;
+  if (inUse.value || saving.value || (!deleting && !label.value.trim())) return;
   saving.value = true;
   error.value = "";
   const path = { id: props.actorType.id };
@@ -28,6 +30,10 @@ async function submit() {
     const result = await (deleting
       ? api.actorTypeControllerDelete({ path })
       : api.actorTypeControllerUpdate({ path, body: { label: label.value.trim(), description: description.value.trim() } }));
+    if (deleting && result.error?.code === "ACTOR_TYPE_IN_USE") {
+      inUse.value = true;
+      return;
+    }
     if (!isApiSuccess(result)) throw new Error("Actor type request failed", { cause: result.error });
     emit("saved", deleting ? "Le type d’acteur a été supprimé." : "Le type d’acteur a été modifié.");
   } catch (reason) {
@@ -47,7 +53,8 @@ async function submit() {
       <p v-if="actorType.code">
         Code du type d’acteur <strong>{{ actorType.code }}</strong>
       </p>
-      <template v-if="deleting">
+      <p v-if="inUse" role="alert" class="fr-error-text">{{ errorMessages.ACTOR_TYPE_IN_USE }}</p>
+      <template v-else-if="deleting">
         <p>Cette suppression est définitive. Les autres types d’acteurs et leurs droits seront conservés.</p>
         <p v-if="actorType.roleTypeId">
           Le rôle <strong>{{ role }}</strong> sera conservé.
@@ -61,7 +68,9 @@ async function submit() {
       <p v-if="error" role="alert" class="fr-error-text">{{ error }}</p>
       <div class="fr-btns-group fr-btns-group--inline">
         <DsfrButton type="button" label="Annuler" secondary :disabled="saving" @click="close" />
+        <DsfrButton v-if="inUse" type="button" label="Réaffecter les acteurs" @click="emit('transfer')" />
         <DsfrButton
+          v-else
           type="submit"
           :label="deleting ? 'Confirmer la suppression' : 'Enregistrer'"
           :disabled="saving || (!deleting && !label.trim())"

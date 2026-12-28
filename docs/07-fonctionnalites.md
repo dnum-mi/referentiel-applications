@@ -554,7 +554,16 @@ Pour changer le rôle d’un type existant (#3480), cliquez sur **Modifier le r�
 
 Dans **Types d’acteurs**, choisissez **Modifier** pour changer le libellé ou la description. Le code, les affectations aux applications et les droits hérités restent inchangés.
 
-Pour retirer un type inutilisé, choisissez **Supprimer** puis **Confirmer la suppression**. Le rôle associé et ses permissions sont conservés. Si une personne ou un groupe utilise encore ce type, réaffectez les acteurs concernés dans **Gestion des acteurs** avant de réessayer. Le type par défaut reste nécessaire aux utilisateurs sans affectation.
+Pour retirer un type inutilisé, choisissez **Supprimer** puis **Confirmer la suppression**. Le rôle associé et ses permissions sont conservés. Si une personne ou un groupe utilise encore ce type, la suppression est bloquée. Vous pouvez modifier les affectations individuellement dans **Gestion des acteurs** ou les réaffecter toutes à un autre type. Le type par défaut reste nécessaire aux utilisateurs sans affectation.
+
+### Réaffecter tous les acteurs à un autre type
+
+Dans **Types d’acteurs**, l’administrateur global choisit **Réaffecter** sur la ligne du type utilisé ou **Réaffecter les acteurs** après une suppression bloquée. Le type par défaut est exclu du transfert.
+
+1. Choisissez le type de destination. Par défaut, le type d’origine reste disponible après le transfert. Cochez **Supprimer le type d’origine après la réaffectation** pour le retirer en même temps. Le rôle associé est conservé.
+2. Choisissez **Prévisualiser**. Vérifiez le nombre d’affectations individuelles et de groupes, les applications et les éventuelles fiches sans application. Les gains et pertes portent sur les droits hérités du type. Les autres sources de droits d’un utilisateur restent inchangées.
+3. Vérifiez les éventuels doublons. Sur une même application, deux fiches individuelles de même adresse électronique ou deux groupes de même organisation ne peuvent pas aboutir au même type lors du transfert. Corrigez les doublons signalés dans **Gestion des acteurs**, puis relancez l’aperçu.
+4. Confirmez le transfert. Si les affectations ou les droits ont changé depuis l’aperçu, vérifiez un nouvel aperçu. Le transfert, sa trace dans l’historique et la suppression éventuelle du type sont enregistrés ensemble. Les fiches des acteurs conservent leurs identifiants et leurs liens aux applications.
 
 ### Consulter les droits d’un type d’acteur (#3481)
 

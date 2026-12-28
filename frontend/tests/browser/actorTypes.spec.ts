@@ -20,12 +20,12 @@ test("ouvre le rôle depuis les deux fiches, réaffecte uniquement RSSI et rées
     if (pathname.endsWith("/role-types/permissions/matrix")) return route.fulfill({ json: matrix() });
     if (pathname.endsWith("/role-types")) return route.fulfill({ json: roles });
     if (pathname.endsWith("/role-types/ssi")) return route.fulfill({ json: matrix()[1] });
-    if (pathname.endsWith("/actorTypes")) {
+    if (pathname.endsWith("/actorTypes/admin/list")) {
       if (failRefresh) {
         failRefresh = false;
         return route.fulfill({ status: 500, json: {} });
       }
-      return route.fulfill({ json: { results: types, total: types.length } });
+      return route.fulfill({ json: types.map((type) => ({ ...type, actorCount: 0 })) });
     }
     if (pathname.endsWith("/RSSI/inherited-permissions")) {
       const role = roles.find((r) => r.id === types[0].roleTypeId)!;
@@ -99,13 +99,11 @@ test("gère un type au clavier et actualise les rattachements de la matrice sans
     if (pathname.endsWith("/role-types/permissions/matrix")) return route.fulfill({ json: [{ ...role, actorTypes: types }] });
     if (pathname.endsWith("/role-types")) return route.fulfill({ json: [role] });
     if (pathname.endsWith("/role-types/ssi")) return route.fulfill({ json: role });
-    if (pathname.endsWith("/actorTypes")) {
-      if (req.method() === "POST") {
-        types.push({ ...req.postDataJSON(), id: "recette" });
-        return route.fulfill({ status: 201, json: types[1] });
-      }
-      return route.fulfill({ json: { results: types, total: types.length } });
+    if (pathname.endsWith("/actorTypes") && req.method() === "POST") {
+      types.push({ ...req.postDataJSON(), id: "recette" });
+      return route.fulfill({ status: 201, json: types[1] });
     }
+    if (pathname.endsWith("/actorTypes/admin/list")) return route.fulfill({ json: types.map((type) => ({ ...type, actorCount: 0 })) });
     if (pathname.endsWith("/actorTypes/recette") && req.method() === "PATCH") {
       Object.assign(types[1], req.postDataJSON());
       return route.fulfill({ json: types[1] });
@@ -158,4 +156,71 @@ test("gère un type au clavier et actualise les rattachements de la matrice sans
   await matrix.press("Enter");
   await expect(row.getByRole("listitem")).toHaveText(["Responsable (RSSI)"]);
   expect(writes).toEqual(["POST", "PATCH", "DELETE"]);
+});
+
+test("réaffecte les acteurs depuis une suppression bloquée, avec aperçu obligatoire au clavier", async ({ page }) => {
+  const types = [
+    { id: "src", code: "RSSI", label: "Sécurité", actorCount: 3, roleTypeId: "ssi" },
+    { id: "dest", code: "CSN", label: "Coordination", actorCount: 1, roleTypeId: "ssi" },
+    { id: "default", label: "Défaut", isDefault: true, actorCount: 0 },
+  ];
+  const writes: string[] = [];
+  await page.route("**/api/v2/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname.endsWith("/config")) return route.fulfill({ json: { oidcConfigUrl: "https://oidc.example.invalid", oidcClientId: "qa" } });
+    if (pathname.endsWith("/users/me")) return route.fulfill({ json: { id: "admin", role: "ADMIN", permissions: ["GlobalAdminManage"] } });
+    if (pathname.endsWith("/role-types")) return route.fulfill({ json: [{ id: "ssi", code: "SSI", label: "Sécurité" }] });
+    if (pathname.endsWith("/actorTypes/admin/list")) return route.fulfill({ json: types });
+    writes.push(req.method());
+    if (pathname.endsWith("/src/actors/preview")) {
+      expect(req.postDataJSON()).toEqual({ targetTypeId: "dest", deleteSource: true });
+      return route.fulfill({
+        json: {
+          source: "Sécurité (RSSI)",
+          target: "Coordination (CSN)",
+          groups: 1,
+          individuals: 2,
+          withoutApplication: 0,
+          applications: [{ id: "alpha", label: "Alpha", assignments: 3 }],
+          gains: [],
+          losses: [],
+          conflicts: [],
+          revision: "v1",
+        },
+      });
+    }
+    if (pathname.endsWith("/src/actors")) {
+      expect(req.postDataJSON()).toEqual({ targetTypeId: "dest", deleteSource: true, revision: "v1" });
+      types.shift();
+      types[0].actorCount = 4;
+      return route.fulfill({ status: 204 });
+    }
+    await route.abort();
+  });
+  await page.goto("/tests/browser/fixtures/actorTypes.html");
+  const dialog = page.getByRole("dialog");
+  const direct = page.getByRole("button", { name: "Réaffecter les acteurs de Sécurité" });
+  await direct.press("Enter");
+  await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(direct).toBeFocused();
+  await page.getByTestId("actor-type-delete-src").press("Enter");
+  await expect(dialog).toContainText("encore utilisé");
+  await dialog.getByRole("button", { name: "Réaffecter les acteurs" }).press("Enter");
+  await expect(dialog.getByRole("button", { name: "Prévisualiser" })).toBeDisabled();
+  await dialog.getByRole("combobox").selectOption("dest");
+  await dialog.getByRole("checkbox").press("Space");
+  await dialog.getByRole("button", { name: "Prévisualiser" }).press("Enter");
+  await expect(dialog.getByRole("region", { name: "Aperçu de la réaffectation" })).toBeFocused();
+  await expect(dialog).toContainText("Alpha — 3 affectations");
+  await expect(dialog).toContainText("supprimé définitivement");
+  expect(writes).toEqual(["POST"]);
+  const audit = await new AxeBuilder({ page }).include("dialog").analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await dialog.getByRole("button", { name: "Réaffecter et supprimer le type" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Types d’acteurs", exact: true })).toBeFocused();
+  await expect(page.getByRole("row").filter({ hasText: "Coordination" }).getByRole("cell", { name: "4", exact: true })).toBeVisible();
+  await expect(direct).toHaveCount(0);
+  expect(writes).toEqual(["POST", "PATCH"]);
 });
