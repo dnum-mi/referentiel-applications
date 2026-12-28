@@ -22,6 +22,13 @@ export class UserNotificationService {
       shouldNotify &&
       typeguardIncludes(status, [ReportStatus.done, ReportStatus.in_progress]);
     if (needNotify) {
+      const recipients =
+        await this.notificationService.recipientIdsForApplication(
+          [report.notifier],
+          report.applicationId,
+        );
+      if (!recipients.length) return;
+
       // #2377 : l'email est un COMPLÉMENT à la notification in-app. Son échec (SMTP indisponible)
       // ne doit ni faire échouer la mise à jour du statut du signalement (500 à l'admin), ni
       // empêcher la notification in-app — seul canal qui prévient réellement le déclarant. On

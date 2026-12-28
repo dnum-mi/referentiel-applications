@@ -1,4 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import type { Requestor } from "src/user/entities/user.entity";
 import { BaseService } from "src/common/base.service";
 import { PrismaService } from "src/prisma/prisma.service";
 import {
@@ -50,7 +52,11 @@ export class BusinessDivisionService extends BaseService<
     }
   }
 
-  public async search(searchParams: BusinessDivisionFiltersDto) {
+  public search(
+    searchParams: BusinessDivisionFiltersDto,
+    requestor: Requestor,
+  ) {
+    const scope = applicationScopeWhere(requestor);
     const where = this.queryBuilder.buildSearchWhere(searchParams);
     const orderBy = this.queryBuilder.buildOrderBy(searchParams);
     return this.findAll({
@@ -59,7 +65,12 @@ export class BusinessDivisionService extends BaseService<
       page: searchParams.page,
       pageSize: searchParams.pageSize,
       include: {
-        _count: { select: { organizations: true, applications: true } },
+        _count: {
+          select: {
+            organizations: true,
+            applications: scope ? { where: scope } : true,
+          },
+        },
       },
     });
   }

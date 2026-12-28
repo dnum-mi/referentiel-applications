@@ -5,6 +5,10 @@ import {
 } from "@nestjs/common";
 import { Permission, Prisma } from "@prisma/client";
 import { CheckPermissions } from "src/common/service/check-permissions.service";
+import {
+  applicationScopeWhere,
+  assertApplicationInScope,
+} from "src/common/utils/application-scope";
 import { Requestor } from "src/user/entities/user.entity";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateReportDto } from "./dto/create-report.dto";
@@ -14,6 +18,15 @@ const REPORT_NOT_FOUND = {
   code: "REPORT_NOT_FOUND",
   message: "Report not found.",
 };
+
+// Les signalements généraux ne sont rattachés à aucune fiche. Pour les
+// autres, appliquer le périmètre avant recherche, comptage et pagination.
+function reportScopeWhere(
+  requestor: Requestor,
+): Prisma.ReportWhereInput | undefined {
+  const scope = applicationScopeWhere(requestor);
+  if (scope) return { OR: [{ applicationId: null }, { application: scope }] };
+}
 
 @Injectable()
 export class ReportsService {
@@ -38,6 +51,7 @@ export class ReportsService {
       applicationId,
     );
     if (applicationId) {
+      await assertApplicationInScope(this.prisma, requestor, applicationId);
       if (!hasPostPerm) {
         throw new ForbiddenException({
           code: "APPLICATION_REPORT_FORBIDDEN",
@@ -99,26 +113,13 @@ export class ReportsService {
 
     const where: { AND: Prisma.ReportWhereInput[] } = { AND: [] };
 
+    const scope = reportScopeWhere(requestor);
+    if (scope) where.AND.push(scope);
+    if (!hasApplicationReadPerms || !all) {
+      where.AND.push({ notifierId: { equals: requestor.id } });
+    }
     if (applicationId) {
-      if (!hasApplicationReadPerms || !all) {
-        where.AND.push({
-          notifierId: {
-            equals: requestor.id,
-          },
-        });
-      }
-
-      where.AND.push({
-        applicationId: {
-          equals: applicationId,
-        },
-      });
-    } else if (!hasApplicationReadPerms || !all) {
-      where.AND.push({
-        notifierId: {
-          equals: requestor.id,
-        },
-      });
+      where.AND.push({ applicationId: { equals: applicationId } });
     }
 
     if (searchReport) {
@@ -184,7 +185,7 @@ export class ReportsService {
    * @returns Le signalement trouvé.
    * @throws NotFoundException Si le signalement n'est pas trouvé.
    */
-  async findOne(id: string, requestor: Requestor) {
+  async findOne(id: string, requestor: Requestor, applicationId: string) {
     const hasApplicationReadPerms = await this.checkPermissions.can(
       [Permission.ReportRead, Permission.ReportManage],
       requestor,
@@ -192,6 +193,8 @@ export class ReportsService {
 
     const where: Prisma.ReportWhereUniqueInput = {
       id,
+      applicationId,
+      application: applicationScopeWhere(requestor),
       ...(hasApplicationReadPerms ? {} : { notifierId: requestor.id }),
     };
 
@@ -211,34 +214,33 @@ export class ReportsService {
     return report;
   }
 
-  /**
-   * Met à jour un signalement existant.
-   * @param id L'identifiant du signalement.
-   * @param data Les données de mise à jour.
-   * @returns Le signalement mis à jour.
-   * @throws NotFoundException Si le signalement n'est pas trouvé.
-   */
-  // Scoping (#2367) : sur la route `/applications/:applicationId/reports`, le signalement doit
-  // appartenir à cette application — sinon un ReportManage accordé sur A (via la matrice des
-  // droits d'un type d'acteur) permettait de modifier/supprimer le signalement de n'importe
-  // quelle autre application. `applicationId` est omis par le contrôleur global `/reports`, où
-  // ReportManage est un droit de rôle global (CONTRIBUTOR+) couvrant volontairement tous les
-  // signalements.
-  private async assertBelongsToApplication(id: string, applicationId?: string) {
-    if (!applicationId) return;
-    const report = await this.prisma.report.findUnique({
-      where: { id },
-      select: { applicationId: true },
-    });
-    if (!report || report.applicationId !== applicationId) {
-      throw new NotFoundException(REPORT_NOT_FOUND);
+  // #2367 : l'identifiant de la fiche dans l'URL doit correspondre au
+  // signalement. Sur /reports/:id, seul le périmètre restreint les fiches.
+  private async writableReportWhere(
+    id: string,
+    requestor: Requestor,
+    applicationId?: string,
+  ): Promise<Prisma.ReportWhereUniqueInput> {
+    const scope = reportScopeWhere(requestor);
+    const where = { ...scope, id, applicationId };
+    if (applicationId || scope) {
+      const report = await this.prisma.report.findUnique({
+        where,
+        select: { id: true },
+      });
+      if (!report) throw new NotFoundException(REPORT_NOT_FOUND);
     }
+    return where;
   }
 
-  async update(id: string, data: UpdateReportDto, applicationId?: string) {
-    await this.assertBelongsToApplication(id, applicationId);
+  async update(
+    id: string,
+    data: UpdateReportDto,
+    requestor: Requestor,
+    applicationId?: string,
+  ) {
     return this.prisma.report.update({
-      where: { id },
+      where: await this.writableReportWhere(id, requestor, applicationId),
       data,
       include: {
         notifier: true,
@@ -248,10 +250,9 @@ export class ReportsService {
     });
   }
 
-  async delete(id: string, applicationId?: string) {
-    await this.assertBelongsToApplication(id, applicationId);
+  async delete(id: string, requestor: Requestor, applicationId: string) {
     return this.prisma.report.delete({
-      where: { id },
+      where: await this.writableReportWhere(id, requestor, applicationId),
     });
   }
 }

@@ -23,6 +23,8 @@ import {
 import { Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PaginatedResponseDto } from "src/common/dto/paginated-response.dto";
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import {
   CreateTagDto,
@@ -80,9 +82,10 @@ Information requise :
   
   - Retourne une liste paginée ou non de tags.
   - Filtrage possible par nom.
+  - Le nombre d’applications associées à chaque tag tient compte du périmètre administratif.
   - Tri possible par :
-    - \`popularité\` (défaut)
-    - \`name\`
+    - \`popularité\` (par défaut sans restriction de périmètre administratif)
+    - \`name\` (par défaut pour un administrateur de périmètre)
     - \`createdAt\`
   - Ordre : \`asc\` ou \`desc\`.
   `,
@@ -91,8 +94,8 @@ Information requise :
     description: "Liste des tags trouvés",
     type: PaginatedResponseDto.of(TagDto),
   })
-  findAll(@Query() filters: TagFiltersDto) {
-    return this.tagsService.findAllTags(filters);
+  findAll(@Query() filters: TagFiltersDto, @User() requestor: Requestor) {
+    return this.tagsService.findAllTags(filters, requestor);
   }
 
   @Patch(":id")

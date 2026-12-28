@@ -12,6 +12,7 @@ import { DELEGATED_AUTH } from "src/permissions/delegated-auth";
 import type { DelegatedAuth } from "src/permissions/delegated-auth";
 import { IMPERSONATION_AUTH } from "src/permissions/impersonation-auth";
 import type { ImpersonationAuth } from "src/permissions/impersonation-auth";
+import { TOKEN_ACCOUNT_ROLE } from "src/token/domain/token.entity";
 import { OrganizationDto } from "src/organizations/dto/organizations.dto";
 
 export class UserFollowedApplicationDto {
@@ -200,6 +201,7 @@ export class Requestor extends UserWithPermissions {
   /** Contexte vérifié par le middleware, jamais fourni par le client ni exposé en JSON. */
   [DELEGATED_AUTH]?: DelegatedAuth;
   [IMPERSONATION_AUTH]?: ImpersonationAuth;
+  [TOKEN_ACCOUNT_ROLE]?: Roles;
 
   @IsArray()
   @IsOptional()

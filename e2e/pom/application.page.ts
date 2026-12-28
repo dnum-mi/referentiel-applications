@@ -127,6 +127,26 @@ export class ApplicationPage extends BasePage {
     if (tab) await this.expectTabActive(tab);
   }
 
+  async expectAccessDenied(id: string, scope: string): Promise<void> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse(
+        (res) =>
+          res.request().method() === "GET" &&
+          new URL(res.url()).pathname === `/api/v2/applications/${id}`,
+      ),
+      this.goto(`/applications/${id}/tab-infos`),
+    ]);
+    expect(response.status()).toBe(403);
+    await expect(this.byTestId("application-scope")).toContainText(scope);
+    await expect(this.byTestId("application-error")).toContainText(
+      "Accès refusé",
+    );
+    await expect(this.root()).toHaveCount(0);
+    await expect(this.byTestId("application-metadata-highlight")).toHaveCount(
+      0,
+    );
+  }
+
   async openTab(tab: AppTab): Promise<void> {
     await this.goto(`/applications/${this.currentId}/${tab}`);
     await this.expectTabActive(tab);

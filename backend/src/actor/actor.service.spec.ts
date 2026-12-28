@@ -64,7 +64,7 @@ function setup() {
 describe("Administration des acteurs", () => {
   afterEach(() => jest.restoreAllMocks());
   it("renvoie le nombre total d’acteurs", async () => {
-    await expect(setup().controller.countAllActors()).resolves.toBe(3);
+    await expect(setup().controller.countAllActors(admin)).resolves.toBe(3);
   });
   it("refuse de lire ou supprimer l'acteur depuis une autre application", async () => {
     const { service, row, actor } = setup();

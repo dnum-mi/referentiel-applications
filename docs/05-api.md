@@ -391,8 +391,11 @@ avec son application, son produit, sa version, ses échéances et son statut cal
 résolution externe des dates n'est déclenchée par l'export.
 Seules les technologies retenues par le filtre sont restituées, triées par gravité décroissante.
 
-> Route accessible à tout utilisateur authentifié, comme `GET /metadatas` : `TechnologyRead`
-> n'existe qu'à l'échelle d'une application et ne peut pas garder une route sans `:applicationId`.
+> La vue et le filtre `technologyEolStatus` du catalogue exigent `TechnologyList`. Les administrateurs
+> en disposent par leur rôle. Les lecteurs et les contributeurs doivent la recevoir explicitement.
+> Si un périmètre est défini, seuls les acteurs ou les directions métier rattachés à cette organisation
+> ou à ses descendants rendent une application visible. Les noms sont comparés littéralement, sans
+> distinction de casse. Le droit `TechnologyRead` d'une fiche ne donne pas accès à la vue transverse.
 
 ### Filtres sauvegardés
 

@@ -145,14 +145,15 @@ export class ActorController {
 
   @Get("count")
   @ApiOperation({
-    summary: "Récupérer le nombre total d'acteurs (toutes applications)",
+    summary:
+      "Récupérer le nombre total d'acteurs sur les applications visibles",
   })
   @ApiOkResponse({
     description: "Nombre total d'acteurs",
     type: Number,
   })
-  public async countAllActors(): Promise<number> {
-    return this.actorService.count();
+  public countAllActors(@User() requestor: Requestor): Promise<number> {
+    return this.actorService.count(requestor);
   }
 
   @Patch(":id")

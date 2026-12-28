@@ -26,6 +26,7 @@ import { generateRandomPassword, stringToSlug } from "src/utils/functions";
 import { TokenStatus } from "./domain/token-status.entity";
 import {
   API_TOKEN,
+  TOKEN_ACCOUNT_ROLE,
   NewTokenEntity,
   SERVICE_TOKEN_MODE,
   TokenPrincipal,
@@ -313,6 +314,7 @@ export class TokenService {
       additionalPermissions: isCapped
         ? []
         : userImpersonate.additionalPermissions,
+      [TOKEN_ACCOUNT_ROLE]: userImpersonate.role,
       [SERVICE_TOKEN_MODE]: token.serviceMode,
       [API_TOKEN]: { id: token.id, name: token.name },
     };

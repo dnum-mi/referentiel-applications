@@ -366,6 +366,18 @@ La méthode `CheckPermissions.getUserRolePermissions` détermine quelles applica
 
 « Dans le périmètre » a une définition unique depuis #2370 (`organizationWithinScope`, `backend/src/common/utils/organization-scope.utils.ts`) : le `path` de l'organisation est **égal** au chemin de scope ou en est un **descendant à une frontière de segment** (`scope + "/"`), sans tenir compte de la casse. Un simple préfixe ne suffit pas (`/SG` ne couvre ni `/SGAMI` ni `/AUTRE/SG-BIS`), et un `contains` est proscrit.
 
+#### Visibilité des applications pour un administrateur (US-14)
+
+Pour un **administrateur avec périmètre**, le rattachement défini ci-dessus conditionne aussi la visibilité de la fiche. Une permission individuelle, une affectation comme acteur ou un ancien abonnement ne permet pas de consulter une application hors périmètre. L’API refuse l’accès direct, la modification et l’export individuel avec un statut **403**. Le bandeau **Périmètre des applications** rappelle la branche active. Un administrateur global conserve la vue complète.
+
+Le serveur applique cette restriction avant la recherche, le tri, la pagination et le calcul des totaux. Elle vaut pour le portefeuille, TIME, les exports et les signalements liés à une application. Une relation n’est visible que si ses deux applications le sont. Les opérations réservées aux administrateurs globaux, dont la gestion des corrélations, restent réservées à ces comptes.
+
+Dans le catalogue de données, les sources et les usages n’affichent que les applications visibles. Une description partagée avec une fiche hors périmètre reste consultable, mais le compte limité ne peut ni la modifier ni la supprimer.
+
+Les compteurs des tags et des directions métier, les cibles des campagnes qualité et le bilan envoyé au sponsor portent sur les seules applications visibles. Pour ne pas révéler leur nombre global par l’ordre des résultats, le serveur trie les tags par nom par défaut. Pour ces administrateurs, une demande de tri des campagnes par nombre de cibles utilise le nom de la campagne puis son identifiant.
+
+Les relevés historiques d’indice de qualité sont globaux. Pour un administrateur avec périmètre, le graphique présente uniquement la moyenne du jour calculée sur les applications visibles, si la période inclut ce jour. Une période passée ne renvoie aucun relevé.
+
 ### 6.2. Effet sur l'administration des utilisateurs
 
 `ScopedPermissionService` (`backend/src/user/scope-permission/scoped-permission.service.ts`) applique le périmètre lors de la modification d'un utilisateur :
@@ -508,7 +520,9 @@ L'onglet **Utilisateurs & droits → Diagnostic des droits**, réservé à `Glob
 
 Le diagnostic affiche les affectations individuelles et de groupe applicables, leur organisation, les types d'acteurs et leurs rôles fonctionnels. Chaque permission du catalogue indique la décision et toutes ses sources : rôle global, permission individuelle, projection du rôle dans le périmètre, rôle hérité d'un acteur, matrice historique ou type par défaut. Un droit accordé deux fois conserve ses deux explications ; une affectation propre à A n'apparaît pas sur B. Les acteurs sans type restent visibles et empêchent le recours au type par défaut, comme dans le moteur. Les comptes machines ne reçoivent pas de droits de leurs acteurs ni du type par défaut.
 
-Les décisions proviennent de `CheckPermissions.effectivePermissions`. La projection et le périmètre SQL des groupes sont partagés avec le moteur ; une divergence entre les sources et son résultat produit un 409 invitant à relancer. Le diagnostic décrit le **compte enregistré**, sans simuler les restrictions propres à une session, une impersonation ou un jeton. Des permissions individuelles historiques peuvent donc apparaître parmi les sources même si l’interface ne permet plus de les attribuer. Pour un compte bloqué, tous les accès sont indiqués refusés et les sources restent affichées comme configuration. Aucune clé Grist ni donnée de jeton n'est renvoyée.
+Deux fiches homonymes dans les résultats se distinguent par leur identifiant. Le diagnostic rappelle celui de la fiche sélectionnée. Quand le périmètre administratif du compte exclut la fiche (`applicationInScope: false`), le diagnostic indique le motif du refus pour les droits applicatifs. Les sources configurées restent visibles. Les droits globaux restent évalués indépendamment de la fiche.
+
+Les permissions configurées proviennent de `CheckPermissions.effectivePermissions`. La projection et le périmètre SQL des groupes sont partagés avec le moteur ; une divergence entre les sources et son résultat produit un 409 invitant à relancer. Le diagnostic décrit le **compte enregistré**, sans simuler les restrictions propres à une session, une impersonation ou un jeton. Des permissions individuelles historiques peuvent donc apparaître parmi les sources même si l’interface ne permet plus de les attribuer. Pour un compte bloqué, tous les accès sont indiqués refusés et les sources restent affichées comme configuration. Aucune clé Grist ni donnée de jeton n'est renvoyée.
 
 Changer ou retaper une sélection efface immédiatement le résultat. Une réponse arrivée après un changement de sélection ou d'onglet est ignorée. L'instantané est daté et doit être relancé après une modification des habilitations. Aucun contrôle de modification des droits n'est présent dans cet écran.
 

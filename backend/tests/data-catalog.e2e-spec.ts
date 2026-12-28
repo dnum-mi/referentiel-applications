@@ -1,3 +1,6 @@
+import { ActorTypeFaker } from "./fakers/actor-type.faker";
+import { OrganizationFaker } from "./fakers/organization.faker";
+import { getPrismaClient } from "./fakers/prisma";
 import type { UserFakerReturnType } from "./fakers/user.faker";
 import { Permission, Roles } from "@prisma/client";
 import request from "supertest";
@@ -32,6 +35,109 @@ describe("DataCatalog", () => {
     WRITER_TOKEN = await getToken(writerUser);
 
     application = await ApplicationFaker.create(writerUser);
+  });
+
+  describe("US-14 — applications d’une donnée partagée", () => {
+    const name = `Partage US14 ${Date.now()}`;
+    const descriptions = "/data-catalog/descriptions";
+    let token: string;
+    let sharedId: string;
+    let detail: string;
+    let visibleId: string;
+    const api = () => request(app().getHttpServer());
+
+    beforeAll(async () => {
+      const org = await OrganizationFaker.create({ path: name });
+      const admin = await UserFaker.create({ role: Roles.ADMIN });
+      await admin.update({ scopeOrganization: { connect: { id: org.id } } });
+      token = `Bearer ${getToken(admin)}`;
+      const { id } = await ApplicationFaker.create(writerUser);
+      visibleId = id;
+      const type = await ActorTypeFaker.create();
+      const prisma = getPrismaClient();
+      await prisma.actor.create({
+        data: {
+          applicationId: id,
+          actorTypeId: type.id,
+          organizationId: org.id,
+          email: `${id}@example.local`,
+        },
+      });
+      const shared = await prisma.dataDescription.create({
+        data: {
+          name,
+          applicationsSource: { connect: [{ id }, { id: application.id }] },
+        },
+      });
+      sharedId = shared.id;
+      const usage = await DataApplicationFaker.create({
+        applicationId: id,
+        dataDescriptionId: sharedId,
+      });
+      await DataApplicationFaker.create({
+        applicationId: application.id,
+        dataDescriptionId: sharedId,
+      });
+      detail = `/data-catalog/applications/${id}/${usage.id}`;
+    });
+
+    it("filtre les sources dans le catalogue et les usages sur la fiche visible", async () => {
+      const list = await api()
+        .get(descriptions)
+        .query({ name })
+        .set("Authorization", token)
+        .expect(200);
+      expect(list.body).toMatchObject([
+        { applicationsSource: [{ id: visibleId }] },
+      ]);
+      const { body } = await api()
+        .get(detail)
+        .set("Authorization", token)
+        .expect(200);
+      expect(body.dataDescription).toMatchObject({
+        applicationsSource: [{ id: visibleId }],
+        dataApplications: [{ applicationId: visibleId }],
+      });
+      const global = await api()
+        .get(detail)
+        .set("Authorization", `Bearer ${READER_TOKEN}`)
+        .expect(200);
+      expect(global.body.dataDescription.dataApplications).toHaveLength(2);
+      expect(global.body.dataDescription.applicationsSource).toHaveLength(2);
+    });
+
+    it("interdit de rattacher ou retirer une source extérieure par une description", async () => {
+      const outside = { applicationSourceIds: [application.id] };
+      await api()
+        .post(descriptions)
+        .set("Authorization", token)
+        .send({ name, ...outside })
+        .expect(403);
+      const path = `${descriptions}/${sharedId}`;
+      await api()
+        .patch(path)
+        .set("Authorization", token)
+        .send({ applicationSourceIds: [] })
+        .expect(403);
+      await api().delete(path).set("Authorization", token).expect(403);
+      const created = await api()
+        .post(descriptions)
+        .set("Authorization", token)
+        .send({ name: name + " locale", applicationSourceIds: [visibleId] })
+        .expect(201);
+      const local = `${descriptions}/${created.body.id}`;
+      await api()
+        .patch(local)
+        .set("Authorization", token)
+        .send(outside)
+        .expect(403);
+      await api()
+        .patch(local)
+        .set("Authorization", token)
+        .send({ applicationSourceIds: [] })
+        .expect(200);
+      await api().delete(local).set("Authorization", token).expect(204);
+    });
   });
 
   // =====================================================

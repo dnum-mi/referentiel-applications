@@ -97,6 +97,11 @@ export class PermissionDiagnosticDto {
   @ApiProperty({ type: DiagnosticUserDto }) user: DiagnosticUserDto;
   @ApiProperty({ type: DiagnosticApplicationDto })
   application: DiagnosticApplicationDto;
+  @ApiProperty({
+    description:
+      "Indique si le périmètre administratif du compte permet l’accès à cette fiche, indépendamment des permissions configurées.",
+  })
+  applicationInScope: boolean;
   @ApiProperty({ type: [DiagnosticAssignmentDto] })
   assignments: DiagnosticAssignmentDto[];
   @ApiProperty({ type: DiagnosticActorTypeDto, nullable: true })

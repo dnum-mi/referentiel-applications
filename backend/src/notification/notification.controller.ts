@@ -23,7 +23,7 @@ import { PaginatedResponseDto } from "src/common/dto";
 import { User } from "src/common/decorators/user.decorator";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import { EmailLogDto } from "src/email/dto/email-log.dto";
-import { UserEntity } from "src/user/entities/user.entity";
+import { Requestor } from "src/user/entities/user.entity";
 import { DeleteNotificationsDto } from "./dto/delete-notifications.dto";
 import { NotificationFiltersDto } from "./dto/notification-filters.dto";
 import { NotificationDto } from "./dto/notification.dto";
@@ -46,8 +46,8 @@ export class NotificationController {
     description: "Liste paginée des notifications",
     type: PaginatedResponseDto.of(NotificationDto),
   })
-  findAll(@User() user: UserEntity, @Query() filters: NotificationFiltersDto) {
-    return this.service.findAllForUser(user.id, filters);
+  findAll(@User() user: Requestor, @Query() filters: NotificationFiltersDto) {
+    return this.service.findAllForUser(user, filters);
   }
 
   @Get("unread-count")
@@ -56,8 +56,8 @@ export class NotificationController {
     description: "Nombre de notifications non lues",
     type: UnreadCountDto,
   })
-  countUnread(@User() user: UserEntity) {
-    return this.service.countUnread(user.id);
+  countUnread(@User() user: Requestor) {
+    return this.service.countUnread(user);
   }
 
   @Get(":id/email")
@@ -74,8 +74,8 @@ export class NotificationController {
   @ApiNotFoundResponse({
     description: "Notification non trouvée ou sans e-mail associé",
   })
-  findEmail(@User() user: UserEntity, @Param("id") id: string) {
-    return this.service.findEmailForNotification(user.id, id);
+  findEmail(@User() user: Requestor, @Param("id") id: string) {
+    return this.service.findEmailForNotification(user, id);
   }
 
   @Patch(":id/read")
@@ -84,32 +84,32 @@ export class NotificationController {
   @ApiNoContentResponse({ description: "Notification marquée comme lue" })
   @ApiNotFoundResponse({ description: "Notification non trouvée" })
   @HttpCode(HttpStatus.NO_CONTENT)
-  markAsRead(@User() user: UserEntity, @Param("id") id: string) {
-    return this.service.markAsRead(user.id, id);
+  markAsRead(@User() user: Requestor, @Param("id") id: string) {
+    return this.service.markAsRead(user, id);
   }
 
   @Patch("read-all")
   @ApiOperation({ summary: "Marquer toutes ses notifications comme lues" })
   @ApiNoContentResponse({ description: "Notifications marquées comme lues" })
   @HttpCode(HttpStatus.NO_CONTENT)
-  markAllAsRead(@User() user: UserEntity) {
-    return this.service.markAllAsRead(user.id);
+  markAllAsRead(@User() user: Requestor) {
+    return this.service.markAllAsRead(user);
   }
 
   @Post("read-all")
   @ApiOperation({ summary: "Marquer toutes ses notifications comme lues" })
   @ApiNoContentResponse({ description: "Notifications marquées comme lues" })
   @HttpCode(HttpStatus.NO_CONTENT)
-  markAllAsReadPost(@User() user: UserEntity) {
-    return this.service.markAllAsRead(user.id);
+  markAllAsReadPost(@User() user: Requestor) {
+    return this.service.markAllAsRead(user);
   }
 
   @Delete("bulk")
   @ApiOperation({ summary: "Supprimer plusieurs notifications" })
   @ApiNoContentResponse({ description: "Notifications supprimées" })
   @HttpCode(HttpStatus.NO_CONTENT)
-  deleteMany(@User() user: UserEntity, @Body() body: DeleteNotificationsDto) {
-    return this.service.deleteMany(user.id, body.ids);
+  deleteMany(@User() user: Requestor, @Body() body: DeleteNotificationsDto) {
+    return this.service.deleteMany(user, body.ids);
   }
 
   @Delete(":id")
@@ -118,7 +118,7 @@ export class NotificationController {
   @ApiNoContentResponse({ description: "Notification supprimée" })
   @ApiNotFoundResponse({ description: "Notification non trouvée" })
   @HttpCode(HttpStatus.NO_CONTENT)
-  delete(@User() user: UserEntity, @Param("id") id: string) {
-    return this.service.delete(user.id, id);
+  delete(@User() user: Requestor, @Param("id") id: string) {
+    return this.service.delete(user, id);
   }
 }

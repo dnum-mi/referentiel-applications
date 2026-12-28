@@ -1,3 +1,4 @@
+import type { Requestor } from "src/user/entities/user.entity";
 import type { PrismaService } from "../../prisma/prisma.service";
 import type { LoggerService } from "../../logger/logger.service";
 import { StatsService } from "./stats.service";
@@ -13,7 +14,7 @@ function setup() {
       .fn()
       .mockImplementation(({ data }) => ({ id: "daily", ...data })),
   };
-  const application = { findMany: jest.fn() };
+  const application = { aggregate: jest.fn() };
   const repository = new StatsRepository({
     stats,
     application,
@@ -37,12 +38,7 @@ describe("Statistiques de qualité", () => {
   it("stocke la moyenne arrondie des IQ connus à minuit de Paris, une fois par jour", async () => {
     jest.useFakeTimers().setSystemTime(new Date("2026-05-14T10:00:00Z"));
     const { stats, application, service } = setup();
-    application.findMany.mockResolvedValue([
-      { quality: null },
-      { quality: 0 },
-      { quality: 40 },
-      { quality: 60 },
-    ]);
+    application.aggregate.mockResolvedValue({ _avg: { quality: 100 / 3 } });
     const expected = { date: new Date("2026-05-13T22:00:00Z"), valeur: 33.33 };
     await expect(service.computeAndStoreDailyIqAvg()).resolves.toEqual(
       expected,
@@ -52,7 +48,11 @@ describe("Statistiques de qualité", () => {
       expected,
     );
     expect(stats.create).toHaveBeenCalledTimes(1);
-    expect(application.findMany).toHaveBeenCalledTimes(1);
+    expect(application.aggregate).toHaveBeenCalledTimes(1);
+    expect(application.aggregate).toHaveBeenCalledWith({
+      where: undefined,
+      _avg: { quality: true },
+    });
     expect(stats.create).toHaveBeenCalledWith({
       data: { type: "iqAvg", ...expected },
     });
@@ -63,7 +63,9 @@ describe("Statistiques de qualité", () => {
   it("journalise la réussite et les erreurs du calcul quotidien", async () => {
     const { application, stats, logger, cron } = setup();
     const error = new Error("base indisponible");
-    application.findMany.mockResolvedValueOnce([]).mockRejectedValueOnce(error);
+    application.aggregate
+      .mockResolvedValueOnce({ _avg: { quality: null } })
+      .mockRejectedValueOnce(error);
     await cron.handleDailyIqAvgJob();
     expect(stats.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ valeur: 0 }),
@@ -71,6 +73,67 @@ describe("Statistiques de qualité", () => {
     await cron.handleDailyIqAvgJob();
     expect(logger.error).toHaveBeenCalledWith(expect.any(String), error);
     expect(stats.create).toHaveBeenCalledTimes(1);
+  });
+  describe("administrateur de périmètre", () => {
+    const admin = {
+      role: "ADMIN",
+      scopeOrganizationId: "scope",
+      scopeOrganization: { id: "scope", path: "MI/DTNUM" },
+    } as Requestor;
+
+    beforeEach(() => {
+      // Déjà le lundi 1er juin à Paris.
+      jest.useFakeTimers().setSystemTime(new Date("2026-05-31T22:15:00Z"));
+    });
+
+    it.each([
+      ["day", "2026-06-01"],
+      ["week", "2026-06-01"],
+      ["month", "2026-06"],
+      ["year", "2026"],
+    ] as const)(
+      "groupe uniquement le relevé courant du périmètre (%s)",
+      async (period, label) => {
+        const { stats, application, service } = setup();
+        application.aggregate.mockResolvedValue({ _avg: { quality: 0 } });
+        const day = new Date("2026-06-01");
+        await expect(
+          service.getIqAvgGrouped(day, day, period, admin),
+        ).resolves.toEqual([{ label, moyenne: 0, min: 0, max: 0, count: 1 }]);
+        expect(application.aggregate).toHaveBeenCalledWith({
+          where: {
+            OR: [
+              expect.objectContaining({ actors: expect.anything() }),
+              expect.objectContaining({ businessDivisions: expect.anything() }),
+            ],
+          },
+          _avg: { quality: true },
+        });
+        expect(stats.findMany).not.toHaveBeenCalled();
+        expect(stats.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["2026-05-31", "2026-06-02"])(
+      "ne fabrique aucun historique pour le %s",
+      async (day) => {
+        const { stats, application, service } = setup();
+        await expect(
+          service.getIqAvgGrouped(new Date(day), new Date(day), "day", admin),
+        ).resolves.toEqual([]);
+        expect(stats.findMany).not.toHaveBeenCalled();
+        expect(application.aggregate).not.toHaveBeenCalled();
+      },
+    );
+
+    it("ne confond pas absence d’IQ et IQ nul", async () => {
+      const { stats, application, service } = setup();
+      application.aggregate.mockResolvedValue({ _avg: { quality: null } });
+      await expect(
+        service.getIqAvgGrouped(undefined, undefined, "day", admin),
+      ).resolves.toEqual([]);
+      expect(stats.findMany).not.toHaveBeenCalled();
+    });
   });
   it.each([
     ["day", [2, 1, 1, 1]],

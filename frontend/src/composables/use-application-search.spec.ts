@@ -382,6 +382,40 @@ describe("useApplicationSearch — debounce partagé", () => {
     );
   });
 
+  it.each([401, 403])("efface les résultats refusés sans attendre la mise à jour du profil (HTTP %i)", async (status) => {
+    routeMock.query = { technologyEolStatus: "eol" };
+    userStore.user!.additionalPermissions = [Permission.TECHNOLOGY_LIST];
+    const search = scope.run(useApplicationSearch)!;
+    searchMock.mockResolvedValueOnce(searchResponse()).mockResolvedValueOnce({ response: { ok: false, status } });
+    await search.searchApplications();
+    expect(search.results.value).toHaveLength(1);
+    expect(countTechnicalDebtPoints).toHaveBeenLastCalledWith(1);
+
+    await expect(search.searchApplications()).rejects.toThrow("Erreur lors de la recherche d'applications");
+
+    expect(search.results.value).toEqual([]);
+    expect(search.technicalDebtPoints.value).toEqual([]);
+    expect(search.total.value).toBe(0);
+    expect(search.averageIq.value).toBe(0);
+    expect(countTechnicalDebtPoints).toHaveBeenLastCalledWith(0);
+    expect(search.filters.value.technologyEolStatus).toBe("eol");
+    expect(search.error.value).toBeTruthy();
+    expect(search.isLoading.value).toBe(false);
+  });
+
+  it.each([true, false])("conserve le catalogue si une autre recherche est refusée (stockée = %s)", async (store) => {
+    const search = scope.run(useApplicationSearch)!;
+    const pending = deferred<{ response: { ok: boolean; status: number } }>();
+    searchMock.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(searchResponse("courante"));
+    const previous = search.searchApplications(store ? { technologyEolStatus: "eol" } : { qPrefix: "tech" }, store);
+    await search.searchApplications();
+    pending.resolve({ response: { ok: false, status: 403 } });
+    await expect(previous).rejects.toThrow("Erreur lors de la recherche d'applications");
+    expect(search.results.value[0].id).toBe("courante");
+    expect(countTechnicalDebtPoints).toHaveBeenLastCalledWith(1);
+    expect(search.error.value).toBeNull();
+  });
+
   it("retire le filtre technologies de l'URL et de l'API lors de la réinitialisation", async () => {
     routeMock.query = { technologyEolStatus: "eol" };
     const search = scope.run(() => useApplicationSearch())!;
