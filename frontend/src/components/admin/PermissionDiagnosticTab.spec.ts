@@ -20,6 +20,7 @@ const result: PermissionDiagnosticDto = {
   generatedAt: new Date("2026-12-11T12:00:00.000Z"),
   user: { ...person, role: "VISITOR", type: "human", isBlocked: false, scopeOrganizationPath: null },
   application: applicationA,
+  applicationInScope: true,
   assignments: [
     {
       id: "actor-a",
@@ -88,6 +89,43 @@ describe("Diagnostic des droits (#3486)", () => {
     await wrapper.get("form").trigger("submit");
     await flushPromises();
   }
+
+  it("distingue deux applications homonymes au clavier et rappelle l’identifiant sélectionné", async () => {
+    render();
+    await choose("diagnostic-user", "alice");
+    const other = { ...applicationB, label: applicationA.label };
+    applications.mockResolvedValueOnce(success({ results: [applicationA, other] }));
+    inspect.mockResolvedValueOnce(success({ ...result, application: other }));
+    const input = wrapper.get("#diagnostic-application");
+    await input.setValue(applicationA.label);
+    await vi.advanceTimersByTimeAsync(350);
+    await flushPromises();
+    expect(wrapper.findAll('[role="option"]').map((option) => option.text())).toEqual(["Application A — app-a", "Application A — app-b"]);
+    await input.trigger("keydown", { key: "ArrowDown" });
+    await input.trigger("keydown", { key: "ArrowDown" });
+    await input.trigger("keydown", { key: "Enter" });
+    await flushPromises();
+    await submit();
+    expect(inspect).toHaveBeenLastCalledWith({ query: { userId: person.id, applicationId: other.id } });
+    expect(wrapper.get('[data-testid="diagnostic-result"]').text()).toContain(other.id);
+  });
+
+  it("explique le refus hors périmètre tout en montrant les sources configurées", async () => {
+    render();
+    await selectBoth();
+    inspect.mockResolvedValueOnce(
+      success({
+        ...result,
+        applicationInScope: false,
+        permissions: result.permissions.map((row) => ({ ...row, granted: row.scope === "global" })),
+      }),
+    );
+    await submit();
+    const panel = wrapper.get('[data-testid="diagnostic-result"]');
+    expect(panel.text()).toContain("hors du périmètre administratif");
+    expect(panel.get('[data-testid="diagnostic-ComplianceRead"]').text()).toContain("Refusé");
+    expect(panel.text()).toContain("Permission individuelle");
+  });
 
   it("sélectionne au clavier, affiche les rôles et les deux sources, puis retire les sources de A sur B", async () => {
     render();

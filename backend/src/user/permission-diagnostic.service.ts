@@ -6,6 +6,7 @@ import {
 import { Actor, Permission, Prisma, UserType } from "@prisma/client";
 import { CheckPermissions } from "src/common/service/check-permissions.service";
 import { QueryBuilderGroupActor } from "src/common/service/prisma-query-builder.service";
+import { isApplicationInScope } from "src/common/utils/application-scope";
 import { actorTypePermissions } from "src/common/utils/actor-type-permissions";
 import { emailEquals } from "src/common/utils/email.utils";
 import { AppPermissionsValues } from "src/common/utils/types";
@@ -170,10 +171,10 @@ export class PermissionDiagnosticService {
 
     // Le moteur reste l’autorité. Si les données ont changé entre les lectures,
     // refuser l’instantané au lieu d’afficher un droit sans source cohérente.
-    const effective = await this.checker.effectivePermissions(
-      principal,
-      applicationId,
-    );
+    const [effective, applicationInScope] = await Promise.all([
+      this.checker.effectivePermissions(principal, applicationId),
+      isApplicationInScope(this.prisma, principal, applicationId),
+    ]);
     if (
       effective.size !== sources.size ||
       [...effective].some((permission) => !sources.has(permission))
@@ -198,6 +199,7 @@ export class PermissionDiagnosticService {
         scopeOrganizationPath: target.scopeOrganization?.path ?? null,
       },
       application,
+      applicationInScope,
       assignments: assignments.map((actor) => ({
         id: actor.id,
         kind: actor.isGroup ? "group" : "individual",
@@ -212,7 +214,10 @@ export class PermissionDiagnosticService {
           permission,
           label: PERMISSIONS_LABELS[permission],
           scope: appPermissions.has(permission) ? "application" : "global",
-          granted: !target.isBlocked && effective.has(permission),
+          granted:
+            !target.isBlocked &&
+            effective.has(permission) &&
+            (applicationInScope || !appPermissions.has(permission)),
           sources: sources.get(permission) ?? [],
         })),
     };

@@ -33,7 +33,13 @@ async function searchUsers(search: string): Promise<UserChoice[]> {
 async function searchApplications(search: string): Promise<ApplicationChoice[]> {
   const response = await api.applicationControllerSearch({ query: { search, pageSize: 20, iq__isNull: true } });
   if (!isApiSuccess(response) || !response.data) throw new Error("Recherche des applications indisponible");
-  return response.data.results.map(({ id, label }) => ({ id, label }));
+  const results = response.data.results;
+  const labels = new Map<string, number>();
+  for (const { label } of results) labels.set(label, (labels.get(label) ?? 0) + 1);
+  return results.map(({ id, label }) => ({
+    id,
+    label: labels.get(label) === 1 ? label : `${label} — ${id}`,
+  }));
 }
 function invalidate() {
   requestId++;
@@ -147,6 +153,7 @@ onBeforeUnmount(() => {
     </div>
     <section v-if="diagnostic" aria-label="Résultat du diagnostic" data-testid="diagnostic-result" class="fr-mt-3w">
       <h3 class="fr-h4">{{ diagnostic.user.email }} — {{ diagnostic.application.label }}</h3>
+      <p class="fr-text--sm">Identifiant de l’application · {{ diagnostic.application.id }}</p>
       <p>
         Rôle global : <strong>{{ RolesWording[diagnostic.user.role] }}</strong>. Périmètre :
         {{ diagnostic.user.scopeOrganizationPath ?? "Tout le référentiel" }}.
@@ -156,6 +163,12 @@ onBeforeUnmount(() => {
       </p>
       <p v-if="diagnostic.user.isBlocked" class="fr-error-text">
         <output>Ce compte est bloqué : aucun accès ne peut être exercé. Les sources ci-dessous décrivent sa configuration.</output>
+      </p>
+      <p v-if="diagnostic.applicationInScope === false" class="fr-error-text">
+        <output
+          >Cette application est hors du périmètre administratif du compte. Les droits applicatifs sont refusés, même si une source les
+          accorde.</output
+        >
       </p>
       <h4>Affectations applicables</h4>
       <div v-if="diagnostic.assignments.length" class="fr-table fr-table--bordered">

@@ -11181,6 +11181,10 @@ components:
           $ref: "#/components/schemas/DiagnosticUserDto"
         application:
           $ref: "#/components/schemas/DiagnosticApplicationDto"
+        applicationInScope:
+          type: boolean
+          description: Indique si le périmètre administratif du compte permet l’accès à
+            cette fiche, indépendamment des permissions configurées.
         assignments:
           type: array
           items:
@@ -11199,6 +11203,7 @@ components:
         - generatedAt
         - user
         - application
+        - applicationInScope
         - assignments
         - defaultActorType
         - permissions

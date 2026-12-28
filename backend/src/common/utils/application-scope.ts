@@ -52,18 +52,26 @@ export const APPLICATION_OUT_OF_SCOPE = {
   message: "Application outside your administrative scope.",
 };
 
+export async function isApplicationInScope(
+  prisma: PrismaService,
+  requestor: Requestor | undefined,
+  applicationId: string,
+): Promise<boolean> {
+  const scope = applicationScopeWhere(requestor);
+  if (!scope) return true;
+  const application = await prisma.application.findUnique({
+    where: { ...scope, id: applicationId },
+    select: { id: true },
+  });
+  return application !== null;
+}
+
 export async function assertApplicationInScope(
   prisma: PrismaService,
   requestor: Requestor | undefined,
   applicationId: string,
 ): Promise<void> {
-  const scope = applicationScopeWhere(requestor);
-  if (!scope) return;
-  const application = await prisma.application.findUnique({
-    where: { ...scope, id: applicationId },
-    select: { id: true },
-  });
-  if (!application) {
+  if (!(await isApplicationInScope(prisma, requestor, applicationId))) {
     throw new ForbiddenException(APPLICATION_OUT_OF_SCOPE);
   }
 }
