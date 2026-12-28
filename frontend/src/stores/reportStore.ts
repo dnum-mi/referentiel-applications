@@ -59,9 +59,11 @@ export const useReportStore = defineStore("reportStore", () => {
     }
   };
 
-  const updateNotes = async (id: string, notes: string = "", notify: boolean = false) => {
+  const updateNotes = async (id: string, notes: string = "", notify: boolean = false, applicationId?: string) => {
     try {
-      const response = await api.reportsControllerUpdate({ path: { id }, body: { notes }, query: { notify } });
+      const response = applicationId
+        ? await api.applicationReportsControllerUpdate({ path: { applicationId, id }, body: { notes }, query: { notify } })
+        : await api.reportsControllerUpdate({ path: { id }, body: { notes }, query: { notify } });
       if (!isApiSuccess(response)) throw new Error("Erreur lors de l'enregistrement de la note.");
       return true;
     } catch (error) {

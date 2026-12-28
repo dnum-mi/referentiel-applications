@@ -358,3 +358,23 @@ describe("Données des tableaux d’administration", () => {
     },
   );
 });
+
+it("actualise une seule fois les types assignables au retour dans Gestion des acteurs sans recharger les acteurs", async () => {
+  const wrapper = shallowMount(
+    {
+      components: { AdminActorsTab },
+      data: () => ({ active: true }),
+      template: '<KeepAlive><AdminActorsTab v-if="active" /></KeepAlive>',
+    },
+    { global: { stubs: { KeepAlive: false, AdminActorsTab: false, RouterLink: true } } },
+  );
+  wrappers.push(wrapper);
+  await flushPromises();
+  expect(fetchActorTypes).toHaveBeenCalledOnce();
+  await wrapper.setData({ active: false });
+  await wrapper.setData({ active: true });
+  await flushPromises();
+  expect(fetchActorTypes).toHaveBeenCalledTimes(2);
+  expect(fetchActorTypes).not.toHaveBeenCalledWith(true);
+  expect(apiMock.actorControllerFindAll).toHaveBeenCalledOnce();
+});

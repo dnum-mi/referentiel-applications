@@ -156,8 +156,8 @@ async function refreshApplication() {
   await loadReplacementApplications();
 }
 
-async function loadApplication() {
-  isLoading.value = true;
+async function loadApplication(initial = true) {
+  if (initial) isLoading.value = true;
   errorMessage.value = "";
   try {
     await refreshApplication();
@@ -348,7 +348,7 @@ function formatMetadataAuthor(metadata: MetadataDto): string {
         />
       </div>
 
-      <ApplicationOverview :application="application" data-testid="application-overview" @update:application="refreshApplication" />
+      <ApplicationOverview :application="application" data-testid="application-overview" @update:application="loadApplication(false)" />
 
       <DsfrButton
         v-if="canDeleteApplication"

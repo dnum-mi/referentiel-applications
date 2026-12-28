@@ -6,8 +6,9 @@ import type { RolePermissionsDto, RoleMatrixRowDto } from "@/client/types.gen";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import RolePermissionInput from "./RolePermissionInput.vue";
 import RolePermissionsTable from "./RolePermissionsTable.vue";
-import { domainKeys, domains, legacyRoleCode, type Domain } from "./role-permissions";
+import { domainKeys, domains, duplicateRoleLabels, visibleRoleCode, type Domain } from "./role-permissions";
 
+const props = defineProps<{ targetRoleId?: string }>();
 const roles = ref<RoleMatrixRowDto[]>([]);
 const loading = ref(false);
 const failed = ref(false);
@@ -26,6 +27,7 @@ function changed(domain: Domain, before: RolePermissionsDto, after: RolePermissi
   return domain !== "Metadata" && before[`${domain}Write`] !== after[`${domain}Write`];
 }
 
+const duplicates = computed(() => duplicateRoleLabels(roles.value));
 const rows = computed(() =>
   roles.value.map((role) => {
     const draft = drafts.value[role.id];
@@ -33,7 +35,7 @@ const rows = computed(() =>
     return {
       role,
       permissions,
-      code: legacyRoleCode.test(role.code) ? null : role.code,
+      code: visibleRoleCode(role, duplicates.value),
       actors: role.actorTypes.map(({ id, label, code }) => ({ id, name: code ? `${label} (${code})` : label })),
       changes: domainKeys.filter((key) => changed(key, role.permissions, permissions)),
     };
@@ -72,8 +74,11 @@ function closePreview() {
   if (!saving.value) preview.value = false;
 }
 
+let generation = 0;
 async function readMatrix() {
+  const current = generation;
   const response = await api.roleTypeControllerGetMatrix();
+  if (current !== generation) return;
   if (!isApiSuccess(response) || !response.data) throw new Error("Matrice indisponible");
   roles.value = response.data;
   // Une cellule déjà appliquée par un autre administrateur ne doit plus revenir dans le brouillon.
@@ -87,6 +92,7 @@ async function readMatrix() {
 
 async function load() {
   if (loading.value || saving.value) return;
+  const current = generation;
   notice.value = "";
   preview.value = false;
   loading.value = true;
@@ -94,9 +100,19 @@ async function load() {
   try {
     await readMatrix();
   } catch {
-    failed.value = true;
+    if (current === generation) failed.value = true;
   } finally {
-    loading.value = false;
+    if (current === generation) loading.value = false;
+  }
+  await nextTick();
+  if (current !== generation || failed.value || !props.targetRoleId) return;
+  const header = document.getElementById(`matrix-role-${props.targetRoleId}`);
+  if (header) {
+    header.focus({ preventScroll: true });
+    header.scrollIntoView({ block: "center", inline: "nearest" });
+  } else {
+    notice.value = "Le rôle demandé ne figure plus dans la matrice.";
+    matrixStatus.value?.focus();
   }
 }
 
@@ -150,10 +166,11 @@ async function confirmChanges() {
 onMounted(load);
 onActivated(load);
 onDeactivated(() => {
+  generation++;
+  loading.value = false;
   selectedActorType.value = null;
   preview.value = false;
 });
-defineExpose({ load });
 </script>
 
 <template>
@@ -184,7 +201,7 @@ defineExpose({ load });
         <strong>Tabulation</strong> pour passer d’un champ à l’autre.
       </p>
       <div class="fr-table fr-table--bordered fr-mb-2w role-grid">
-        <table tabindex="0" aria-describedby="role-matrix-legend" data-testid="role-matrix-table">
+        <table aria-describedby="role-matrix-legend" data-testid="role-matrix-table">
           <caption class="fr-sr-only">
             Droits propres à chaque rôle par domaine
           </caption>
@@ -196,7 +213,7 @@ defineExpose({ load });
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.role.id" :data-testid="`role-matrix-row-${row.role.id}`">
-              <th scope="row">
+              <th :id="`matrix-role-${row.role.id}`" scope="row" tabindex="-1">
                 <strong>{{ row.role.label }}</strong><span v-if="row.code"> ({{ row.code }})</span>
                 <ul v-if="row.actors.length" class="actors">
                   <li v-for="actor in row.actors" :key="actor.id">
@@ -210,7 +227,7 @@ defineExpose({ load });
                     </button>
                   </li>
                 </ul>
-                <span v-else class="actors">Aucun type associé</span>
+                <span v-else class="actors">Aucun type d’acteur associé</span>
               </th>
               <td v-for="key in domainKeys" :key="key" :data-testid="`role-matrix-${row.role.id}-${key}`">
                 <div class="permission-cell" @focusin="revealPermission">
@@ -246,7 +263,7 @@ defineExpose({ load });
             <ul v-if="row.actors.length" class="actors">
               <li v-for="actor in row.actors" :key="actor.id">{{ actor.name }}</li>
             </ul>
-            <p v-else>Aucun type associé</p>
+            <p v-else>Aucun type d’acteur associé</p>
             <p v-if="row.role.actorTypes.some((type) => type.isDefault)">
               Profil par défaut — ces droits s’appliquent aux utilisateurs sans affectation.
             </p>
@@ -264,7 +281,13 @@ defineExpose({ load });
         </template>
       </DsfrModal>
       <DsfrModal :opened="!!selectedActorType" title="Droits du type d’acteur" @close="selectedActorType = null">
-        <ActorTypePermissions v-if="selectedActorType" :key="selectedActorType" :actor-type-id="selectedActorType" />
+        <ActorTypePermissions
+          v-if="selectedActorType"
+          :key="selectedActorType"
+          :actor-type-id="selectedActorType"
+          :duplicate-labels="duplicates"
+          from-matrix
+        />
       </DsfrModal>
     </template>
   </section>

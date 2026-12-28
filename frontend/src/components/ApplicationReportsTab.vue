@@ -23,12 +23,19 @@ const currentPage = ref(0);
 const pageSize = ref(5);
 const firstIndex = computed(() => currentPage.value * pageSize.value);
 
-const tableColumns: TableColumn[] = [
+const canManage = useAppPermission(() => props.application.myPerms, [Permission.REPORT_MANAGE]);
+const tableColumns = computed<TableColumn[]>(() => [
   { field: "Date", header: "Date", sortable: true },
   { field: "Auteur", header: "Auteur", sortable: true },
   { field: "Titre", header: "Titre", sortable: true },
   { field: "Description", header: "Description", sortable: true },
-];
+  ...(canManage.value
+    ? [
+        { field: "Notes", header: "Notes" },
+        { field: "Statut", header: "Statut" },
+      ]
+    : []),
+]);
 
 const canPost = useAppPermission(() => props.application.myPerms, [Permission.REPORT_POST]);
 
@@ -104,6 +111,8 @@ async function submitReport() {
 const reportRows = computed(() => {
   const title = "Signalement";
   return issues.value.results.map((report: ReportDto) => ({
+    id: report.id,
+    report,
     Date: report.createdAt,
     dateDisplay: new Date(report.createdAt).toLocaleDateString("fr-FR"),
     // Signalement créé sous impersonation : afficher aussi l'admin réel (#2061).
@@ -127,6 +136,7 @@ const loading = computed(() => isLoading.value);
     <RefAppTable
       v-if="!loadError"
       :items="reportRows"
+      data-key="id"
       :columns="tableColumns"
       :paginator="true"
       :rows="pageSize"
@@ -141,6 +151,25 @@ const loading = computed(() => isLoading.value);
     >
       <template #body-Date="{ data }">
         {{ data.dateDisplay }}
+      </template>
+      <template #body-Notes="{ data }">
+        <Notes
+          v-if="canManage && data.report.applicationId === application.id"
+          :notes="data.report.notes"
+          :report-description="data.Description"
+          :report-id="data.id"
+          :application-id="application.id"
+          :is-editing="true"
+          @refresh="fetchIssues"
+        />
+      </template>
+      <template #body-Statut="{ data }">
+        <ReportStatusTag
+          v-if="canManage && data.report.applicationId === application.id"
+          :report="data.report"
+          :is-editing="true"
+          @refresh="fetchIssues"
+        />
       </template>
     </RefAppTable>
   </div>

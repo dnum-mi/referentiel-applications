@@ -1,4 +1,5 @@
 import type { RoleMatrixRowDto } from "src/roleType/dto/role-matrix.dto";
+import { ActorTypeService } from "src/actorType/actorType.service";
 import { ApplicationFaker } from "./fakers/application.faker";
 import type { AppPermsMatrixHistoryDto } from "src/actorType/dto/app-perms-matrix-history.dto";
 import { initialRolePermissions } from "src/roleType/initial-role-permissions";
@@ -188,6 +189,67 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         data: { code: code.toLowerCase(), label: "Doublon SQL" },
       }),
     ).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("refuse même un rôle seul si un type est ajouté, retiré ou si ses droits changent après l’aperçu", async () => {
+    const server = request(app().getHttpServer());
+    const auth = { Authorization: `Bearer ${GLOBAL_ADMIN_TOKEN}` };
+    const path = "/role-types/permissions/matrix";
+    const role = await prisma.roleType.create({
+      data: {
+        code: `SINGLE_${suffix}`,
+        label: "Rôle en révision",
+        permissions: { create: { ComplianceRead: true } },
+      },
+    });
+    createdRoleIds.push(role.id);
+    async function preview() {
+      const { body } = await server.get(path).set(auth).expect(200);
+      const row = (body as RoleMatrixRowDto[]).find(
+        (row) => row.id === role.id,
+      )!;
+      return {
+        roleTypeId: role.id,
+        revision: row.revision,
+        permissions: { ComplianceWrite: true },
+      };
+    }
+    async function rejectStale(change: Awaited<ReturnType<typeof preview>>) {
+      await server
+        .patch(path)
+        .set(auth)
+        .send({ changes: [change] })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe("ROLE_MATRIX_STALE"));
+      const stored = await prisma.rolePermissions.findUniqueOrThrow({
+        where: { roleTypeId: role.id },
+      });
+      expect(stored.ComplianceWrite).toBe(false);
+    }
+    const beforeAddition = await preview();
+    const type = await prisma.actorType.create({
+      data: { roleTypeId: role.id, label: "Ajout tardif" },
+    });
+    createdActorTypeIds.push(type.id);
+    await rejectStale(beforeAddition);
+    const beforeRemoval = await preview();
+    await prisma.actorType.delete({ where: { id: type.id } });
+    await rejectStale(beforeRemoval);
+    const beforeEdit = await preview();
+    await prisma.rolePermissions.update({
+      where: { roleTypeId: role.id },
+      data: { HostingRead: true },
+    });
+    await rejectStale(beforeEdit);
+    const { body } = await server
+      .patch(path)
+      .set(auth)
+      .send({ changes: [await preview()] })
+      .expect(200);
+    expect(body[0].permissions).toMatchObject({
+      ComplianceWrite: true,
+      HostingRead: true,
+    });
   });
 
   it("confirme le lot et son journal ensemble, après révision des rattachements et des droits", async () => {
@@ -500,6 +562,16 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
       .expect(204);
     await server.delete(path).set(admin).expect(204);
     await server.delete(path).set(admin).expect(404);
+    const actor = await prisma.actor.create({
+      data: { actorTypeId: type.id, email: author.email },
+    });
+    try {
+      await server.delete(`/actorTypes/${type.id}`).set(admin).expect(409);
+    } finally {
+      await prisma.actor.delete({ where: { id: actor.id } });
+    }
+    await server.delete(`/actorTypes/${type.id}`).set(admin).expect(204);
+    await server.delete(`/actorTypes/${type.id}`).set(admin).expect(404);
     const historyPath = "/actorTypes/perms-matrix/history";
     await server.get(historyPath).set(visitorAuth).expect(403);
     const { body: history } = await server
@@ -516,6 +588,7 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
       "roleAssigned",
       "roleAssigned",
       "roleDeleted",
+      "roleUnassigned",
     ]);
     for (const row of events) {
       expect(row.impersonatorEmail).toBe(globalAdmin.email);
@@ -523,7 +596,7 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         suffix - 1000,
       );
     }
-    const [create, edit, perms, first, reassign, remove] = events.map(
+    const [create, edit, perms, first, reassign, remove, unassign] = events.map(
       (row) => row.details!.objects[0],
     );
     const snapshot = {
@@ -574,6 +647,15 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
         },
       ],
     });
+    expect(unassign).toMatchObject({
+      id: type.id,
+      label: type.label,
+      changes: [
+        { field: "roleId", before: replacement.id, after: null },
+        { field: "roleCode", before: replacement.code, after: null },
+        { field: "roleLabel", before: replacement.label, after: null },
+      ],
+    });
     const entry = events[0].id;
     const metadataPath = `/metadatas/${entry}`;
     await server.get(metadataPath).set(visitorAuth).expect(403);
@@ -615,6 +697,17 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     expect(
       await prisma.roleType.findUnique({ where: { id: role.id } }),
     ).toEqual(role);
+    const type = await prisma.actorType.create({
+      data: { roleTypeId: role.id, label: "Type à conserver" },
+    });
+    createdActorTypeIds.push(type.id);
+    const types = app().get(ActorTypeService);
+    await expect(
+      types.delete(type.id, { userId: "auteur-inconnu" }),
+    ).rejects.toMatchObject({ code: "P2003" });
+    expect(
+      await prisma.actorType.findUnique({ where: { id: type.id } }),
+    ).toEqual(type);
   });
 
   it("relit les anciennes descriptions globales et écarte les métadonnées applicatives", async () => {
@@ -701,6 +794,17 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     createdRoleIds.push(id);
     const response = await removeRole(id).expect(409);
     expect(response.body.code).toBe("ROLE_TYPE_SYSTEM");
+    const type = await prisma.actorType.create({
+      data: { label: "Profil lié", roleTypeId: id },
+    });
+    createdActorTypeIds.push(type.id);
+    const refusal = await removeRole(id).expect(409);
+    expect(refusal.body).toMatchObject({
+      code: "ROLE_TYPE_SYSTEM",
+      params: {
+        actorTypes: [{ id: type.id, label: type.label, code: type.code }],
+      },
+    });
     expect(await prisma.roleType.count({ where: { id } })).toBe(1);
   });
 

@@ -37,6 +37,25 @@ describe("ReportStore — résultat HTTP du SDK", () => {
     expect(applicationId ? updateGlobal : updateApplication).not.toHaveBeenCalled();
   });
 
+  it("modifie une note sur sa fiche sans repli sur la route globale en cas de refus", async () => {
+    updateApplication.mockResolvedValueOnce({ response: { ok: true } }).mockResolvedValueOnce({ response: { ok: false, status: 403 } });
+    const store = useReportStore();
+    await expect(store.updateNotes("report-1", "Note", false, "app-A")).resolves.toBe(true);
+    expect(updateApplication).toHaveBeenCalledWith({
+      path: { id: "report-1", applicationId: "app-A" },
+      body: { notes: "Note" },
+      query: { notify: false },
+    });
+    await expect(store.updateNotes("report-2", "Note", false, "app-B")).rejects.toThrow("enregistrement");
+    expect(updateGlobal).not.toHaveBeenCalled();
+  });
+
+  it("efface une note globale sans notification par défaut", async () => {
+    updateGlobal.mockResolvedValueOnce({ response: { ok: true } });
+    await expect(useReportStore().updateNotes("report-1")).resolves.toBe(true);
+    expect(updateGlobal).toHaveBeenCalledWith({ path: { id: "report-1" }, body: { notes: "" }, query: { notify: false } });
+  });
+
   it("met à jour le statut global sans notifier par défaut", async () => {
     updateGlobal.mockResolvedValueOnce({ response: { ok: true, status: 204 } });
     await expect(useReportStore().updateReport("report-1", "", "done")).resolves.toBe(true);

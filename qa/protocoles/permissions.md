@@ -84,7 +84,7 @@ La valeur initiale est rétablie et **Enregistrer** est désactivé.
 
 ### PRM-12 — Modification des droits d’un rôle dans l’historique ✅
 
-Créer un rôle de test sans droits. Dans **Types de rôles**, lui accorder la lecture des conformités
+Créer un rôle de test sans droits. Dans **Types de rôles**, ouvrir sa fiche et choisir **Modifier les permissions**. Dans la matrice, sélectionner **Lecture** pour les conformités, cliquer sur **Enregistrer**
 et confirmer. Vérifier que **Lecture** est sélectionné dans la cellule Conformités de la matrice puis ouvrir `/historique`.
 Le détail de « Modification de la matrice des droits » identifie le rôle modifié. Supprimer le rôle de test.
 

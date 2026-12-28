@@ -25,6 +25,7 @@ const operationLabels: Record<PermissionAuditDto["operation"], string> = {
   rolePermissions: "Modification des droits du rôle",
   actorPermissions: "Modification des droits du type d’acteur",
   roleAssigned: "Rattachement du type d’acteur",
+  roleUnassigned: "Fin du rattachement du type d’acteur",
 };
 
 function displayValue(value: string | boolean | null) {

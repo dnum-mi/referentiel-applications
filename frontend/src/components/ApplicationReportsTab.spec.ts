@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { computed } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
 import PrimeVue from "primevue/config";
 import type { ApplicationWithPerms } from "@/models/Application";
@@ -13,13 +12,17 @@ const { find, create, successToast, errorToast } = vi.hoisted(() => ({
 }));
 vi.mock("@/api", () => ({ default: { applicationReportsControllerFindAll: find, applicationReportsControllerCreate: create } }));
 vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addSuccessMessage: successToast, addErrorMessage: errorToast }) }));
-vi.mock("@/composables/use-app-permission", () => ({ useAppPermission: (getPerms: () => Set<string>) => computed(() => !!getPerms()) }));
+vi.mock("@/stores/userStore", () => ({
+  useUserStore: () => ({
+    hasPermissions: (needed: string[], granted: string[]) => needed.some((permission) => granted.includes(permission)),
+  }),
+}));
 const failed = () => ({ error: { message: "Indisponible" }, response: { ok: false } });
 const success = () => ({ response: { ok: true } });
 function renderTab(stubTable = true) {
   return render(ApplicationReportsTab, {
     // Seuls l'identifiant et les permissions de l'application sont utilisés dans cet onglet.
-    props: { application: { id: "app-1", myPerms: new Set() } as ApplicationWithPerms },
+    props: { application: { id: "app-1", myPerms: new Set(["ReportPost"]) } as ApplicationWithPerms },
     global: {
       plugins: [[PrimeVue, { unstyled: true }]],
       stubs: { RefAppTable: stubTable ? { template: "<table />" } : false, AppLoader: true },
@@ -38,6 +41,42 @@ afterEach(() => {
 });
 
 describe("ApplicationReportsTab — signalement et retour de focus", () => {
+  it("réserve les notes et le statut aux gestionnaires de la fiche sans requête par ligne", async () => {
+    const results = ["a", "b", null].map((applicationId, index) => ({
+      id: "signal-" + index,
+      description: "Erreur " + index,
+      applicationId,
+      createdAt: "2026-03-10T12:00:00Z",
+      notes: "Note",
+      status: "in_pending",
+    }));
+    find.mockResolvedValue({ data: { results, total: results.length }, response: { ok: true } });
+    const application = { id: "a", myPerms: new Set(["ReportManage"]) } as ApplicationWithPerms;
+    const w = mount(ApplicationReportsTab, {
+      props: { application },
+      global: { plugins: [[PrimeVue, { unstyled: true }]], stubs: { AppLoader: true, Notes: true, ReportStatusTag: true } },
+    });
+    try {
+      await flushPromises();
+      expect(find).toHaveBeenCalledOnce();
+      expect(w.findAllComponents({ name: "Notes" })).toHaveLength(1);
+      expect(w.getComponent({ name: "Notes" }).props()).toMatchObject({ reportId: "signal-0", applicationId: "a", isEditing: true });
+      expect(w.getComponent({ name: "ReportStatusTag" }).props()).toMatchObject({ report: { id: "signal-0" }, isEditing: true });
+      w.getComponent({ name: "Notes" }).vm.$emit("refresh");
+      await flushPromises();
+      expect(find).toHaveBeenCalledTimes(2);
+      w.getComponent({ name: "ReportStatusTag" }).vm.$emit("refresh");
+      await flushPromises();
+      expect(find).toHaveBeenCalledTimes(3);
+      expect(w.find('[data-testid="reports-report-issue"]').exists()).toBe(false);
+      await w.setProps({ application: { ...application, myPerms: new Set() } });
+      expect(w.findComponent({ name: "Notes" }).exists()).toBe(false);
+      expect(w.findComponent({ name: "ReportStatusTag" }).exists()).toBe(false);
+    } finally {
+      w.unmount();
+    }
+  });
+
   it("présente l'absence de signalement sans région d'annonce", async () => {
     renderTab(false);
     const message = await screen.findByText("Aucun signalement proposé.");
@@ -144,7 +183,7 @@ it("affiche les auteurs directs et délégués, trie et pagine les signalements"
 });
 it("conserve le texte sans effectuer l’envoi si l’identifiant manque", async () => {
   const { rerender } = renderTab();
-  await rerender({ application: { id: "", myPerms: new Set() } });
+  await rerender({ application: { id: "", myPerms: new Set(["ReportPost"]) } });
   const text = screen.getByRole("textbox");
   await fireEvent.update(text, "À conserver");
   await fireEvent.click(screen.getByTestId("report-issue-submit-btn"));

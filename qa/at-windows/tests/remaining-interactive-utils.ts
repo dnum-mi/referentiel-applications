@@ -208,6 +208,10 @@ export const remainingScenes = {
     path: "/src/components/admin/AdminPermsMatrixTab.vue",
     props: {},
   },
+  actorTypes: {
+    path: "/src/components/admin/AdminActorTypesTab.vue",
+    props: {},
+  },
   wizard: {
     path: "/src/components/form/ApplicationForm.vue",
     props: {

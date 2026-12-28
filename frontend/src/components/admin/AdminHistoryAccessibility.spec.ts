@@ -160,6 +160,15 @@ it("affiche les valeurs et les auteurs comme texte dans le journal des habilitat
       { id: "b", createdAt, changedByEmail: "b@test.fr", details: { operation: "roleCreated", objects: [{ ...object, code: "PIL" }] } },
       { id: "c", createdAt, description: "<b>Ancien</b> &lt;texte&gt; &amp; suite" },
       { id: "d", createdAt, impersonatorEmail: "d@test.fr", description: "historique" },
+      {
+        id: "e",
+        createdAt,
+        changedByEmail: "a@test.fr",
+        details: {
+          operation: "roleUnassigned",
+          objects: [{ ...object, changes: [{ field: "roleLabel", label: "Libellé du rôle", before: "Architecte", after: null }] }],
+        },
+      },
     ],
   });
   render(AppPermsMatrixHistory, { global });
@@ -167,6 +176,8 @@ it("affiche les valeurs et les auteurs comme texte dans le journal des habilitat
   for (const value of [
     "14:37",
     "Rattachement du type d’acteur",
+    "Fin du rattachement du type d’acteur",
+    "Libellé du rôle : Architecte → —",
     "<b>Pilote</b> (type-1)",
     "Libellé : — → <i>Rôle</i>",
     "Historique : Non → Oui",

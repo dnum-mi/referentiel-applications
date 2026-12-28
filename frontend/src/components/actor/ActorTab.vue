@@ -23,6 +23,7 @@ const props = defineProps<{
   isMobile?: boolean;
 }>();
 
+const emit = defineEmits<{ "update:application": [] }>();
 const actorTypeStore = useActorTypeStore();
 const orgStore = useOrganizationStore();
 const toaster = useToasterStore();
@@ -171,6 +172,7 @@ async function handleSaveActors(actor: CreateActorDto & { id?: string }) {
     }
     actorModal.closeModal();
     saved = true;
+    emit("update:application");
     await fetchActorsByApplication(props.application.id);
     statusMessage.value = "Acteur sauvegardé avec succès !";
     toaster.addSuccessMessage("Acteur sauvegardé avec succès !");
@@ -208,7 +210,11 @@ async function confirmDelete() {
   try {
     const results = await Promise.allSettled(actorsToDelete.map((actor) => deleteActor(actor.id, props.application.id)));
     const failedIds = actorsToDelete.filter((_, index) => results[index].status === "rejected").map((actor) => actor.id);
-    if (failedIds.length < actorsToDelete.length) await fetchActorsByApplication(props.application.id);
+    if (failedIds.length < actorsToDelete.length) {
+      // Un seul recalcul pour le lot, même si certaines suppressions ont échoué.
+      emit("update:application");
+      await fetchActorsByApplication(props.application.id);
+    }
     if (failedIds.length) {
       selectedActorIds.value = failedIds;
       throw new Error("Actor deletion failed");

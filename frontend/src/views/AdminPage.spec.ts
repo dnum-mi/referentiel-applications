@@ -17,6 +17,7 @@ vi.mock("@/stores/userStore", () => ({
 const { stubTab } = vi.hoisted(() => ({ stubTab: { template: "<div />" } }));
 vi.mock("@/components/admin/AdminUsersTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminOrganizationsTab.vue", () => ({ default: stubTab }));
+vi.mock("@/components/admin/AdminActorTypesTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminActorsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminBusinessDivisionsTab.vue", () => ({ default: stubTab }));
 vi.mock("@/components/admin/AdminRoleTypesTab.vue", () => ({ default: stubTab }));
@@ -257,6 +258,7 @@ it("réserve l’onglet « Journal des actions » à GlobalAdminManage et le ref
 
 it.each([
   ["Types de rôles", "role-types"],
+  ["Types d’acteurs", "actor-types"],
   ["Matrice des permissions", "app-perms-matrix"],
 ])("réserve l’onglet « %s » à GlobalAdminManage, même en accès direct", (name, id) => {
   hasPermissionsMock.mockReturnValue(false);
