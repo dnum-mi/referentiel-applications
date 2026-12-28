@@ -75,7 +75,7 @@ const isDetailModalOpen = ref(false);
 const deleteMode = ref(false);
 const isDeleting = ref(false);
 const deleteError = ref("");
-const deleteBlock = ref("");
+const deleteBlock = ref<"ROLE_TYPE_SYSTEM" | "ROLE_TYPE_IN_USE" | null>(null);
 const conflictActorNames = ref<string[]>([]);
 const systemProtection = "Ce rôle système est nécessaire au fonctionnement du référentiel et ne peut pas être supprimé.";
 const inUseMessage = "Réaffectez les types d’acteurs suivants avant de supprimer ce rôle.";
@@ -93,10 +93,11 @@ function actorName(actor: { label: string; code?: string | null }) {
 const blockingActorNames = computed(() =>
   conflictActorNames.value.length ? conflictActorNames.value : (selectedRole.value?.actorTypes.map(actorName) ?? []),
 );
+const isSystemRole = computed(() => (selectedRole.value ?? selectedSummary.value)?.isSystem || deleteBlock.value === "ROLE_TYPE_SYSTEM");
 const deleteProtection = computed(() => {
-  if ((selectedRole.value ?? selectedSummary.value)?.isSystem) return systemProtection;
+  if (isSystemRole.value) return systemProtection;
   if (blockingActorNames.value.length) return inUseMessage;
-  return deleteBlock.value;
+  return deleteBlock.value === "ROLE_TYPE_IN_USE" ? "Un rattachement a empêché la suppression de ce rôle." : "";
 });
 const detailTriggerEl = ref<HTMLElement | null>(null);
 const detailModalOrigin = {
@@ -116,19 +117,24 @@ const detailModalTitle = computed(() => {
 
 let latestDetailRequest = 0;
 
-async function openDetailModal(summary: RoleTypeSummaryDto, event?: MouseEvent, deleting = false) {
+function modalTrigger(event?: MouseEvent) {
+  const target = event?.currentTarget;
+  return target instanceof HTMLElement ? target : titleEl.value;
+}
+
+async function openDetailModal(summary: RoleTypeSummaryDto, trigger: HTMLElement | null, deleting = false) {
   deleteMode.value = deleting;
   deleteError.value = "";
-  deleteBlock.value = "";
+  deleteBlock.value = null;
   conflictActorNames.value = [];
-  detailTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
+  detailTriggerEl.value = trigger;
   isEditing.value = false;
   editError.value = "";
   selectedSummary.value = summary;
   selectedRole.value = null;
   detailError.value = "";
   isDetailModalOpen.value = true;
-  if (!deleting || (!summary.isSystem && summary.actorTypesCount > 0)) await loadRoleDetail(summary.id);
+  if (!deleting || summary.isSystem || summary.actorTypesCount > 0) await loadRoleDetail(summary.id);
 }
 
 async function loadRoleDetail(id: string) {
@@ -173,14 +179,12 @@ async function confirmDelete() {
       return;
     }
     const error = response.error;
-    if (error?.code === "ROLE_TYPE_SYSTEM") {
-      deleteBlock.value = systemProtection;
-    } else if (error?.code === "ROLE_TYPE_IN_USE") {
+    if (error?.code === "ROLE_TYPE_SYSTEM" || error?.code === "ROLE_TYPE_IN_USE") {
       const actors = error.params?.actorTypes;
       if (Array.isArray(actors)) {
         conflictActorNames.value = actors.filter((actor) => typeof actor?.label === "string").map(actorName);
       }
-      deleteBlock.value = "Un rattachement a empêché la suppression de ce rôle.";
+      deleteBlock.value = error.code;
     } else {
       deleteError.value = backendErrorMessage(error, "Erreur lors de la suppression du type de rôle.");
     }
@@ -256,7 +260,7 @@ useSubmissionFocus(isCreating);
 let latestCreateRequest = 0;
 
 function openCreateModal(event?: MouseEvent) {
-  createTriggerEl.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : titleEl.value;
+  createTriggerEl.value = modalTrigger(event);
   createCodeError.value = "";
   createError.value = "";
   isCreateModalOpen.value = true;
@@ -337,7 +341,7 @@ async function activateTab() {
   if (isTabActive && requested) {
     // Sans bouton déclencheur, le DSFR doit mémoriser le titre comme point de retour avant d’ouvrir la modale.
     titleEl.value?.focus();
-    await openDetailModal(requested);
+    await openDetailModal(requested, titleEl.value);
   }
 }
 
@@ -421,7 +425,7 @@ onActivated(activateTab);
             :data-testid="`admin-role-type-detail-btn-${row.code}`"
             :title="`Consulter le type de rôle ${row.label} (${row.code})`"
             :aria-label="`Consulter le type de rôle ${row.label} (${row.code})`"
-            @click="openDetailModal(row, $event)"
+            @click="openDetailModal(row, modalTrigger($event))"
           />
           <DsfrButton
             label="Supprimer"
@@ -430,7 +434,7 @@ onActivated(activateTab);
             class="fr-ml-1w"
             :aria-label="`Supprimer le type de rôle ${row.label} (${row.code})`"
             :data-testid="`admin-role-type-delete-btn-${row.code}`"
-            @click="openDetailModal(row, $event, true)"
+            @click="openDetailModal(row, modalTrigger($event), true)"
           />
         </template>
       </RefAppTable>
@@ -473,6 +477,7 @@ onActivated(activateTab);
           <div role="alert">
             <p v-if="deleteError">{{ deleteError }}</p>
             <p v-if="deleteProtection">{{ deleteProtection }}</p>
+            <p v-if="isSystemRole && blockingActorNames.length">Types d’acteurs rattachés au rôle système</p>
             <ul v-if="blockingActorNames.length">
               <li v-for="(name, index) in blockingActorNames" :key="index">{{ name }}</li>
             </ul>

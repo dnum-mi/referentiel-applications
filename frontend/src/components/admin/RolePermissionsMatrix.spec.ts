@@ -122,8 +122,12 @@ it("affiche les dix domaines, prévisualise les seules différences et restaure 
 
 it("révèle toute la cellule au focus clavier sans déplacer la vue au clic", async () => {
   const wrapper = await render();
+  const table = wrapper.get<HTMLTableElement>('[data-testid="role-matrix-table"]');
+  expect(table.element.tabIndex).toBe(-1);
+  expect(table.attributes("aria-describedby")).toBe("role-matrix-legend");
   const cell = wrapper.get<HTMLElement>('[data-testid="role-matrix-ssi-Link"] .permission-cell');
   const input = cell.get("select");
+  expect(input.element.tabIndex).toBe(0);
   cell.element.scrollIntoView = vi.fn();
   const matches = vi.spyOn(input.element, "matches");
   matches.mockReturnValue(false);

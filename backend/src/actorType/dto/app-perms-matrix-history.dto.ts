@@ -39,6 +39,7 @@ const operations = [
   "rolePermissions",
   "actorPermissions",
   "roleAssigned",
+  "roleUnassigned",
 ] as const;
 
 export class PermissionAuditDto {

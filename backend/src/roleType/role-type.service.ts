@@ -286,6 +286,7 @@ export class RoleTypeService {
         throw new ConflictException({
           code: "ROLE_TYPE_SYSTEM",
           message: "System role types cannot be deleted.",
+          params: { actorTypes: role.actorTypes },
         });
       if (role.actorTypes.length)
         throw new ConflictException({

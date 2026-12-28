@@ -201,7 +201,7 @@ onDeactivated(() => {
         <strong>Tabulation</strong> pour passer d’un champ à l’autre.
       </p>
       <div class="fr-table fr-table--bordered fr-mb-2w role-grid">
-        <table tabindex="0" aria-describedby="role-matrix-legend" data-testid="role-matrix-table">
+        <table aria-describedby="role-matrix-legend" data-testid="role-matrix-table">
           <caption class="fr-sr-only">
             Droits propres à chaque rôle par domaine
           </caption>

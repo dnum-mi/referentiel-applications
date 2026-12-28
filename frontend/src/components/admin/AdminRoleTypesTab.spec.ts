@@ -314,40 +314,50 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     expect(document.activeElement).toBe(wrapper.get('[data-testid="admin-role-types-title"]').element);
   });
 
-  it.each(["système", "rattaché", "rattachement concurrent"])("explique le blocage (%s) dans la modale", async (scenario) => {
-    const summary = { ...sharedRoleSummary, isSystem: scenario === "système", actorTypesCount: scenario === "rattaché" ? 2 : 0 };
-    findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [summary] });
-    findOneMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...sharedRoleDetail, ...summary } });
-    const { wrapper } = renderTab();
-    await flushPromises();
-    await wrapper.get('[data-testid="admin-role-type-delete-btn-SSI"]').trigger("click");
-    await flushPromises();
-    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
-    if (scenario === "rattachement concurrent") {
-      removeMock.mockResolvedValueOnce({
-        response: { ok: false, status: 409 },
-        error: {
-          code: "ROLE_TYPE_IN_USE",
-          params: { actorTypes: sharedRoleDetail.actorTypes },
-        },
-      });
-      dialog.querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!.click();
+  it.each(["système", "système rattaché", "rattaché", "rattachement concurrent"])(
+    "explique le blocage (%s) dans la modale",
+    async (scenario) => {
+      const isSystem = scenario.startsWith("système");
+      const actorTypes = scenario === "système" ? [] : sharedRoleDetail.actorTypes;
+      const summary = { ...sharedRoleSummary, isSystem, actorTypesCount: scenario === "rattachement concurrent" ? 0 : actorTypes.length };
+      findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [summary] });
+      findOneMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...sharedRoleDetail, ...summary, actorTypes } });
+      const { wrapper } = renderTab();
       await flushPromises();
-    } else {
-      expect(removeMock).not.toHaveBeenCalled();
-    }
-    expect(dialog.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
-    if (scenario === "système") {
-      expect(dialog.textContent).toContain("Ce rôle système");
-    } else {
-      expect(dialog.textContent).toContain("Réaffectez");
-      expect(Array.from(dialog.querySelectorAll("li"), (li) => li.textContent)).toEqual([
-        "Animateur Local Sécurité (ALS)",
-        "Responsable Sécurité SI (RSI)",
-      ]);
-    }
-    expect(wrapper.find('[data-testid="row-SSI"]').exists()).toBe(true);
-  });
+      await wrapper.get('[data-testid="admin-role-type-delete-btn-SSI"]').trigger("click");
+      await flushPromises();
+      const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+      if (scenario === "rattachement concurrent") {
+        removeMock.mockResolvedValueOnce({
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ROLE_TYPE_IN_USE",
+            params: { actorTypes: sharedRoleDetail.actorTypes },
+          },
+        });
+        dialog.querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!.click();
+        await flushPromises();
+      } else {
+        expect(removeMock).not.toHaveBeenCalled();
+      }
+      expect(dialog.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+      if (isSystem) {
+        expect(dialog.textContent).toContain("Ce rôle système");
+        expect(dialog.textContent).not.toContain("Réaffectez");
+      } else {
+        expect(dialog.textContent).toContain("Réaffectez");
+      }
+      if (actorTypes.length) {
+        expect(Array.from(dialog.querySelectorAll("li"), (li) => li.textContent)).toEqual([
+          "Animateur Local Sécurité (ALS)",
+          "Responsable Sécurité SI (RSI)",
+        ]);
+      } else {
+        expect(dialog.querySelector("li")).toBeNull();
+      }
+      expect(wrapper.find('[data-testid="row-SSI"]').exists()).toBe(true);
+    },
+  );
 
   it("crée un type de rôle depuis la modale, gère le doublon 409 sans perdre la saisie et ferme les modales à la désactivation KeepAlive", async () => {
     const { wrapper, showTab } = renderTab();
@@ -605,6 +615,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
 
   it.each([
     [{ code: "ROLE_TYPE_SYSTEM" }, "Ce rôle système"],
+    [{ code: "ROLE_TYPE_SYSTEM", params: { actorTypes: sharedRoleDetail.actorTypes } }, "Animateur Local Sécurité (ALS)"],
     [{ code: "ROLE_TYPE_IN_USE" }, "Un rattachement a empêché la suppression"],
     [{ code: "ROLE_TYPE_IN_USE", params: { actorTypes: [null, { label: "Groupe sans code" }] } }, "Groupe sans code"],
   ])("conserve le rôle et indique le blocage signalé par le serveur (%o)", async (error, message) => {

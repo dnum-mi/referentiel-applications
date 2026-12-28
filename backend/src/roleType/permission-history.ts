@@ -71,19 +71,29 @@ export function permissionLine(c: ReturnType<typeof change>) {
 export function assignmentAudit(
   type: Identity,
   before: Identity | null,
-  after: Identity,
+  after: Identity | null,
 ) {
   return {
-    operation: "roleAssigned",
+    operation: after ? "roleAssigned" : "roleUnassigned",
     objects: [
       auditObject(type, [
-        change("roleId", "Identifiant du rôle", before?.id ?? null, after.id),
-        change("roleCode", "Code du rôle", before?.code ?? null, after.code),
+        change(
+          "roleId",
+          "Identifiant du rôle",
+          before?.id ?? null,
+          after?.id ?? null,
+        ),
+        change(
+          "roleCode",
+          "Code du rôle",
+          before?.code ?? null,
+          after?.code ?? null,
+        ),
         change(
           "roleLabel",
           "Libellé du rôle",
           before?.label ?? null,
-          after.label,
+          after?.label ?? null,
         ),
       ]),
     ],
