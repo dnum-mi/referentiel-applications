@@ -47,7 +47,7 @@ export class ActorTypeService extends BaseService<
   // Surcharge de BaseService.findAll : exclut par défaut le type d'acteur système (isDefault),
   // non assignable à un acteur réel (cf. `includeSystem`, utilisé par la matrice des permissions
   // qui a besoin de tous les types, système compris, pour résoudre les libellés des lignes).
-  public async findAll({
+  public findAll({
     includeSystem,
     ...pagination
   }: ActorTypeFiltersDto): Promise<PaginatedResponseDto<ActorType>> {
@@ -98,7 +98,7 @@ export class ActorTypeService extends BaseService<
 
   // Le type système et les types utilisés restent nécessaires à la résolution
   // des droits ; supprimer un type utilisé ne doit jamais détacher ses acteurs.
-  public async delete(
+  public delete(
     id: string,
     {
       userId,
@@ -223,7 +223,7 @@ export class ActorTypeService extends BaseService<
     };
   }
 
-  public async updatePermsMatrix(
+  public updatePermsMatrix(
     matrix: AppPermsDto[],
     requestorId: string,
   ): Promise<AppPermsDto[]> {
