@@ -32,9 +32,9 @@ const report = {
   notifier: { id: "notifier-1", email: "contact@example.test" },
 };
 
-const renderTab = (isActive = true) =>
+const renderTab = (isActive = true, allReport = true) =>
   render(ReportsTab, {
-    props: { isActive, allReport: true },
+    props: { isActive, allReport },
     global: {
       stubs: {
         DsfrButton: {
@@ -47,7 +47,7 @@ const renderTab = (isActive = true) =>
           emits: ["update:modelValue"],
           template: `<input :value="modelValue" @input="$emit('update:modelValue',$event.target.value)">`,
         },
-        RouterLink: { props: ["to"], template: '<a :href="to.params.id"><slot /></a>' },
+        RouterLink: { props: ["to"], template: '<a :href="to.params.id" :data-tab="to.params.tab"><slot /></a>' },
         RefAppTable: {
           props: ["items"],
           emits: ["page", "sort"],
@@ -111,6 +111,16 @@ describe("ReportsTab — traitement des signalements", () => {
     expect(screen.getByTestId("notes-editing-false")).toBeInTheDocument();
     expect(screen.getByTestId("status-editing-false")).toBeInTheDocument();
   });
+  it.each([true, false])("ouvre les signalements de la fiche depuis les deux listes (tous = %s)", async (allReport) => {
+    const linked = { ...report, applicationId: "fiche", application: { id: "fiche", label: "Portail" } };
+    findAll.mockResolvedValueOnce({ response: { ok: true }, data: { results: [linked], total: 1 } });
+    renderTab(true, allReport);
+    await flushPromises();
+    expect(screen.getByTestId("issues-row-report-1-application")).toHaveAttribute("data-tab", "tab-reports");
+    expect(screen.getByTestId("notes-editing-false")).toBeInTheDocument();
+    expect(findAll).toHaveBeenCalledOnce();
+  });
+
   it("charge à l’activation et distingue les fiches liées des signalements sans fiche", async () => {
     const impersonator = { email: "agent@example.fr" };
     const results = [

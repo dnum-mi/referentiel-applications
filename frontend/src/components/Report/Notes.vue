@@ -6,6 +6,7 @@ import { computed } from "vue";
 const props = defineProps<{
   notes: string;
   reportId: string;
+  applicationId?: string | null;
   reportDescription?: string;
   isEditing: boolean;
 }>();
@@ -59,7 +60,7 @@ const { isOpen, openDialog, handleReset, submit, editedNotes, handleClose, isSub
           :disabled="isSubmitting"
           :aria-busy="isSubmitting"
           size="sm"
-          @click="submit(reportId)"
+          @click="submit(reportId, applicationId)"
           data-testid="valid-dialog-button"
         />
       </template>

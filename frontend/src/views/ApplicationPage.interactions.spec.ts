@@ -179,6 +179,16 @@ it.each(["disponible", "refusé", "absent"])("confirme la copie seulement si le 
   }
 });
 
+it("retire les commandes périmées si la fiche ne peut pas être actualisée après une modification", async () => {
+  const { wrapper } = await render();
+  fetchApplication.mockRejectedValueOnce(new Error("accès perdu"));
+  wrapper.getComponent({ name: "ApplicationOverview" }).vm.$emit("update:application");
+  await flushPromises();
+  expect(fetchApplication).toHaveBeenCalledTimes(2);
+  expect(wrapper.find('[data-testid="application-profile"]').exists()).toBe(false);
+  expect(wrapper.get('[role="alert"]').text()).toContain("Impossible de charger");
+});
+
 it("affiche l'échec de chargement initial sans présenter de données périmées", async () => {
   state.applications = {};
   fetchApplication.mockRejectedValueOnce(new Error("absente"));

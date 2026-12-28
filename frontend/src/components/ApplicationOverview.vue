@@ -4,7 +4,7 @@ import type { APP_PERMISSIONS, ApplicationWithPerms } from "@/models/Application
 import { routeNames } from "@/router/route-names";
 import { useMediaQuery } from "@vueuse/core";
 import type { Component } from "vue";
-import { onBeforeMount, ref, watch, markRaw } from "vue";
+import { computed, onBeforeMount, ref, watch, markRaw } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ActorManager from "./actor/ActorTab.vue";
@@ -33,7 +33,7 @@ const emit = defineEmits<{
 const userStore = useUserStore();
 
 // Local reactive state
-const application = ref<ApplicationWithPerms>(props.application);
+const application = computed(() => props.application);
 const activeTab = ref(0);
 const route = useRoute();
 const router = useRouter();
@@ -45,7 +45,7 @@ function updateApplication() {
 }
 
 // Tabs definition — keep the same shape, but ensure errorKey is keyof errorMessages
-const tabs = ref<
+const allTabs = ref<
   (Tab<Record<string, never>> & {
     component: Component;
     requiredPerms: APP_PERMISSIONS[];
@@ -143,18 +143,14 @@ const tabs = ref<
 ]);
 const tabsStyle = ref({ "--tabs-height": "auto" });
 
-// Read tab from URL using tabId (string) — more stable than using numeric index
-onBeforeMount(async () => {
-  // filter tabs based on permissions
-  tabs.value = tabs.value.filter((tab) => {
-    return userStore.hasPermissions(tab.requiredPerms, Array.from(props.application.myPerms));
-  });
+const tabs = computed(() => {
+  const perms = Array.from(application.value.myPerms);
+  return allTabs.value.filter(
+    (tab) => (tab.tabId !== "tab-quality" || hasQualityIndex(application.value)) && userStore.hasPermissions(tab.requiredPerms, perms),
+  );
+});
 
-  // no IQ (application décommissionnée/supprimée) : l'onglet Qualité n'a pas de sens
-  if (!hasQualityIndex(props.application)) {
-    tabs.value = tabs.value.filter((tab) => tab.tabId !== "tab-quality");
-  }
-
+onBeforeMount(() => {
   // Read requested tab from URL params after filtering
   const raw = Array.isArray(route.params.tab) ? route.params.tab[0] : route.params.tab;
   if (raw) {
@@ -166,19 +162,17 @@ onBeforeMount(async () => {
   if (activeTab.value >= tabs.value.length) activeTab.value = Math.max(0, tabs.value.length - 1);
 });
 
-// keep props -> local ref in sync
-watch(
-  () => props.application,
-  (newVal) => {
-    application.value = newVal;
-  },
-);
+// Une affectation peut modifier la liste et donc l’index de l’onglet actif.
+watch(tabs, (available, previous) => {
+  const currentId = previous[activeTab.value]?.tabId;
+  if (!currentId) return;
+  const index = available.findIndex((tab) => tab.tabId === currentId);
+  activeTab.value = Math.max(0, index);
+});
 
-// write tabId (not index) to URL to keep it stable
 watch(
-  () => activeTab.value,
-  (newIdx) => {
-    const tabId = tabs.value[newIdx]?.tabId;
+  () => tabs.value[activeTab.value]?.tabId,
+  (tabId) => {
     if (tabId) {
       return router.replace({
         name: routeNames.PROFILEAPP,
