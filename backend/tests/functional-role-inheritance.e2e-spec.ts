@@ -155,8 +155,9 @@ describe("Héritage des rôles fonctionnels (#3481, #3482, #3483)", () => {
   });
 
   it("applique le rôle d'un acteur groupe uniquement sur son application", async () => {
+    const root = `TEST/INHERIT/${Date.now()}`;
     const org = await prisma.organization.create({
-      data: { path: `TEST/INHERIT/${Date.now()}` },
+      data: { path: `${root}/POLE_1` },
     });
     const actor = await prisma.actor.create({
       data: {
@@ -177,6 +178,13 @@ describe("Héritage des rôles fonctionnels (#3481, #3482, #3483)", () => {
       ).toBe(true);
       expect(
         await checker.can([Permission.TechnologyWrite], groupUser, otherApp),
+      ).toBe(false);
+      const siblingUser = {
+        ...groupUser,
+        organization: { ...org, path: `${root}/POLE-1/CHILD` },
+      };
+      expect(
+        await checker.can([Permission.TechnologyWrite], siblingUser, firstApp),
       ).toBe(false);
     } finally {
       await prisma.actor.delete({ where: { id: actor.id } });

@@ -9,12 +9,13 @@ import { Requestor } from "src/user/entities/user.entity";
  * #2370 : l'ancrage sur le séparateur `/` est indispensable. Un simple
  * `LIKE o.path || '%'` fait un match de sous-chaîne : une organisation `/SG`
  * couvrirait `/SGAMI`, et `/SGAMI/SU` couvrirait `/SGAMI/SUD` — bien au-delà de la
- * filiation réelle. Insensible à la casse.
+ * filiation réelle. starts_with compare le chemin littéralement, y compris les
+ * caractères spéciaux de LIKE dans le nom d'une organisation (#3643).
  */
 function organizationCoversUser(userOrganization: string | null): Prisma.Sql {
   return Prisma.sql`(
     lower(${userOrganization}) = lower(o.path)
-    OR lower(${userOrganization}) LIKE lower(o.path) || '/%'
+    OR starts_with(lower(${userOrganization}), lower(o.path) || '/')
   )`;
 }
 
