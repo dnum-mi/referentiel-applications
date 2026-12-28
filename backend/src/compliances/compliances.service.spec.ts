@@ -1,3 +1,4 @@
+import type { Requestor } from "../user/entities/user.entity";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { PrismaService } from "../prisma/prisma.service";
 import { ComplianceController } from "./compliances.controller";
@@ -26,7 +27,9 @@ describe("CompliancesService", () => {
   it("returns the total from the compliance table", async () => {
     compliance.count.mockResolvedValue(17);
     await expect(
-      new ComplianceController(service).countAllCompliances(),
+      new ComplianceController(service).countAllCompliances({
+        role: "ADMIN",
+      } as Requestor),
     ).resolves.toBe(17);
   });
 

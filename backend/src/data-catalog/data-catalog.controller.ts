@@ -1,3 +1,6 @@
+import { User } from "src/common/decorators/user.decorator";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import type { Requestor } from "src/user/entities/user.entity";
 import {
   Body,
   Controller,
@@ -58,20 +61,28 @@ export class DataCatalogController {
   @RequiredPermissions([Permission.DataWrite])
   createDescription(
     @Body() dto: CreateDataDescriptionDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ) {
-    return this.dataCatalogService.createDescription(dto, userId);
+    return this.dataCatalogService.createDescription(
+      dto,
+      requestor.id,
+      applicationScopeWhere(requestor),
+    );
   }
 
   @Get("descriptions")
   @ApiOperation({ summary: "Lister les data descriptions" })
   @ApiOkResponse({ type: [DataDescriptionDto] })
   @RequiredPermissions([Permission.DataRead])
-  findAllDescriptions(@Query() filters: DataDescriptionFiltersDto) {
+  findAllDescriptions(
+    @Query() filters: DataDescriptionFiltersDto,
+    @User() requestor: Requestor,
+  ) {
     return this.dataCatalogService.findAllDescriptions(
       filters.page ?? 0,
       filters.pageSize ?? 15,
       filters.name,
+      applicationScopeWhere(requestor),
     );
   }
 
@@ -83,9 +94,14 @@ export class DataCatalogController {
   updateDescription(
     @Param("id") id: string,
     @Body() dto: UpdateDataDescriptionDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ) {
-    return this.dataCatalogService.updateDescription(id, dto, userId);
+    return this.dataCatalogService.updateDescription(
+      id,
+      dto,
+      requestor.id,
+      applicationScopeWhere(requestor),
+    );
   }
 
   @Delete("descriptions/:id")
@@ -95,8 +111,12 @@ export class DataCatalogController {
   @ApiNoContentResponse({
     description: "Description de la donnée supprimée",
   })
-  deleteDescription(@Param("id") id: string, @UserId() userId: string) {
-    return this.dataCatalogService.deleteDescription(id, userId);
+  deleteDescription(@Param("id") id: string, @User() requestor: Requestor) {
+    return this.dataCatalogService.deleteDescription(
+      id,
+      requestor.id,
+      applicationScopeWhere(requestor),
+    );
   }
 
   // =====================================================
@@ -110,10 +130,12 @@ export class DataCatalogController {
   async findOneApplicationData(
     @Param("applicationId") applicationId: string,
     @Param("dataApplicationId") dataApplicationId: string,
+    @User() requestor: Requestor,
   ) {
     return this.dataCatalogService.findOneApplicationData(
       applicationId,
       dataApplicationId,
+      applicationScopeWhere(requestor),
     );
   }
 
@@ -124,6 +146,7 @@ export class DataCatalogController {
   findByApplication(
     @Param("applicationId") applicationId: string,
     @Query() pagination: PaginationDto,
+    @User() requestor: Requestor,
   ) {
     return this.dataCatalogService.findByApplication(
       applicationId,
@@ -131,6 +154,7 @@ export class DataCatalogController {
       pagination.pageSize ?? 15,
       pagination.order,
       pagination.sortBy,
+      applicationScopeWhere(requestor),
     );
   }
 
@@ -141,12 +165,13 @@ export class DataCatalogController {
   createApplicationData(
     @Param("applicationId") applicationId: string,
     @Body() dto: CreateDataApplicationDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ) {
     return this.dataCatalogService.createApplicationData(
       applicationId,
       dto,
-      userId,
+      requestor.id,
+      applicationScopeWhere(requestor),
     );
   }
 
@@ -159,13 +184,14 @@ export class DataCatalogController {
     @Param("applicationId") applicationId: string,
     @Param("dataApplicationId") dataApplicationId: string,
     @Body() dto: UpdateDataApplicationDto,
-    @UserId() userId: string,
+    @User() requestor: Requestor,
   ) {
     return this.dataCatalogService.updateApplicationData(
       applicationId,
       dataApplicationId,
       dto,
-      userId,
+      requestor.id,
+      applicationScopeWhere(requestor),
     );
   }
 

@@ -30,8 +30,7 @@ export class DiagnosticAssignmentDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: ["individual", "group"] }) kind: "individual" | "group";
   @ApiProperty({ type: String, nullable: true }) organizationPath:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: DiagnosticActorTypeDto, nullable: true })
   actorType: DiagnosticActorTypeDto | null;
 }
@@ -67,8 +66,7 @@ export class PermissionDecisionDto {
   permission: Permission;
   @ApiProperty() label: string;
   @ApiProperty({ enum: ["application", "global"] }) scope:
-    | "application"
-    | "global";
+    "application" | "global";
   @ApiProperty() granted: boolean;
   @ApiProperty({ type: [PermissionSourceDto] }) sources: PermissionSourceDto[];
 }
@@ -80,8 +78,7 @@ export class DiagnosticUserDto {
   @ApiProperty({ enum: UserType, enumName: "UserType" }) type: UserType;
   @ApiProperty() isBlocked: boolean;
   @ApiProperty({ type: String, nullable: true }) scopeOrganizationPath:
-    | string
-    | null;
+    string | null;
 }
 
 export class DiagnosticApplicationDto {
@@ -100,6 +97,11 @@ export class PermissionDiagnosticDto {
   @ApiProperty({ type: DiagnosticUserDto }) user: DiagnosticUserDto;
   @ApiProperty({ type: DiagnosticApplicationDto })
   application: DiagnosticApplicationDto;
+  @ApiProperty({
+    description:
+      "Indique si le périmètre administratif du compte permet l’accès à cette fiche, indépendamment des permissions configurées.",
+  })
+  applicationInScope: boolean;
   @ApiProperty({ type: [DiagnosticAssignmentDto] })
   assignments: DiagnosticAssignmentDto[];
   @ApiProperty({ type: DiagnosticActorTypeDto, nullable: true })

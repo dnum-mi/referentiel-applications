@@ -248,6 +248,53 @@ describe("Diagnostic des droits effectifs (#3486)", () => {
     await compareWithEngine(outside);
   });
 
+  it("aligne le diagnostic sur la recherche et la fiche pour un administrateur de périmètre", async () => {
+    const organization = await OrganizationFaker.create();
+    const scoped = await UserFaker.create({
+      role: Roles.ADMIN,
+      additionalPermissions: [Permission.AppRead],
+    });
+    await scoped.update({
+      scopeOrganization: { connect: { id: organization.id } },
+    });
+    await prisma.actor.create({
+      data: { applicationId: a.id, organizationId: organization.id },
+    });
+    const authorization = `Bearer ${getToken(scoped)}`;
+    const list = await request(app().getHttpServer())
+      .get("/applications")
+      .query({ iq__isNull: true })
+      .set("Authorization", authorization)
+      .expect(200);
+    expect(list.body.results.map(({ id }: { id: string }) => id)).toEqual([
+      a.id,
+    ]);
+
+    for (const [applicationId, visible] of [
+      [a.id, true],
+      [b.id, false],
+    ] as const) {
+      await request(app().getHttpServer())
+        .get(`/applications/${applicationId}`)
+        .set("Authorization", authorization)
+        .expect(visible ? 200 : 403);
+      const data = (await inspect(scoped.id, applicationId).expect(200))
+        .body as PermissionDiagnosticDto;
+      expect(decision(data, Permission.AppRead).sources).toContainEqual(
+        expect.objectContaining({ kind: "individual-permission" }),
+      );
+      expect(decision(data, Permission.AppRead).granted).toBe(visible);
+      expect(data.applicationInScope).toBe(visible);
+      expect(decision(data, Permission.AppList).granted).toBe(true);
+      if (!visible)
+        expect(
+          data.permissions
+            .filter((p) => p.scope === "application")
+            .every((p) => !p.granted),
+        ).toBe(true);
+    }
+  });
+
   it("ne compte pas les acteurs d'un bot et indique le blocage d'un compte", async () => {
     const bot = await UserFaker.create({ role: Roles.READER });
     await bot.update({ type: UserType.bot });

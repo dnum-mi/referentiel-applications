@@ -1,3 +1,5 @@
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import {
   Body,
   Controller,
@@ -37,14 +39,15 @@ export class ComplianceController {
 
   @Get("count")
   @ApiOperation({
-    summary: "Récupérer le nombre total de conformités (toutes applications)",
+    summary:
+      "Récupérer le nombre total de conformités sur les applications visibles",
   })
   @ApiOkResponse({
     description: "Nombre total de conformités",
     type: Number,
   })
-  public async countAllCompliances(): Promise<number> {
-    return this.complianceService.countAll();
+  public countAllCompliances(@User() requestor: Requestor): Promise<number> {
+    return this.complianceService.count(requestor);
   }
 }
 

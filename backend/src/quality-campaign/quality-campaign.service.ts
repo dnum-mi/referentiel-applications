@@ -14,6 +14,7 @@ import {
   Roles,
 } from "@prisma/client";
 import type { Application } from "@prisma/client";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { emailIn } from "src/common/utils/email.utils";
 import { ApplicationSearchDto } from "src/applications/dto/search-application.dto";
 import { ApplicationService } from "src/applications/application.service";
@@ -52,11 +53,16 @@ type QualityCampaignWithTargets = QualityCampaign & {
   })[];
 };
 
-const TARGETS_INCLUDE = {
-  targets: {
-    include: { application: { select: { label: true, quality: true } } },
-  },
-} as const;
+// Une campagne déjà envoyée peut avoir été constituée par le cron ou par
+// un autre gestionnaire. Son instantané reste soumis au périmètre actuel.
+function targetsInclude(scope?: Prisma.ApplicationWhereInput) {
+  return {
+    targets: {
+      where: { application: scope },
+      include: { application: { select: { label: true, quality: true } } },
+    },
+  } as const;
+}
 
 /**
  * Requestor de service utilisé pour résoudre les applications ciblées par une campagne en
@@ -89,7 +95,10 @@ function average(values: number[]): number | null {
 function buildOrderBy(
   sortBy: string | undefined,
   order: "asc" | "desc" = "desc",
-): Prisma.QualityCampaignOrderByWithRelationInput {
+  scope?: Prisma.ApplicationWhereInput,
+):
+  | Prisma.QualityCampaignOrderByWithRelationInput
+  | Prisma.QualityCampaignOrderByWithRelationInput[] {
   switch (sortBy) {
     case "name":
       return { name: order };
@@ -98,6 +107,8 @@ function buildOrderBy(
     case "status":
       return { status: order };
     case "targetCount":
+      // Prisma trie sur le nombre global, même quand les cibles incluses sont filtrées.
+      if (scope) return [{ name: order }, { id: "asc" }];
       return { targets: { _count: order } };
     case "startDate":
     default:
@@ -132,21 +143,18 @@ export class QualityCampaignService {
         endDate: dto.endDate,
         createdById: userId,
       },
-      include: TARGETS_INCLUDE,
+      include: targetsInclude(applicationScopeWhere(requestor)),
     });
     return this.toDtoWithLiveTargetCount(campaign, requestor);
   }
 
   async findAll(filters: PaginationDto, requestor: Requestor) {
+    const scope = applicationScopeWhere(requestor);
     const paginated = await this.prisma.qualityCampaign.paginate({
-      orderBy: buildOrderBy(filters.sortBy, filters.order),
+      orderBy: buildOrderBy(filters.sortBy, filters.order, scope),
       page: filters.page,
       pageSize: filters.pageSize,
-      include: {
-        targets: {
-          include: { application: { select: { label: true, quality: true } } },
-        },
-      },
+      include: targetsInclude(scope),
     });
     const results = await Promise.all(
       paginated.results.map((campaign) =>
@@ -163,7 +171,10 @@ export class QualityCampaignService {
     id: string,
     requestor: Requestor = SYSTEM_REQUESTOR,
   ): Promise<QualityCampaignDto> {
-    return this.toDtoWithLiveTargetCount(await this.getRaw(id), requestor);
+    return this.toDtoWithLiveTargetCount(
+      await this.getRaw(id, requestor),
+      requestor,
+    );
   }
 
   async findTargets(
@@ -171,7 +182,7 @@ export class QualityCampaignService {
     query: QualityCampaignTargetQueryDto,
     requestor: Requestor,
   ) {
-    const campaign = await this.getRaw(id);
+    const campaign = await this.getRaw(id, requestor);
     if (!campaign.sentAt) {
       throw new BadRequestException({
         code: "CAMPAIGN_TARGETS_NOT_FINAL",
@@ -240,8 +251,12 @@ export class QualityCampaignService {
     };
   }
 
-  async update(id: string, dto: UpdateQualityCampaignDto) {
-    const campaign = await this.getRaw(id);
+  async update(
+    id: string,
+    dto: UpdateQualityCampaignDto,
+    requestor: Requestor,
+  ) {
+    const campaign = await this.getRaw(id, requestor);
     if (
       campaign.status !== QualityCampaignStatus.scheduled &&
       dto.filters !== undefined
@@ -261,18 +276,18 @@ export class QualityCampaignService {
         startDate: dto.startDate,
         endDate: dto.endDate,
       },
-      include: TARGETS_INCLUDE,
+      include: targetsInclude(applicationScopeWhere(requestor)),
     });
     return this.toDto(updated);
   }
 
-  async delete(id: string) {
-    await this.getRaw(id);
+  async delete(id: string, requestor: Requestor) {
+    await this.getRaw(id, requestor);
     await this.prisma.qualityCampaign.delete({ where: { id } });
   }
 
   async preview(id: string, requestor: Requestor) {
-    const campaign = await this.getRaw(id);
+    const campaign = await this.getRaw(id, requestor);
     const result = await this.searchTargets(campaign, requestor);
     return { matchedCount: result.total, averageIq: result.averageIq };
   }
@@ -335,7 +350,7 @@ export class QualityCampaignService {
     id: string,
     requestor?: Requestor,
   ): Promise<QualityCampaignDto> {
-    const campaign = await this.getRaw(id);
+    const campaign = await this.getRaw(id, requestor);
     if (campaign.sentAt) {
       throw new BadRequestException(CAMPAIGN_ALREADY_SENT);
     }
@@ -367,7 +382,7 @@ export class QualityCampaignService {
     status: QualityCampaignStatus,
     requestor?: Requestor,
   ) {
-    const campaign = await this.getRaw(id);
+    const campaign = await this.getRaw(id, requestor);
 
     if (status !== QualityCampaignStatus.scheduled && !campaign.sentAt) {
       await this.resolveAndNotifyTargets(id, campaign, requestor);
@@ -387,8 +402,8 @@ export class QualityCampaignService {
    * acteurs, et disponible quel que soit le statut de la campagne : c'est le mécanisme dédié
    * « pouvoir leur envoyer le résultat » (#2282).
    */
-  async sendSponsorReport(id: string) {
-    const campaign = await this.getRaw(id);
+  async sendSponsorReport(id: string, requestor: Requestor) {
+    const campaign = await this.getRaw(id, requestor);
     if (campaign.sponsorEmails.length === 0) {
       throw new BadRequestException({
         code: "CAMPAIGN_SPONSOR_EMAIL_REQUIRED",
@@ -398,7 +413,7 @@ export class QualityCampaignService {
 
     const impact = this.computeImpact(campaign);
     const actionLogs = await this.prisma.qualityCampaignActionLog.findMany({
-      where: { campaignId: id },
+      where: { campaignId: id, application: applicationScopeWhere(requestor) },
       select: { applicationId: true, actionKey: true },
     });
     const actionLabelsByApplicationId = new Map<string, string[]>();
@@ -439,7 +454,7 @@ export class QualityCampaignService {
       { link: "/administration", emailLogId: emailLog?.id },
     );
 
-    return this.findOne(id);
+    return this.findOne(id, requestor);
   }
 
   private async searchTargets(campaign: QualityCampaign, requestor: Requestor) {
@@ -599,10 +614,13 @@ export class QualityCampaignService {
     return dto;
   }
 
-  private async getRaw(id: string): Promise<QualityCampaignWithTargets> {
+  private async getRaw(
+    id: string,
+    requestor: Requestor,
+  ): Promise<QualityCampaignWithTargets> {
     const campaign = await this.prisma.qualityCampaign.findUnique({
       where: { id },
-      include: TARGETS_INCLUDE,
+      include: targetsInclude(applicationScopeWhere(requestor)),
     });
     if (!campaign) {
       throw new NotFoundException({

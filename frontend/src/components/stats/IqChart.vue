@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import { storeToRefs } from "pinia";
+import { useApplicationScope } from "@/composables/use-search-access-context";
 import { useStatisticsStore } from "@/stores/statisticsStore";
 import StatisticsChart from "./StatisticsChart.vue";
 import { toDateInputValue } from "@/composables/use-date";
 
+const applicationScope = useApplicationScope();
 const statsStore = useStatisticsStore();
 const { iqStats, isLoading, error } = storeToRefs(statsStore);
 
@@ -49,7 +51,8 @@ watch(
   [startDate, endDate, groupBy],
   async () => {
     try {
-      await statsStore.fetchIqStats(effectiveStartDate.value, effectiveEndDate.value, groupBy.value);
+      if (applicationScope.value) await statsStore.fetchIqStats(undefined, undefined, "day");
+      else await statsStore.fetchIqStats(effectiveStartDate.value, effectiveEndDate.value, groupBy.value);
     } catch {
       // Le store expose l’erreur de la requête courante.
     }
@@ -59,7 +62,16 @@ watch(
 </script>
 
 <template>
+  <section v-if="applicationScope" aria-labelledby="iq-today-title">
+    <h2 id="iq-today-title">IQ moyen du jour</h2>
+    <p>L’historique de l’IQ n’est pas disponible pour ce périmètre.</p>
+    <output v-if="isLoading">Chargement…</output>
+    <p v-else-if="error" role="alert">{{ error }}</p>
+    <output v-else-if="iqStats.length">{{ iqStats[0].moyenne.toLocaleString("fr-FR") }} %</output>
+    <p v-else>Aucune application du périmètre ne dispose d’un IQ.</p>
+  </section>
   <StatisticsChart
+    v-else
     id="iq-chart"
     type="line"
     :title="`Évolution de l’IQ moyen ${periodLabel}`"

@@ -1,3 +1,5 @@
+import type { Requestor } from "src/user/entities/user.entity";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { ApplicationService } from "src/applications/application.service";
 import { BaseService } from "src/common/base.service";
@@ -19,8 +21,10 @@ export class HostingsService extends BaseService<
     super(prisma.hosting, prisma, metadataService, applicationService);
   }
 
-  async count(): Promise<number> {
-    return this.countAll();
+  count(requestor: Requestor): Promise<number> {
+    return this.model.count({
+      where: { application: applicationScopeWhere(requestor) },
+    });
   }
 
   async createHosting(

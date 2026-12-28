@@ -111,8 +111,9 @@ export class ReportsController {
     @Param("id") id: string,
     @Body() updateDto: UpdateReportDto,
     @Query() query: UpdateReportNotifyQuery,
+    @User() requestor: Requestor,
   ) {
-    const report = await this.service.update(id, updateDto);
+    const report = await this.service.update(id, updateDto, requestor);
     await this.notifyUserService.notifyUserOnStatusChange(query.notify, report);
     return report;
   }
@@ -209,8 +210,12 @@ export class ApplicationReportsController {
     type: ReportDto,
     description: "Signalement trouvé avec succès",
   })
-  findOne(@Param("id") id: string, @User() requestor: Requestor) {
-    return this.service.findOne(id, requestor);
+  findOne(
+    @Param("id") id: string,
+    @User() requestor: Requestor,
+    @Param("applicationId") applicationId: string,
+  ) {
+    return this.service.findOne(id, requestor, applicationId);
   }
 
   /**
@@ -232,8 +237,14 @@ export class ApplicationReportsController {
     @Param("applicationId") applicationId: string,
     @Body() updateDto: UpdateReportDto,
     @Query() query: UpdateReportNotifyQuery,
+    @User() requestor: Requestor,
   ) {
-    const report = await this.service.update(id, updateDto, applicationId);
+    const report = await this.service.update(
+      id,
+      updateDto,
+      requestor,
+      applicationId,
+    );
     await this.notifyUserService.notifyUserOnStatusChange(query.notify, report);
     return report;
   }
@@ -255,7 +266,8 @@ export class ApplicationReportsController {
   remove(
     @Param("id") id: string,
     @Param("applicationId") applicationId: string,
+    @User() requestor: Requestor,
   ) {
-    return this.service.delete(id, applicationId);
+    return this.service.delete(id, requestor, applicationId);
   }
 }

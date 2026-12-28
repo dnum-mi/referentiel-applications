@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import type { Requestor } from "src/user/entities/user.entity";
 import { BaseService } from "src/common/base.service";
 import { PrismaService } from "src/prisma/prisma.service";
 import { PaginatedResponseDto } from "src/common/dto";
@@ -15,14 +17,22 @@ export class TagsService extends BaseService<Tag, PrismaService["tag"]> {
     super(prisma.tag, prisma);
   }
 
-  findAllTags(filters: TagFiltersDto): Promise<PaginatedResponseDto<Tag>> {
+  findAllTags(
+    filters: TagFiltersDto,
+    requestor: Requestor,
+  ): Promise<PaginatedResponseDto<Tag>> {
+    const scope = applicationScopeWhere(requestor);
+    // Le tri Prisma par popularité utiliserait les liens hors périmètre avant pagination.
     return this.findAll({
       where: this.queryBuilder.buildSearchWhere(filters),
-      orderBy: this.queryBuilder.buildOrderBy(filters),
+      orderBy:
+        scope && !filters.sortBy
+          ? { name: "asc" }
+          : this.queryBuilder.buildOrderBy(filters),
       page: filters.page,
       pageSize: filters.pageSize,
       include: {
-        _count: { select: { applications: true } },
+        _count: { select: { applications: scope ? { where: scope } : true } },
       },
     });
   }

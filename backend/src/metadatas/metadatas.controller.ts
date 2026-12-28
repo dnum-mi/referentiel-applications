@@ -1,3 +1,7 @@
+import { scopedHistoryText } from "src/common/utils/relation-history";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import { Controller, Get, Param, Query, UseGuards } from "@nestjs/common";
 import {
   ApiOkResponse,
@@ -71,11 +75,17 @@ export class ApplicationMetadatasController {
     description: "Liste des métadonnées",
     type: PaginatedResponseDto.of(MetadataDto),
   })
-  find(
+  async find(
     @Param("applicationId") applicationId: string,
     @Query() filters: MetadataFiltersDto,
+    @User() requestor: Requestor,
   ) {
-    return this.metadataService.find({ ...filters, applicationId });
+    const page = await this.metadataService.find({ ...filters, applicationId });
+    if (applicationScopeWhere(requestor)) {
+      for (const entry of page.results)
+        entry.description = scopedHistoryText(entry.description);
+    }
+    return page;
   }
 
   @Get("first-last")
@@ -89,9 +99,17 @@ export class ApplicationMetadatasController {
     description: "La première et la dernière métadonnée",
     type: FirstLastMetadataDto,
   })
-  getFirstAndLastMetadata(
+  async getFirstAndLastMetadata(
     @Param("applicationId") applicationId: string,
+    @User() requestor: Requestor,
   ): Promise<FirstLastMetadataDto> {
-    return this.metadataService.getFirstAndLastMetadata(applicationId);
+    const entries =
+      await this.metadataService.getFirstAndLastMetadata(applicationId);
+    if (applicationScopeWhere(requestor)) {
+      for (const entry of [entries.first, entries.last]) {
+        if (entry) entry.description = scopedHistoryText(entry.description);
+      }
+    }
+    return entries;
   }
 }
