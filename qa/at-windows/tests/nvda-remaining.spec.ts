@@ -312,7 +312,7 @@ test("AT-REM-Conformites — six formulaires, homologation conditionnelle, alert
   await finishRemaining(page, network, info);
 });
 
-test("AT-REM-Permissions — trois cycles, priorité pressée, signalements et alerte locale de création", async ({
+test("AT-REM-Permissions — listes déroulantes par rôle, signalements et alerte locale de création", async ({
   page,
   browser,
   nvda,
@@ -322,81 +322,47 @@ test("AT-REM-Permissions — trois cycles, priorité pressée, signalements et a
   await mountRemainingScene(page, "permissions");
   await attachIdentity(nvda, browser.version(), info);
   await focusDocumentStart(page, nvda);
-  const prefix = "app-perms-select-actor-type-synthetic-moa-";
-  for (const [key, states] of [
-    ["App", ["Write", "Read"]],
-    ["Link", ["Read", "Write", "none"]],
-    ["Metadata", ["Read", "none"]],
+  const prefix = "role-matrix-role-synthetic-moa-";
+  for (const [key, label, initial, next] of [
+    ["App", "Informations générales", "Read", "Write"],
+    ["Link", "Liens externes", "none", "Read"],
+    ["Metadata", "Modifications", "none", "Read"],
   ] as const) {
-    const button = page.getByTestId(prefix + key);
-    const role = await reachControl(nvda, button, "Sélection actuelle", info);
-    expect(role.text).toContain("bouton");
-    for (const state of states) {
-      await activateCurrent(nvda, info, `permissions-${key}-${state}`);
-      await expect(button).toHaveAttribute("data-state", state);
-      const value = await captureStep(
-        nvda,
-        `permissions-${key}-${state}-spoken`,
-        () =>
-          nvda.perform(nvda.keyboardCommands.reportCurrentFocus, {
-            capture: true,
-          }),
-        info,
-      );
-      expect(value.text).toContain(
-        state === "Read"
-          ? "selection actuelle lecture seule"
-          : state === "Write"
-            ? "selection actuelle lecture et ecriture"
-            : "selection actuelle aucun droit",
-      );
-      expect(value.text).toContain("apres activation");
-    }
+    const select = page.getByTestId(prefix + key).getByRole("combobox");
+    const speech = await reachControl(nvda, select, label, info);
+    expect(speech.text).toContain("moa");
+    await expect(select).toHaveValue(initial);
+    const selection = await captureStep(
+      nvda,
+      `permissions-${key}-next`,
+      () => nvda.press("ArrowDown", { capture: true }),
+      info,
+    );
+    await expect(select).toHaveValue(next);
+    expect(selection.text).toContain(next === "Write" ? "ecriture" : "lecture");
+    await nvda.press("ArrowUp", { capture: false });
+    await expect(select).toHaveValue(initial);
   }
-  const priority = page.getByTestId(prefix + "PriorityRestart");
-  // Metadata is after this earlier column. Reverse through the real table
-  // controls instead of leaving the document to Firefox's chrome with Tab.
-  await reachControl(
-    nvda,
-    priority,
-    "Écriture de la priorisation",
-    info,
-    "Shift+Tab",
-  );
-  await activateCurrent(nvda, info, "priority-right-enable");
-  await expect(priority).toHaveAttribute("aria-pressed", "true");
-  const pressed = await captureStep(
-    nvda,
-    "priority-right-pressed-native",
-    () =>
-      nvda.perform(nvda.keyboardCommands.reportCurrentFocus, { capture: true }),
-    info,
-  );
-  expect(pressed.text).toContain("maitrise d ouvrage fictive");
-  expect(pressed.text).toMatch(/enfonce|appuye|presse/);
-  expect(pressed.text).not.toMatch(/\bnon (?:enfonce|appuye|presse)\b/);
-  await activateCurrent(nvda, info, "priority-right-disable");
-  await expect(priority).toHaveAttribute("aria-pressed", "false");
-  const manage = page
-    .getByTestId("report-permission-manage")
-    .getByRole("checkbox");
-  await reachControl(nvda, manage, "Gestion", info);
-  const toggled = await captureStep(
-    nvda,
-    "report-permission-native-manage",
-    () => nvda.press("Space", { capture: true }),
-    info,
-  );
-  expect(toggled.text).toMatch(/\bcochee?\b|\bactive\b/);
-  expect(toggled.text).not.toMatch(/\bnon (?:coche|active)|\bdecoche/);
-  await expect(manage).toBeChecked();
-  await expect(
-    page.getByTestId("report-permission-read").getByRole("checkbox"),
-  ).toBeDisabled();
-  await expect(
-    page.getByTestId("report-permission-post").getByRole("checkbox"),
-  ).toBeDisabled();
-  await nvda.press("Space", { capture: false });
+  const reports = page.getByTestId(prefix + "Report").getByRole("combobox");
+  await reachControl(nvda, reports, "Signalements", info);
+  await expect(reports).toHaveValue("none");
+  for (const [level, label] of [
+    ["Read", "lecture"],
+    ["Post", "publication"],
+    ["ReadPost", "lecture et publication"],
+    ["Manage", "gestion"],
+  ] as const) {
+    const selection = await captureStep(
+      nvda,
+      `report-permission-${level}`,
+      () => nvda.press("ArrowDown", { capture: true }),
+      info,
+    );
+    await expect(reports).toHaveValue(level);
+    expect(selection.text).toContain(label);
+  }
+  await nvda.press("Home", { capture: false });
+  await expect(reports).toHaveValue("none");
   await reachControl(
     nvda,
     page.getByTestId("app-perms-create-actor-type-btn"),
@@ -426,6 +392,9 @@ test("AT-REM-Permissions — trois cycles, priorité pressée, signalements et a
     "Description",
     info,
   );
+  await reachControl(nvda, dialog.getByRole("combobox"), "Type de rôle", info);
+  await nvda.press("ArrowDown", { capture: false });
+  await expect(dialog.getByRole("combobox")).toHaveValue("role-synthetic-moa");
   await reachControl(
     nvda,
     dialog.getByTestId("create-actor-type-submit-btn"),

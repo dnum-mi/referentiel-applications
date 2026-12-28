@@ -33,6 +33,7 @@ import {
   RoleTypeSummaryDto,
   UpdateRolePermissionsDto,
 } from "./dto/role-type.dto";
+import { RoleMatrixRowDto, UpdateRoleMatrixDto } from "./dto/role-matrix.dto";
 import { RoleTypeService } from "./role-type.service";
 
 @ApiTags("roleTypes")
@@ -55,6 +56,47 @@ export class RoleTypeController {
   })
   public async findAll(): Promise<RoleTypeSummaryDto[]> {
     return this.roleTypeService.findAll();
+  }
+
+  @Get("permissions/matrix")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Consulter la matrice des permissions par rôle" })
+  @ApiOkResponse({ type: RoleMatrixRowDto, isArray: true })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: "Permission GlobalAdminManage requise",
+  })
+  public getMatrix(): Promise<RoleMatrixRowDto[]> {
+    return this.roleTypeService.getMatrix();
+  }
+
+  @Patch("permissions/matrix")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary: "Confirmer ensemble les modifications des permissions par rôle",
+  })
+  @ApiOkResponse({
+    type: RoleMatrixRowDto,
+    isArray: true,
+    description: "Rôles confirmés",
+  })
+  @ApiBadRequestResponse({
+    type: ApiErrorDto,
+    description: "Lot ou permissions invalides",
+  })
+  @ApiForbiddenResponse({
+    type: ApiErrorDto,
+    description: "Permission GlobalAdminManage requise",
+  })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: "ROLE_MATRIX_STALE — actualiser et confirmer le nouvel aperçu",
+  })
+  public updateMatrix(
+    @Body() dto: UpdateRoleMatrixDto,
+    @UserId() userId: string,
+  ) {
+    return this.roleTypeService.updateMatrix(dto, userId);
   }
 
   @Get(":id")

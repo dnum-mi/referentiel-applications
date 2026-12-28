@@ -51,6 +51,35 @@ const actorTypes = [
   },
 ];
 
+const role = {
+  id: "role-synthetic-moa",
+  code: "MOA",
+  label: "Maîtrise d’ouvrage fictive",
+  actorTypes,
+  permissions: {
+    AppRead: true,
+    AppWrite: false,
+    HostingRead: false,
+    HostingWrite: false,
+    LinkRead: false,
+    LinkWrite: false,
+    ComplianceRead: false,
+    ComplianceWrite: false,
+    ActorRead: false,
+    ActorWrite: false,
+    TechnologyRead: false,
+    TechnologyWrite: false,
+    RelationRead: false,
+    RelationWrite: false,
+    DataRead: true,
+    DataWrite: false,
+    MetadataRead: false,
+    ReportRead: false,
+    ReportPost: false,
+    ReportManage: false,
+  },
+};
+
 export async function simulatedRemainingNetwork(page: Page) {
   const base = await simulatedNetwork(page);
   const state = {
@@ -89,6 +118,18 @@ export async function simulatedRemainingNetwork(page: Page) {
       status = 200;
     if (method === "GET" && url.pathname === "/api/v2/actorTypes")
       data = { results: actorTypes, total: actorTypes.length };
+    else if (
+      method === "GET" &&
+      ["/api/v2/role-types", "/api/v2/role-types/permissions/matrix"].includes(
+        url.pathname,
+      )
+    )
+      data = [role];
+    else if (
+      method === "GET" &&
+      url.pathname === `/api/v2/role-types/${role.id}`
+    )
+      data = role;
     else if (method === "POST" && url.pathname === "/api/v2/actorTypes") {
       await new Promise((resolve) => setTimeout(resolve, 600));
       status = 500;
@@ -164,35 +205,8 @@ export const remainingScenes = {
     },
   },
   permissions: {
-    path: "/src/components/admin/AppPermsMatrix.vue",
-    props: {
-      appPermsMatrix: [
-        {
-          actorTypeId: actorTypes[0].id,
-          AppRead: true,
-          AppWrite: false,
-          AppWritePriority: false,
-          HostingRead: false,
-          HostingWrite: false,
-          LinkRead: false,
-          LinkWrite: false,
-          ComplianceRead: false,
-          ComplianceWrite: false,
-          ActorRead: false,
-          ActorWrite: false,
-          TechnologyRead: false,
-          TechnologyWrite: false,
-          RelationRead: false,
-          RelationWrite: false,
-          DataRead: true,
-          DataWrite: false,
-          MetadataRead: false,
-          ReportRead: false,
-          ReportPost: false,
-          ReportManage: false,
-        },
-      ],
-    },
+    path: "/src/components/admin/AdminPermsMatrixTab.vue",
+    props: {},
   },
   wizard: {
     path: "/src/components/form/ApplicationForm.vue",

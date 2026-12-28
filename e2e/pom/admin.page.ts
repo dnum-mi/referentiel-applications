@@ -28,8 +28,8 @@ export class AdminPage extends BasePage {
 
   private adminTabs = () => this.byTestId("admin-tabs");
   private usersTable = () => this.byTestId("admin-users-table");
-  private permsTable = () => this.byTestId("app-perms-table");
-  private permsSave = () => this.byTestId("app-perms-save-btn");
+  private permsTable = () => this.byTestId("role-matrix-table");
+  private permsSave = () => this.byTestId("role-matrix-save");
   private userSearch = () => this.byTestId("admin-user-search");
 
   async open(): Promise<void> {
@@ -352,68 +352,58 @@ export class AdminPage extends BasePage {
     await expect(this.permsSave()).toBeVisible();
   }
 
-  private permsLegend = () => this.byTestId("app-perms-legend");
+  private permsLegend = () => this.byTestId("role-matrix-legend");
 
   /**
-   * Vérifie que la légende de la matrice (`-`/`RO`/`RW`) est visible et qu'elle précède la table
+   * Vérifie que l’aide au clavier est visible et qu’elle précède la table
    * dans le DOM — donc affichée au-dessus (PRM-13). Purement en lecture, aucune donnée requise.
    */
   async expectPermsMatrixLegendVisible(): Promise<void> {
     await expect(this.permsLegend()).toBeVisible();
-    await expect(this.permsLegend()).toContainText(/aucun droit/i);
+    await expect(this.permsLegend()).toContainText(/Tabulation/i);
     // `xpath=following::` : n'a de résultat que si la table suit la légende dans le DOM.
     await expect(
       this.permsLegend().locator(
-        'xpath=following::*[@data-testid="app-perms-table"]',
+        'xpath=following::*[@data-testid="role-matrix-table"]',
       ),
     ).toHaveCount(1);
   }
 
-  /** Enregistre le brouillon, puis vérifie la valeur après une vraie relecture de page. */
-  private async saveMatrixAndVerify(
-    toggleId: string,
-    value: string,
-  ): Promise<void> {
-    const saved = this.page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.endsWith("/actorTypes/perms-matrix") &&
-        response.request().method() === "PATCH",
-    );
+  async previewAndCancelMatrixEdit() {
+    const cell = this.permsTable()
+      .getByTestId(/-Compliance$/)
+      .first();
+    const select = cell.getByRole("combobox");
+    const previous = await select.inputValue();
+    const target = previous === "Write" ? "Read" : "Write";
+    await select.selectOption(target);
+    await expect(select).toHaveValue(target);
+    await expect(cell).toContainText("Modifié");
     await this.permsSave().click();
-    expect((await saved).ok()).toBe(true);
-    await expect(this.byTestId("app-perms-matrix-status")).toHaveText(
-      "Matrice des permissions mise à jour avec succès",
+    await expect(this.byTestId("role-matrix-preview")).toContainText(
+      "Conformités",
     );
-    await this.page.reload();
+    await this.byTestId("role-matrix-back").click();
+    await this.byTestId("role-matrix-cancel").click();
+    await expect(select).toHaveValue(previous);
+    await expect(this.permsSave()).toBeDisabled();
+  }
+
+  async grantComplianceRead(role: { id: string; code: string }) {
+    await this.openRoleTypesTab();
+    const detail = await this.openRoleTypeDetail(role.code);
+    await detail.getByTestId("role-edit").click();
+    const cell = detail.getByTestId("role-perm-value-Compliance");
+    await cell.getByRole("button").click();
+    await detail.getByTestId("role-preview").click();
+    await expect(cell).toContainText("Aucun droit → Lecture seule");
+    await detail.getByTestId("role-confirm").click();
+    await expect(cell).toHaveText("Lecture seule");
+    await this.page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await this.openPermsMatrixTab();
-    await expect(this.byTestId(toggleId)).toHaveText(value);
-  }
-
-  /** Cible la ligne du groupe QA indépendamment de la position des droits hérités. */
-  async editMatrixAndSave(actorTypeId: string) {
-    const toggleId = `app-perms-select-${actorTypeId}-App`;
-    const toggle = this.matrixPanel().getByTestId(toggleId);
-    await expect(
-      toggle,
-      "Le droit App du groupe QA doit être modifiable",
-    ).toBeVisible();
-    await expect(toggle).toBeEnabled();
-    const original = (await toggle.innerText()).trim();
-    expect(["RO", "RW"]).toContain(original);
-    const changed = original === "RO" ? "RW" : "RO";
-    await toggle.click();
-    await expect(toggle).toHaveText(changed);
-    await this.saveMatrixAndVerify(toggleId, changed);
-    return { toggleId, original };
-  }
-
-  /** Rétablit le droit initial après une première relecture de la matrice (PRM-07). */
-  async editMatrixAndRestore(actorTypeId: string): Promise<void> {
-    const { toggleId, original } = await this.editMatrixAndSave(actorTypeId);
-    const persistedToggle = this.byTestId(toggleId);
-    await persistedToggle.click();
-    await expect(persistedToggle).toHaveText(original);
-    await this.saveMatrixAndVerify(toggleId, original);
+    const rights = this.byTestId(`role-matrix-${role.id}-Compliance`);
+    await expect(rights.getByRole("combobox")).toHaveValue("Read");
   }
 
   /** Vérifie qu'on n'est PAS sur la page admin (cas non-admin). */
@@ -1288,8 +1278,7 @@ export class AdminPage extends BasePage {
     compliance: string,
     followRole = false,
   ): Promise<void> {
-    const row = this.byTestId(`app-perms-row-${actorTypeId}`);
-    await row.getByRole("rowheader").getByRole("button").click();
+    await this.byTestId(`role-matrix-actor-${actorTypeId}`).click();
     const modal = this.page.getByRole("dialog", {
       name: "Droits du type d’acteur",
     });

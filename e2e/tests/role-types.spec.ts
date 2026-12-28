@@ -132,7 +132,7 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
           [actorTypeBId, "RO"],
           [actorTypeCId, "-"],
         ]) {
-          await admin.expectMatrixRight(id, "Compliance", value, true);
+          await admin.expectMatrixRight(id, "Compliance", value);
           const shared = id !== actorTypeCId;
           await admin.expectInheritedRights(
             id,
