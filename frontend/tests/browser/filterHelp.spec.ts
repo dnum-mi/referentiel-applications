@@ -10,7 +10,7 @@ for (const viewport of [
     [null, "Inclut toutes les applications auxquelles vous avez accès."],
   ] as const) {
     const profile = scopeOrganizationId ? "de périmètre" : "global";
-    test(`aide de Mes applications pour l’administrateur ${profile} (${viewport.width}px)`, async ({ page }) => {
+    test(`aides des filtres personnels pour l’administrateur ${profile} (${viewport.width}px)`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await prepareSession(page);
       await page.route("**/api/v2/**", (route) => {
@@ -23,11 +23,24 @@ for (const viewport of [
       });
       await page.goto("/tests/browser/fixtures/filterHelp.html");
       if (viewport.width < 768) await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
-      const toggle = page.getByRole("checkbox", { name: "Mes Applications", exact: true });
-      await expect(toggle).toHaveAccessibleDescription(hint);
-      await expect(page.getByText(hint)).toBeInViewport({ ratio: 1 });
-      await toggle.press("Space");
-      await expect(toggle).toBeChecked();
+      for (const [name, description] of [
+        ["Mes Applications", hint],
+        ["Mes Abonnements", "Affiche uniquement les applications auxquelles vous êtes abonné."],
+      ]) {
+        const toggle = page.getByRole("checkbox", { name, exact: true });
+        const help = page.getByRole("button", { name: `Afficher l’aide sur le filtre ${name}` });
+        const tooltip = page.getByText(description, { exact: true });
+        await expect(toggle).toHaveAccessibleDescription(description);
+        await expect(tooltip).toBeHidden();
+        await help.click();
+        await expect(tooltip).toHaveCSS("opacity", "1");
+        await expect(tooltip).toBeInViewport({ ratio: 1 });
+        await expect(toggle).not.toBeChecked();
+        await help.press("Escape");
+        await expect(tooltip).toBeHidden();
+        await toggle.press("Space");
+        await expect(toggle).toBeChecked();
+      }
     });
   }
 

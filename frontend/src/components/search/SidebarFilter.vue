@@ -17,7 +17,7 @@ import { useStatisticsStore } from "@/stores/statisticsStore";
 import { useUserStore } from "@/stores/userStore";
 import SavedFiltersPanel from "./SavedFiltersPanel.vue";
 import StatusFilter from "./StatusFilter.vue";
-import { DsfrButton, DsfrToggleSwitch, registerAccordionKey } from "@gouvminint/vue-dsfr";
+import { DsfrButton, registerAccordionKey } from "@gouvminint/vue-dsfr";
 
 defineOptions({ inheritAttrs: false });
 
@@ -91,19 +91,16 @@ const isMyAppsFilterActive = computed({
 
 const myAppsHint = computed(() => {
   const user = userStore.user;
-  if (user?.role !== Roles.ADMIN) return;
+  if (user?.role !== Roles.ADMIN) return "Inclut les applications où vous êtes acteur à titre individuel ou via un groupe.";
   return user.scopeOrganizationId
     ? "Inclut toutes les applications de votre périmètre administratif."
     : "Inclut toutes les applications auxquelles vous avez accès.";
 });
 
-const isSubscribedAppsFilterActive = computed(() => {
-  return !!(userStore.user?.email && filters.value.subscribersEmail);
+const isSubscribedAppsFilterActive = computed({
+  get: () => !!(userStore.user?.email && filters.value.subscribersEmail),
+  set: (value: boolean) => setFilter({ subscribersEmail: value ? true : undefined, page: 0 }),
 });
-
-function toggleSubscribedAppsFilter(value: boolean) {
-  setFilter({ subscribersEmail: value ? true : undefined, page: 0 });
-}
 
 const total = computed(() => {
   return props.type === "applications" ? applicationsTotal : statsStore.technicalDebtPointTotal;
@@ -154,7 +151,7 @@ const total = computed(() => {
         </p>
 
         <!-- DsfrToggleSwitch impose le libellé comme description et ne permet pas de relier l’aide au champ. -->
-        <template v-if="userStore.user?.email">
+        <FilterWithHelp v-if="userStore.user?.email">
           <div class="fr-toggle" data-testid="my-apps-filter-toggle">
             <input
               :id="`${sidebarId}-my-apps`"
@@ -162,21 +159,40 @@ const total = computed(() => {
               type="checkbox"
               class="fr-toggle__input"
               :disabled="props.isLockMyPermission"
-              :aria-describedby="myAppsHint ? `${sidebarId}-my-apps-hint` : undefined"
+              :aria-describedby="`${sidebarId}-my-apps-hint`"
             />
             <label class="fr-toggle__label" :for="`${sidebarId}-my-apps`">Mes Applications</label>
           </div>
-          <p v-if="myAppsHint" :id="`${sidebarId}-my-apps-hint`" class="fr-hint-text fr-m-0">{{ myAppsHint }}</p>
-        </template>
+          <template #help>
+            <DsfrTooltip
+              :id="`${sidebarId}-my-apps-hint`"
+              class="fr-mt-n1v"
+              aria-label="Afficher l’aide sur le filtre Mes Applications"
+              :content="myAppsHint"
+            />
+          </template>
+        </FilterWithHelp>
 
-        <DsfrToggleSwitch
-          :model-value="isSubscribedAppsFilterActive"
-          label="Mes Abonnements"
-          no-text
-          data-testid="my-apps-filter-toggle-subscribed"
-          class="my-toggle-nowrap"
-          @update:model-value="toggleSubscribedAppsFilter"
-        />
+        <FilterWithHelp>
+          <div class="fr-toggle" data-testid="my-apps-filter-toggle-subscribed">
+            <input
+              :id="`${sidebarId}-subscriptions`"
+              v-model="isSubscribedAppsFilterActive"
+              type="checkbox"
+              class="fr-toggle__input"
+              :aria-describedby="`${sidebarId}-subscriptions-hint`"
+            />
+            <label class="fr-toggle__label" :for="`${sidebarId}-subscriptions`">Mes Abonnements</label>
+          </div>
+          <template #help>
+            <DsfrTooltip
+              :id="`${sidebarId}-subscriptions-hint`"
+              class="fr-mt-n1v"
+              aria-label="Afficher l’aide sur le filtre Mes Abonnements"
+              content="Affiche uniquement les applications auxquelles vous êtes abonné."
+            />
+          </template>
+        </FilterWithHelp>
 
         <DsfrAccordion title="Portefeuilles" class="fr-pt-3v" data-testid="sidebar-accordion-portfolio">
           <BusinessDivisionSearch
@@ -230,8 +246,8 @@ const total = computed(() => {
 </template>
 
 <style scoped>
-:deep(.fr-toggle__label) {
-  white-space: nowrap;
+.fr-toggle__label::before {
+  margin-right: 1rem;
 }
 
 .sidebar {

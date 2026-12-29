@@ -69,7 +69,9 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 | Administrateur de périmètre    | Toutes les fiches liées à son périmètre administratif ou à ses organisations filles par un acteur, même avec « Rattaché(e) » à « Non », ou par une direction métier. |
 | Administrateur global          | Toutes les fiches accessibles.                                                                                                                                       |
 
-Pour les administrateurs, une aide sous le filtre précise pourquoi la liste peut rester identique. Une affectation personnelle hors périmètre ne donne pas accès à la fiche. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables. La recherche, le tri et les autres filtres restent actifs.
+Pour les administrateurs, activer ce filtre peut laisser la liste inchangée. Une affectation personnelle hors périmètre ne donne pas accès à la fiche. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables. La recherche, le tri et les autres filtres restent actifs.
+
+Tous les profils disposent d’une icône « ? » à côté de **Mes applications** et de **Mes abonnements**. Elle ouvre une aide sans modifier les filtres. La première explique la sélection selon le rôle, la seconde rappelle que le filtre affiche uniquement les applications auxquelles l’utilisateur est abonné.
 
 **Filtres sauvegardés.** Chaque utilisateur peut sauvegarder sa combinaison de filtres courante sous un nom, pour la réappliquer plus tard sans ressaisir chaque critère. Sauvegarder sous un nom déjà utilisé remplace le filtre existant (upsert). Le renommage est une action distincte : il conserve les critères enregistrés et la recherche en cours. Le nom, après suppression des espaces en début et fin, doit contenir entre 1 et 100 caractères ; un nom pris par un autre filtre du même utilisateur est refusé sans écrasement. Conserver le nom actuel est accepté. En cas d'échec, le dialogue conserve la saisie pour permettre un nouvel essai. Les filtres sont personnels : un utilisateur ne voit, ne renomme et ne supprime que les siens.
 
