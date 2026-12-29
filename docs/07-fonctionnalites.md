@@ -61,17 +61,17 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 
 **Permission.** `AppList` + `AppRead` (socle Visiteur).
 
-**Mes applications.** Filtre désactivé, un administrateur de périmètre retrouve son catalogue habituel, y compris les applications hors périmètre que ses droits et les autres critères lui permettent de lister. Leur présence dans le catalogue ne lui donne aucun droit supplémentaire sur les données des fiches.
+**Mes applications.** Filtre désactivé, un administrateur de périmètre retrouve son catalogue habituel, y compris les applications hors périmètre que ses droits et les autres critères lui permettent de lister. Le filtre ne donne aucun droit supplémentaire sur les données des fiches.
 
 Filtre activé, le catalogue et la vue TIME tiennent compte du rôle effectif de la session.
 
-| Profil                         | Applications retenues                                                                                                                                                |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Utilisateur non administrateur | Fiches où son adresse e-mail figure parmi les acteurs ou dont un acteur de groupe représente son organisation ou une organisation parente.                           |
-| Administrateur de périmètre    | Toutes les fiches liées à son périmètre administratif ou à ses organisations filles par un acteur, même avec « Rattaché(e) » à « Non », ou par une direction métier. |
-| Administrateur global          | Toutes les fiches accessibles.                                                                                                                                       |
+| Profil                         | Applications retenues                                                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utilisateur non administrateur | Fiches où son adresse e-mail figure parmi les acteurs ou dont un acteur de groupe représente son organisation ou une organisation parente.                 |
+| Administrateur de périmètre    | Applications qu’il administre ou auxquelles il est affecté à titre individuel ou via un groupe, même hors périmètre. Chaque fiche apparaît une seule fois. |
+| Administrateur global          | Toutes les fiches accessibles.                                                                                                                             |
 
-Pour l’administrateur de périmètre, le filtre exclut les affectations personnelles hors périmètre. La recherche, le tri et les autres filtres restent actifs. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables.
+Une application relève du périmètre administratif si un acteur, même avec « Rattaché(e) » à « Non », ou une direction métier la relie à l’organisation administrée ou à l’une de ses organisations filles. La recherche, le tri et les autres filtres restent actifs. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables.
 
 Tous les profils disposent d’une icône « ? » à côté de **Mes applications** et de **Mes abonnements**. Elle ouvre une aide sans modifier les filtres. La première explique la sélection selon le rôle, la seconde rappelle que le filtre affiche uniquement les applications auxquelles l’utilisateur est abonné.
 

@@ -65,7 +65,7 @@
 ### CAT-10 — Bascule « Mes applications » ✅
 
 - **Action** — Activer puis désactiver `my-apps-filter-toggle`.
-- **Résultat attendu** — Avec `myApplications=true`, l’administrateur de périmètre voit uniquement les applications qu’il administre et l’administrateur global conserve toutes les applications accessibles. La désactivation rétablit la liste initiale avec les autres critères. Voir la [recette des habilitations](../../docs/recette-habilitations.md).
+- **Résultat attendu** — Avec `myApplications=true`, l’administrateur de périmètre retrouve sans doublon les applications qu’il administre et ses affectations individuelles ou de groupe, même hors périmètre. L’administrateur global conserve toutes les applications accessibles. La désactivation rétablit la liste initiale avec les autres critères. Voir la [recette des habilitations](../../docs/recette-habilitations.md).
 
 ### CAT-11 — Catalogue complet sur petit écran ✅
 

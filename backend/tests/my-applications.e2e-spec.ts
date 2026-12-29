@@ -26,6 +26,7 @@ describe("US-22 — Mes applications (#3648)", () => {
     currentStatus__in: "under_construction",
   };
   let scoped: string;
+  let scopedGroup: string;
   let globalAdmin: string;
   let reader: string;
 
@@ -43,6 +44,12 @@ describe("US-22 — Mes applications (#3648)", () => {
       organization: { connect: { id: outside.id } },
       scopeOrganization: { connect: { id: scope.id } },
     });
+    const groupAdmin = await UserFaker.create({ role: Roles.ADMIN });
+    await groupAdmin.update({
+      organization: { connect: { id: neighbor.id } },
+      scopeOrganization: { connect: { id: scope.id } },
+    });
+    scopedGroup = getToken(groupAdmin);
     const owner = await UserFaker.create({ role: Roles.ADMIN });
     const user = await UserFaker.create({ role: Roles.READER });
     await user.update({ organization: { connect: { id: child.id } } });
@@ -127,25 +134,35 @@ describe("US-22 — Mes applications (#3648)", () => {
     return { total: body.total, ids: body.results.map(({ id }) => id) };
   }
 
-  it("affiche tout le catalogue, puis A à D avec le filtre, puis rétablit les six fiches", async () => {
+  it("réunit A à D et l’affectation personnelle F sans doublon, puis rétablit les six fiches", async () => {
     const catalogue = { total: 6, ids: Object.values(ids) };
     expect(await list(scoped, { myApplications: undefined })).toEqual(
       catalogue,
     );
     expect(await list(scoped)).toEqual({
-      total: 4,
-      ids: [ids.A, ids.B, ids.C, ids.D],
+      total: 5,
+      ids: [ids.A, ids.B, ids.C, ids.D, ids.F],
     });
     expect(await list(scoped, { myApplications: false })).toEqual(catalogue);
   });
 
-  it("ne donne pas de droit de modification hors périmètre à l’administrateur local", async () => {
-    const response = await request(app().getHttpServer())
-      .get(`/applications/${ids.E}/my-perms`)
-      .set("Authorization", `Bearer ${scoped}`)
-      .expect(200);
-    expect(response.body).not.toContain(Permission.AppWrite);
+  it("inclut une affectation de groupe hors périmètre sans inclure les autres fiches", async () => {
+    expect(await list(scopedGroup)).toEqual({
+      total: 5,
+      ids: [ids.A, ids.B, ids.C, ids.D, ids.E],
+    });
   });
+
+  it.each(["E", "F"])(
+    "ne donne pas de droit de modification hors périmètre sur %s",
+    async (letter) => {
+      const response = await request(app().getHttpServer())
+        .get(`/applications/${ids[letter]}/my-perms`)
+        .set("Authorization", `Bearer ${scoped}`)
+        .expect(200);
+      expect(response.body).not.toContain(Permission.AppWrite);
+    },
+  );
 
   it("inclut les six applications pour l’administrateur global sans affectation", async () => {
     expect(await list(globalAdmin)).toEqual({
@@ -158,9 +175,9 @@ describe("US-22 — Mes applications (#3648)", () => {
     expect(await list(reader)).toEqual({ total: 2, ids: [ids.A, ids.C] });
   });
 
-  it("ne retrouve pas une application par une relation hors périmètre", async () => {
+  it("retrouve D par sa relation avec la fiche F où l’administrateur est acteur", async () => {
     const relation = { is_part_of: "INCLUDE", relationAppId: ids.F };
-    expect(await list(scoped, relation)).toEqual({ total: 0, ids: [] });
+    expect(await list(scoped, relation)).toEqual({ total: 1, ids: [ids.D] });
     expect(await list(globalAdmin, relation)).toEqual({
       total: 1,
       ids: [ids.D],
@@ -171,8 +188,8 @@ describe("US-22 — Mes applications (#3648)", () => {
     const disabled = { ...criteria, myApplications: false };
     expect(await list(reader, criteria)).toEqual({ total: 1, ids: [ids.A] });
     expect(await list(scoped, criteria)).toEqual({
-      total: 2,
-      ids: [ids.A, ids.D],
+      total: 3,
+      ids: [ids.A, ids.D, ids.F],
     });
     for (const token of [reader, scoped]) {
       expect(await list(token, disabled)).toEqual({
@@ -189,7 +206,7 @@ describe("US-22 — Mes applications (#3648)", () => {
       const page = { ...filters, page: 1, pageSize: 1 };
       const all = await list(scoped, filters);
       const expected = myApplications
-        ? [ids.A, ids.D]
+        ? [ids.A, ids.D, ids.F]
         : [ids.A, ids.D, ids.E, ids.F];
       expect(all).toEqual({ total: expected.length, ids: expected });
       expect(await list(scoped, page)).toEqual({
@@ -214,18 +231,17 @@ describe("US-22 — Mes applications (#3648)", () => {
           .getWorksheet("Relations sortantes")!
           .getColumn(4)
           .values.slice(2),
-      ).toEqual(myApplications ? [ids.D] : [ids.D, ids.F, ids.A]);
+      ).toEqual(myApplications ? [ids.D, ids.F] : [ids.D, ids.F, ids.A]);
       expect(
         workbook
           .getWorksheet("Relations entrantes")!
           .getColumn(4)
           .values.slice(2),
-      ).toEqual(myApplications ? [ids.A] : [ids.E, ids.A, ids.D]);
+      ).toEqual(myApplications ? [ids.A, ids.D] : [ids.E, ids.A, ids.D]);
 
       const html = await get("/applications/export/html", scoped, page);
       if (myApplications) {
         expect(html.text).not.toContain(ids.E);
-        expect(html.text).not.toContain(ids.F);
       }
       const document = new JSDOM(html.text).window.document;
       const cells = document.querySelectorAll(

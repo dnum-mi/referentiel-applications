@@ -135,7 +135,7 @@ test.describe("Catalogue & recherche", () => {
     expect(await search.totalCount()).toBe(total);
   });
 
-  test("CAT-10 - un administrateur local retrouve les fiches hors périmètre en désactivant le filtre", async ({
+  test("CAT-10 - désactiver le filtre rétablit les fiches hors périmètre sans affectation", async ({
     page,
   }) => {
     await loginAs(page, "scope-admin");

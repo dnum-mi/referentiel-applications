@@ -377,16 +377,39 @@ describe("PrismaQueryBuilder — filtre « Mes applications » (#2416, #3648)", 
     expect(clause.OR).toHaveLength(1);
   });
 
-  it("limite le catalogue au périmètre de l’administrateur uniquement si le filtre est actif", async () => {
+  it("réunit le périmètre et les affectations individuelles et de groupe uniquement si le filtre est actif", async () => {
     const scope = organizationApplicationsWhere("TOTO/TUTU");
     const all = await builder.buildSearchWhere({}, admin);
     expect(all.AND).not.toContainEqual(scope);
+    expect(query).not.toHaveBeenCalled();
+    query.mockResolvedValue([{ applicationId: "groupe" }]);
     const filtered = await builder.buildSearchWhere(
       { myApplications: true },
       admin,
     );
-    expect(filtered.AND).toContainEqual(scope);
-    expect(query).not.toHaveBeenCalled();
+    expect(filtered.AND).not.toContainEqual(scope);
+    expect(filtered.AND).toContainEqual({
+      OR: [
+        scope,
+        {
+          actors: {
+            some: { email: { equals: admin.email, mode: "insensitive" } },
+          },
+        },
+        { id: { in: ["groupe"] } },
+      ],
+    });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("maintient la restriction technologique même pour les affectations personnelles", async () => {
+    const where = await builder.buildSearchWhere(
+      { myApplications: true, technologyEolStatus: "eol" },
+      { ...admin, additionalPermissions: [Permission.TechnologyList] },
+    );
+    expect(where.AND).toContainEqual(
+      organizationApplicationsWhere("TOTO/TUTU"),
+    );
   });
 
   it("conserve la recherche de l’administrateur global sans résoudre les groupes", async () => {
@@ -403,6 +426,21 @@ describe("PrismaQueryBuilder — filtre « Mes applications » (#2416, #3648)", 
     expect(where).toEqual(await builder.buildSearchWhere(filters, user));
     expect(query).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["délégation", delegateToService(admin, admin)],
+    ["impersonation", impersonateWithinCeiling(admin, admin)],
+  ] as const)(
+    "ne dépasse pas le périmètre imposé à un administrateur en %s",
+    async (_, user) => {
+      const { AND } = await builder.buildSearchWhere(
+        { myApplications: true },
+        user,
+      );
+      expect(AND).toContainEqual(organizationApplicationsWhere("TOTO/TUTU"));
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["délégation", delegateToService(admin, requestor)],

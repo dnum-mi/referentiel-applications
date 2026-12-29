@@ -226,7 +226,7 @@ export class ApplicationSearchDto extends PaginationDto {
 
   @ApiPropertyOptional({
     description:
-      "Mes applications — filtre par affectation individuelle ou de groupe. Pour un administrateur, inclut toutes les applications accessibles de son périmètre ou, s’il est administrateur global, toutes les applications accessibles.",
+      "Mes applications — inclut les applications où vous êtes acteur à titre individuel ou via un groupe, ainsi que celles que vous administrez. Un administrateur global retrouve toutes les applications accessibles.",
     example: true,
   })
   @IsOptional()

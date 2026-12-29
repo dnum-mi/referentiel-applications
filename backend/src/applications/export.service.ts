@@ -1,4 +1,3 @@
-import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { Injectable } from "@nestjs/common";
 import { ApplicationSearchDto } from "./dto/search-application.dto";
 import { ExportApplicationsUseCase } from "./usecases/application-export.usecase";
@@ -42,17 +41,15 @@ export class ApplicationExportService {
     searchParams: ApplicationSearchDto,
     requestor: Requestor,
   ): Promise<ApplicationWithAllRelations[]> {
-    const where = await this.buildScopedWhere(searchParams, requestor);
-    if (where === null) return [];
+    const query = await this.buildScopedQuery(searchParams, requestor);
+    if (query === null) return [];
 
     const { sortBy = "shortName", order = "asc" } = searchParams;
     const orderBy = this.prismaQueryBuilder.buildOrderBy(sortBy, order);
     const applications = await this.repository.findAllWithFullRelations(
-      where,
+      query.where,
       orderBy,
-      searchParams.myApplications
-        ? applicationScopeWhere(requestor)
-        : undefined,
+      query.relationScope,
     );
 
     // DataExport est une capacité délégable, y compris aux visiteurs : elle
@@ -82,6 +79,14 @@ export class ApplicationExportService {
     searchParams: ApplicationSearchDto,
     requestor: Requestor,
   ) {
+    const query = await this.buildScopedQuery(searchParams, requestor);
+    return query?.where ?? null;
+  }
+
+  private async buildScopedQuery(
+    searchParams: ApplicationSearchDto,
+    requestor: Requestor,
+  ) {
     const hasAppList = await this.checkPermissions.can(
       [Permission.AppList],
       requestor,
@@ -92,7 +97,7 @@ export class ApplicationExportService {
     );
     if (!hasAppList && !hasAppRead) return null;
 
-    const where = await this.prismaQueryBuilder.buildSearchWhere(
+    const query = await this.prismaQueryBuilder.buildSearchQuery(
       searchParams,
       requestor,
       hasAppList
@@ -103,7 +108,7 @@ export class ApplicationExportService {
           },
     );
     if (searchParams.millesime != null) {
-      where.AND.push(
+      query.where.AND.push(
         this.prismaQueryBuilder.buildTechnicalDebtInfo(searchParams.millesime),
       );
     }
@@ -120,8 +125,8 @@ export class ApplicationExportService {
             fullText!,
             requestor,
           );
-      where.AND.push({ id: { in: ranked.map(({ id }) => id) } });
+      query.where.AND.push({ id: { in: ranked.map(({ id }) => id) } });
     }
-    return where;
+    return query;
   }
 }
