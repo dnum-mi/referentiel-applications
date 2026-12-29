@@ -137,6 +137,7 @@ function invalidateSearchAccess(context: string) {
   // Le composable est partagé entre la page, ses filtres et les suggestions : une seule
   // invalidation par contexte, même lorsque plusieurs instances l'observent.
   if (context === currentAccessContext) return;
+  if (currentAccessContext !== undefined) useStatisticsStore().invalidateApplicationCount();
   currentAccessContext = context;
   accessGeneration++;
   latestStoredSearchId++;

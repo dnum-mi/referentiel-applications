@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, useId, watch, provide } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute } from "vue-router";
+import { Roles } from "@/client/types.gen";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { useMditCampaigns } from "@/composables/use-mdit-campaigns";
 import CampaignFilter from "@/components/search/CampaignFilter.vue";
@@ -83,17 +84,23 @@ provide(registerAccordionKey, () => {
   };
 });
 
-const isMyAppsFilterActive = computed(() => {
-  return !!(userStore.user?.email && filters.value.myApplications);
+const isMyAppsFilterActive = computed({
+  get: () => !!filters.value.myApplications,
+  set: (value: boolean) => setFilter({ myApplications: value ? true : undefined, page: 0 }),
+});
+
+const myAppsHint = computed(() => {
+  const user = userStore.user;
+  if (user?.role !== Roles.ADMIN) return;
+  return user.scopeOrganizationId
+    ? "Inclut toutes les applications de votre périmètre administratif."
+    : "Inclut toutes les applications auxquelles vous avez accès.";
 });
 
 const isSubscribedAppsFilterActive = computed(() => {
   return !!(userStore.user?.email && filters.value.subscribersEmail);
 });
 
-function toggleMyAppsFilter(value: boolean) {
-  setFilter({ myApplications: value ? true : undefined, page: 0 });
-}
 function toggleSubscribedAppsFilter(value: boolean) {
   setFilter({ subscribersEmail: value ? true : undefined, page: 0 });
 }
@@ -146,16 +153,21 @@ const total = computed(() => {
           >
         </p>
 
-        <DsfrToggleSwitch
-          v-if="userStore.user?.email"
-          :disabled="props.isLockMyPermission"
-          :model-value="isMyAppsFilterActive"
-          label="Mes Applications"
-          no-text
-          data-testid="my-apps-filter-toggle"
-          class="my-toggle-nowrap"
-          @update:model-value="toggleMyAppsFilter"
-        />
+        <!-- DsfrToggleSwitch impose le libellé comme description et ne permet pas de relier l’aide au champ. -->
+        <template v-if="userStore.user?.email">
+          <div class="fr-toggle" data-testid="my-apps-filter-toggle">
+            <input
+              :id="`${sidebarId}-my-apps`"
+              v-model="isMyAppsFilterActive"
+              type="checkbox"
+              class="fr-toggle__input"
+              :disabled="props.isLockMyPermission"
+              :aria-describedby="myAppsHint ? `${sidebarId}-my-apps-hint` : undefined"
+            />
+            <label class="fr-toggle__label" :for="`${sidebarId}-my-apps`">Mes Applications</label>
+          </div>
+          <p v-if="myAppsHint" :id="`${sidebarId}-my-apps-hint`" class="fr-hint-text fr-m-0">{{ myAppsHint }}</p>
+        </template>
 
         <DsfrToggleSwitch
           :model-value="isSubscribedAppsFilterActive"

@@ -40,7 +40,7 @@ Le présent document a été rédigé en confrontant la vue produit aux sources 
 
 - **texte** : recherche globale (`search`), par label, par nom court (`shortName`) ;
 - **classification** : tags, type d'application, priorité de redémarrage (`priorityRestart`) ;
-- **acteurs** : type d'acteur (`actorType`), email d'acteur, absence de MOA / MOE (`missingMoa`, `missingMoe`), filtre « Mes applications » (`myApplications`, qui inclut les acteurs de groupe via l'organisation de l'utilisateur), filtre « abonné » (`subscribersEmail`) ;
+- **acteurs** : type d'acteur (`actorType`), email d'acteur, absence de MOA / MOE (`missingMoa`, `missingMoe`), filtre « Mes applications » (`myApplications`), filtre « abonné » (`subscribersEmail`) ;
 - **organisation** et **direction métier MOA** ;
 - **hébergement** : recherche libre, site, plateforme, fournisseur, bâtiment, salle, absence d'hébergement (`missingHosting`) ;
 - **statut** : un ou plusieurs statuts courants, absence de statut ;
@@ -59,7 +59,17 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 - Filtres : `frontend/src/components/search/` (`FiltersPanel.vue`, `SidebarFilter.vue`, `ActorFilter.vue`, `ComplianceFilter.vue`, `HostingFilter.vue`, `QualityFilter.vue`, `RelationFilter.vue`, `StatusFilter.vue`, `PriorityRestartFilter.vue`, `DataFilter.vue`, `ApplicationFilter.vue`, `SearchHeader.vue`).
 - Back : `GET /applications` (recherche unifiée), `backend/src/applications/dto/search-application.dto.ts`, `backend/src/applications/application.service.ts` (`search`).
 
-**Permission.** `AppList` + `AppRead` (socle Visiteur). Le filtre « Mes applications » repose sur le rattachement de l'utilisateur comme acteur (couche 3).
+**Permission.** `AppList` + `AppRead` (socle Visiteur).
+
+**Mes applications.** Dans le catalogue et la vue TIME, le filtre tient compte du rôle effectif de la session.
+
+| Profil                         | Applications retenues                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utilisateur non administrateur | Fiches où son adresse e-mail figure parmi les acteurs ou dont un acteur de groupe représente son organisation ou une organisation parente.                           |
+| Administrateur de périmètre    | Toutes les fiches liées à son périmètre administratif ou à ses organisations filles par un acteur, même avec « Rattaché(e) » à « Non », ou par une direction métier. |
+| Administrateur global          | Toutes les fiches accessibles.                                                                                                                                       |
+
+Pour les administrateurs, une aide sous le filtre précise pourquoi la liste peut rester identique. Une affectation personnelle hors périmètre ne donne pas accès à la fiche. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables. La recherche, le tri et les autres filtres restent actifs.
 
 **Filtres sauvegardés.** Chaque utilisateur peut sauvegarder sa combinaison de filtres courante sous un nom, pour la réappliquer plus tard sans ressaisir chaque critère. Sauvegarder sous un nom déjà utilisé remplace le filtre existant (upsert). Le renommage est une action distincte : il conserve les critères enregistrés et la recherche en cours. Le nom, après suppression des espaces en début et fin, doit contenir entre 1 et 100 caractères ; un nom pris par un autre filtre du même utilisateur est refusé sans écrasement. Conserver le nom actuel est accepté. En cas d'échec, le dialogue conserve la saisie pour permettre un nouvel essai. Les filtres sont personnels : un utilisateur ne voit, ne renomme et ne supprime que les siens.
 

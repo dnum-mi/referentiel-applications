@@ -1,9 +1,36 @@
 import { expect, test } from "@playwright/test";
+import { authority, prepareSession } from "../utils";
 
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 375, height: 800 },
 ]) {
+  for (const [scopeOrganizationId, hint] of [
+    ["org", "Inclut toutes les applications de votre périmètre administratif."],
+    [null, "Inclut toutes les applications auxquelles vous avez accès."],
+  ] as const) {
+    const profile = scopeOrganizationId ? "de périmètre" : "global";
+    test(`aide de Mes applications pour l’administrateur ${profile} (${viewport.width}px)`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await prepareSession(page);
+      await page.route("**/api/v2/**", (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/config"))
+          return route.fulfill({ json: { oidcConfigUrl: `${authority}/.well-known/openid-configuration`, oidcClientId: "refapp-test" } });
+        if (path.endsWith("/users/me"))
+          return route.fulfill({ json: { email: "admin@example.test", role: "ADMIN", scopeOrganizationId, additionalPermissions: [] } });
+        return route.fulfill({ json: [] });
+      });
+      await page.goto("/tests/browser/fixtures/filterHelp.html");
+      if (viewport.width < 768) await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
+      const toggle = page.getByRole("checkbox", { name: "Mes Applications", exact: true });
+      await expect(toggle).toHaveAccessibleDescription(hint);
+      await expect(page.getByText(hint)).toBeInViewport({ ratio: 1 });
+      await toggle.press("Space");
+      await expect(toggle).toBeChecked();
+    });
+  }
+
   test(`les aides restent distinctes des noms et accessibles au clavier (${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.route("**/api/v2/**", async (route) => {

@@ -65,7 +65,7 @@
 ### CAT-10 — Bascule « Mes applications » ✅
 
 - **Action** : activer `my-apps-filter-toggle`.
-- **Résultat attendu** : la liste se restreint aux applications de l'utilisateur ; l'URL est mise à jour.
+- **Résultat attendu** — L’URL contient `myApplications=true`. Avec le compte administrateur global, toutes les fiches accessibles restent affichées. Voir la [recette des habilitations](../../docs/recette-habilitations.md) pour les autres profils.
 
 ### CAT-11 — Catalogue complet sur petit écran ✅
 
