@@ -117,7 +117,10 @@ test.describe("Catalogue & recherche", () => {
     await search.goToPrevPage();
   });
 
-  test("CAT-10 - bascule « Mes applications »", async ({ page, data }) => {
+  test("CAT-10 - « Mes applications » conserve toutes les fiches de l’administrateur global", async ({
+    page,
+    data,
+  }) => {
     expect(
       await data.firstApplication(),
       "Aucune application dans le jeu de données",
@@ -125,8 +128,11 @@ test.describe("Catalogue & recherche", () => {
 
     const search = new SearchPage(page);
     await search.open();
+    await search.expectListLoaded();
+    const total = await search.totalCount();
     await search.toggleMyAppsAndExpectApplied();
     await search.expectResultsVisible();
+    expect(await search.totalCount()).toBe(total);
   });
 
   test("CAT-13 - navigation vers la fiche application", async ({

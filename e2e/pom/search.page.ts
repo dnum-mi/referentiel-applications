@@ -182,13 +182,27 @@ export class SearchPage extends BasePage {
     await this.myAppsToggle().click();
   }
 
-  /** Active le filtre « Mes applications » et vérifie sa propagation dans l'URL (CAT-10). */
+  /** Attendre les résultats du filtre avant de comparer les compteurs (CAT-10). */
   async toggleMyAppsAndExpectApplied(): Promise<void> {
-    await expect(this.myAppsToggle()).toBeVisible();
-    await this.myAppsToggle().click();
+    const results = this.page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === "GET" &&
+        url.pathname === "/api/v2/applications" &&
+        url.searchParams.get("myApplications") === "true"
+      );
+    });
+    await this.toggleMyApps();
     await waitForSearchParams(
       this.page,
       (params) => params.get("myApplications") === "true",
+    );
+    const response = await results;
+    expect([200, 304]).toContain(response.status());
+    await response.finished();
+    await expect(this.page.locator("#application-results")).toHaveAttribute(
+      "aria-busy",
+      "false",
     );
   }
 
