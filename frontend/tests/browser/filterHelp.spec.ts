@@ -22,7 +22,13 @@ for (const viewport of [
         return route.fulfill({ json: [] });
       });
       await page.goto("/tests/browser/fixtures/filterHelp.html");
-      if (viewport.width < 768) await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
+      if (viewport.width < 768) {
+        await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
+      } else {
+        const sidebar = await page.getByTestId("sidebar-filter").boundingBox();
+        const close = await page.getByRole("button", { name: "Fermer les filtres" }).boundingBox();
+        expect(close!.x).toBeGreaterThanOrEqual(sidebar!.x + sidebar!.width);
+      }
       for (const [name, description] of [
         ["Mes Applications", hint],
         ["Mes Abonnements", "Affiche uniquement les applications auxquelles vous êtes abonné."],

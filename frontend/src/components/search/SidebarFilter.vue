@@ -250,8 +250,13 @@ const total = computed(() => {
   margin-right: 1rem;
 }
 
+.sidebar,
+.sidebar-toggle {
+  --sidebar-width: 280px;
+}
+
 .sidebar {
-  width: 280px;
+  width: var(--sidebar-width);
   flex-shrink: 0;
   border-right: 1px solid var(--border-contrast-grey);
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.03);
@@ -292,6 +297,11 @@ const total = computed(() => {
 
 .sidebar-toggle:hover {
   background-color: var(--background-default-grey-hover);
+}
+
+.sidebar-toggle[aria-expanded="true"] {
+  left: var(--sidebar-width);
+  z-index: 4;
 }
 
 .sidebar-toggle-icon {
