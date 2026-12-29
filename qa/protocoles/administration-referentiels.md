@@ -14,7 +14,7 @@
 
 ### ADM-01 — Créer une organisation et la retrouver dans le catalogue ✅
 
-- **Action** : administration → onglet Organisations → créer une organisation (chemin, sigle, URL).
+- **Action** : Administration → Utilisateurs → Gestion des organisations → créer une organisation (chemin, sigle, URL).
 - **Résultat attendu** : elle apparaît dans `admin-organizations-table` ; elle est sélectionnable dans
   le filtre Organisation du catalogue (`organization-filter-input`, voir CAT-05).
 
@@ -139,13 +139,14 @@
 
 ### ADM-16 — Panneau d'administration limité au périmètre d'un administrateur scopé (#2446) ✅
 
-- **Datafeature** : seed QA (`pnpm db:seed:qa`) — administrateur scopé `scope-admin` (périmètre
-  TOTO/) ; le test se skippe si la fixture est absente.
-- **Action** : se connecter en `scope-admin` → administration.
-- **Résultat attendu** : seule la tuile « Utilisateurs & droits » est proposée, avec les seuls
-  onglets « Gestion des utilisateurs » et « Gestion des acteurs » ; « Matrice des permissions »,
-  « Gestion des organisations » et « Directions métier » sont absents, et les tuiles « Campagnes »
-  et « Gestion » (tags, sources, tokens, batchs, journal) ne s'affichent pas.
+- **Datafeature** : le seed QA (`pnpm db:seed:qa`) doit fournir le compte `scope-admin` avec
+  le périmètre TOTO/ et sans délégation de campagne.
+- **Action** : se connecter en `scope-admin` → administration, puis ouvrir le lien
+  `/administration?tab=tab-permission-diagnostic`.
+- **Résultat attendu** : seule la tuile « Utilisateurs » est proposée, avec les onglets
+  « Gestion des utilisateurs » et « Gestion des acteurs ». Les onglets « Gestion des organisations »
+  et « Directions métier » sont absents, tout comme les tuiles « Droits », « Campagnes » et « Gestion ».
+  Le lien direct ne donne pas accès au diagnostic.
 - **Remplace** l'ancien cas « Import refusé hors périmètre » (#1890) : depuis #2446, l'import Excel
   relève de l'administration globale et n'est plus atteignable par un administrateur scopé — le
   refus côté API est couvert par `backend/tests/scoped-admin-perimeter.e2e-spec.ts`.
@@ -153,20 +154,20 @@
 ### ADM-17 — Lister et rechercher les acteurs (admin) ✅
 
 - **Datafeature** : un acteur de test créé via l'API (nettoyé en fin de test).
-- **Action** : administration → onglet Gestion des acteurs → rechercher l'acteur par email.
+- **Action** : Administration → Utilisateurs → Gestion des acteurs → rechercher l'acteur par email.
 - **Résultat attendu** : `admin-actors-table` affiche l'acteur correspondant à la recherche.
 
 ### ADM-18 — Modifier un acteur unique (admin) ✅
 
 - **Datafeature** : un acteur de test créé via l'API (nettoyé en fin de test).
-- **Action** : administration → onglet Gestion des acteurs → rechercher l'acteur → `admin-actor-edit-btn`
+- **Action** : Administration → Utilisateurs → Gestion des acteurs → rechercher l'acteur → `admin-actor-edit-btn`
   → modifier le nom dans le formulaire → enregistrer.
 - **Résultat attendu** : toast « Acteur mis à jour avec succès ».
 
 ### ADM-19 — Supprimer un acteur unique (admin) ✅
 
 - **Datafeature** : un acteur de test créé via l'API.
-- **Action** : administration → onglet Gestion des acteurs → rechercher l'acteur → `admin-actor-delete-btn`
+- **Action** : Administration → Utilisateurs → Gestion des acteurs → rechercher l'acteur → `admin-actor-delete-btn`
   → confirmer dans le modal de suppression.
 - **Résultat attendu** : toast « Acteur supprimé avec succès » ; l'acteur disparaît de
   `admin-actors-table`.
@@ -175,7 +176,7 @@
 
 - **Datafeature** : deux acteurs avec le même email dans deux applications différentes, créés via l'API
   (nettoyés en fin de test).
-- **Action** : administration → onglet Gestion des acteurs → rechercher par email →
+- **Action** : Administration → Utilisateurs → Gestion des acteurs → rechercher par email →
   `admin-actor-edit-all-btn` → modifier le prénom dans le modal bulk → enregistrer.
 - **Résultat attendu** : toast « N acteur(s) mis à jour avec succès ».
 
@@ -183,7 +184,7 @@
 
 - **Datafeature** : deux acteurs avec le même email dans deux applications différentes, créés via l'API
   (nettoyage résiduel en fin de test).
-- **Action** : administration → onglet Gestion des acteurs → rechercher par email →
+- **Action** : Administration → Utilisateurs → Gestion des acteurs → rechercher par email →
   `admin-actor-delete-all-btn` → confirmer dans le modal de suppression bulk.
 - **Résultat attendu** : toast « N acteur(s) supprimé(s) avec succès » ; l'email disparaît de
   `admin-actors-table`.
@@ -191,7 +192,7 @@
 ### ADM-22 — Cycle de vie d'une direction métier ✅
 
 - **Datafeature** : nettoyage préalable des libellés de test via l'API (idempotence).
-- **Action** : administration → onglet Directions métier → `admin-create-business-division-btn`
+- **Action** : Administration → Utilisateurs → Directions métier → `admin-create-business-division-btn`
   → saisir le nom → enregistrer → rechercher (`admin-business-division-search`) → modifier via
   `admin-business-division-edit-btn` → supprimer via `admin-business-division-delete-btn` + confirmation.
 - **Résultat attendu** : toasts « Direction métier créée / mise à jour / supprimée avec succès » ;
@@ -202,7 +203,7 @@
 
 - **Datafeature** : une organisation de test créée via l'API et une direction métier créée via l'onglet
   (nettoyées en fin de test).
-- **Action** : administration → onglet Gestion des organisations → rechercher l'organisation →
+- **Action** : Administration → Utilisateurs → Gestion des organisations → rechercher l'organisation →
   `admin-organization-edit-btn` → choisir la direction métier dans
   `organization-business-division-select` → enregistrer ; puis rouvrir et sélectionner
   « Aucune direction métier » pour détacher.

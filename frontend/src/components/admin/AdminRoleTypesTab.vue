@@ -214,7 +214,7 @@ function closeDetailModal() {
   if (isDeleting.value) return;
   // Le lien de la matrice doit déclencher une nouvelle navigation à la prochaine consultation.
   if (route.query.tab === "tab-role-types" && route.query.roleTypeId) {
-    void router.replace({ query: { ...route.query, tab: undefined, roleTypeId: undefined } });
+    void router.replace({ query: { ...route.query, roleTypeId: undefined } });
   }
   latestDetailRequest++;
   isSaving.value = false;

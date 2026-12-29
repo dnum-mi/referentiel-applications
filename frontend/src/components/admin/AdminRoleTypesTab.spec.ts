@@ -207,7 +207,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await flushPromises();
       await vi.runOnlyPendingTimersAsync();
-      expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { tab: undefined, roleTypeId: undefined, filter: "SSI" } });
+      expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { tab: "tab-role-types", roleTypeId: undefined, filter: "SSI" } });
       expect(wrapper.get('[data-testid="admin-role-types-title"]').element).toHaveFocus();
     } finally {
       previousTab.remove();

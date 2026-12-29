@@ -448,10 +448,17 @@ et du calcul des relances de validation.
 
 ## 9. Administration
 
-Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé en onglets, réservés aux administrateurs. Depuis #2446, seuls **Gestion des utilisateurs** et **Gestion des acteurs** relèvent d'`AdminPanelManage` — et sont alors filtrés par le périmètre du requêteur ; tous les autres onglets exigent `GlobalAdminManage`, réservée aux administrateurs **sans** périmètre organisationnel.
+Dans **Administration**, choisissez **Utilisateurs** pour gérer les comptes et les affectations ou **Droits** pour configurer et vérifier les habilitations (#3646). Pour un administrateur global, les onglets apparaissent dans cet ordre.
+
+| Groupe       | Onglets                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Utilisateurs | Gestion des utilisateurs, Gestion des organisations, Gestion des acteurs, Directions métier |
+| Droits       | Types de rôles, Types d’acteurs, Matrice des permissions, Diagnostic des droits             |
+
+Le panneau (`frontend/src/views/AdminPage.vue`) masque les groupes sans onglet autorisé. Un lien direct, le rechargement de la page ou le retour du navigateur rétablit le groupe et l’onglet accessibles. Les groupes **Campagnes** et **Gestion** conservent leurs règles d’accès.
 
 - **Gestion des utilisateurs** (`admin/AdminUsersTab.vue`) : liste des utilisateurs (humains et comptes techniques), modification du rôle (Visiteur, Lecteur, Contributeur, Administrateur), rattachement à une organisation, et attribution de **permissions individuelles** complémentaires (couche 2). Un utilisateur peut aussi être **bloqué** (ex : a quitté le ministère) via `POST /users/:id/block` / `POST /users/:id/unblock` : un utilisateur bloqué est rejeté par `AuthMiddleware` à l'authentification (JWT SSO ou token API), quel que soit son moyen d'accès ; un administrateur ne peut pas bloquer son propre compte, ni impersonner un utilisateur bloqué. Notification par email à chaque changement d'état. La colonne **Consultation** propose deux accès distincts : **Permissions** pour les droits et l'historique de leurs modifications ; **Connexions** pour l'**historique des connexions** de l'utilisateur (`GET /users/:id/connexion-logs`, une ligne par jour et par contexte d'authentification, avec le mode et le fournisseur d'identité transmis) : c'est l'outil du support pour vérifier ce que le SSO transmet réellement, pendant la phase d'observation comme après activation. Module back `backend/src/user/`.
-- **Gestion des organisations** (`admin/AdminOrganizationsTab.vue`) : création/modification/suppression, rattachement d'une **direction métier** à l'organisation. Permission `OrganizationManage`. Modules `backend/src/organizations/`, `backend/src/organization-maia-references/`.
+- **Gestion des organisations** (`admin/AdminOrganizationsTab.vue`) : création/modification/suppression, rattachement d'une **direction métier** à l'organisation. Permission `GlobalAdminManage`. Modules `backend/src/organizations/`, `backend/src/organization-maia-references/`.
 - **Directions métier** (`admin/AdminBusinessDivisionsTab.vue`) : création/modification/suppression des directions métier (nom unique) rattachables aux organisations et aux applications. Écritures sous `GlobalAdminManage`. Module `backend/src/business-division/`.
 - **Gestion des tags** (`admin/AdminTagsTab.vue`) : tags libres attachables aux applications. Module `backend/src/tag/`.
 - **Gestion des sources** (`admin/AdminLabelSourcesTab.vue`) : sources contextualisant les noms alternatifs (labels). Modules `backend/src/labels/`, `backend/src/label-source/`.
@@ -462,13 +469,13 @@ Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé e
 - **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) permet de [modifier ensemble les droits de plusieurs rôles](#préparer-des-modifications-sur-plusieurs-rôles-3638). Chaque ligne regroupe un rôle et les types d’acteurs qui héritent de ses droits. Voir les [règles d’héritage](./06-permissions-et-securite.md#5-permissions-par-type-dacteur).
 - **Journal des actions** (`admin/AdminActionLogsTab.vue`) : consultation paginée du journal centralisé des requêtes HTTP mutantes (`GET /action-logs`, réservé `GlobalAdminManage`), combinant période, méthode HTTP, identité effective, administrateur réel, filtre « sous impersonation uniquement » et recherche libre, avec fenêtre modale de détail en lecture seule (identifiant, horodatage complet, méthode, chemin, statut HTTP et identités distinctes). Module `backend/src/action-log/`.
 
-**Permission.** Le panneau requiert `AdminPanelManage` (utilisateurs, acteurs) ou `GlobalAdminManage` (tout le reste, #2446). La suppression d'application (`DELETE /applications/:applicationId`) et certaines actions (création de type d'acteur) relèvent également de droits administrateurs.
+**Permissions.** Parmi ces huit onglets, seuls **Gestion des utilisateurs** et **Gestion des acteurs** sont accessibles avec `AdminPanelManage`. Les listes et les modifications respectent le périmètre de l’administrateur. Les six autres onglets exigent `GlobalAdminManage`. Voir les [règles d’accès au panneau et les délégations de campagne](./06-permissions-et-securite.md#64-effet-sur-les-onglets-dadministration). La suppression d'application (`DELETE /applications/:applicationId`) et certaines actions (création de type d'acteur) relèvent également de droits administrateurs.
 
 **Suppression d'une application.** C'est un effacement définitif porté par les cascades du schéma Prisma (`onDelete: Cascade` sur toutes les relations vers `Application`, y compris `Report → ReportHistory` depuis #2542) : la fiche, ses métadonnées d'historique, ses signalements et leurs historiques disparaissent ensemble. Si une contrainte bloque malgré tout la cascade (relation sans règle `onDelete`), l'API répond `409 Conflict` en nommant la dépendance (`ApplicationService.mapDeleteError`) et le front relaie ce message, au lieu d'une erreur 500 opaque. Une suppression logique (conservation de l'historique, restauration) reste une évolution ouverte dans #2542.
 
 ### Diagnostic des droits effectifs (#3486)
 
-Dans **Administration → Utilisateurs & droits → Diagnostic des droits**, un administrateur global recherche un utilisateur et une application, puis consulte leurs droits sans les modifier. Le résultat présente les affectations individuelles et de groupe, les rôles fonctionnels hérités et les décisions de lecture/écriture. Chaque droit est accompagné de toutes ses sources ; les droits applicatifs et les autres droits globaux sont présentés séparément.
+Dans **Administration → Droits → Diagnostic des droits**, un administrateur global recherche un utilisateur et une application, puis consulte leurs droits sans les modifier. Le résultat présente les affectations individuelles et de groupe, les rôles fonctionnels hérités et les décisions de lecture/écriture. Chaque droit est accompagné de toutes ses sources ; les droits applicatifs et les autres droits globaux sont présentés séparément.
 
 Choisir une autre application retire les sources propres à la précédente. Le résultat est effacé dès qu'un champ de sélection est retapé et à chaque changement d'onglet. Une erreur laisse les sélections disponibles pour réessayer. Les comptes bloqués sont signalés et tous leurs accès sont indiqués refusés.
 
@@ -528,7 +535,7 @@ Les rappels et leur journal sont enregistrés dans une même transaction. Un éc
 
 ### Préparer des modifications sur plusieurs rôles (#3638)
 
-Dans **Administration → Utilisateurs & droits → Matrice des permissions**, chaque ligne présente un rôle et ses types d’acteurs, même si aucun type n’est encore associé. Le tableau affiche uniquement les droits accordés par le rôle. Le choix **Rien** indique que le rôle n’accorde aucun droit dans ce domaine. Les droits globaux restent applicables.
+Dans **Administration → Droits → Matrice des permissions**, chaque ligne présente un rôle et ses types d’acteurs, même si aucun type n’est encore associé. Le tableau affiche uniquement les droits accordés par le rôle. Le choix **Rien** indique que le rôle n’accorde aucun droit dans ce domaine. Les droits globaux restent applicables.
 
 1. Dans la liste déroulante de chaque cellule, choisissez **Rien**, **Lecture** ou **Écriture**. L’écriture inclut la lecture. Lorsque la lecture est obligatoire, la liste propose uniquement **Lecture** et **Écriture**. Au clavier, utilisez **Tabulation** pour passer d’une liste à l’autre.
 2. Repérez les cellules marquées **Modifié**. Pour l’historique, seuls **Rien** et **Lecture** sont proposés. Pour les signalements, choisissez **Rien**, **Lecture**, **Publication**, **Lecture et publication** ou **Gestion**. La gestion inclut la lecture et la publication. La mention **W** (écriture seule) signale un ancien droit, conservé tant que vous ne choisissez aucun niveau dans cette cellule.
@@ -540,7 +547,7 @@ Si un autre administrateur modifie les droits ou les rattachements d’un rôle 
 
 ### Modifier les droits partagés ou supprimer un rôle
 
-Dans **Administration → Utilisateurs & droits → Types de rôles**, choisissez **Créer un type de rôle** pour ajouter un rôle sans droits. Le code unique et le libellé sont obligatoires. La description est facultative.
+Dans **Administration → Droits → Types de rôles**, choisissez **Créer un type de rôle** pour ajouter un rôle sans droits. Le code unique et le libellé sont obligatoires. La description est facultative.
 
 Chaque ligne indique le nombre de types d’acteurs rattachés. **Consulter** affiche leur liste et les permissions du rôle. **Modifier** permet de changer le libellé et la description en conservant le code, les permissions et les rattachements.
 
@@ -550,7 +557,7 @@ Choisissez **Permissions** sur la ligne du rôle ou **Modifier les permissions**
 
 ### Associer un rôle ou en changer
 
-Dans **Administration → Utilisateurs & droits → Types d’acteurs**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Lorsque deux rôles portent le même nom, leur code permet de les distinguer, y compris pour les rôles issus de la migration. Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
+Dans **Administration → Droits → Types d’acteurs**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Lorsque deux rôles portent le même nom, leur code permet de les distinguer, y compris pour les rôles issus de la migration. Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
 
 Pour changer le rôle d’un type existant (#3480), cliquez sur **Modifier le rôle** sur la ligne du type concerné. Choisissez le nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
 

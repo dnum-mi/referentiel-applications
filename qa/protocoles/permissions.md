@@ -26,8 +26,10 @@
 
 - **Datafeature** : utilisateur `admin`.
 - **Action** : aller sur `/administration`.
-- **Résultat attendu** : `admin-tabs` visible ; onglets utilisateurs, organisations, tags, sources,
-  qualité, matrice de permissions présents.
+- **Résultat attendu** : `admin-tabs` est visible. Le groupe « Utilisateurs » affiche par défaut
+  l’onglet « Gestion des utilisateurs » et le tableau des utilisateurs. Vérifier également l’accès aux
+  organisations dans « Utilisateurs », à la matrice dans « Droits », aux tags et aux sources dans
+  « Gestion » et à la revue datasteward dans « Campagnes ».
 
 ### PRM-03 — Liste et recherche des utilisateurs ✅
 
@@ -47,7 +49,8 @@
 
 ### PRM-06 — Matrice des permissions par rôle ✅
 
-Ouvrir la matrice avec le compte `admin`. Vérifier que `role-matrix-table` présente une ligne par rôle
+Avec le compte `admin`, ouvrir **Administration → Droits → Matrice des permissions**.
+Vérifier que `role-matrix-table` présente une ligne par rôle
 avec ses types d’acteurs et que le bouton `role-matrix-save` est visible.
 
 ### PRM-07 — Prévisualiser et annuler une modification par rôle ✅
@@ -84,14 +87,14 @@ La valeur initiale est rétablie et **Enregistrer** est désactivé.
 
 ### PRM-12 — Modification des droits d’un rôle dans l’historique ✅
 
-Créer un rôle de test sans droits. Dans **Types de rôles**, ouvrir sa fiche et choisir **Modifier les permissions**. Dans la matrice, sélectionner **Lecture** pour les conformités, cliquer sur **Enregistrer**
+Dans **Administration → Droits → Types de rôles**, créer un rôle de test sans droits. Ouvrir sa fiche et choisir **Modifier les permissions**. Dans la matrice, sélectionner **Lecture** pour les conformités, cliquer sur **Enregistrer**
 et confirmer. Vérifier que **Lecture** est sélectionné dans la cellule Conformités de la matrice puis ouvrir `/historique`.
 Le détail de « Modification de la matrice des droits » identifie le rôle modifié. Supprimer le rôle de test.
 
 ### PRM-13 — Légende de la matrice des permissions visible ✅
 
 - **Datafeature** : utilisateur `admin` (lecture seule, aucune dépendance de données).
-- **Action** : onglet matrice (`panel-app-perms-matrix`) → observer la zone au-dessus du tableau.
+- **Action** : Droits → Matrice des permissions (`panel-app-perms-matrix`) → observer la zone au-dessus du tableau.
 - **Résultat attendu** : `role-matrix-legend` indique comment passer d’un champ à l’autre avec **Tabulation**. Cette aide précède `role-matrix-table` dans le DOM et à l’écran.
 
 ### PRM-14 — Une session sans authentification forte ne peut consulter aucune donnée ✅

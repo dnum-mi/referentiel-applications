@@ -100,7 +100,7 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
         };
         await admin.editRoleTypeDetail(renamed);
         await page.reload();
-        await admin.openRoleTypesTab();
+        await admin.expectSelectedTab("Types de rôles");
         await admin.expectRoleTypeSummaryRow({
           code: sharedCode,
           ...renamed,
@@ -125,7 +125,7 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
           "Conformités - Écriture : Oui → Non",
         );
         await page.reload();
-        await admin.openPermsMatrixTab();
+        await admin.expectSelectedTab("Matrice des permissions");
         for (const [id, value] of [
           [actorTypeAId, "RO"],
           [actorTypeBId, "RO"],

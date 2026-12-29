@@ -14,7 +14,7 @@ onActivated(() => {
   if (tab === "tab-app-perms-matrix" && typeof roleTypeId === "string") {
     targetRoleId.value = roleTypeId;
     // Libérer le lien pour pouvoir revenir sur le même rôle depuis un autre onglet.
-    void router.replace({ query });
+    void router.replace({ query: { ...query, tab } });
   }
 });
 onDeactivated(() => {

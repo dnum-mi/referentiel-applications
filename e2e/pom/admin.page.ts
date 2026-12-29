@@ -1,4 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
+import { expectReachableByTab } from "../support/accessibility";
 import { BasePage } from "./base.page";
 
 /** Page Object — Administration & matrice de permissions (`/administration`). */
@@ -27,6 +28,8 @@ export class AdminPage extends BasePage {
   }
 
   private adminTabs = () => this.byTestId("admin-tabs");
+  private selectedTab = () =>
+    this.adminTabs().getByRole("tab", { selected: true });
   private usersTable = () => this.byTestId("admin-users-table");
   private permsTable = () => this.byTestId("role-matrix-table");
   private permsSave = () => this.byTestId("role-matrix-save");
@@ -58,7 +61,7 @@ export class AdminPage extends BasePage {
   private themeTile = (id: string) => this.byTestId(`admin-theme-tile-${id}`);
 
   /** Sélectionne le thème `id` (idempotent : sans effet néfaste si déjà actif). */
-  private async switchToTheme(id: string): Promise<void> {
+  async switchToTheme(id: string): Promise<void> {
     await this.themeTile(id).click();
   }
 
@@ -69,6 +72,44 @@ export class AdminPage extends BasePage {
 
   async expectThemeTileVisible(id: string): Promise<void> {
     await expect(this.themeTile(id)).toBeVisible();
+  }
+
+  async openDiagnosticLink(): Promise<void> {
+    await this.goto("/administration?tab=tab-permission-diagnostic");
+    await expect(this.adminTabs()).toBeVisible();
+  }
+
+  async expectDiagnosticSelected(): Promise<void> {
+    await expect(this.themeTile("rights")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await this.expectSelectedTab("Diagnostic des droits");
+    await expect(this.selectedTab()).toBeInViewport({ ratio: 0.99 });
+    await expect(this.byTestId("permission-diagnostic")).toBeVisible();
+  }
+
+  async expectSelectedTab(name: string): Promise<void> {
+    await expect(this.selectedTab()).toHaveAccessibleName(name);
+  }
+
+  async activateThemeByKeyboard(
+    name: "Utilisateurs" | "Droits",
+    tabs: string[],
+  ): Promise<void> {
+    const themes = this.byTestId("admin-theme-tiles");
+    const button = themes.getByRole("button", { name, exact: true });
+    await expectReachableByTab(this.page, button);
+    await this.page.keyboard.press("Enter");
+    await expect(
+      themes.getByRole("button", { pressed: true }),
+    ).toHaveAccessibleName(name);
+    await expect(this.adminTabs().getByRole("tab")).toHaveText(tabs);
+    await this.expectSelectedTab(tabs[0]);
+    await expectReachableByTab(this.page, this.selectedTab());
+    await this.page.keyboard.press("End");
+    await this.expectSelectedTab(tabs[tabs.length - 1]);
+    await expect(this.selectedTab()).toBeFocused();
   }
 
   /** Onglet visible dans la barre du thème actif. */
@@ -339,7 +380,7 @@ export class AdminPage extends BasePage {
 
   /** Ouvre l'onglet « Matrice des permissions » et attend le panneau + la table. */
   async openPermsMatrixTab(): Promise<void> {
-    await this.switchToTheme("users-rights");
+    await this.switchToTheme("rights");
     await this.adminTabs()
       .getByRole("tab", { name: "Matrice des permissions" })
       .click();
@@ -390,10 +431,31 @@ export class AdminPage extends BasePage {
   }
 
   async openActorTypesTab() {
+    await this.switchToTheme("rights");
     await this.adminTabs()
       .getByRole("tab", { name: "Types d’acteurs" })
       .click();
     await expect(this.byTestId("admin-actor-types-table")).toBeVisible();
+  }
+
+  async openMatrixFromActorType(
+    actorTypeId: string,
+    roleId: string,
+  ): Promise<void> {
+    await this.byTestId(`actor-type-rights-${actorTypeId}`).click();
+    const dialog = this.page.getByRole("dialog", {
+      name: /^Droits hérités de/,
+    });
+    await dialog
+      .getByRole("link", {
+        name: /^Voir le rôle .* dans la matrice des permissions/,
+      })
+      .click();
+    await expect(dialog).toBeHidden();
+    await this.expectSelectedTab("Matrice des permissions");
+    await expect(
+      this.byTestId(`role-matrix-row-${roleId}`).getByRole("rowheader"),
+    ).toBeFocused();
   }
 
   async editRoleCompliance(
@@ -523,7 +585,7 @@ export class AdminPage extends BasePage {
   private orgsSearch = () => this.byTestId("admin-organizations-search");
 
   async openOrganizationsTab(): Promise<void> {
-    await this.switchToTheme("users-rights");
+    await this.switchToTheme("users");
     await this.adminTabs()
       .getByRole("tab", { name: /organisations/i })
       .click();
@@ -890,7 +952,7 @@ export class AdminPage extends BasePage {
     this.byTestId("admin-business-divisions-table");
 
   async openBusinessDivisionsTab(): Promise<void> {
-    await this.switchToTheme("users-rights");
+    await this.switchToTheme("users");
     await this.adminTabs()
       .getByRole("tab", { name: /directions métier/i })
       .click();
@@ -1035,7 +1097,7 @@ export class AdminPage extends BasePage {
   }
 
   async openActorsTab(): Promise<void> {
-    await this.switchToTheme("users-rights");
+    await this.switchToTheme("users");
     // Une saisie avant le premier chargement peut déclencher deux recherches
     // identiques et réinitialiser une modale déjà ouverte.
     await this.waitForActors(null, () =>
@@ -1203,6 +1265,12 @@ export class AdminPage extends BasePage {
 
   // --- Types de rôles fonctionnels (#3474, #3475) ---
 
+  private async expectRoleTypesLoaded(): Promise<void> {
+    await expect(this.byTestId("admin-role-types-status")).toHaveText(
+      /^(?:\d+ types? de rôles?|Aucun type de rôle enregistré)\.$/,
+    );
+  }
+
   async openRoleTypesTab(): Promise<void> {
     const response = this.page.waitForResponse(
       (res) =>
@@ -1210,12 +1278,13 @@ export class AdminPage extends BasePage {
         res.request().method() === "GET",
       { timeout: 60_000 },
     );
-    await this.switchToTheme("users-rights");
+    await this.switchToTheme("rights");
     await this.adminTabs()
       .getByRole("tab", { name: "Types de rôles", exact: true })
       .click();
     expect([200, 304]).toContain((await response).status());
     await expect(this.byTestId("admin-role-types-title")).toBeVisible();
+    await this.expectRoleTypesLoaded();
   }
 
   async createRoleTypeFromModal(
@@ -1447,6 +1516,8 @@ export class AdminPage extends BasePage {
     }
     expect((await deleted).status()).toBe(204);
     await expect(modal).toBeHidden();
+    // La ligne disparaît localement avant que le tableau soit rechargé et de nouveau interactif.
+    await this.expectRoleTypesLoaded();
     await expect(this.byTestId(`role-type-code-${code}`)).toHaveCount(0);
   }
 }
