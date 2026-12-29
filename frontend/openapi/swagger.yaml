@@ -5966,6 +5966,10 @@ paths:
         "409":
           description: "Type d'acteur encore utilisé : réaffecter ou retirer les acteurs
             concernés avant de réessayer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
         default: *a42
       summary: Supprimer un type d’acteur
       tags: *a43
@@ -6023,6 +6027,74 @@ paths:
           description: Prévisualisation périmée ou rôle déjà associé
         default: *a42
       summary: Confirmer le changement de rôle prévisualisé
+      tags: *a43
+  /api/v2/actorTypes/admin/list:
+    get:
+      operationId: ActorTypeController_managedTypes
+      parameters: []
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ManagedActorTypeDto"
+        default: *a42
+      summary: Lister les types avec leur nombre d’affectations
+      tags: *a43
+  /api/v2/actorTypes/{id}/actors/preview:
+    post:
+      operationId: ActorTypeController_previewTransfer
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewActorTransferDto"
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActorTransferPreviewDto"
+        default: *a42
+      summary: Prévisualiser la réaffectation des acteurs vers un autre type
+      tags: *a43
+  /api/v2/actorTypes/{id}/actors:
+    patch:
+      operationId: ActorTypeController_confirmTransfer
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmActorTransferDto"
+      responses:
+        "204":
+          description: Réaffectation journalisée
+        "409":
+          description: Aperçu périmé, type vide ou doublon
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorDto"
+        default: *a42
+      summary: Réaffecter tous les acteurs et éventuellement supprimer le type source
       tags: *a43
   /api/v2/role-types:
     get:
@@ -13705,6 +13777,7 @@ components:
             - actorPermissions
             - roleAssigned
             - roleUnassigned
+            - actorsTransferred
           type: string
         objects:
           type: array
@@ -13938,6 +14011,110 @@ components:
           description: Empreinte de la prévisualisation confirmée
       required:
         - roleTypeId
+        - revision
+    ManagedActorTypeDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: MOA
+          description: Code du type d'acteur
+        label:
+          type: string
+          example: Maîtrise d’Ouvrage
+          description: Libellé du type d'acteur
+        description:
+          type: string
+          example: La MOA définit les besoins du projet, supervise sa mise en œuvre et
+            veille à ce que les objectifs métiers soient atteints.
+          description: description du type d'acteur
+        roleTypeId:
+          type: string
+          nullable: true
+          description: Rôle associé ; null pour les types historiques non encore migrés
+        id:
+          type: string
+          example: 12345678-1234-1234-1234-123456789012
+          description: Identifiant unique du type d'acteur
+        isDefault:
+          type: boolean
+          example: false
+          description: "Type d'acteur système représentant les droits par défaut d'un
+            utilisateur non-acteur. Non assignable à un acteur réel : à exclure
+            des sélecteurs de création/édition d'acteur."
+        actorCount:
+          type: number
+      required:
+        - code
+        - label
+        - roleTypeId
+        - id
+        - isDefault
+        - actorCount
+    PreviewActorTransferDto:
+      type: object
+      properties:
+        targetTypeId:
+          type: string
+        deleteSource:
+          type: boolean
+      required:
+        - targetTypeId
+        - deleteSource
+    ActorTransferPreviewDto:
+      type: object
+      properties:
+        source:
+          type: string
+        target:
+          type: string
+        individuals:
+          type: number
+        groups:
+          type: number
+        withoutApplication:
+          type: number
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffectedApplicationDto"
+        conflicts:
+          type: array
+          items:
+            type: string
+        gains:
+          type: array
+          items:
+            type: string
+        losses:
+          type: array
+          items:
+            type: string
+        revision:
+          type: string
+      required:
+        - source
+        - target
+        - individuals
+        - groups
+        - withoutApplication
+        - applications
+        - conflicts
+        - gains
+        - losses
+        - revision
+    ConfirmActorTransferDto:
+      type: object
+      properties:
+        targetTypeId:
+          type: string
+        deleteSource:
+          type: boolean
+        revision:
+          type: string
+      required:
+        - targetTypeId
+        - deleteSource
         - revision
     RoleTypeSummaryDto:
       type: object

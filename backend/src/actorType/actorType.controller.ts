@@ -1,3 +1,10 @@
+import { ActorTransferService } from "./actor-transfer.service";
+import {
+  ActorTransferPreviewDto,
+  ConfirmActorTransferDto,
+  ManagedActorTypeDto,
+  PreviewActorTransferDto,
+} from "./dto/actor-transfer.dto";
 import {
   ConfirmRoleDto,
   PreviewRoleDto,
@@ -57,6 +64,7 @@ export class ActorTypeController {
   constructor(
     private readonly actorTypeService: ActorTypeService,
     private readonly reassignment: RoleReassignmentService,
+    private readonly transfer: ActorTransferService,
   ) {}
 
   /**
@@ -252,6 +260,7 @@ Les données de mise à jour doivent correspondre aux champs
     description: "Type d’acteur supprimé avec succès",
   })
   @ApiConflictResponse({
+    type: ApiErrorDto,
     description:
       "Type d'acteur encore utilisé : réaffecter ou retirer les acteurs concernés avant de réessayer",
   })
@@ -289,5 +298,47 @@ Les données de mise à jour doivent correspondre aux champs
     @UserId() userId: string,
   ) {
     return this.reassignment.confirm(id, dto, userId);
+  }
+
+  @Get("admin/list")
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({ summary: "Lister les types avec leur nombre d’affectations" })
+  @ApiOkResponse({ type: ManagedActorTypeDto, isArray: true })
+  managedTypes() {
+    return this.transfer.list();
+  }
+
+  @Post(":id/actors/preview")
+  @HttpCode(200)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary: "Prévisualiser la réaffectation des acteurs vers un autre type",
+  })
+  @ApiOkResponse({ type: ActorTransferPreviewDto })
+  previewTransfer(
+    @Param("id") id: string,
+    @Body() dto: PreviewActorTransferDto,
+  ) {
+    return this.transfer.preview(id, dto);
+  }
+
+  @Patch(":id/actors")
+  @HttpCode(204)
+  @RequiredPermissions([Permission.GlobalAdminManage])
+  @ApiOperation({
+    summary:
+      "Réaffecter tous les acteurs et éventuellement supprimer le type source",
+  })
+  @ApiNoContentResponse({ description: "Réaffectation journalisée" })
+  @ApiConflictResponse({
+    type: ApiErrorDto,
+    description: "Aperçu périmé, type vide ou doublon",
+  })
+  confirmTransfer(
+    @Param("id") id: string,
+    @Body() dto: ConfirmActorTransferDto,
+    @UserId() userId: string,
+  ) {
+    return this.transfer.confirm(id, dto, userId);
   }
 }

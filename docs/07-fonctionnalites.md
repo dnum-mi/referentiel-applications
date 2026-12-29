@@ -472,7 +472,7 @@ Le panneau d'administration (`frontend/src/views/AdminPage.vue`) est organisé e
 - **Indice de qualité** (`admin/AdminQualityTab.vue`) : recalcul global de l'IQ (voir [section 3](#3-indice-de-qualité-iq)).
 - **Revue datasteward** (`admin/AdminCorrelationsTab.vue`) : suggestions de rapprochement entre applications proches (doublons potentiels), détectées automatiquement à partir de la similarité des noms, des données partagées et des acteurs communs. Chaque suggestion affiche la paire, le score et le détail des signaux ; l'administrateur accepte (la relation `is_correlated_with` apparaît alors sur les deux fiches) ou rejette (la paire n'est plus proposée). La détection peut aussi être lancée à la demande. Permission `GlobalAdminManage`. Module `backend/src/relationship/correlation/`.
 - **Types de rôles** (`admin/AdminRoleTypesTab.vue`) regroupe les rôles fonctionnels, leurs droits et leurs rattachements. Un nouveau rôle démarre sans droit. Modifier son libellé et sa description conserve son code, ses droits et ses rattachements. Voir [comment modifier les droits partagés](#modifier-les-droits-partagés-ou-supprimer-un-rôle).
-- **Types d’acteurs** (`admin/AdminActorTypesTab.vue`) permet de créer un type, de consulter ses droits hérités et de changer son rôle. **Gestion des acteurs** reste dédié aux affectations des acteurs sur les applications.
+- **Types d’acteurs** (`admin/AdminActorTypesTab.vue`) permet de créer, modifier et supprimer un type, de consulter ses droits hérités et de changer son rôle. **Gestion des acteurs** reste dédié aux affectations des acteurs sur les applications.
 - **Matrice des permissions** (`admin/AdminPermsMatrixTab.vue`) permet de [modifier ensemble les droits de plusieurs rôles](#préparer-des-modifications-sur-plusieurs-rôles-3638). Chaque ligne regroupe un rôle et les types d’acteurs qui héritent de ses droits. Voir les [règles d’héritage](./06-permissions-et-securite.md#5-permissions-par-type-dacteur).
 - **Journal des actions** (`admin/AdminActionLogsTab.vue`) : consultation paginée du journal centralisé des requêtes HTTP mutantes (`GET /action-logs`, réservé `GlobalAdminManage`), combinant période, méthode HTTP, identité effective, administrateur réel, filtre « sous impersonation uniquement » et recherche libre, avec fenêtre modale de détail en lecture seule (identifiant, horodatage complet, méthode, chemin, statut HTTP et identités distinctes). Module `backend/src/action-log/`.
 
@@ -563,6 +563,21 @@ La suppression d’un rôle libre supprime sa matrice après confirmation. Si le
 Dans **Administration → Utilisateurs & droits → Types d’acteurs**, choisissez **Ajouter un type d’acteur**. La création d’un type d’acteur demande un type de rôle existant (#3479). Lorsque deux rôles portent le même nom, leur code permet de les distinguer, y compris pour les rôles issus de la migration. Le formulaire présente sa matrice en lecture seule avant validation, puis conserve le rattachement sans dupliquer les permissions.
 
 Pour changer le rôle d’un type existant (#3480), cliquez sur **Modifier le rôle** sur la ligne du type concerné. Choisissez le nouveau rôle, puis **Prévisualiser**. L’aperçu indique les droits gagnés, les droits perdus et le nombre d’affectations par application. **Annuler** conserve le rôle actuel. **Confirmer le changement de rôle** applique les droits aux affectations existantes et inscrit le changement dans l’historique de la matrice.
+
+### Modifier ou supprimer un type d’acteur (#3644)
+
+Dans **Types d’acteurs**, choisissez **Modifier** pour changer le libellé ou la description. Le code, les affectations aux applications et les droits hérités restent inchangés.
+
+Pour retirer un type inutilisé, choisissez **Supprimer** puis **Confirmer la suppression**. Le rôle associé et ses permissions sont conservés. Si une personne ou un groupe utilise encore ce type, la suppression est bloquée. Vous pouvez modifier les affectations individuellement dans **Gestion des acteurs** ou les réaffecter toutes à un autre type. Le type par défaut reste nécessaire aux utilisateurs sans affectation.
+
+### Réaffecter tous les acteurs à un autre type
+
+Dans **Types d’acteurs**, l’administrateur global choisit **Réaffecter** sur la ligne du type utilisé ou **Réaffecter les acteurs** après une suppression bloquée. Le type par défaut est exclu du transfert.
+
+1. Choisissez le type de destination. Par défaut, le type d’origine reste disponible après le transfert. Cochez **Supprimer le type d’origine après la réaffectation** pour le retirer en même temps. Le rôle associé est conservé.
+2. Choisissez **Prévisualiser**. Vérifiez le nombre d’affectations individuelles et de groupes, les applications et les éventuelles fiches sans application. Les gains et pertes portent sur les droits hérités du type. Les autres sources de droits d’un utilisateur restent inchangées.
+3. Vérifiez les éventuels doublons. Sur une même application, deux fiches individuelles de même adresse électronique ou deux groupes de même organisation ne peuvent pas aboutir au même type lors du transfert. Corrigez les doublons signalés dans **Gestion des acteurs**, puis relancez l’aperçu.
+4. Confirmez le transfert. Si les affectations ou les droits ont changé depuis l’aperçu, vérifiez un nouvel aperçu. Le transfert, sa trace dans l’historique et la suppression éventuelle du type sont enregistrés ensemble. Les fiches des acteurs conservent leurs identifiants et leurs liens aux applications.
 
 ### Consulter les droits d’un type d’acteur (#3481)
 

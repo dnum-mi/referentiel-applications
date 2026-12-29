@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
 import type { ActorTypeDto, RoleReassignmentPreviewDto, RoleTypeSummaryDto } from "@/client/types.gen";
+import AssignmentImpact from "./AssignmentImpact.vue";
 import { duplicateRoleLabels, roleLabel } from "./role-permissions";
 
 const props = defineProps<{ actorType: ActorTypeDto; roles: RoleTypeSummaryDto[] }>();
@@ -75,24 +76,7 @@ function close() {
         <p>
           {{ roleLabel(preview.currentRole, duplicates) }} → <strong>{{ roleLabel(preview.nextRole, duplicates) }}</strong>
         </p>
-        <h3 class="fr-h6">Droits gagnés</h3>
-        <ul v-if="preview.gains.length">
-          <li v-for="gain in preview.gains" :key="gain">{{ gain }}</li>
-        </ul>
-        <p v-else>Aucun droit gagné.</p>
-        <h3 class="fr-h6">Droits perdus</h3>
-        <ul v-if="preview.losses.length">
-          <li v-for="loss in preview.losses" :key="loss">{{ loss }}</li>
-        </ul>
-        <p v-else>Aucun droit perdu.</p>
-        <h3 class="fr-h6">Affectations concernées</h3>
-        <p v-if="actorType.isDefault">Ce type système définit aussi les droits des utilisateurs sans affectation sur une application.</p>
-        <ul v-if="preview.applications.length">
-          <li v-for="app in preview.applications" :key="app.id">
-            {{ app.label }} — {{ app.assignments }} affectation{{ app.assignments > 1 ? "s" : "" }}
-          </li>
-        </ul>
-        <p v-else>Aucune affectation à une application.</p>
+        <AssignmentImpact :preview="preview" :is-default="actorType.isDefault" />
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="fr-btns-group fr-btns-group--inline">
