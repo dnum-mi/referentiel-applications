@@ -40,9 +40,11 @@ test("rattache un nouveau type d'acteur au rôle prévisualisé, puis consulte s
       ]),
     ).toEqual([]);
     await page.reload();
+    await admin.expectSelectedTab("Types d’acteurs");
+    await admin.openMatrixFromActorType(actorId, id);
     // Le même lien doit rester utilisable au retour sur la matrice.
     for (let visit = 0; visit < 2; visit++) {
-      await admin.openPermsMatrixTab();
+      if (visit > 0) await admin.openPermsMatrixTab();
       await admin.expectInheritedRights(
         actorId,
         { label: "E2E Sécurité", code },

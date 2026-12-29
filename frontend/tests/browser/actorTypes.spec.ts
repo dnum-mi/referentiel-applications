@@ -16,7 +16,9 @@ test("ouvre le rôle depuis les deux fiches, réaffecte uniquement RSSI et rées
     const { pathname } = new URL(req.url());
     if (req.method() !== "GET") writes.push(req.method() + " " + pathname);
     if (pathname.endsWith("/config")) return route.fulfill({ json: { oidcConfigUrl: "https://oidc.example.invalid", oidcClientId: "qa" } });
-    if (pathname.endsWith("/users/me")) return route.fulfill({ json: { id: "admin", role: "ADMIN", permissions: ["GlobalAdminManage"] } });
+    if (pathname.endsWith("/users/me"))
+      return route.fulfill({ json: { id: "admin", role: "ADMIN", permissions: ["AdminPanelManage", "GlobalAdminManage"] } });
+    if (pathname.endsWith("/users")) return route.fulfill({ json: { results: [], total: 0 } });
     if (pathname.endsWith("/role-types/permissions/matrix")) return route.fulfill({ json: matrix() });
     if (pathname.endsWith("/role-types")) return route.fulfill({ json: roles });
     if (pathname.endsWith("/role-types/ssi")) return route.fulfill({ json: matrix()[1] });
@@ -56,17 +58,31 @@ test("ouvre le rôle depuis les deux fiches, réaffecte uniquement RSSI et rées
   const rights = page.getByTestId("actor-type-rights-RSSI");
   const actors = page.getByRole("tab", { name: "Types d’acteurs" });
   await expect(page.getByTestId("admin-actor-types-table")).toBeVisible();
+  const navigation = await new AxeBuilder({ page }).include('[data-testid="admin-theme-tiles"]').include('[role="tablist"]').analyze();
+  expect(navigation.violations.map((v) => v.id)).toEqual([]);
+  await expect(page.getByTestId("panel-actor-types")).toHaveCSS("opacity", "1");
   const result = await new AxeBuilder({ page }).include('[data-testid="panel-actor-types"]').analyze();
-  expect(result.violations.map((v) => v.id)).toEqual([]);
+  expect(result.violations).toEqual([]);
   await rights.press("Enter");
   await expect(dialog.getByTestId("role-perm-value-Compliance")).toHaveText("Lecture seule");
   await dialog.getByRole("link", { name: /Sécurité/ }).press("Enter");
   const ssi = page.getByTestId("role-matrix-row-ssi");
   await expect(ssi.getByRole("rowheader")).toBeFocused();
+  // La séparation des groupes ne doit pas faire perdre les modifications en attente dans la matrice.
+  const permission = page.getByTestId("role-matrix-ssi-Compliance").getByRole("combobox");
+  await permission.selectOption({ label: "Écriture" });
+  await page.getByRole("button", { name: "Utilisateurs", exact: true }).click();
+  await expect(page.getByTestId("admin-users-title")).toBeVisible();
+  await page.getByRole("button", { name: "Droits", exact: true }).click();
+  await page.getByRole("tab", { name: "Matrice des permissions" }).click();
+  await expect(permission).toHaveValue("Write");
+  await page.getByTestId("role-matrix-cancel").click();
   await page.getByRole("tab", { name: "Types de rôles" }).click();
   await expect(page.getByTestId("admin-role-types-table")).toBeVisible();
+  // Le tableau est visible dès le début du fondu DSFR. Mesurer le contraste une fois le panneau opaque.
+  await expect(page.getByTestId("panel-role-types")).toHaveCSS("opacity", "1");
   const rolesAudit = await new AxeBuilder({ page }).include('[data-testid="panel-role-types"]').analyze();
-  expect(rolesAudit.violations.map((v) => v.id)).toEqual([]);
+  expect(rolesAudit.violations).toEqual([]);
   await page.getByTestId("admin-role-type-detail-btn-SSI").press("Enter");
   await dialog.getByRole("button", { name: "Modifier les permissions" }).press("Enter");
   await expect(ssi.getByRole("rowheader")).toBeFocused();

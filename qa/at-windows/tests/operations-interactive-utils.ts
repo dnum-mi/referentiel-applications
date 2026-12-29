@@ -327,7 +327,9 @@ export async function operationsNetwork(page: Page) {
               ];
     } else if (
       method === "GET" &&
-      url.pathname === "/api/v2/role-types/permissions/matrix"
+      ["/api/v2/role-types", "/api/v2/role-types/permissions/matrix"].includes(
+        url.pathname,
+      )
     )
       data = [];
     else if (

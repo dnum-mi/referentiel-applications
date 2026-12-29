@@ -142,22 +142,20 @@ async function selectAdminTab(
   throw new Error(`Onglet non atteint par flèches natives : ${name}`);
 }
 
-async function managementTheme(
+async function selectAdminTheme(
   page: Page,
   nvda: NVDAPlaywright,
   info: TestInfo,
+  name: "Gestion" | "Droits",
+  direction: "Tab" | "Shift+Tab" = "Tab",
 ) {
-  await reachControl(
-    nvda,
-    page.getByTestId("admin-theme-tile-management"),
-    "Gestion",
-    info,
-  );
-  await activateCurrent(nvda, info, "operations-management-theme");
-  await expect(page.getByTestId("admin-theme-tile-management")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  const button = page.getByRole("button", { name, exact: true });
+  await reachControl(nvda, button, name, info, direction);
+  await activateCurrent(nvda, info, `operations-theme-${name}`);
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  const focus = await currentFocus(nvda, info, `operations-pressed-${name}`);
+  expect(focus.text).toContain(normalizeSpeech(name));
+  expect(focus.text).toMatch(/enfonce|appuye|presse/);
 }
 
 async function browseTable(nvda: NVDAPlaywright, info: TestInfo, step: string) {
@@ -330,7 +328,7 @@ test("AT-OPS-U15 — import batch, attente, erreur, rapport et MAIA refusé, tou
   await expect(page.getByTestId("admin-users-title")).toBeVisible();
   await attachIdentity(nvda, browser.version(), info);
   await focusDocumentStart(page, nvda);
-  await managementTheme(page, nvda, info);
+  await selectAdminTheme(page, nvda, info, "Gestion");
   await selectAdminTab(page, nvda, "Batch de données", info);
   const file = page.getByTestId("admin-import-file"),
     submit = page.getByTestId("admin-import-submit");
@@ -548,7 +546,7 @@ test("AT-OPS-U17 — historiques réels, filtres, journaux, e-mail et dialogues 
   await page.goto(`${network.base}/administration`);
   await expect(page.getByTestId("admin-users-title")).toBeVisible();
   await focusDocumentStart(page, nvda);
-  await managementTheme(page, nvda, info);
+  await selectAdminTheme(page, nvda, info, "Gestion");
   network.operationsState.actionLogs = "error";
   await selectAdminTab(page, nvda, "Journal des actions", info);
   await expect(page.getByTestId("admin-action-logs-error")).toContainText(
@@ -700,6 +698,7 @@ test("AT-OPS-U17 — historiques réels, filtres, journaux, e-mail et dialogues 
     await activateCurrent(nvda, info, `user-history-close-${openerId}`);
     await expect(opener).toBeFocused();
   }
+  await selectAdminTheme(page, nvda, info, "Droits", "Shift+Tab");
   await selectAdminTab(page, nvda, "Matrice des permissions", info);
   const matrixOpener = page.getByTestId("app-perms-history-btn");
   await reachControl(nvda, matrixOpener, "Historique", info);

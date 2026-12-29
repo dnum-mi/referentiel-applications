@@ -4,7 +4,7 @@ Ce protocole complète le [guide d’administration](./07-fonctionnalites.md) et
 la [description des droits effectifs](./06-permissions-et-securite.md). Il couvre
 les treize premiers parcours, la modification groupée des permissions (#3638 et #3639) et la gestion des rattachements (#3640).
 
-La section US-14 complète ces contrôles pour les administrateurs de périmètre.
+Les sections US-14 et US-20 complètent ces contrôles pour le périmètre des applications et la navigation dans l’administration.
 
 ## Préparer la recette
 
@@ -14,7 +14,7 @@ d’acteurs. Garder un troisième type associé à un autre rôle comme témoin.
 le contrôle de portée, vérifier que le lecteur ne reçoit aucun droit d’écriture
 par une autre source. Utiliser une **copie distincte avant migration** pour #3484.
 
-Dans **Administration → Utilisateurs & droits**, partir des onglets **Types de
+Dans **Administration → Droits**, partir des onglets **Types de
 rôles**, **Types d’acteurs**, **Matrice des permissions** et **Diagnostic des droits**. Consigner la
 version, les profils, les actions et les résultats sans exporter de données
 personnelles ni de jetons.
@@ -124,6 +124,13 @@ Utiliser deux sessions d’administration globale sur une base de recette.
 
 Les tests Chromium sur données simulées se lancent depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts actorTypes.spec.ts`.
 
+## US-20 — Séparer « Utilisateurs » et « Droits » · [#3646](https://github.com/dnum-mi/referentiel-applications/issues/3646)
+
+- [ ] Avec un administrateur global, parcourir **Utilisateurs** puis **Droits** au clavier. Vérifier l’[ordre des huit onglets](./07-fonctionnalites.md#9-administration) et les groupes **Campagnes** et **Gestion**. Avec le lecteur d’écran, contrôler le nom et l’état du bouton actif et de l’onglet sélectionné. Vérifier que le focus reste visible.
+- [ ] Ouvrir `/administration?tab=tab-permission-diagnostic`, puis recharger. **Droits** et **Diagnostic des droits** restent sélectionnés. Sur petit écran, vérifier que l’onglet actif est visible sans faire défiler la barre ni utiliser le clavier. Choisir **Utilisateurs**, puis utiliser le bouton de retour du navigateur pour retrouver le diagnostic.
+- [ ] Depuis la fiche d’un rôle, choisir **Modifier les permissions**. Refaire le parcours depuis **Droits hérités** d’un type d’acteur rattaché à ce rôle. Dans les deux cas, vérifier que **Droits** reste actif et que **Matrice des permissions** s’ouvre sur la ligne de ce rôle.
+- [ ] Avec un administrateur de périmètre sans délégation de campagne, vérifier que seul **Utilisateurs** apparaît, avec **Gestion des utilisateurs** et **Gestion des acteurs**. Ouvrir le lien du diagnostic et vérifier que ni le groupe **Droits** ni les données du diagnostic ne s’affichent.
+
 ## Rejouer les contrôles
 
 Avec le backend, le frontend, PostgreSQL et Keycloak de test configurés comme
@@ -133,6 +140,7 @@ La suite Playwright nettoie les données de test préfixées `E2E`. Depuis `e2e/
 exécuter les parcours séquentiellement sur Chromium, Firefox et WebKit.
 
 ```sh
+pnpm test:e2e tests/administration-referentiels.spec.ts --grep 'US-20|ADM-16' --workers=1
 pnpm test:e2e tests/role-types.spec.ts tests/actor-type-role.spec.ts \
   tests/actor-role-reassignment.spec.ts tests/role-audit-diagnostic.spec.ts \
   tests/functional-role-inheritance.spec.ts tests/permissions.spec.ts \

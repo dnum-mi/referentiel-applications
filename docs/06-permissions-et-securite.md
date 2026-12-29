@@ -88,7 +88,7 @@ Les jetons personnels (`x-refapp-token`) restent hors du contrôle du niveau SSO
 
 `UserConnexionLog` enregistre une ligne par utilisateur, jour et contexte (niveau, mode, fournisseur et source) avec la valeur brute du claim, le fournisseur et la source (`authSource` : `token`, `userinfo`, ou `null` si inconnue). Deux valeurs encore classées faibles sont conservées séparément ; les requêtes répétées et concurrentes du même contexte sont dédoublonnées. Les anciennes lignes gardent une source inconnue, sans attribution rétrospective.
 
-`GET /users/:id/connexion-logs` expose les 30 derniers contextes quotidiens (niveau, mode, fournisseur et source) au rôle administrateur uniquement. Un administrateur de périmètre doit avoir la cible dans son périmètre ; une simple délégation `AdminPanelManage` ne suffit pas. La même règle protège `GET /users/:id/permission-logs`. Une session rétrogradée est refusée. Le diagnostic est accessible via **Administration → Utilisateurs & droits → Gestion des utilisateurs → Consultation → Connexions**, dans une fenêtre dédiée, sans exposer l’empreinte interne de dédoublonnage.
+`GET /users/:id/connexion-logs` expose les 30 derniers contextes quotidiens (niveau, mode, fournisseur et source) au rôle administrateur uniquement. Un administrateur de périmètre doit avoir la cible dans son périmètre ; une simple délégation `AdminPanelManage` ne suffit pas. La même règle protège `GET /users/:id/permission-logs`. Une session rétrogradée est refusée. Le diagnostic est accessible via **Administration → Utilisateurs → Gestion des utilisateurs → Consultation → Connexions**, dans une fenêtre dédiée, sans exposer l’empreinte interne de dédoublonnage.
 
 ### 1.5. Appels via un système tiers (#1988)
 
@@ -427,7 +427,7 @@ Depuis #2446, le panneau d'administration distingue deux familles d'objets :
   `AdminPanelManage`, la liste comme les écritures étant filtrées par le périmètre du requêteur
   (`UserService.findAll` #2370, `ActorService.scopeFilter`/`assertWithinScope` #2446) ;
 - ceux qui sont **transverses** — tags, sources, tokens, batchs (import Excel, synchronisations
-  MAIA, recalcul de qualité), matrice des permissions, types de rôles, diagnostic des droits, options d'hébergement, directions métier,
+  MAIA, recalcul de qualité), matrice des permissions, types de rôles, types d’acteurs, diagnostic des droits, options d'hébergement, directions métier,
   journal des actions, historique des e-mails, historique global des modifications, revue
   datasteward — exigent `GlobalAdminManage`, que seul un administrateur **sans périmètre** possède.
   Aucune organisation ne les porte : aucun périmètre ne peut les découper.
@@ -439,12 +439,11 @@ administrateur de périmètre, administrateur global ou non-admin. Ni l'une ni l
 accordée par défaut, y compris à un administrateur global : « seuls les utilisateurs ayant accès à
 la capacité gestion des campagnes peuvent gérer les campagnes ».
 
-Côté interface, `AdminPage.vue` filtre chaque onglet sur ces mêmes permissions (défaut :
-`GlobalAdminManage`) et masque toute tuile thématique dont aucun onglet n'est accessible — même
-règle pour les trois tuiles, sans cas particulier : un administrateur de périmètre qui n'a ni
-`QualityCampaignManage` ni `MditCampaignManage` ne voit pas la tuile « Campagnes », comme il ne
-voit déjà pas la tuile « Gestion ». La description de la tuile n'énumère, sinon, que les onglets
-réellement ouverts.
+`AdminPage.vue` filtre les onglets selon ces permissions avant de proposer les groupes (#3646).
+Un groupe sans onglet accessible reste masqué. Un administrateur de périmètre sans délégation
+de campagne ne voit que **Utilisateurs**, avec **Gestion des utilisateurs** et **Gestion des acteurs**.
+Les onglets de **Droits** exigent tous `GlobalAdminManage`, y compris par lien direct.
+Une délégation de campagne rend accessible l’onglet correspondant dans **Campagnes**.
 
 Depuis #2800, les écritures `/organizations` (POST/PATCH/DELETE) et la gestion des références
 MAIA exigent `GlobalAdminManage`, comme l'onglet « Gestion des organisations ». Les contributeurs
@@ -527,7 +526,7 @@ La migration ajoute uniquement la valeur à l'énumération : aucun compte exist
 
 ### 7.6. Diagnostic des droits d'un compte (#3486)
 
-L'onglet **Utilisateurs & droits → Diagnostic des droits**, réservé à `GlobalAdminManage`, permet de choisir un compte humain ou machine et une application. `GET /permission-diagnostics?userId=<uuid>&applicationId=<uuid>` expose le même instantané en lecture seule. Les administrateurs de périmètre et les autres profils reçoivent un 403.
+L'onglet **Administration → Droits → Diagnostic des droits**, réservé à `GlobalAdminManage`, permet de choisir un compte humain ou machine et une application. `GET /permission-diagnostics?userId=<uuid>&applicationId=<uuid>` expose le même instantané en lecture seule. Les administrateurs de périmètre et les autres profils reçoivent un 403.
 
 Le diagnostic affiche les affectations individuelles et de groupe applicables, leur organisation, les types d'acteurs et leurs rôles fonctionnels. Chaque permission du catalogue indique la décision et toutes ses sources : rôle global, permission individuelle, projection du rôle dans le périmètre, rôle hérité d'un acteur, matrice historique ou type par défaut. Un droit accordé deux fois conserve ses deux explications ; une affectation propre à A n'apparaît pas sur B. Les acteurs sans type restent visibles et empêchent le recours au type par défaut, comme dans le moteur. Les comptes machines ne reçoivent pas de droits de leurs acteurs ni du type par défaut.
 

@@ -25,7 +25,7 @@ it("charge l’historique uniquement à la demande depuis la matrice des rôles"
       },
     },
   );
-  expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { filter: "test" } });
+  expect(replace).toHaveBeenCalledExactlyOnceWith({ query: { tab: "tab-app-perms-matrix", filter: "test" } });
   route.query = {};
   const history = () => wrapper.findComponent({ name: "AppPermsMatrixHistory" });
   expect(history().exists()).toBe(false);
