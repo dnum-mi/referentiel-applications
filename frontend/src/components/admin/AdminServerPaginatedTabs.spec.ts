@@ -359,7 +359,7 @@ describe("Données des tableaux d’administration", () => {
   );
 });
 
-it("actualise une seule fois les types assignables au retour dans Gestion des acteurs sans recharger les acteurs", async () => {
+it("actualise les types et les affectations au retour dans Gestion des acteurs", async () => {
   const wrapper = shallowMount(
     {
       components: { AdminActorsTab },
@@ -376,5 +376,5 @@ it("actualise une seule fois les types assignables au retour dans Gestion des ac
   await flushPromises();
   expect(fetchActorTypes).toHaveBeenCalledTimes(2);
   expect(fetchActorTypes).not.toHaveBeenCalledWith(true);
-  expect(apiMock.actorControllerFindAll).toHaveBeenCalledOnce();
+  expect(apiMock.actorControllerFindAll).toHaveBeenCalledTimes(2);
 });

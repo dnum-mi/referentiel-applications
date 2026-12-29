@@ -108,6 +108,20 @@ Utiliser deux sessions d’administration globale sur une base de recette.
 - [ ] Simuler une erreur de relecture après confirmation. Les données incertaines doivent disparaître. **Réessayer** doit afficher le nouveau rattachement sans deuxième écriture.
 - [ ] Avec un administrateur de périmètre, vérifier que **Gestion des acteurs** reste accessible et que **Types d’acteurs** est inaccessible, y compris par lien direct.
 
+## Gestion des types d’acteurs · [#3644](https://github.com/dnum-mi/referentiel-applications/issues/3644)
+
+- [ ] Dans **Types d’acteurs**, créer un type de recette associé à SSI. Comparer les droits affichés avant validation avec **Droits hérités** après création.
+- [ ] Affecter ce type à une personne ou à un groupe sur une application de recette. Modifier son libellé et sa description. Vérifier le nouveau libellé dans la matrice, l’affectation sur l’application et les droits hérités de SSI.
+- [ ] Choisir **Supprimer** pour le type utilisé et vérifier que le message explique comment lever le blocage. Vérifier aussi la protection du type par défaut.
+- [ ] Retirer l’affectation de recette. Annuler la suppression au clavier, puis la confirmer. Vérifier que seul le type de recette disparaît de la liste et de la matrice, que SSI conserve ses droits et que l’historique indique la fin du rattachement.
+
+## Réaffectation collective des acteurs
+
+- [ ] Préparer deux types de recette et affecter une personne et un groupe au premier. Ouvrir **Réaffecter** puis vérifier le nombre d’affectations, les applications et les droits gagnés ou perdus. Annuler et vérifier que les deux fiches sont intactes.
+- [ ] Rattacher la même personne au second type sur la même application. Vérifier le blocage, puis retirer le doublon. Modifier une affectation depuis une autre session après l’aperçu et vérifier que la confirmation est refusée.
+- [ ] Confirmer à partir d’un aperçu à jour et vérifier les nouveaux types dans **Gestion des acteurs** et sur les applications. Le type source affiche zéro affectation. Consulter le journal des habilitations.
+- [ ] Depuis **Supprimer** sur le type utilisé, choisir **Réaffecter les acteurs** et revenir au premier type. Cocher la suppression du type d’origine, prévisualiser et confirmer au clavier. Vérifier la disparition du seul type vidé et la conservation des deux rôles.
+
 Les tests Chromium sur données simulées se lancent depuis `frontend/` avec `pnpm test:browser:accessibility rolePermissionsMatrix.spec.ts actorTypes.spec.ts`.
 
 ## Rejouer les contrôles

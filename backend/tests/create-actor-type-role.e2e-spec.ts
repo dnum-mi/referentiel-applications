@@ -3,6 +3,7 @@ import request from "supertest";
 import { getPrismaClient } from "./fakers/prisma";
 import { UserFaker } from "./fakers/user.faker";
 import { getToken } from "./getToken";
+import { waitForActionLog } from "./wait-for-action-log";
 import { setupTestSuite } from "./setup";
 
 describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
@@ -34,7 +35,7 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
       .set("Authorization", `Bearer ${auth}`)
       .send(body);
 
-  it("crée le rattachement sans matrice propre et le retrouve à la relecture", async () => {
+  it("crée, renomme puis supprime un type libre en conservant le rôle et ses droits", async () => {
     const before = await prisma.rolePermissions.findUniqueOrThrow({
       where: { roleTypeId },
     });
@@ -66,20 +67,65 @@ describe("Création d'un type d'acteur rattaché à un rôle (#3479)", () => {
       detail.body.actorTypes.map((type: { id: string }) => type.id),
     ).toContain(response.body.id);
     expect(detail.body.permissions.ComplianceWrite).toBe(true);
-    await request(app().getHttpServer())
-      .patch(`/actorTypes/${response.body.id}`)
-      .set("Authorization", `Bearer ${token}`)
-      .send({ label: "Responsable sécurité" })
-      .expect(200);
+    const actorTypeId = response.body.id;
+    const actor = await prisma.actor.create({
+      data: {
+        actorType: { connect: { id: actorTypeId } },
+        email: "recette-ssi@example.test",
+        application: {
+          create: {
+            label: "Recette SSI",
+            description: "Test des affectations",
+            quality: 100,
+          },
+        },
+      },
+    });
+    const path = `/actorTypes/${actorTypeId}`;
+    const admin = { Authorization: `Bearer ${token}` };
+    const changes = {
+      label: "Responsable sécurité",
+      description: "Équipe SSI",
+    };
+    try {
+      await request(app().getHttpServer())
+        .patch(path)
+        .set(admin)
+        .send(changes)
+        .expect(200);
+      expect(
+        await prisma.actor.findUniqueOrThrow({
+          where: { id: actor.id },
+          include: { actorType: true },
+        }),
+      ).toMatchObject({
+        actorTypeId,
+        applicationId: actor.applicationId,
+        actorType: { ...changes, roleTypeId, code: response.body.code },
+      });
+      expect(
+        await waitForActionLog({ method: "PATCH", path, statusCode: 200 }),
+      ).not.toBeNull();
+      await request(app().getHttpServer()).delete(path).set(admin).expect(409);
+    } finally {
+      await prisma.application.delete({ where: { id: actor.applicationId! } });
+    }
     expect(
       await prisma.rolePermissions.findUniqueOrThrow({ where: { roleTypeId } }),
     ).toEqual(before);
     // La réaffectation doit passer par le parcours de confirmation dédié, pas le PATCH générique.
     await request(app().getHttpServer())
-      .patch(`/actorTypes/${response.body.id}`)
-      .set("Authorization", `Bearer ${token}`)
+      .patch(path)
+      .set(admin)
       .send({ roleTypeId })
       .expect(400);
+    await request(app().getHttpServer()).delete(path).set(admin).expect(204);
+    expect(
+      await prisma.actorType.findUnique({ where: { id: actorTypeId } }),
+    ).toBeNull();
+    expect(
+      await prisma.rolePermissions.findUniqueOrThrow({ where: { roleTypeId } }),
+    ).toEqual(before);
   });
 
   it("rattache le type à un rôle issu de la migration sans dupliquer sa matrice (#3484)", async () => {

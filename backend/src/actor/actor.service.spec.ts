@@ -409,3 +409,30 @@ describe("Administration des acteurs", () => {
     );
   });
 });
+
+it("poursuit les notifications et le recalcul de qualité après un échec isolé", async () => {
+  const { application, service, email, row } = setup();
+  const warn = jest.spyOn(Logger, "warn").mockImplementation(() => undefined);
+  application.updateApplicationQuality.mockRejectedValueOnce(
+    new Error("qualité"),
+  );
+  email.sendActorModifiedNotification.mockRejectedValueOnce(
+    new Error("courriel"),
+  );
+  const actor = { ...row, firstname: "Lou", lastname: "Martin" };
+  try {
+    await service.afterTransfer(
+      [actor, actor],
+      [{ id: "app" }, { id: "autre" }],
+      admin.id,
+    );
+    expect(application.recordQualityCampaignActions).toHaveBeenCalledWith(
+      "autre",
+      admin.id,
+    );
+    expect(email.sendActorModifiedNotification).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    warn.mockRestore();
+  }
+});

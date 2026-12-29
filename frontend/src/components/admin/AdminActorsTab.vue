@@ -87,7 +87,11 @@ onMounted(async () => {
 // KeepAlive conserve la page et ses filtres. Un type peut avoir été créé dans un autre onglet.
 let firstActivation = true;
 onActivated(() => {
-  if (!firstActivation) void actorTypeStore.fetchAll();
+  if (!firstActivation) {
+    // Une réaffectation en masse change aussi le type porté par les lignes déjà chargées.
+    void actorTypeStore.fetchAll();
+    void fetchActors();
+  }
   firstActivation = false;
 });
 </script>
