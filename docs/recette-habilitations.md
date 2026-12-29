@@ -22,6 +22,6 @@ Utiliser un catalogue de six fiches. Le tableau donne les résultats avec **Mes 
 5. **TIME.** Renseigner les trois maturités des six fiches pour une même campagne. Avec le filtre actif, vérifier que les points correspondent aux fiches du tableau pour chaque administrateur.
 6. **Aide sur ordinateur et mobile.** Pour chaque profil, ouvrir les deux aides avec les icônes « ? » à côté des filtres, au clavier puis au toucher. Vérifier que les interrupteurs et l’URL restent inchangés.
    - **Mes applications** (lecteur) — « Inclut les applications où vous êtes acteur à titre individuel ou via un groupe. »
-   - **Mes applications** (administrateur de périmètre) — « Inclut toutes les applications de votre périmètre administratif. »
+   - **Mes applications** (administrateur de périmètre) — « Les applications dont vous êtes acteur ou administrateur. »
    - **Mes applications** (administrateur global) — « Inclut toutes les applications auxquelles vous avez accès. »
    - **Mes abonnements** (tous les profils) — « Affiche uniquement les applications auxquelles vous êtes abonné. »

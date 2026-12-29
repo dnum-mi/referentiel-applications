@@ -152,7 +152,7 @@ it.each([false, true])("associe l’aide de Mes applications au champ selon le r
   if (mobile) await wrapper.get(".sidebar-toggle").trigger("click");
   const input = wrapper.get('[data-testid="my-apps-filter-toggle"] input').element;
   expect(input).toHaveAccessibleName("Mes Applications");
-  expect(input).toHaveAccessibleDescription("Inclut toutes les applications de votre périmètre administratif.");
+  expect(input).toHaveAccessibleDescription("Les applications dont vous êtes acteur ou administrateur.");
   const subscriptions = wrapper.get('[data-testid="my-apps-filter-toggle-subscribed"] input').element;
   expect(subscriptions).toHaveAccessibleName("Mes Abonnements");
   expect(subscriptions).toHaveAccessibleDescription("Affiche uniquement les applications auxquelles vous êtes abonné.");
