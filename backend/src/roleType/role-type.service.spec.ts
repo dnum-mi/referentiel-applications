@@ -12,7 +12,6 @@ const { AppWritePriority: _omitted, ...expectedMatrixPermissions } =
 describe("RoleTypeService & RoleTypeController", () => {
   const findMany = jest.fn();
   const findUnique = jest.fn();
-  const findFirst = jest.fn();
   const create = jest.fn();
   const deleteRole = jest.fn();
 
@@ -23,7 +22,6 @@ describe("RoleTypeService & RoleTypeController", () => {
     roleType: {
       findMany,
       findUnique,
-      findFirst,
       create,
       delete: deleteRole,
     },
@@ -139,7 +137,6 @@ describe("RoleTypeService & RoleTypeController", () => {
   });
 
   it("create crée le rôle avec des permissions initialisées à false et normalise une description vide", async () => {
-    findFirst.mockResolvedValue(null);
     create.mockResolvedValue({
       id: "role-new",
       code: "ARCHI",
@@ -183,7 +180,6 @@ describe("RoleTypeService & RoleTypeController", () => {
   });
 
   it("create conserve une description renseignée", async () => {
-    findFirst.mockResolvedValue(null);
     create.mockResolvedValue({
       id: "role-desc",
       code: "MOA",
@@ -212,24 +208,23 @@ describe("RoleTypeService & RoleTypeController", () => {
     expect(created.description).toBe("Pilotage métier");
   });
 
-  it("create rejette un code déjà existant (insensible à la casse) ou un conflit concurrent P2002, et relance les autres erreurs", async () => {
-    findFirst.mockResolvedValueOnce({ id: "existing-id" });
-    await expect(
-      service.create({ code: "ssi", label: "Doublon" }, "admin"),
-    ).rejects.toThrow(ConflictException);
-
-    findFirst.mockResolvedValueOnce(null);
+  it("create traduit le conflit d’unicité P2002 en doublon métier et relance les autres erreurs", async () => {
     create.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
         code: "P2002",
         clientVersion: "6.19.3",
       }),
     );
-    await expect(
-      service.create({ code: "SSI", label: "Conflit concurrent" }, "admin"),
-    ).rejects.toThrow(ConflictException);
+    const creation = service.create(
+      { code: "SSI", label: "Conflit concurrent" },
+      "admin",
+    );
+    await expect(creation).rejects.toThrow(ConflictException);
+    await expect(creation).rejects.toMatchObject({
+      response: { code: "DUPLICATE_ROLE_TYPE_CODE" },
+    });
+    expect(prisma.metadata.create).not.toHaveBeenCalled();
 
-    findFirst.mockResolvedValueOnce(null);
     const unexpectedError = new Error("DB down");
     create.mockRejectedValueOnce(unexpectedError);
     await expect(

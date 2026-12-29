@@ -1369,37 +1369,82 @@ export class AdminPage extends BasePage {
       input.label,
     );
   }
+
+  async renameRoleFromRow(code: string, label: string) {
+    const trigger = this.byTestId(`admin-role-type-edit-btn-${code}`);
+    await trigger.click();
+    const modal = this.byTestId("admin-role-type-detail-modal");
+    await modal.getByLabel("Libellé (obligatoire)").fill(label);
+    await modal
+      .getByRole("button", { name: "Enregistrer", exact: true })
+      .click();
+    await expect(modal).toBeHidden();
+    await expect(this.byTestId(`role-type-label-${code}`)).toHaveText(label);
+    await expect(trigger).toBeFocused();
+  }
+
+  async openRolePermissionsFromRow(code: string, id: string) {
+    await this.byTestId(`admin-role-type-permissions-btn-${code}`).click();
+    const row = this.byTestId(`role-matrix-row-${id}`);
+    await expect(row.getByRole("rowheader")).toBeFocused();
+  }
+
   async expectRoleTypeDeletionBlocked(
     code: string,
-    actors: string[],
+    actors: string[] | "system",
   ): Promise<void> {
     await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
     const modal = this.byTestId("admin-role-type-detail-modal");
     await expect(modal).toBeVisible();
-    for (const actor of actors) await expect(modal).toContainText(actor);
+    if (actors === "system") {
+      await expect(modal).toContainText(
+        /rôle système.*ne peut pas être supprimé/i,
+      );
+    } else {
+      await expect(modal.getByRole("listitem")).toHaveCount(actors.length);
+      for (const actor of actors) await expect(modal).toContainText(actor);
+    }
     await expect(modal.getByTestId("delete-confirm-btn")).toHaveCount(0);
     await this.page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
   }
 
   async cancelRoleTypeDeletion(code: string): Promise<void> {
-    await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
+    await this.openRoleTypeDeletion(code);
     const modal = this.byTestId("admin-role-type-detail-modal");
     await modal.getByTestId("delete-cancel-btn").click();
     await expect(modal).toBeHidden();
     await expect(this.byTestId(`role-type-code-${code}`)).toBeVisible();
   }
 
-  async deleteRoleType(code: string): Promise<void> {
+  async openRoleTypeDeletion(code: string): Promise<void> {
     await this.byTestId(`admin-role-type-delete-btn-${code}`).click();
     const modal = this.byTestId("admin-role-type-detail-modal");
-    await expect(modal).toBeVisible();
+    const confirm = modal.getByTestId("delete-confirm-btn");
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toBeEnabled();
+  }
+
+  async confirmRoleTypeDeletion(
+    code: string,
+    lateActor?: string,
+  ): Promise<void> {
+    const modal = this.byTestId("admin-role-type-detail-modal");
     const deleted = this.page.waitForResponse(
       (response) =>
         /\/role-types\/[^/]+$/.test(new URL(response.url()).pathname) &&
         response.request().method() === "DELETE",
     );
     await modal.getByTestId("delete-confirm-btn").click();
+    if (lateActor) {
+      expect((await deleted).status()).toBe(409);
+      await expect(modal).toContainText(lateActor);
+      await expect(modal.getByTestId("delete-confirm-btn")).toHaveCount(0);
+      await this.page.keyboard.press("Escape");
+      await expect(modal).toBeHidden();
+      await expect(this.byTestId(`role-type-code-${code}`)).toBeVisible();
+      return;
+    }
     expect((await deleted).status()).toBe(204);
     await expect(modal).toBeHidden();
     await expect(this.byTestId(`role-type-code-${code}`)).toHaveCount(0);

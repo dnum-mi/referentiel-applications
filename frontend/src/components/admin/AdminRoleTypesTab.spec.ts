@@ -34,8 +34,10 @@ enableAutoUnmount(afterEach);
 
 const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
 const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+const originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 
 beforeAll(() => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true,
     value(this: HTMLDialogElement) {
@@ -51,6 +53,8 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  if (originalScrollIntoView) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);
+  else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
   if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, "showModal", originalShowModal);
   else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
   if (originalClose) Object.defineProperty(HTMLDialogElement.prototype, "close", originalClose);
@@ -284,22 +288,115 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
     expect(push).toHaveBeenCalledExactlyOnceWith({ query: { tab: "tab-app-perms-matrix", roleTypeId: role.id } });
   });
 
-  it("annule sans requête, puis confirme une seule suppression et replace le focus après le retrait de la ligne", async () => {
+  it("garde les actions du rôle visibles au clavier, sans déplacer la vue au clic", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    const actions = wrapper.get<HTMLElement>('[data-testid="row-SSI"] .role-actions');
+    const edit = actions.get('[data-testid="admin-role-type-edit-btn-SSI"]');
+    actions.element.scrollIntoView = vi.fn();
+    const focus = vi.spyOn(edit.element, "matches");
+    focus.mockReturnValue(false);
+    await edit.trigger("focusin");
+    expect(actions.element.scrollIntoView).not.toHaveBeenCalled();
+    focus.mockReturnValue(true);
+    await edit.trigger("focusin");
+    expect(actions.element.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  });
+
+  it("ouvre directement la matrice du rôle sélectionné sans charger sa fiche", async () => {
+    const { wrapper, push } = renderTab();
+    await flushPromises();
+    const action = wrapper.get('[data-testid="admin-role-type-permissions-btn-SSI"]');
+    expect(action.attributes("aria-label")).toBe("Modifier les permissions du type de rôle Sécurité des SI (SSI)");
+    await action.trigger("click");
+    expect(push).toHaveBeenCalledExactlyOnceWith({ query: { tab: "tab-app-perms-matrix", roleTypeId: sharedRoleSummary.id } });
+    expect(findOneMock).not.toHaveBeenCalled();
+    expect(document.querySelector("dialog[open]")).toBeNull();
+  });
+
+  it("modifie depuis la ligne et y rend le focus après annulation ou enregistrement", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    const edit = wrapper.get('[data-testid="admin-role-type-edit-btn-ARCHI"]');
+    expect(edit.attributes("aria-label")).toBe("Modifier le type de rôle Architecture (ARCHI)");
+    const row = wrapper.get<HTMLElement>('[data-testid="row-ARCHI"]').element;
+    row.tabIndex = -1;
+    row.focus();
+    const focus = vi.spyOn(edit.element as HTMLElement, "focus");
+    const form = () => wrapper.getComponent(AdminRoleTypesTab).getComponent({ name: "EditRoleTypeForm" });
+    await edit.trigger("click");
+    expect(focus).toHaveBeenCalled();
+    await flushPromises();
+    expect(form().get("input").element).toHaveValue("Architecture");
+    await form().get("input").setValue("Abandon");
+    await form().get('button[type="button"]').trigger("click");
+    await flushPromises();
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(edit.element).toHaveFocus();
+    expect(updateMock).not.toHaveBeenCalled();
+    await edit.trigger("click");
+    await flushPromises();
+    expect(form().get("input").element).toHaveValue("Architecture");
+    const label = "Architecture technique";
+    await form().get("input").setValue(label);
+    updateMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...freeRoleDetail, label } });
+    findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [{ ...freeRoleSummary, label }, sharedRoleSummary] });
+    await form().get("form").trigger("submit");
+    await flushPromises();
+    expect(updateMock).toHaveBeenCalledExactlyOnceWith({ path: { id: freeRoleDetail.id }, body: { label, description: null } });
+    expect(document.querySelector("dialog[open]")).toBeNull();
+    expect(wrapper.get('[data-testid="row-ARCHI"]').text()).toContain(label);
+    expect(edit.element).toHaveFocus();
+  });
+
+  it("vérifie même un rôle affiché libre et bloque la confirmation dès le premier rattachement", async () => {
+    const { wrapper } = renderTab();
+    await flushPromises();
+    const pending = Promise.withResolvers<unknown>();
+    findOneMock.mockReturnValueOnce(pending.promise);
+    await openRole(wrapper, "delete");
+    expect(document.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+    pending.resolve({
+      response: { ok: true },
+      data: { ...freeRoleDetail, actorTypesCount: 1, actorTypes: [sharedRoleDetail.actorTypes[0]] },
+    });
+    await flushPromises();
+    expect(document.querySelector("dialog[open]")).toHaveTextContent("Animateur Local Sécurité (ALS)");
+    expect(wrapper.get('[data-testid="role-type-actor-count-ARCHI"]').text()).toBe("1");
+    expect(document.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+    expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("ne permet de confirmer qu’après une vérification réussie des rattachements", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    findOneMock.mockRejectedValueOnce(new Error("réseau"));
+    const { wrapper } = renderTab();
+    await flushPromises();
+    await openRole(wrapper, "delete");
+    expect(document.querySelector("dialog[open]")).toHaveTextContent("Erreur lors du chargement du détail");
+    expect(document.querySelector('[data-testid="delete-confirm-btn"]')).toBeNull();
+    await clickModal("role-type-detail-retry-btn");
+    expect(findOneMock).toHaveBeenCalledTimes(2);
+    expect(modalButton("delete-confirm-btn")).toBeEnabled();
+    expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("annule sans écriture, puis confirme une seule suppression et replace le focus après le retrait de la ligne", async () => {
     const { wrapper } = renderTab();
     await flushPromises();
     const trigger = wrapper.get('[data-testid="admin-role-type-delete-btn-ARCHI"]');
-    await trigger.trigger("click");
+    await openRole(wrapper, "delete");
     const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]")!;
     expect(dialog().textContent).toContain("Architecture (ARCHI)");
     dialog().querySelector<HTMLButtonElement>('[data-testid="delete-cancel-btn"]')!.click();
     await flushPromises();
     expect(dialog()).toBeNull();
     expect(document.activeElement).toBe(trigger.element);
-    expect(findOneMock).not.toHaveBeenCalled();
+    expect(findOneMock).toHaveBeenCalledExactlyOnceWith({ path: { id: freeRoleSummary.id } });
     expect(removeMock).not.toHaveBeenCalled();
     expect(findAllMock).toHaveBeenCalledTimes(1);
 
-    await trigger.trigger("click");
+    await openRole(wrapper, "delete");
     findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [sharedRoleSummary] });
     removeMock.mockResolvedValueOnce({ response: { ok: true, status: 204 } });
     const confirm = dialog().querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!;
@@ -321,13 +418,17 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
       const actorTypes = scenario === "système" ? [] : sharedRoleDetail.actorTypes;
       const summary = { ...sharedRoleSummary, isSystem, actorTypesCount: scenario === "rattachement concurrent" ? 0 : actorTypes.length };
       findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [summary] });
-      findOneMock.mockResolvedValueOnce({ response: { ok: true }, data: { ...sharedRoleDetail, ...summary, actorTypes } });
+      findOneMock.mockResolvedValueOnce({
+        response: { ok: true },
+        data: { ...sharedRoleDetail, ...summary, actorTypes: scenario === "rattachement concurrent" ? [] : actorTypes },
+      });
       const { wrapper } = renderTab();
       await flushPromises();
       await wrapper.get('[data-testid="admin-role-type-delete-btn-SSI"]').trigger("click");
       await flushPromises();
       const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
       if (scenario === "rattachement concurrent") {
+        findAllMock.mockResolvedValueOnce({ response: { ok: true }, data: [{ ...summary, actorTypesCount: 2 }] });
         removeMock.mockResolvedValueOnce({
           response: { ok: false, status: 409 },
           error: {
@@ -337,6 +438,7 @@ describe("AdminRoleTypesTab — consultation et création des types de rôles (#
         });
         dialog.querySelector<HTMLButtonElement>('[data-testid="delete-confirm-btn"]')!.click();
         await flushPromises();
+        expect(wrapper.get('[data-testid="role-type-actor-count-SSI"]').text()).toBe("2");
       } else {
         expect(removeMock).not.toHaveBeenCalled();
       }

@@ -144,7 +144,8 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
         await dbQuery('DELETE FROM "ActorType" WHERE id = $1', [actorTypeCId]);
         await admin.openRoleTypesTab();
         await admin.cancelRoleTypeDeletion(freeCode);
-        await admin.deleteRoleType(freeCode);
+        await admin.openRoleTypeDeletion(freeCode);
+        await admin.confirmRoleTypeDeletion(freeCode);
         await admin.expectRoleTypeDeletionBlocked(sharedCode, actors);
       } finally {
         await dbQuery(`DELETE FROM "ActorType" WHERE "id" IN ($1, $2, $3)`, [
@@ -160,3 +161,93 @@ base.describe("Types de rôles fonctionnels (#3474 à #3478)", () => {
     },
   );
 });
+
+base(
+  "US-19 — gère le rôle depuis la liste et recontrôle les rattachements à la suppression (#3645)",
+  async ({ page }) => {
+    const [role, system, first, second] = Array.from({ length: 4 }, () =>
+      randomUUID(),
+    );
+    const code = `E2E_ROLE_${role.slice(0, 8)}`;
+    const systemCode = `E2E_SYS_${system.slice(0, 8)}`;
+    const label = "E2E Pilotage renommé";
+    const admin = new FunctionalRolesPage(page);
+    const checkCount = (actorTypesCount: number) =>
+      admin.expectRoleTypeSummaryRow({
+        code,
+        label,
+        description: "—",
+        actorTypesCount,
+      });
+    try {
+      // Rôle système sans rattachement, impossible à créer depuis l’interface.
+      await dbQuery(
+        `INSERT INTO "RoleType" (id, code, label, "isSystem", "updatedAt")
+       VALUES ($1, $2, 'E2E Pilotage', false, NOW()), ($3, $4, 'E2E Système', true, NOW())`,
+        [role, code, system, systemCode],
+      );
+      await dbQuery(
+        'INSERT INTO "RolePermissions" ("roleTypeId") VALUES ($1), ($2)',
+        [role, system],
+      );
+      await dbQuery(
+        `INSERT INTO "ActorType" (id, label, "roleTypeId")
+       VALUES ($1, 'E2E Pilote', $3), ($2, 'E2E Adjoint', $3)`,
+        [first, second, role],
+      );
+      await loginAs(page, "admin");
+      await admin.open();
+      await admin.openRoleTypesTab();
+      await admin.expectRoleTypeDeletionBlocked(systemCode, "system");
+      await admin.renameRoleFromRow(code, label);
+      await checkCount(2);
+      await admin.openRolePermissionsFromRow(code, role);
+      await admin.openRoleTypesTab();
+      await admin.expectRoleTypeDeletionBlocked(code, [
+        "E2E Pilote",
+        "E2E Adjoint",
+      ]);
+      await admin.reassignRole(first, system);
+      await admin.openRoleTypesTab();
+      await checkCount(1);
+      await admin.expectRoleTypeDeletionBlocked(code, ["E2E Adjoint"]);
+      await admin.reassignRole(second, system);
+      await admin.openRoleTypesTab();
+      await checkCount(0);
+
+      // Un autre administrateur rattache un type après l'ouverture de la confirmation.
+      await admin.openRoleTypeDeletion(code);
+      await dbQuery('UPDATE "ActorType" SET "roleTypeId"=$1 WHERE id=$2', [
+        role,
+        first,
+      ]);
+      await admin.confirmRoleTypeDeletion(code, "E2E Pilote");
+      await checkCount(1);
+      await admin.reassignRole(first, system);
+      await admin.openRoleTypesTab();
+      await admin.openRoleTypeDeletion(code);
+      await admin.confirmRoleTypeDeletion(code);
+      await admin.openPermsMatrixTab();
+      await admin.expectRoleRemovedFromMatrix(role, system);
+      await admin.openPermissionHistory();
+      await admin.expectPermissionEvent(
+        code,
+        "Suppression du rôle",
+        `Libellé : ${label} → —`,
+      );
+    } finally {
+      await dbQuery(
+        `DELETE FROM "Metadata" WHERE "permissionAudit" #>> '{objects,0,id}' = ANY($1)`,
+        [[role, first, second]],
+      );
+      await dbQuery('DELETE FROM "ActorType" WHERE id IN ($1, $2)', [
+        first,
+        second,
+      ]);
+      await dbQuery('DELETE FROM "RoleType" WHERE id IN ($1, $2)', [
+        role,
+        system,
+      ]);
+    }
+  },
+);

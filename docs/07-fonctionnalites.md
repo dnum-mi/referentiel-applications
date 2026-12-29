@@ -540,9 +540,13 @@ Si un autre administrateur modifie les droits ou les rattachements d’un rôle 
 
 ### Modifier les droits partagés ou supprimer un rôle
 
-Dans **Administration → Utilisateurs & droits → Types de rôles**, ouvrez le détail du rôle puis choisissez **Modifier les permissions**. La matrice s’ouvre sur la ligne de ce rôle. Après la saisie, cliquez sur **Enregistrer** et vérifiez les changements et la liste des types d’acteurs concernés. **Confirmer les modifications** applique les droits à tous ces types, y compris pour leurs affectations existantes. Pour modifier un seul type, changez son rattachement.
+Dans **Administration → Utilisateurs & droits → Types de rôles**, choisissez **Créer un type de rôle** pour ajouter un rôle sans droits. Le code unique et le libellé sont obligatoires. La description est facultative.
 
-La suppression d’un rôle libre supprime sa matrice après confirmation. Si le rôle est utilisé, la liste des types à réaffecter s’affiche. Les rôles système sont protégés. Le détail indique aussi les types qui leur sont rattachés.
+Chaque ligne indique le nombre de types d’acteurs rattachés. **Consulter** affiche leur liste et les permissions du rôle. **Modifier** permet de changer le libellé et la description en conservant le code, les permissions et les rattachements.
+
+Choisissez **Permissions** sur la ligne du rôle ou **Modifier les permissions** dans sa fiche. La matrice s’ouvre sur la ligne de ce rôle. Après la saisie, cliquez sur **Enregistrer** et vérifiez les changements et la liste des types d’acteurs concernés. **Confirmer les modifications** applique les droits à tous ces types, y compris pour leurs affectations existantes. Pour modifier un seul type, changez son rattachement.
+
+**Supprimer** indique les types d’acteurs à réaffecter. Un rôle système reste protégé, même sans rattachement. Pour un rôle ordinaire libre, **Annuler** conserve le rôle et **Confirmer** supprime le rôle et sa matrice. Si un type d’acteur a été rattaché entre-temps, la suppression est refusée et la fenêtre indique le type concerné. Le journal des permissions retrace les suppressions réussies.
 
 ### Associer un rôle ou en changer
 
