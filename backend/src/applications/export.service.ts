@@ -50,7 +50,9 @@ export class ApplicationExportService {
     const applications = await this.repository.findAllWithFullRelations(
       where,
       orderBy,
-      applicationScopeWhere(requestor),
+      searchParams.myApplications
+        ? applicationScopeWhere(requestor)
+        : undefined,
     );
 
     // DataExport est une capacité délégable, y compris aux visiteurs : elle

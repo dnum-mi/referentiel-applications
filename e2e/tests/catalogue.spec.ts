@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { skipIfOptionalDataMissing } from "../support/optional-data";
 import { test as base } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
-import { ApplicationPage, SearchPage } from "../pom";
+import { ApplicationPage, loginAs, SearchPage } from "../pom";
 import { captureStepScreenshot } from "../support/screenshots";
 
 /**
@@ -133,6 +133,24 @@ test.describe("Catalogue & recherche", () => {
     await search.toggleMyAppsAndExpectApplied();
     await search.expectResultsVisible();
     expect(await search.totalCount()).toBe(total);
+  });
+
+  test("CAT-10 - un administrateur local retrouve les fiches hors périmètre en désactivant le filtre", async ({
+    page,
+  }) => {
+    await loginAs(page, "scope-admin");
+    const search = new SearchPage(page);
+    await search.open(new URLSearchParams({ search: "QA-SCOPE-" }));
+    await expect.poll(() => search.totalCount()).toBe(2);
+
+    await search.toggleMyAppsAndExpectApplied();
+    await expect.poll(() => search.totalCount()).toBe(1);
+    expect(await search.firstRowLabel()).toBe("QA-SCOPE-TOTO");
+
+    await search.toggleMyApps();
+    await expect.poll(() => search.totalCount()).toBe(2);
+    search.expectParamAbsent("myApplications");
+    search.expectParamsPresent("search");
   });
 
   test("CAT-13 - navigation vers la fiche application", async ({

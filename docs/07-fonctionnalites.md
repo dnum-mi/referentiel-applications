@@ -61,7 +61,9 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 
 **Permission.** `AppList` + `AppRead` (socle Visiteur).
 
-**Mes applications.** Dans le catalogue et la vue TIME, le filtre tient compte du rôle effectif de la session.
+**Mes applications.** Filtre désactivé, un administrateur de périmètre retrouve son catalogue habituel, y compris les applications hors périmètre que ses droits et les autres critères lui permettent de lister. Leur présence dans le catalogue ne lui donne aucun droit supplémentaire sur les données des fiches.
+
+Filtre activé, le catalogue et la vue TIME tiennent compte du rôle effectif de la session.
 
 | Profil                         | Applications retenues                                                                                                                                                |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,7 +71,7 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 | Administrateur de périmètre    | Toutes les fiches liées à son périmètre administratif ou à ses organisations filles par un acteur, même avec « Rattaché(e) » à « Non », ou par une direction métier. |
 | Administrateur global          | Toutes les fiches accessibles.                                                                                                                                       |
 
-Pour les administrateurs, activer ce filtre peut laisser la liste inchangée. Une affectation personnelle hors périmètre ne donne pas accès à la fiche. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables. La recherche, le tri et les autres filtres restent actifs.
+Pour l’administrateur de périmètre, le filtre exclut les affectations personnelles hors périmètre. La recherche, le tri et les autres filtres restent actifs. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables.
 
 Tous les profils disposent d’une icône « ? » à côté de **Mes applications** et de **Mes abonnements**. Elle ouvre une aide sans modifier les filtres. La première explique la sélection selon le rôle, la seconde rappelle que le filtre affiche uniquement les applications auxquelles l’utilisateur est abonné.
 

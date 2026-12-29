@@ -80,7 +80,9 @@ export class PrismaQueryBuilder {
     // Build a single comprehensive where clause with all filters
     const where: { AND: Prisma.ApplicationWhereInput[] } = { AND: [] };
 
-    const scope = applicationScopeWhere(requestor);
+    const scope = filters.myApplications
+      ? applicationScopeWhere(requestor)
+      : undefined;
     if (scope) where.AND.push(scope);
 
     if (filters.technologyEolStatus) {
@@ -93,7 +95,7 @@ export class PrismaQueryBuilder {
       if (technologyScope && !scope) where.AND.push(technologyScope);
     }
 
-    // Pour un administrateur, « Mes applications » couvre déjà tout le périmètre visible.
+    // Pour un administrateur, le périmètre remplace la recherche par affectation.
     const filterByAssignment =
       filters.myApplications && requestor.role !== Roles.ADMIN;
     const groupApplicationIds: string[] =

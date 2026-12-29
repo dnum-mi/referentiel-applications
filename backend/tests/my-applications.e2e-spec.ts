@@ -127,11 +127,24 @@ describe("US-22 — Mes applications (#3648)", () => {
     return { total: body.total, ids: body.results.map(({ id }) => id) };
   }
 
-  it("inclut A à D une seule fois et exclut le périmètre voisin E et l’affectation personnelle F", async () => {
+  it("affiche tout le catalogue, puis A à D avec le filtre, puis rétablit les six fiches", async () => {
+    const catalogue = { total: 6, ids: Object.values(ids) };
+    expect(await list(scoped, { myApplications: undefined })).toEqual(
+      catalogue,
+    );
     expect(await list(scoped)).toEqual({
       total: 4,
       ids: [ids.A, ids.B, ids.C, ids.D],
     });
+    expect(await list(scoped, { myApplications: false })).toEqual(catalogue);
+  });
+
+  it("ne donne pas de droit de modification hors périmètre à l’administrateur local", async () => {
+    const response = await request(app().getHttpServer())
+      .get(`/applications/${ids.E}/my-perms`)
+      .set("Authorization", `Bearer ${scoped}`)
+      .expect(200);
+    expect(response.body).not.toContain(Permission.AppWrite);
   });
 
   it("inclut les six applications pour l’administrateur global sans affectation", async () => {
@@ -154,66 +167,86 @@ describe("US-22 — Mes applications (#3648)", () => {
     });
   });
 
-  it("conserve le statut et le texte à la désactivation sans ouvrir le périmètre", async () => {
+  it("conserve le statut et le texte à la désactivation pour le lecteur et l’administrateur local", async () => {
     const disabled = { ...criteria, myApplications: false };
     expect(await list(reader, criteria)).toEqual({ total: 1, ids: [ids.A] });
-    expect(await list(reader, disabled)).toEqual({
-      total: 4,
-      ids: [ids.A, ids.D, ids.E, ids.F],
-    });
-    expect(await list(scoped, disabled)).toEqual({
+    expect(await list(scoped, criteria)).toEqual({
       total: 2,
       ids: [ids.A, ids.D],
     });
-  });
-
-  it("applique le même périmètre à la liste, au compteur et aux exports Excel et HTML non paginés", async () => {
-    const page = { ...criteria, page: 1, pageSize: 1 };
-    const all = await list(scoped, criteria);
-    expect(all).toEqual({ total: 2, ids: [ids.A, ids.D] });
-    expect(await list(scoped, page)).toEqual({ total: 2, ids: [ids.D] });
-
-    const excel = await get("/applications/export/excel", scoped, page)
-      .buffer(true)
-      .parse((res, callback) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () => callback(null, Buffer.concat(chunks)));
+    for (const token of [reader, scoped]) {
+      expect(await list(token, disabled)).toEqual({
+        total: 4,
+        ids: [ids.A, ids.D, ids.E, ids.F],
       });
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(excel.body as ArrayBuffer);
-    expect(workbook.worksheets[0].getColumn(1).values.slice(2)).toEqual(
-      all.ids,
-    );
-    expect(
-      workbook
-        .getWorksheet("Relations sortantes")!
-        .getColumn(4)
-        .values.slice(2),
-    ).toEqual([ids.D]);
-    expect(
-      workbook
-        .getWorksheet("Relations entrantes")!
-        .getColumn(4)
-        .values.slice(2),
-    ).toEqual([ids.A]);
-
-    const html = await get("/applications/export/html", scoped, page);
-    expect(html.text).not.toContain(ids.E);
-    expect(html.text).not.toContain(ids.F);
-    const document = new JSDOM(html.text).window.document;
-    const cells = document.querySelectorAll(
-      "#section-1 tbody tr:first-child td",
-    );
-    expect(Array.from(cells, (cell) => cell.textContent)).toEqual(all.ids);
-  });
-
-  it("conserve dans TIME les applications administrées ou les affectations du lecteur", async () => {
-    for (const token of [scoped, globalAdmin, reader]) {
-      const { body } = await get("/technical-debts", token, {
-        millesime: 2026,
-      });
-      expect(body.map(({ id }) => id)).toEqual((await list(token)).ids);
     }
   });
+
+  it.each([true, false])(
+    "aligne la liste, le compteur et les exports Excel et HTML (myApplications=%s)",
+    async (myApplications) => {
+      const filters = { ...criteria, myApplications };
+      const page = { ...filters, page: 1, pageSize: 1 };
+      const all = await list(scoped, filters);
+      const expected = myApplications
+        ? [ids.A, ids.D]
+        : [ids.A, ids.D, ids.E, ids.F];
+      expect(all).toEqual({ total: expected.length, ids: expected });
+      expect(await list(scoped, page)).toEqual({
+        total: expected.length,
+        ids: [ids.D],
+      });
+
+      const excel = await get("/applications/export/excel", scoped, page)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => chunks.push(chunk));
+          res.on("end", () => callback(null, Buffer.concat(chunks)));
+        });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(excel.body as ArrayBuffer);
+      expect(workbook.worksheets[0].getColumn(1).values.slice(2)).toEqual(
+        all.ids,
+      );
+      expect(
+        workbook
+          .getWorksheet("Relations sortantes")!
+          .getColumn(4)
+          .values.slice(2),
+      ).toEqual(myApplications ? [ids.D] : [ids.D, ids.F, ids.A]);
+      expect(
+        workbook
+          .getWorksheet("Relations entrantes")!
+          .getColumn(4)
+          .values.slice(2),
+      ).toEqual(myApplications ? [ids.A] : [ids.E, ids.A, ids.D]);
+
+      const html = await get("/applications/export/html", scoped, page);
+      if (myApplications) {
+        expect(html.text).not.toContain(ids.E);
+        expect(html.text).not.toContain(ids.F);
+      }
+      const document = new JSDOM(html.text).window.document;
+      const cells = document.querySelectorAll(
+        "#section-1 tbody tr:first-child td",
+      );
+      expect(Array.from(cells, (cell) => cell.textContent)).toEqual(all.ids);
+    },
+  );
+
+  it.each([true, false])(
+    "conserve les mêmes fiches dans TIME (myApplications=%s)",
+    async (myApplications) => {
+      for (const token of [scoped, globalAdmin, reader]) {
+        const { body } = await get("/technical-debts", token, {
+          millesime: 2026,
+          myApplications,
+        });
+        expect(body.map(({ id }) => id)).toEqual(
+          (await list(token, { myApplications })).ids,
+        );
+      }
+    },
+  );
 });

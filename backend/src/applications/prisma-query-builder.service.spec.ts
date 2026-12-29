@@ -377,24 +377,32 @@ describe("PrismaQueryBuilder — filtre « Mes applications » (#2416, #3648)", 
     expect(clause.OR).toHaveLength(1);
   });
 
-  it.each([
-    ["de périmètre", admin],
-    [
-      "global",
-      { ...admin, scopeOrganizationId: null, scopeOrganization: null },
-    ],
-  ] as const)(
-    "conserve la recherche de l'administrateur %s sans résoudre les groupes",
-    async (_, user) => {
-      const filters = { search: "portail", currentStatus__isNull: true };
-      const where = await builder.buildSearchWhere(
-        { ...filters, myApplications: true },
-        user,
-      );
-      expect(where).toEqual(await builder.buildSearchWhere(filters, user));
-      expect(query).not.toHaveBeenCalled();
-    },
-  );
+  it("limite le catalogue au périmètre de l’administrateur uniquement si le filtre est actif", async () => {
+    const scope = organizationApplicationsWhere("TOTO/TUTU");
+    const all = await builder.buildSearchWhere({}, admin);
+    expect(all.AND).not.toContainEqual(scope);
+    const filtered = await builder.buildSearchWhere(
+      { myApplications: true },
+      admin,
+    );
+    expect(filtered.AND).toContainEqual(scope);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("conserve la recherche de l’administrateur global sans résoudre les groupes", async () => {
+    const user = {
+      ...admin,
+      scopeOrganizationId: null,
+      scopeOrganization: null,
+    };
+    const filters = { search: "portail", currentStatus__isNull: true };
+    const where = await builder.buildSearchWhere(
+      { ...filters, myApplications: true },
+      user,
+    );
+    expect(where).toEqual(await builder.buildSearchWhere(filters, user));
+    expect(query).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["délégation", delegateToService(admin, requestor)],
