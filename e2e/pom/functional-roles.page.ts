@@ -2,6 +2,11 @@ import { expect } from "@playwright/test";
 import { AdminPage } from "./admin.page";
 
 export class FunctionalRolesPage extends AdminPage {
+  async expectRoleRemovedFromMatrix(removed: string, remaining: string) {
+    await expect(this.byTestId(`role-matrix-row-${remaining}`)).toBeVisible();
+    await expect(this.byTestId(`role-matrix-row-${removed}`)).toHaveCount(0);
+  }
+
   async expectMatrixRight(
     type: string,
     right: "Technology" | "Compliance",

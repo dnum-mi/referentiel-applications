@@ -2,6 +2,7 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from "vue";
 import api from "@/api";
 import { isApiSuccess } from "@/api/api-result";
+import { revealOnKeyboardFocus } from "@/utils/focus-target";
 import type { RolePermissionsDto, RoleMatrixRowDto } from "@/client/types.gen";
 import ActorTypePermissions from "./ActorTypePermissions.vue";
 import RolePermissionInput from "./RolePermissionInput.vue";
@@ -51,12 +52,6 @@ function edit(role: RoleMatrixRowDto, patch: Partial<RolePermissionsDto>) {
   const draft = (drafts.value[role.id] ??= {});
   if (keys.some((key) => patch[key] !== role.permissions[key])) Object.assign(draft, patch);
   else for (const key of keys) delete draft[key];
-}
-
-function revealPermission(event: FocusEvent) {
-  if (event.target instanceof HTMLElement && event.target.matches(":focus-visible")) {
-    (event.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
 }
 
 function cancel() {
@@ -230,7 +225,7 @@ onDeactivated(() => {
                 <span v-else class="actors">Aucun type d’acteur associé</span>
               </th>
               <td v-for="key in domainKeys" :key="key" :data-testid="`role-matrix-${row.role.id}-${key}`">
-                <div class="permission-cell" @focusin="revealPermission">
+                <div class="permission-cell" @focusin="revealOnKeyboardFocus">
                   <RolePermissionInput
                     :id="`matrix-${row.role.id}-${key}`"
                     :context="`${domains[key]}, ${row.role.label}${row.code ? ` (${row.code})` : ''}`"

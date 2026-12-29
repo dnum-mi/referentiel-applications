@@ -353,22 +353,10 @@ export class RoleTypeService {
     dto: CreateRoleTypeDto,
     userId: string,
   ): Promise<RoleTypeDetailDto> {
-    const existing = await this.prisma.roleType.findFirst({
-      where: {
-        code: {
-          equals: dto.code,
-          mode: "insensitive",
-        },
-      },
-      select: { id: true },
-    });
-
-    if (existing) {
-      throw new ConflictException(DUPLICATE_ROLE_TYPE_CODE);
-    }
-
     const description = dto.description?.trim() || null;
 
+    // L’index unique sur LOWER(code) compare les codes littéralement, même en
+    // concurrence. Une prélecture avec ILIKE interpréterait « _ » et « % ».
     try {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.roleType.create({

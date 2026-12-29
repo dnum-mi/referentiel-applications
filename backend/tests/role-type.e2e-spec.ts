@@ -191,6 +191,27 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
     ).rejects.toMatchObject({ code: "P2002" });
   });
 
+  it("compare les codes littéralement, y compris les caractères spéciaux des motifs SQL", async () => {
+    const server = request(app().getHttpServer());
+    const auth = { Authorization: `Bearer ${GLOBAL_ADMIN_TOKEN}` };
+    for (const separator of ["-", "_", "%", "\\"]) {
+      const code = `LITERAL${separator}${suffix}`;
+      const { body } = await server
+        .post("/role-types")
+        .set(auth)
+        .send({ code, label: "Rôle distinct" })
+        .expect(201);
+      createdRoleIds.push(body.id);
+      expect(body.code).toBe(code);
+      const duplicate = await server
+        .post("/role-types")
+        .set(auth)
+        .send({ code: code.toLowerCase(), label: "Doublon" })
+        .expect(409);
+      expect(duplicate.body.code).toBe("DUPLICATE_ROLE_TYPE_CODE");
+    }
+  });
+
   it("refuse même un rôle seul si un type est ajouté, retiré ou si ses droits changent après l’aperçu", async () => {
     const server = request(app().getHttpServer());
     const auth = { Authorization: `Bearer ${GLOBAL_ADMIN_TOKEN}` };
@@ -785,6 +806,57 @@ describe("Types de rôles fonctionnels — consultation, création et suppressio
 
     const missing = await removeRole(id).expect(404);
     expect(missing.body.code).toBe("ROLE_TYPE_NOT_FOUND");
+  });
+
+  it("refuse la suppression si un rattachement concurrent est validé pendant la confirmation", async () => {
+    const { id } = await prisma.roleType.create({
+      data: {
+        code: `CONCURRENT_${suffix}`,
+        label: "Rôle libre à l’ouverture",
+        permissions: { create: { AppRead: true } },
+      },
+    });
+    createdRoleIds.push(id);
+    await request(app().getHttpServer())
+      .get(`/role-types/${id}`)
+      .set("Authorization", `Bearer ${GLOBAL_ADMIN_TOKEN}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.actorTypesCount).toBe(0));
+
+    // La clé étrangère prend un verrou sur le rôle jusqu’au commit du rattachement.
+    // Attendre que le DELETE soit réellement en concurrence avant de le libérer.
+    const { type, pending } = await prisma.$transaction(async (tx) => {
+      const type = await tx.actorType.create({
+        data: { label: "Type ajouté entre-temps", roleTypeId: id },
+        select: { id: true, code: true, label: true },
+      });
+      createdActorTypeIds.push(type.id);
+      const [{ pid }] = await tx.$queryRaw<
+        { pid: number }[]
+      >`SELECT pg_backend_pid() AS pid`;
+      const pending = removeRole(id).then((response) => response);
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const waiting = await prisma.$queryRaw<{ pid: number }[]>`
+          SELECT pid FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))
+        `;
+        if (waiting.length) return { type, pending };
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error("La suppression n’a pas attendu le rattachement");
+    });
+
+    const response = await pending;
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      code: "ROLE_TYPE_IN_USE",
+      params: { actorTypes: [type] },
+    });
+    expect(
+      await prisma.roleType.findUnique({
+        where: { id },
+        include: { actorTypes: true, permissions: true },
+      }),
+    ).toMatchObject({ actorTypes: [type], permissions: { AppRead: true } });
   });
 
   it("préserve les rôles système", async () => {

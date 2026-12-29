@@ -354,6 +354,13 @@ On retire aussi le max-width (78rem dès xl) pour occuper toute la largeur dispo
   padding-right: 0.5rem;
 }
 
+/* À partir de lg, les gouttières DSFR des tuiles passent à 0,75 rem de chaque côté. */
+@media (min-width: 62em) {
+  .admin-page-container {
+    padding-inline: 0.75rem;
+  }
+}
+
 .admin-theme-tile {
   width: 100%;
   border: none;
