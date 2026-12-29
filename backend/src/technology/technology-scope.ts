@@ -3,8 +3,8 @@ import {
   TECHNOLOGY_ROLE_REQUIRED,
 } from "src/common/http/error-responses";
 import { ForbiddenException } from "@nestjs/common";
-import { Prisma, Roles } from "@prisma/client";
-import { organizationWithinScope } from "src/common/utils/organization-scope.utils";
+import { type Prisma, Roles } from "@prisma/client";
+import { organizationApplicationsWhere } from "src/common/utils/application-scope";
 import type { Requestor } from "src/user/entities/user.entity";
 
 export function technologyScopeWhere(
@@ -24,17 +24,5 @@ export function technologyScopeWhere(
   if (requestor.scopeOrganizationId && !scope) {
     throw new ForbiddenException(INVALID_AUTH_SCOPE);
   }
-  if (!scope) return undefined;
-
-  const organization = organizationWithinScope(scope);
-  return {
-    OR: [
-      { actors: { some: { organization } } },
-      {
-        businessDivisions: {
-          some: { organizations: { some: organization } },
-        },
-      },
-    ],
-  };
+  return scope ? organizationApplicationsWhere(scope) : undefined;
 }

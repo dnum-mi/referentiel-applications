@@ -225,7 +225,8 @@ export class ApplicationSearchDto extends PaginationDto {
   subscribersEmail?: boolean;
 
   @ApiPropertyOptional({
-    description: "Filtrer les applications par acteur et groupe d'acteurs",
+    description:
+      "Mes applications — filtre par affectation individuelle ou de groupe. Pour un administrateur, inclut toutes les applications accessibles de son périmètre ou, s’il est administrateur global, toutes les applications accessibles.",
     example: true,
   })
   @IsOptional()

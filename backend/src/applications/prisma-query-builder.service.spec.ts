@@ -2,6 +2,9 @@ import { PrismaQueryBuilder } from "src/applications/prisma-query-builder.servic
 import { ApplicationSearchFilters } from "src/applications/infrastructure/repository/application.repository.interface";
 import { PrismaService } from "src/prisma/prisma.service";
 import { QueryBuilderGroupActor } from "src/common/service/prisma-query-builder.service";
+import { organizationApplicationsWhere } from "src/common/utils/application-scope";
+import { delegateToService } from "src/permissions/delegated-auth";
+import { impersonateWithinCeiling } from "src/permissions/impersonation-auth";
 import { Requestor } from "src/user/entities/user.entity";
 import { DIMA_FILLED_FIELDS } from "src/common/utils/compliance-presence.utils";
 import { ForbiddenException } from "@nestjs/common";
@@ -318,29 +321,34 @@ describe("PrismaQueryBuilder — filtre de corrélation (#2287)", () => {
  * GLOBALE : toute application portant un acteur groupe du même type remontait comme
  * « mienne », même si son acteur groupe appartenait à une autre organisation.
  */
-describe("PrismaQueryBuilder — filtre « Mes applications » (#2416)", () => {
+describe("PrismaQueryBuilder — filtre « Mes applications » (#2416, #3648)", () => {
   const requestor = {
     email: "user@example.com",
-    organization: { path: "TOTO" },
-  } as unknown as Requestor;
+    role: Roles.READER,
+    organization: { path: "TOTO/TUTU/BUREAU" },
+    additionalPermissions: [],
+  } as Requestor;
+  const admin = {
+    ...requestor,
+    email: "admin@example.com",
+    role: Roles.ADMIN,
+    scopeOrganizationId: "org",
+    scopeOrganization: { id: "org", path: "TOTO/TUTU" },
+  } as Requestor;
+  const query = jest.fn();
+  const builder = new PrismaQueryBuilder(
+    { $queryRaw: query } as unknown as PrismaService,
+    new QueryBuilderGroupActor(),
+  );
+
+  beforeEach(() => query.mockReset().mockResolvedValue([]));
 
   const buildMyApplicationsClause = async (coveredApplicationIds: string[]) => {
-    const prisma = {
-      $queryRaw: jest
-        .fn()
-        .mockResolvedValue(
-          coveredApplicationIds.map((applicationId) => ({ applicationId })),
-        ),
-    } as unknown as PrismaService;
-    const groupActor = {
-      buildApplicationIds: jest.fn().mockReturnValue(""),
-    } as unknown as QueryBuilderGroupActor;
-
-    const where = await new PrismaQueryBuilder(
-      prisma,
-      groupActor,
-    ).buildSearchWhere(
-      { myApplications: true } as ApplicationSearchFilters,
+    query.mockResolvedValue(
+      coveredApplicationIds.map((applicationId) => ({ applicationId })),
+    );
+    const where = await builder.buildSearchWhere(
+      { myApplications: true },
       requestor,
     );
     return where.AND.find((clause) => "OR" in clause) as { OR: unknown[] };
@@ -368,6 +376,50 @@ describe("PrismaQueryBuilder — filtre « Mes applications » (#2416)", () => {
 
     expect(clause.OR).toHaveLength(1);
   });
+
+  it.each([
+    ["de périmètre", admin],
+    [
+      "global",
+      { ...admin, scopeOrganizationId: null, scopeOrganization: null },
+    ],
+  ] as const)(
+    "conserve la recherche de l'administrateur %s sans résoudre les groupes",
+    async (_, user) => {
+      const filters = { search: "portail", currentStatus__isNull: true };
+      const where = await builder.buildSearchWhere(
+        { ...filters, myApplications: true },
+        user,
+      );
+      expect(where).toEqual(await builder.buildSearchWhere(filters, user));
+      expect(query).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["délégation", delegateToService(admin, requestor)],
+    ["impersonation", impersonateWithinCeiling(admin, requestor)],
+  ] as const)(
+    "croise les affectations du lecteur et le périmètre en cas de %s",
+    async (_, user) => {
+      query.mockResolvedValue([{ applicationId: "groupe" }]);
+      const { AND } = await builder.buildSearchWhere(
+        { myApplications: true },
+        user,
+      );
+      expect(AND).toContainEqual(organizationApplicationsWhere("TOTO/TUTU"));
+      expect(AND).toContainEqual({
+        OR: [
+          {
+            actors: {
+              some: { email: { equals: user.email, mode: "insensitive" } },
+            },
+          },
+          { id: { in: ["groupe"] } },
+        ],
+      });
+    },
+  );
 });
 
 describe("PrismaQueryBuilder — ordre des NULL au tri", () => {

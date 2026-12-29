@@ -1474,7 +1474,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
@@ -2089,7 +2092,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
@@ -2604,7 +2610,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
@@ -3126,7 +3135,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
@@ -6491,7 +6503,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
@@ -7850,7 +7865,10 @@ paths:
         - name: myApplications
           required: false
           in: query
-          description: Filtrer les applications par acteur et groupe d'acteurs
+          description: Mes applications — filtre par affectation individuelle ou de
+            groupe. Pour un administrateur, inclut toutes les applications
+            accessibles de son périmètre ou, s’il est administrateur global,
+            toutes les applications accessibles.
           schema:
             example: true
             type: boolean
