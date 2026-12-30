@@ -1370,6 +1370,9 @@ erDiagram
   String method
   String path
   Int statusCode
+  Roles accessRole "nullable"
+  Permission accessPermission "nullable"
+  String accessScope "nullable"
   String userId FK
   String impersonatorId FK "nullable"
   String impersonationLogId FK "nullable"
@@ -1419,9 +1422,8 @@ erDiagram
 
 ### `ActionLog`
 
-Journal centralisé des actions (#2224) : une entrée par requête HTTP
-mutante (POST/PATCH/PUT/DELETE), écrite automatiquement par
-l'ActionLogMiddleware, sans intervention des services métier.
+Journal centralisé des mutations et des accès à la vue Technologies.
+ActionLogMiddleware écrit une entrée par requête, y compris les refus.
 Trace l'identité effective ET l'administrateur réel lorsque l'action est
 faite sous impersonation, avec rattachement à la session.
 
@@ -1432,6 +1434,9 @@ Properties as follows:
 - `method`: Méthode HTTP de la requête
 - `path`: Chemin de la requête (sans query string)
 - `statusCode`: Code de statut HTTP renvoyé (y compris les refus 4xx)
+- `accessRole`: Rôle effectif au moment de la consultation de Technologies.
+- `accessPermission`: Capacité individuelle utilisée pour la consultation hors rôle administrateur.
+- `accessScope`: Chemin du périmètre effectif. Un accès global n'a pas de chemin.
 - `userId`: Identité effective de la requête (la cible en cas d'impersonation)
 - `impersonatorId`: Administrateur réel lorsque l'action a été faite sous impersonation
 - `impersonationLogId`: Session d'impersonation à laquelle l'action se rattache

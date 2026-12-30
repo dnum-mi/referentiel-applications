@@ -354,8 +354,16 @@ avec son application, son produit, sa version, ses échéances et son statut cal
 résolution externe des dates n'est déclenchée par l'export.
 Seules les technologies retenues par le filtre sont restituées, triées par gravité décroissante.
 
-> Route accessible à tout utilisateur authentifié, comme `GET /metadatas` : `TechnologyRead`
-> n'existe qu'à l'échelle d'une application et ne peut pas garder une route sans `:applicationId`.
+Ces deux routes exigent `TechnologyList`. Les administrateurs en disposent par leur rôle.
+Les lecteurs et contributeurs doivent la recevoir explicitement. Le serveur applique le périmètre
+fonctionnel avant le tri, la pagination, le calcul du total et l'export. Le chemin de l'organisation
+est comparé littéralement, y compris les caractères `_`, `%` et `\`. Ainsi, `POLE_1` inclut
+`POLE_1/BUREAU` et exclut `POLE-1`. Les droits `TechnologyRead` sur une fiche restent indépendants.
+
+Chaque consultation et chaque export authentifiés, y compris les refus, apparaissent dans
+`GET /action-logs` pour les administrateurs globaux. Le journal conserve le rôle effectif
+(`accessRole`), la capacité déléguée éventuelle (`accessPermission`) et le chemin du périmètre
+(`accessScope`, nul pour une consultation globale). Les filtres de recherche ne sont pas enregistrés.
 
 ### Filtres sauvegardés
 

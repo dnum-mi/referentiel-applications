@@ -100,7 +100,7 @@ const LogTable = defineComponent({
   props: { items: Array, first: Number, rows: Number },
   emits: ["page"],
   template:
-    '<section><div v-for="row in items">{{row.user}}<slot name="body-wasSent" :data="row"/><slot name="body-actions" :data="row"/></div></section>',
+    '<section><div v-for="row in items">{{row.user}}<slot name="body-path" :data="row"/><slot name="body-wasSent" :data="row"/><slot name="body-actions" :data="row"/></div></section>',
 });
 
 function withLogs(component: typeof AdminActionLogsTab | typeof AdminEmailLogsTab) {
@@ -129,6 +129,30 @@ function withLogs(component: typeof AdminActionLogsTab | typeof AdminEmailLogsTa
     },
   );
 }
+it("distingue la consultation déléguée, l’administration globale et une action sans contexte de consultation", async () => {
+  const log = { createdAt: "2026-05-01T14:37:05", user: { email: "membre@example.test" }, statusCode: 200 };
+  actionLogs.mockResolvedValue({
+    response: { ok: true },
+    data: {
+      results: [
+        { ...log, id: "1", accessRole: "READER", accessPermission: "TechnologyList", accessScope: "/SG/BUREAU" },
+        { ...log, id: "2", accessRole: "ADMIN", accessScope: null },
+        { ...log, id: "3" },
+      ],
+      total: 3,
+    },
+  });
+  const wrapper = withLogs(AdminActionLogsTab);
+  await flushPromises();
+  expect(wrapper.getComponent(LogTable).props("items")).toMatchObject([
+    { date: expect.stringContaining("14:37"), access: "Consulter les technologies · /SG/BUREAU" },
+    { access: "Administrateur · Périmètre global" },
+    { access: null },
+  ]);
+  expect(wrapper.text()).toContain("Consulter les technologies · /SG/BUREAU");
+  expect(wrapper.text()).toContain("Administrateur · Périmètre global");
+});
+
 it("affiche les auteurs et réinitialise la pagination lors d’une recherche ou d’un changement de dates", async () => {
   vi.useFakeTimers();
   try {

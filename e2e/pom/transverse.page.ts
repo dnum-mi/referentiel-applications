@@ -29,6 +29,16 @@ export class SiteMapPage extends BasePage {
     await expect(this.protectedLinks()).toBeVisible();
     await expect(this.protectedLinks().getByRole("link").first()).toBeVisible();
   }
+
+  async expectProtectedLink(label: string, visible: boolean): Promise<void> {
+    await this.expectProtectedSection();
+    const link = this.protectedLinks().getByRole("link", {
+      name: label,
+      exact: true,
+    });
+    if (visible) await expect(link).toBeVisible();
+    else await expect(link).toHaveCount(0);
+  }
 }
 
 /** Page Object — Page Accessibilité (`/accessibilite`, `AccessibilityPage`). */

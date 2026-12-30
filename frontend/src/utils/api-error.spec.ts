@@ -4,6 +4,15 @@ describe("backendErrorMessage", () => {
   it.each(["The token has expired.", "This token is no longer valid."])("traduit le code indépendamment du texte anglais", (message) => {
     expect(backendErrorMessage({ code: "TOKEN_EXPIRED", message })).toBe("Le token a expiré.");
   });
+  it.each([{ code: "PERMISSION_DENIED", params: { permissions: ["TechnologyList"] } }, { code: "TECHNOLOGY_ROLE_REQUIRED" }])(
+    "explique le refus de la vue Technologies ($code)",
+    (payload) => {
+      expect(backendErrorMessage(payload)).toBe(
+        "Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre.",
+      );
+    },
+  );
+
   it("affiche les permissions et les paramètres numériques", () => {
     expect(backendErrorMessage({ code: "PERMISSION_DENIED", params: { permissions: ["DataExport"] } })).toBe(
       "Permission requise : Exporter les données.",

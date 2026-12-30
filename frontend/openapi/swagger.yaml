@@ -9517,7 +9517,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorDto"
-      summary: Liste le journal des actions mutantes (admin)
+      summary: Liste les mutations et les accès à Technologies (administrateur global)
       tags:
         - ActionLogs
 info:
@@ -15005,6 +15005,20 @@ components:
         statusCode:
           type: number
           description: Code de statut HTTP renvoyé
+        accessRole:
+          nullable: true
+          description: Rôle effectif lors de la consultation de Technologies
+          allOf:
+            - $ref: "#/components/schemas/Roles"
+        accessPermission:
+          nullable: true
+          description: Capacité déléguée pour consulter les technologies
+          allOf:
+            - $ref: "#/components/schemas/Permission"
+        accessScope:
+          type: string
+          nullable: true
+          description: Périmètre effectif lors de la consultation, nul pour un accès global
         user:
           description: Identité effective de la requête (la cible en cas d'impersonation)
           allOf:

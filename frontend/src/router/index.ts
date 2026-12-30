@@ -2,6 +2,8 @@ import { createRouter, createWebHistory, type RouteLocation, type RouteLocationN
 import { routeNames } from "./route-names";
 import { USER_MANAGER, resumeStrongReauthAfterLogout } from "@/services/authentication";
 import { consumeReauthAttempt } from "@/composables/use-auth-level";
+import { useToasterStore } from "@/stores/toasterStore";
+import { TECHNOLOGY_ACCESS_DENIED } from "@/utils/api-error-messages";
 import { useUserStore } from "@/stores/userStore";
 import { Permission } from "@/client";
 import { isChunkLoadError, reloadOnStaleChunk } from "@/utils/stale-chunk";
@@ -208,6 +210,7 @@ router.beforeEach(async (to) => {
     if (userStore.isAuthDowngraded) return;
 
     if (to.meta.requiresTechnologyList && !userStore.canListTechnologies) {
+      useToasterStore().addErrorMessage(TECHNOLOGY_ACCESS_DENIED);
       return { name: routeNames.ACCUEIL };
     }
 

@@ -1,6 +1,5 @@
-/// Journal centralisé des actions (#2224) : une entrée par requête HTTP
-/// mutante (POST/PATCH/PUT/DELETE), écrite automatiquement par
-/// l'ActionLogMiddleware, sans intervention des services métier.
+/// Journal centralisé des mutations et des accès à la vue Technologies.
+/// ActionLogMiddleware écrit une entrée par requête, y compris les refus.
 /// Trace l'identité effective ET l'administrateur réel lorsque l'action est
 /// faite sous impersonation, avec rattachement à la session.
 model ActionLog {
@@ -13,6 +12,13 @@ model ActionLog {
   path       String
   /// Code de statut HTTP renvoyé (y compris les refus 4xx)
   statusCode Int
+
+  /// Rôle effectif au moment de la consultation de Technologies.
+  accessRole       Roles?
+  /// Capacité individuelle utilisée pour la consultation hors rôle administrateur.
+  accessPermission Permission?
+  /// Chemin du périmètre effectif. Un accès global n'a pas de chemin.
+  accessScope      String?
 
   /// Identité effective de la requête (la cible en cas d'impersonation)
   userId String

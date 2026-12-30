@@ -293,6 +293,13 @@ export class ChromePage extends BasePage {
     ).toBeVisible();
   }
 
+  async expectNavItemAbsent(label: string): Promise<void> {
+    await this.expectMainNavigationVisible();
+    await expect(
+      this.mainNav().getByRole("link", { name: label, exact: true }),
+    ).toHaveCount(0);
+  }
+
   /** Clique un item de la navigation principale et attend l'URL cible. */
   async clickNavItem(label: string, urlPattern: RegExp): Promise<void> {
     await this.mainNav().getByRole("link", { name: label }).click();

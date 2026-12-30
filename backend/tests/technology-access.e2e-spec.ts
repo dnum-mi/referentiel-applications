@@ -51,13 +51,20 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
       data: { path: `/${prefix}` },
     });
     const scope = await prisma.organization.create({
-      data: { path: `/${prefix}/A`, parentId: parent.id },
+      data: { path: `/${prefix}/POLE_1`, parentId: parent.id },
     });
     const child = await prisma.organization.create({
-      data: { path: `/${prefix}/A/CHILD`, parentId: scope.id },
+      data: { path: `${scope.path}/CHILD`, parentId: scope.id },
     });
     const similar = await prisma.organization.create({
-      data: { path: `/${prefix}/AB` },
+      data: { path: `${scope.path}B` },
+    });
+    // #3643 : le tiret ne doit pas correspondre au souligné, même sur un descendant.
+    const sibling = await prisma.organization.create({
+      data: { path: `/${prefix}/POLE-1`, parentId: parent.id },
+    });
+    const siblingChild = await prisma.organization.create({
+      data: { path: `${sibling.path}/CHILD`, parentId: sibling.id },
     });
     const outside = await prisma.organization.create({
       data: { path: `/${prefix}/B` },
@@ -78,6 +85,7 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
         data: {
           label: `${prefix}-${suffix}`,
           description: "Fixture des droits de la vue Technologies",
+          quality: 100,
           actors: {
             create: organizationIds.map((organizationId) => ({
               organizationId,
@@ -120,6 +128,10 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
     const shared = await createApplication("shared", [scope.id, outside.id]);
     const other = await createApplication("outside", [outside.id]);
     const falsePrefix = await createApplication("similar", [similar.id]);
+    const otherBranch = await createApplication("sibling", [sibling.id]);
+    const otherChild = await createApplication("sibling-child", [
+      siblingChild.id,
+    ]);
     const orphan = await createApplication("orphan");
     const ancestor = await createApplication("parent", [parent.id]);
     directAppId = direct.id;
@@ -130,6 +142,8 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
       ...inScopeIds,
       other.id,
       falsePrefix.id,
+      otherBranch.id,
+      otherChild.id,
       orphan.id,
       ancestor.id,
     ].sort();
@@ -140,6 +154,22 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
       .get("/technologies/end-of-life")
       .expect(401);
   });
+
+  it.each(["/technologies/end-of-life", "/technologies/end-of-life/export"])(
+    "identifie la permission refusée pour le message d’accès direct à %s",
+    async (path) => {
+      const reader = await makeUser(Roles.READER, false, true);
+      const { body } = await request(app().getHttpServer())
+        .get(path)
+        .set("Authorization", `Bearer ${getToken(reader)}`)
+        .expect(403);
+      expect(body).toMatchObject({
+        code: "PERMISSION_DENIED",
+        params: { permissions: [Permission.TechnologyList] },
+        message: "Missing required permission: TechnologyList.",
+      });
+    },
+  );
 
   it.each([...delegatedRoles, Roles.VISITOR])(
     "%s sans délégation ne peut accéder à la vue, avec ou sans périmètre",
@@ -248,6 +278,34 @@ describe("Vue Technologies — capacité et périmètre (#2801)", () => {
     const response = await list(user).expect(200);
     expect(response.body).toMatchObject({ total: 0, results: [] });
   });
+
+  it.each(["POLE%1", "POLE\\_1"])(
+    "traite le périmètre %s comme un nom littéral sans application",
+    async (name) => {
+      const user = await makeUser(Roles.ADMIN, false, false);
+      await user.update({
+        scopeOrganization: { create: { path: `/${prefix}/${name}` } },
+      });
+      const response = await list(user).expect(200);
+      expect(response.body).toMatchObject({ total: 0, results: [] });
+    },
+  );
+
+  it.each(supportedRoles)(
+    "#3643 — le filtre de fin de vie du catalogue respecte aussi le périmètre littéral de %s",
+    async (role) => {
+      const user = await makeUser(role, role !== Roles.ADMIN, true);
+      const { body } = await request(app().getHttpServer())
+        .get("/applications")
+        .set("Authorization", `Bearer ${getToken(user)}`)
+        .query({ label: prefix, technologyEolStatus: "eol", pageSize: 100 })
+        .expect(200);
+      expect(body.total).toBe(inScopeIds.length);
+      expect(body.results.map((row: { id: string }) => row.id).sort()).toEqual(
+        inScopeIds,
+      );
+    },
+  );
 
   it.each(delegatedRoles)(
     "réévalue le retrait de délégation et le périmètre de %s avec le même jeton",

@@ -198,6 +198,9 @@ describe("EndOfLifePage", () => {
     await waitFor(() => expect(screen.queryByTestId("end-of-life-page")).not.toBeInTheDocument());
     await waitFor(() => expect(router.currentRoute.value.name).toBe(routeNames.ACCUEIL));
     expect(storeMock.fetchApplications).toHaveBeenCalledTimes(1);
+    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith(
+      "Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre.",
+    );
   });
 
   it("recharge la vue quand l'identité change sans quitter la page", async () => {

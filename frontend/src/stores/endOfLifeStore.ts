@@ -43,15 +43,23 @@ export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
     isLoading.value = false;
   }
 
+  function resetExport() {
+    exportSequence++;
+    isExporting.value = false;
+  }
+
   watch(accessContext, resetApplications, { flush: "sync" });
-  watch(
-    () => [accessContext.value, canExport.value],
-    () => {
-      exportSequence++;
-      isExporting.value = false;
-    },
-    { flush: "sync" },
-  );
+  watch(() => [accessContext.value, canExport.value], resetExport, { flush: "sync" });
+
+  // L’intercepteur explique les refus HTTP. Avant même la mise à jour du profil,
+  // invalider aussi l’autre requête en cours, sauf si seul l’export a été refusé.
+  function handleAccessRefusal(status: number | undefined, error: unknown) {
+    if (status !== 401 && status !== 403) return false;
+    if (status === 403 && error && typeof error === "object" && "code" in error && error.code === "DATA_EXPORT_FORBIDDEN") return true;
+    resetApplications();
+    resetExport();
+    return true;
+  }
 
   async function fetchApplications(query: EndOfLifeQuery = defaultQuery) {
     resetApplications();
@@ -64,6 +72,7 @@ export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
       const response = await api.endOfLifeControllerFindEndOfLifeApplications({ query });
       if (!isCurrentRequest()) return;
       if (!isApiSuccess(response)) {
+        if (handleAccessRefusal(response.response?.status, response.error)) return;
         toaster.addErrorMessage("Erreur lors de la récupération des fins de vie.");
         console.error("Error fetching end-of-life applications:", response.error);
         return;
@@ -90,6 +99,7 @@ export const useEndOfLifeStore = defineStore("endOfLifeStore", () => {
       const response = await api.endOfLifeControllerExportEndOfLifeApplications({ query: exportQuery, parseAs: "blob" });
       if (!isCurrentRequest()) return;
       if (!isApiSuccess(response) || !response.data) {
+        if (handleAccessRefusal(response.response?.status, response.error)) return;
         throw new Error("Erreur lors de l'export Excel des technologies.");
       }
       const blob = new Blob([response.data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

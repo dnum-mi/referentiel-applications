@@ -1,10 +1,14 @@
 import { test as base } from "@playwright/test";
+import { createIsolatedBetaTester } from "../fixtures/beta-tester";
 import { test } from "../fixtures/test";
 import {
   AccessibilityPage,
+  AdminPage,
+  ChromePage,
   EndOfLifePage,
   NotFoundPage,
   SiteMapPage,
+  switchTo,
 } from "../pom";
 import { captureStepScreenshot } from "../support/screenshots";
 
@@ -90,6 +94,7 @@ test.describe("Pages transverses", () => {
     void data;
     // Le rôle administrateur porte TechnologyList sans délégation individuelle.
     // `QA-EOL` porte les trois statuts et une technologie saine (seed QA).
+    await new ChromePage(page).expectNavItem("Technologies");
     const endOfLife = new EndOfLifePage(page);
     await endOfLife.open();
     await endOfLife.expectLoaded();
@@ -116,5 +121,48 @@ test.describe("Pages transverses", () => {
     // Le trajet qui donne son intérêt à la vue : de la liste vers l'onglet
     // Technologies de la fiche.
     await endOfLife.openApplicationTechnologyTab("QA-EOL");
+  });
+
+  test("TRV-10 - Technologies selon la capacité du lecteur et le périmètre de l’administrateur (US-23)", async ({
+    page,
+    data,
+  }) => {
+    const reader = await createIsolatedBetaTester(page, data);
+    const chrome = new ChromePage(page);
+    const siteMap = new SiteMapPage(page);
+    const technologies = new EndOfLifePage(page);
+    try {
+      await reader.setPermissions(["TechnologyList"]);
+      await reader.impersonate();
+      await siteMap.open();
+      await siteMap.expectProtectedLink("Technologies", true);
+      await chrome.clickNavItem("Technologies", /\/technologies$/);
+      await technologies.searchAndExpectTotal("QA-EOL", 1);
+      await technologies.expectApplicationHasTechnology("QA-EOL", "Vue.js");
+      await technologies.expectExportAbsent();
+
+      await reader.setPermissions([]);
+      await technologies.expectDirectAccessDenied("/technologies");
+      await chrome.expectNavItemAbsent("Technologies");
+      await siteMap.open();
+      await siteMap.expectProtectedLink("Technologies", false);
+      await technologies.expectDirectAccessDenied("/fins-de-vie");
+
+      const admin = new AdminPage(page);
+      await admin.stopImpersonation();
+      await admin.expectNotImpersonating();
+      await admin.open();
+      await admin.openActionLogsTab();
+      await admin.searchActionLogs(reader.email);
+      await admin.expectTechnologyAccessLog(reader.email);
+    } finally {
+      await reader.dispose();
+    }
+
+    await switchTo(page, "scope-admin");
+    await chrome.clickNavItem("Technologies", /\/technologies$/);
+    await technologies.expectLoaded();
+    // Visible pour le lecteur global, QA-EOL n’est pas rattachée à TOTO.
+    await technologies.searchAndExpectTotal("QA-EOL", 0);
   });
 });

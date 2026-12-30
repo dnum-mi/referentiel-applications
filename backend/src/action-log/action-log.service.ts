@@ -39,12 +39,13 @@ export class ActionLogService {
       ];
     }
 
+    const identity = { select: { id: true, email: true } };
     return this.prisma.actionLog.paginate({
       where,
       page: filters.page,
       pageSize: filters.pageSize,
       orderBy: { createdAt: "desc" },
-      include: { user: true, impersonator: true },
+      include: { user: identity, impersonator: identity },
     });
   }
 }

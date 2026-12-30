@@ -21,6 +21,8 @@ const { userStore, manager, resume, abandon, reload } = vi.hoisted(() => ({
   },
 }));
 
+const { addErrorMessage } = vi.hoisted(() => ({ addErrorMessage: vi.fn() }));
+vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMessage }) }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 vi.mock("@/services/authentication", () => ({
   USER_MANAGER: manager,
@@ -50,19 +52,24 @@ vi.mock("@/views/EndOfLifePage.vue", () => ({ default: { template: "<div>Technol
 
 describe("route Technologies — accès direct", () => {
   beforeEach(async () => {
+    addErrorMessage.mockClear();
     userStore.canListTechnologies = false;
     await router.replace({ name: routeNames.ACCUEIL });
   });
 
-  it("refuse l'URL directe sans l'autorisation de consultation", async () => {
-    await router.push("/technologies");
+  it.each(["/technologies", "/fins-de-vie?status=eol#resultats"])("explique le refus de l'URL directe %s", async (path) => {
+    await router.push(path);
     expect(router.currentRoute.value.name).toBe(routeNames.ACCUEIL);
+    expect(addErrorMessage).toHaveBeenCalledExactlyOnceWith(
+      "Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre.",
+    );
   });
 
   it("ouvre l'URL directe avec l'autorisation de consultation", async () => {
     userStore.canListTechnologies = true;
     await router.push("/technologies");
     expect(router.currentRoute.value.name).toBe(routeNames.ENDOFLIFE);
+    expect(addErrorMessage).not.toHaveBeenCalled();
   });
 
   it("redirige l’ancienne URL en conservant les paramètres et l’ancre", async () => {
@@ -70,11 +77,6 @@ describe("route Technologies — accès direct", () => {
     await router.push("/fins-de-vie?status=eol#resultats");
     expect(router.currentRoute.value.fullPath).toBe("/technologies?status=eol#resultats");
     expect(router.resolve({ name: routeNames.ENDOFLIFE }).path).toBe("/technologies");
-  });
-
-  it("refuse aussi l’ancienne URL sans autorisation", async () => {
-    await router.push("/fins-de-vie");
-    expect(router.currentRoute.value.name).toBe(routeNames.ACCUEIL);
   });
 
   it("revérifie l'autorisation lors d'une nouvelle navigation après révocation", async () => {

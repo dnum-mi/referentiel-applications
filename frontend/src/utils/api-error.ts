@@ -9,7 +9,8 @@ import {
 } from "@/constants/dictionary";
 import { correlationStatusLabels } from "@/components/admin/admin-correlations.utils";
 import { RolesWording, PERMISSIONS_LABELS } from "@/utils/roles-utils";
-import { errorMessages } from "./api-error-messages";
+import { Permission } from "@/client/types.gen";
+import { errorMessages, TECHNOLOGY_ACCESS_DENIED } from "./api-error-messages";
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
@@ -143,6 +144,7 @@ export function backendErrorMessage(error: unknown, fallback?: string): string |
   if (code === "VALIDATION_FAILED" && Array.isArray(details) && details.length) return details.map(validationMessage).join(" ");
   const values = record(params);
   if (code === "PERMISSION_DENIED" && Array.isArray(values.permissions)) {
+    if (values.permissions.length === 1 && values.permissions[0] === Permission.TECHNOLOGY_LIST) return TECHNOLOGY_ACCESS_DENIED;
     const labels = values.permissions.map((key) => lookup(PERMISSIONS_LABELS, key)).filter(Boolean);
     if (labels.length) return `Permission requise : ${labels.join(" ou ")}.`;
   }

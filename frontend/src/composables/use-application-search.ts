@@ -133,6 +133,14 @@ let latestStoredSearchId = 0;
 let currentAccessContext: string | undefined;
 let accessGeneration = 0;
 
+function clearSearchResults() {
+  results.value = [];
+  technicalDebtPoints.value = [];
+  total.value = 0;
+  averageIq.value = 0;
+  useStatisticsStore().countTechnicalDebtPoints(0);
+}
+
 function invalidateSearchAccess(context: string) {
   // Le composable est partagé entre la page, ses filtres et les suggestions : une seule
   // invalidation par contexte, même lorsque plusieurs instances l'observent.
@@ -142,11 +150,7 @@ function invalidateSearchAccess(context: string) {
   accessGeneration++;
   latestStoredSearchId++;
   pendingSearch.value = undefined;
-  results.value = [];
-  technicalDebtPoints.value = [];
-  total.value = 0;
-  averageIq.value = 0;
-  useStatisticsStore().countTechnicalDebtPoints(0);
+  clearSearchResults();
   error.value = null;
   isLoading.value = false;
 }
@@ -387,7 +391,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
     // Les appels « stockés » sont numérotés : si une requête plus récente est
     // partie entre-temps, la réponse courante est ignorée (anti-course).
     const searchId = store ? ++latestStoredSearchId : 0;
-    const isCurrent = () => generation === accessGeneration && (!store || searchId === latestStoredSearchId);
+    const isCurrentStoredSearch = () => store && generation === accessGeneration && searchId === latestStoredSearchId;
 
     if (store) {
       isLoading.value = true;
@@ -405,6 +409,9 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
       if (generation !== accessGeneration) throw new Error("Le contexte d'accès à la recherche a changé.");
 
       if (!isApiSuccess(response) || !response.data) {
+        // Le serveur peut refuser la recherche avant que le profil local soit actualisé.
+        const status = response.response?.status;
+        if (isCurrentStoredSearch() && (status === 401 || status === 403)) clearSearchResults();
         throw new Error("Erreur lors de la recherche d'applications");
       }
 
@@ -413,7 +420,7 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
       const statsStore = useStatisticsStore();
       statsStore.countApplications().catch(() => {});
 
-      if (store && isCurrent()) {
+      if (isCurrentStoredSearch()) {
         const points = response.data.technicalDebtPoints ?? [];
         statsStore.countTechnicalDebtPoints(points.length);
 
@@ -426,12 +433,12 @@ export function useApplicationSearch({ syncFromRoute = false } = {}) {
 
       return response.data;
     } catch (err: unknown) {
-      if (store && isCurrent()) {
+      if (isCurrentStoredSearch()) {
         error.value = backendErrorMessage(err, "Erreur inconnue");
       }
       throw err;
     } finally {
-      if (store && isCurrent()) {
+      if (isCurrentStoredSearch()) {
         isLoading.value = false;
       }
     }
