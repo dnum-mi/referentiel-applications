@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { skipIfOptionalDataMissing } from "../support/optional-data";
 import { test as base } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
-import { ApplicationPage, SearchPage } from "../pom";
+import { ApplicationPage, loginAs, SearchPage } from "../pom";
 import { captureStepScreenshot } from "../support/screenshots";
 
 /**
@@ -117,7 +117,10 @@ test.describe("Catalogue & recherche", () => {
     await search.goToPrevPage();
   });
 
-  test("CAT-10 - bascule « Mes applications »", async ({ page, data }) => {
+  test("CAT-10 - « Mes applications » conserve toutes les fiches de l’administrateur global", async ({
+    page,
+    data,
+  }) => {
     expect(
       await data.firstApplication(),
       "Aucune application dans le jeu de données",
@@ -125,8 +128,29 @@ test.describe("Catalogue & recherche", () => {
 
     const search = new SearchPage(page);
     await search.open();
+    await search.expectListLoaded();
+    const total = await search.totalCount();
     await search.toggleMyAppsAndExpectApplied();
     await search.expectResultsVisible();
+    expect(await search.totalCount()).toBe(total);
+  });
+
+  test("CAT-10 - désactiver le filtre rétablit les fiches hors périmètre sans affectation", async ({
+    page,
+  }) => {
+    await loginAs(page, "scope-admin");
+    const search = new SearchPage(page);
+    await search.open(new URLSearchParams({ search: "QA-SCOPE-" }));
+    await expect.poll(() => search.totalCount()).toBe(2);
+
+    await search.toggleMyAppsAndExpectApplied();
+    await expect.poll(() => search.totalCount()).toBe(1);
+    expect(await search.firstRowLabel()).toBe("QA-SCOPE-TOTO");
+
+    await search.toggleMyApps();
+    await expect.poll(() => search.totalCount()).toBe(2);
+    search.expectParamAbsent("myApplications");
+    search.expectParamsPresent("search");
   });
 
   test("CAT-13 - navigation vers la fiche application", async ({

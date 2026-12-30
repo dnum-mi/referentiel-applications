@@ -125,6 +125,12 @@ export class AccessibilitySearchPage extends SearchPage {
         description:
           "Affiche uniquement les applications sans hébergement renseigné.",
       },
+      {
+        role: "combobox",
+        name: "PRA",
+        description:
+          "Plan de Reprise d'Activité (PRA) : capacité à relancer le service après un sinistre majeur.",
+      },
     ] as const;
     for (const { role, name, description } of controls) {
       const control = this.filters().getByRole(role, { name, exact: true });
@@ -149,11 +155,6 @@ export class AccessibilitySearchPage extends SearchPage {
           "Filtre les applications selon leur statut de cycle de vie (en construction, en production, décommissionnée…).",
       },
       {
-        name: "Conformité",
-        description:
-          "Filtre les applications selon leurs critères de conformité (continuité d'activité, sécurité, accessibilité, protection des données…).",
-      },
-      {
         name: "Indice de qualité",
         description:
           /Filtre les applications selon leur indice de qualité.*entre 0% et 100%/,
@@ -164,6 +165,19 @@ export class AccessibilitySearchPage extends SearchPage {
       await expect(group).toHaveAccessibleName(name);
       await expect(group).toHaveAccessibleDescription(description);
     }
+    const compliance = this.filters().getByRole("group", {
+      name: "Critères de conformité",
+      exact: true,
+    });
+    await expect(compliance.locator(":scope > legend")).toHaveClass(
+      /fr-sr-only/,
+    );
+    await expect(compliance).not.toHaveAttribute("aria-describedby");
+    await expect(
+      compliance.getByRole("button", {
+        name: "Afficher l’aide sur les filtres de conformité",
+      }),
+    ).toHaveCount(0);
     const help = this.filters().getByRole("button", {
       name: "Afficher l’aide sur le filtre Nom de l’application",
       exact: true,

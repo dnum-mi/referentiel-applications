@@ -5,6 +5,7 @@ import { ApplicationSearchResultDto } from "src/applications/dto/get-application
 import { TechnicalDebtPointDto } from "src/applications/dto/technical-debt-point.dto";
 import { ApplicationWithAllRelations } from "src/applications/types/application.type";
 import { PrismaService } from "src/prisma/prisma.service";
+import { relationScopeWhere } from "src/relationship/relation-scope";
 import { CreateTagDto } from "src/tag/dto/tag.dto";
 import {
   ApplicationSearchFilters,
@@ -322,6 +323,7 @@ export class ApplicationRepository implements IApplicationRepository {
   async findAllWithFullRelations(
     where?: Prisma.ApplicationWhereInput,
     orderBy?: Prisma.ApplicationOrderByWithRelationInput,
+    scope?: Prisma.ApplicationWhereInput,
   ): Promise<ApplicationWithAllRelations[]> {
     return await this.prisma.application.findMany({
       where,
@@ -351,9 +353,11 @@ export class ApplicationRepository implements IApplicationRepository {
           },
         },
         relationsAsSource: {
+          where: relationScopeWhere(scope),
           include: { targetApplication: true },
         },
         relationsAsTarget: {
+          where: relationScopeWhere(scope),
           include: { sourceApplication: true },
         },
       },

@@ -10,11 +10,11 @@ import type { ApplicationSearchService } from "./search/application-search.servi
 import type { ExportApplicationsUseCase } from "./usecases/application-export.usecase";
 
 function service({ canRead = true } = {}) {
-  const buildSearchWhere = jest.fn(async () => ({
-    AND: [{ x: 1 }] as object[],
+  const buildSearchQuery = jest.fn(async () => ({
+    where: { AND: [{ x: 1 }] as object[] },
   }));
   const queryBuilder = {
-    buildSearchWhere,
+    buildSearchQuery,
     buildTechnicalDebtInfo: PrismaQueryBuilder.prototype.buildTechnicalDebtInfo,
   } as unknown as PrismaQueryBuilder;
   const fullTextSearch = jest.fn().mockResolvedValue([{ id: "a" }]);
@@ -89,7 +89,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
       );
       const where = { label: { contains: "recherche" } };
       const orderBy = { label: "desc" };
-      const buildSearchWhere = jest.fn(async () => where);
+      const buildSearchQuery = jest.fn(async () => ({ where }));
       const buildOrderBy = jest.fn(() => orderBy);
       const findAllWithFullRelations = jest.fn().mockResolvedValue([]);
       const executeWithApps = jest.fn().mockResolvedValue(Buffer.from("xlsx"));
@@ -102,7 +102,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
           executeWithApps,
           executeHtmlWithApps,
         } as unknown as ExportApplicationsUseCase,
-        { buildSearchWhere, buildOrderBy } as unknown as PrismaQueryBuilder,
+        { buildSearchQuery, buildOrderBy } as unknown as PrismaQueryBuilder,
         { can } as unknown as CheckPermissions,
         {} as ApplicationSearchService,
       );
@@ -119,13 +119,13 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
       const scope = appList
         ? undefined
         : { actorEmail: requestor.email, businessDivisionId: "direction" };
-      expect(buildSearchWhere).toHaveBeenNthCalledWith(
+      expect(buildSearchQuery).toHaveBeenNthCalledWith(
         1,
         filters,
         requestor,
         scope,
       );
-      expect(buildSearchWhere).toHaveBeenNthCalledWith(
+      expect(buildSearchQuery).toHaveBeenNthCalledWith(
         2,
         filters,
         requestor,
@@ -136,11 +136,13 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
         1,
         where,
         orderBy,
+        undefined,
       );
       expect(findAllWithFullRelations).toHaveBeenNthCalledWith(
         2,
         where,
         orderBy,
+        undefined,
       );
       expect(executeWithApps).toHaveBeenCalledWith([]);
       expect(executeHtmlWithApps).toHaveBeenCalledWith([]);
@@ -172,8 +174,8 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
   it.each(["Excel", "Html"] as const)(
     "l'export %s combine le périmètre, le millésime et la recherche préfixe sans pagination",
     async (format) => {
-      const buildSearchWhere = jest.fn(async () => ({
-        AND: [{ label: { contains: "recherche" } }],
+      const buildSearchQuery = jest.fn(async () => ({
+        where: { AND: [{ label: { contains: "recherche" } }] },
       }));
       const orderBy = { label: "desc" };
       const buildOrderBy = jest.fn(() => orderBy);
@@ -193,7 +195,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
           executeHtmlWithApps,
         } as unknown as ExportApplicationsUseCase,
         {
-          buildSearchWhere,
+          buildSearchQuery,
           buildOrderBy,
           buildTechnicalDebtInfo:
             PrismaQueryBuilder.prototype.buildTechnicalDebtInfo,
@@ -225,7 +227,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
         await exportService.exportSearchResultsToHtml(filters, requestor);
       }
 
-      expect(buildSearchWhere).toHaveBeenCalledWith(filters, requestor, {
+      expect(buildSearchQuery).toHaveBeenCalledWith(filters, requestor, {
         actorEmail: requestor.email,
         businessDivisionId: "direction",
       });
@@ -241,6 +243,7 @@ describe("Même recherche et même périmètre dans les exports HTML et Excel", 
           ],
         },
         orderBy,
+        undefined,
       );
       expect(buildOrderBy).toHaveBeenCalledWith("label", "desc");
       const exporter =
@@ -280,7 +283,7 @@ describe("ApplicationExportService — lecture des technologies par fiche", () =
           executeHtmlWithApps,
         } as unknown as ExportApplicationsUseCase,
         {
-          buildSearchWhere: jest.fn().mockResolvedValue({ AND: [] }),
+          buildSearchQuery: jest.fn().mockResolvedValue({ where: { AND: [] } }),
           buildOrderBy: jest.fn().mockReturnValue({ label: "desc" }),
         } as unknown as PrismaQueryBuilder,
         { can } as unknown as CheckPermissions,
@@ -302,6 +305,7 @@ describe("ApplicationExportService — lecture des technologies par fiche", () =
       expect(findAllWithFullRelations).toHaveBeenCalledWith(
         { AND: [] },
         { label: "desc" },
+        undefined,
       );
       expect(can).toHaveBeenCalledWith(
         [Permission.TechnologyRead],

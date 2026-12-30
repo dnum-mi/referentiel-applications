@@ -1,9 +1,55 @@
 import { expect, test } from "@playwright/test";
+import { authority, prepareSession } from "../utils";
 
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 375, height: 800 },
 ]) {
+  for (const [scopeOrganizationId, hint] of [
+    ["org", "Les applications dont vous êtes acteur ou administrateur dans votre périmètre."],
+    [null, "Inclut toutes les applications auxquelles vous avez accès."],
+  ] as const) {
+    const profile = scopeOrganizationId ? "de périmètre" : "global";
+    test(`aides des filtres personnels pour l’administrateur ${profile} (${viewport.width}px)`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await prepareSession(page);
+      await page.route("**/api/v2/**", (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith("/config"))
+          return route.fulfill({ json: { oidcConfigUrl: `${authority}/.well-known/openid-configuration`, oidcClientId: "refapp-test" } });
+        if (path.endsWith("/users/me"))
+          return route.fulfill({ json: { email: "admin@example.test", role: "ADMIN", scopeOrganizationId, additionalPermissions: [] } });
+        return route.fulfill({ json: [] });
+      });
+      await page.goto("/tests/browser/fixtures/filterHelp.html");
+      if (viewport.width < 768) {
+        await page.getByRole("button", { name: "Ouvrir les filtres" }).click();
+      } else {
+        const sidebar = await page.getByTestId("sidebar-filter").boundingBox();
+        const close = await page.getByRole("button", { name: "Fermer les filtres" }).boundingBox();
+        expect(close!.x).toBeGreaterThanOrEqual(sidebar!.x + sidebar!.width);
+      }
+      for (const [name, description] of [
+        ["Mes Applications", hint],
+        ["Mes Abonnements", "Affiche uniquement les applications auxquelles vous êtes abonné."],
+      ]) {
+        const toggle = page.getByRole("checkbox", { name, exact: true });
+        const help = page.getByRole("button", { name: `Afficher l’aide sur le filtre ${name}` });
+        const tooltip = page.getByText(description, { exact: true });
+        await expect(toggle).toHaveAccessibleDescription(description);
+        await expect(tooltip).toBeHidden();
+        await help.click();
+        await expect(tooltip).toHaveCSS("opacity", "1");
+        await expect(tooltip).toBeInViewport({ ratio: 1 });
+        await expect(toggle).not.toBeChecked();
+        await help.press("Escape");
+        await expect(tooltip).toBeHidden();
+        await toggle.press("Space");
+        await expect(toggle).toBeChecked();
+      }
+    });
+  }
+
   test(`les aides restent distinctes des noms et accessibles au clavier (${viewport.width}px)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.route("**/api/v2/**", async (route) => {
@@ -34,7 +80,13 @@ for (const viewport of [
       "Affiche uniquement les applications sans hébergement renseigné.",
     );
     await expect(sidebar.getByRole("combobox", { name: "Direction métier", exact: true })).toBeVisible();
-    for (const name of ["Tags", "Conformité", "Indice de qualité", "Statut de l'application", "Priorité de redémarrage"]) {
+    const compliance = sidebar.getByRole("group", { name: "Critères de conformité", exact: true });
+    await expect(compliance).toBeVisible();
+    await expect(compliance.locator(":scope > legend")).toHaveCSS("height", "1px");
+    await sidebar.getByRole("button", { name: "Conformités", exact: true }).press("Tab");
+    await expect(compliance.getByRole("combobox", { name: "PRA", exact: true })).toBeFocused();
+    await expect(compliance.getByText("PRA", { exact: true })).toBeInViewport({ ratio: 1 });
+    for (const name of ["Tags", "Indice de qualité", "Statut de l'application", "Priorité de redémarrage"]) {
       const group = sidebar.getByRole("group", { name, exact: true });
       await expect(group).toBeVisible();
       await expect(group).toHaveAccessibleDescription(/.+/);

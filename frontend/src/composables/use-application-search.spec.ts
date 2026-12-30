@@ -1,14 +1,16 @@
 import { effectScope, nextTick } from "vue";
 import { Permission, Roles, type UserWithPermissions } from "@/client/types.gen";
 
-const { countApplications, debtPoints, searchMock, replaceMock, routeMock, countTechnicalDebtPoints } = vi.hoisted(() => ({
-  countApplications: vi.fn().mockResolvedValue(0),
-  debtPoints: vi.fn(),
-  searchMock: vi.fn(),
-  replaceMock: vi.fn(),
-  routeMock: { query: {} as Record<string, string | (string | null)[]> },
-  countTechnicalDebtPoints: vi.fn(),
-}));
+const { countApplications, invalidateApplicationCount, debtPoints, searchMock, replaceMock, routeMock, countTechnicalDebtPoints } =
+  vi.hoisted(() => ({
+    countApplications: vi.fn().mockResolvedValue(0),
+    invalidateApplicationCount: vi.fn(),
+    debtPoints: vi.fn(),
+    searchMock: vi.fn(),
+    replaceMock: vi.fn(),
+    routeMock: { query: {} as Record<string, string | (string | null)[]> },
+    countTechnicalDebtPoints: vi.fn(),
+  }));
 const userStore = await vi.hoisted(async () => {
   const { reactive } = await import("vue");
   return reactive({ hasApplicationAccess: true, user: undefined as Partial<UserWithPermissions> | undefined });
@@ -18,7 +20,7 @@ vi.mock("@/api/index.js", () => ({
 }));
 vi.mock("vue-router", () => ({ useRoute: () => routeMock, useRouter: () => ({ replace: replaceMock }) }));
 vi.mock("@/stores/statisticsStore", () => ({
-  useStatisticsStore: () => ({ countApplications, countTechnicalDebtPoints }),
+  useStatisticsStore: () => ({ countApplications, invalidateApplicationCount, countTechnicalDebtPoints }),
 }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 
@@ -56,6 +58,7 @@ describe("useApplicationSearch — debounce partagé", () => {
       scopeOrganizationId: null,
     };
     countTechnicalDebtPoints.mockReset();
+    invalidateApplicationCount.mockReset();
     scope = effectScope();
     ({ useApplicationSearch } = await import("./use-application-search"));
     searchMock.mockReset().mockResolvedValue({
@@ -81,6 +84,19 @@ describe("useApplicationSearch — debounce partagé", () => {
     expect(search.hasActiveFilters()).toBe(true);
     search.resetFilters();
     expect(search.hasActiveFilters()).toBe(false);
+  });
+
+  it("désactive Mes applications en conservant la recherche, le statut et le tri dans l’URL et la requête", async () => {
+    const criteria = { q: "Atlas", currentStatus__in: "in_production", order: "desc" };
+    routeMock.query = { ...criteria, myApplications: "true", page: "2" };
+    const search = scope.run(useApplicationSearch)!;
+    expect(search.filters.value.myApplications).toBe(true);
+    search.setFilter({ myApplications: undefined, page: 0 });
+    await nextTick();
+    expect(replaceMock).toHaveBeenLastCalledWith({ query: criteria });
+    const { query } = searchMock.mock.calls[0][0];
+    expect(query).toMatchObject({ ...criteria, currentStatus__in: ["in_production"], page: 0 });
+    expect(query).not.toHaveProperty("myApplications");
   });
 
   it("conserve le millésime par défaut et le périmètre imposé de Time", () => {
@@ -335,6 +351,7 @@ describe("useApplicationSearch — debounce partagé", () => {
 
     changeAccess();
 
+    expect(invalidateApplicationCount).toHaveBeenCalledTimes(1);
     expect(search.results.value).toEqual([]);
     expect(second.results.value).toEqual([]);
     expect(search.technicalDebtPoints.value).toEqual([]);

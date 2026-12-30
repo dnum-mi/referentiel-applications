@@ -40,7 +40,7 @@ Le présent document a été rédigé en confrontant la vue produit aux sources 
 
 - **texte** : recherche globale (`search`), par label, par nom court (`shortName`) ;
 - **classification** : tags, type d'application, priorité de redémarrage (`priorityRestart`) ;
-- **acteurs** : type d'acteur (`actorType`), email d'acteur, absence de MOA / MOE (`missingMoa`, `missingMoe`), filtre « Mes applications » (`myApplications`, qui inclut les acteurs de groupe via l'organisation de l'utilisateur), filtre « abonné » (`subscribersEmail`) ;
+- **acteurs** : type d'acteur (`actorType`), email d'acteur, absence de MOA / MOE (`missingMoa`, `missingMoe`), filtre « Mes applications » (`myApplications`), filtre « abonné » (`subscribersEmail`) ;
 - **organisation** et **direction métier MOA** ;
 - **hébergement** : recherche libre, site, plateforme, fournisseur, bâtiment, salle, absence d'hébergement (`missingHosting`) ;
 - **statut** : un ou plusieurs statuts courants, absence de statut ;
@@ -59,7 +59,21 @@ La recherche reste globale : tous les mots doivent être présents sur la fiche,
 - Filtres : `frontend/src/components/search/` (`FiltersPanel.vue`, `SidebarFilter.vue`, `ActorFilter.vue`, `ComplianceFilter.vue`, `HostingFilter.vue`, `QualityFilter.vue`, `RelationFilter.vue`, `StatusFilter.vue`, `PriorityRestartFilter.vue`, `DataFilter.vue`, `ApplicationFilter.vue`, `SearchHeader.vue`).
 - Back : `GET /applications` (recherche unifiée), `backend/src/applications/dto/search-application.dto.ts`, `backend/src/applications/application.service.ts` (`search`).
 
-**Permission.** `AppList` + `AppRead` (socle Visiteur). Le filtre « Mes applications » repose sur le rattachement de l'utilisateur comme acteur (couche 3).
+**Permission.** `AppList` + `AppRead` (socle Visiteur).
+
+**Mes applications.** Filtre désactivé, un administrateur de périmètre retrouve son catalogue habituel, y compris les applications hors périmètre que ses droits et les autres critères lui permettent de lister. Le filtre ne donne aucun droit supplémentaire sur les données des fiches.
+
+Filtre activé, le catalogue et la vue TIME tiennent compte du rôle effectif de la session.
+
+| Profil                         | Applications retenues                                                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utilisateur non administrateur | Fiches où son adresse e-mail figure parmi les acteurs ou dont un acteur de groupe représente son organisation ou une organisation parente.                 |
+| Administrateur de périmètre    | Applications qu’il administre ou auxquelles il est affecté à titre individuel ou via un groupe, même hors périmètre. Chaque fiche apparaît une seule fois. |
+| Administrateur global          | Toutes les fiches accessibles.                                                                                                                             |
+
+Une application relève du périmètre administratif si un acteur, même avec « Rattaché(e) » à « Non », ou une direction métier la relie à l’organisation administrée ou à l’une de ses organisations filles. La recherche, le tri et les autres filtres restent actifs. En cas de délégation ou d’impersonation, les restrictions de visibilité restent applicables.
+
+Tous les profils disposent d’une icône « ? » à côté de **Mes applications** et de **Mes abonnements**. Elle ouvre une aide sans modifier les filtres. La première explique la sélection selon le rôle, la seconde rappelle que le filtre affiche uniquement les applications auxquelles l’utilisateur est abonné.
 
 **Filtres sauvegardés.** Chaque utilisateur peut sauvegarder sa combinaison de filtres courante sous un nom, pour la réappliquer plus tard sans ressaisir chaque critère. Sauvegarder sous un nom déjà utilisé remplace le filtre existant (upsert). Le renommage est une action distincte : il conserve les critères enregistrés et la recherche en cours. Le nom, après suppression des espaces en début et fin, doit contenir entre 1 et 100 caractères ; un nom pris par un autre filtre du même utilisateur est refusé sans écrasement. Conserver le nom actuel est accepté. En cas d'échec, le dialogue conserve la saisie pour permettre un nouvel essai. Les filtres sont personnels : un utilisateur ne voit, ne renomme et ne supprime que les siens.
 

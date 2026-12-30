@@ -13,7 +13,11 @@ const userStore = await vi.hoisted(async () => {
 vi.mock("@/api/index.js", () => ({ default: { applicationControllerSearch: searchMock } }));
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 vi.mock("@/stores/statisticsStore", () => ({
-  useStatisticsStore: () => ({ countApplications: vi.fn().mockResolvedValue(0), countTechnicalDebtPoints: vi.fn() }),
+  useStatisticsStore: () => ({
+    countApplications: vi.fn().mockResolvedValue(0),
+    countTechnicalDebtPoints: vi.fn(),
+    invalidateApplicationCount: vi.fn(),
+  }),
 }));
 const route = vi.hoisted(() => ({ query: {}, name: undefined as string | undefined }));
 vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ push: pushMock }) }));

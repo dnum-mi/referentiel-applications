@@ -2,6 +2,7 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { DsfrCheckbox, DsfrCheckboxSet, DsfrSelect, DsfrInput } from "@gouvminint/vue-dsfr";
 import type { Filters } from "@/composables/use-application-search";
+import { complianceFilterCriteria, complianceFilterTooltips } from "@/constants/dictionary";
 import ActorFilter from "./ActorFilter.vue";
 import ApplicationFilter from "./ApplicationFilter.vue";
 import CampaignFilter from "./CampaignFilter.vue";
@@ -115,8 +116,20 @@ describe("Aides et champs de filtres", () => {
     expect(wrapper.get(selector).element).toHaveAccessibleDescription(description);
   });
 
+  it("nomme le groupe de conformité sans doubler le titre de l’accordéon et conserve les aides individuelles", () => {
+    const wrapper = mount(ComplianceFilter, { attachTo: document.body });
+    const group = wrapper.get("fieldset");
+    expect(group.element).toHaveAccessibleName("Critères de conformité");
+    expect(group.get("legend").classes()).toContain("fr-sr-only");
+    expect(group.element).not.toHaveAttribute("aria-describedby");
+    expect(group.findAll(".fr-btn--tooltip")).toHaveLength(complianceFilterCriteria.length);
+    for (const criterion of complianceFilterCriteria) {
+      const select = group.get(`[data-testid="compliance-option-${criterion}"]`);
+      expect(select.element).toHaveAccessibleDescription(complianceFilterTooltips[criterion]);
+    }
+  });
+
   it.each([
-    { component: ComplianceFilter, name: "Conformité" },
     { component: QualityFilter, name: "Indice de qualité" },
     { component: StatusFilter, name: "Statut de l'application" },
     { component: PriorityRestartFilter, name: "Priorité de redémarrage" },

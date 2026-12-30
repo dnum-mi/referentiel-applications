@@ -1,5 +1,7 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import { relationScopeWhere } from "src/relationship/relation-scope";
 import { ForbiddenException, Injectable } from "@nestjs/common";
-import { Permission, Prisma } from "@prisma/client";
+import { Permission, Prisma, Roles } from "@prisma/client";
 import type { RelationType } from "@prisma/client";
 import { RelationTypeFilter } from "../relationship/application/dto/relation-type.dto";
 import { ApplicationSearchFilters } from "src/applications/infrastructure/repository/application.repository.interface";
@@ -11,9 +13,15 @@ import {
   pdmaFilledWhereClause,
 } from "src/common/utils/compliance-presence.utils";
 import { technologyScopeWhere } from "src/technology/technology-scope";
-import { globalPermissions } from "src/permissions/delegated-auth";
+import {
+  DELEGATED_AUTH,
+  globalPermissions,
+} from "src/permissions/delegated-auth";
+import { IMPERSONATION_AUTH } from "src/permissions/impersonation-auth";
 import { homologationWhere } from "./homologation-filter";
 import { eolStatusWhere } from "src/technology/utils/eol-status";
+
+type RestrictedFilter = { actorEmail?: string; businessDivisionId?: string };
 
 /**
  * Clauses Prisma par critère de conformité et par état de filtre :
@@ -71,7 +79,21 @@ export class PrismaQueryBuilder {
   public async buildSearchWhere(
     filters: ApplicationSearchFilters,
     requestor: Requestor,
-    restrictedFilter?: { actorEmail?: string; businessDivisionId?: string },
+    restrictedFilter?: RestrictedFilter,
+  ) {
+    const { where } = await this.buildSearchQuery(
+      filters,
+      requestor,
+      restrictedFilter,
+    );
+    return where;
+  }
+
+  // Les exports réutilisent le périmètre des relations sans résoudre les groupes une seconde fois.
+  public async buildSearchQuery(
+    filters: ApplicationSearchFilters,
+    requestor: Requestor,
+    restrictedFilter?: RestrictedFilter,
   ) {
     const { shortName, priorityRestart } = filters;
 
@@ -88,16 +110,23 @@ export class PrismaQueryBuilder {
       if (technologyScope) where.AND.push(technologyScope);
     }
 
-    // Applications couvertes par un acteur groupe d'une organisation ancêtre. On résout
-    // des applicationId, et non des types d'acteur : cf. QueryBuilderGroupActor.
-    const groupApplicationIds: string[] =
-      filters.myApplications && requestor?.organization?.path
-        ? (
-            await this.prisma.$queryRaw<{ applicationId: string }[]>(
-              this.queryBuilderGroupActor.buildApplicationIds(requestor),
-            )
-          ).map((a) => a.applicationId)
-        : [];
+    let relationScope: Prisma.ApplicationWhereInput | undefined;
+    if (filters.myApplications) {
+      relationScope = applicationScopeWhere(requestor);
+      if (requestor.role !== Roles.ADMIN) {
+        where.AND.push({ OR: await this.assignmentClauses(requestor) });
+      } else if (
+        relationScope &&
+        !requestor[DELEGATED_AUTH] &&
+        !requestor[IMPERSONATION_AUTH]
+      ) {
+        // En délégation ou en impersonation, le périmètre effectif reste un plafond.
+        relationScope = {
+          OR: [relationScope, ...(await this.assignmentClauses(requestor))],
+        };
+      }
+      if (relationScope) where.AND.push(relationScope);
+    }
 
     if (restrictedFilter?.actorEmail || restrictedFilter?.businessDivisionId) {
       const orConditions: Prisma.ApplicationWhereInput[] = [];
@@ -348,26 +377,6 @@ export class PrismaQueryBuilder {
         },
       },
       {
-        condition: filters.myApplications,
-        whereClause: {
-          OR: [
-            {
-              actors: {
-                some: {
-                  email: {
-                    equals: requestor.email,
-                    mode: "insensitive" as const,
-                  },
-                },
-              },
-            },
-            ...(groupApplicationIds.length > 0
-              ? [{ id: { in: groupApplicationIds } }]
-              : []),
-          ],
-        },
-      },
-      {
         condition: filters.missingMoa,
         whereClause: {
           actors: {
@@ -532,21 +541,44 @@ export class PrismaQueryBuilder {
 
     // Filtre IQ : la plage iqGte/iqLte s'applique aux applications notées ;
     // iq__isNull ajoute (ou non) les applications sans IQ (décommissionnées/supprimées).
-    where.AND.push({
-      OR: [
-        {
-          quality: {
-            gte: filters.iqGte,
-            lte: filters.iqLte,
+    where.AND.push(
+      {
+        OR: [
+          {
+            quality: {
+              gte: filters.iqGte,
+              lte: filters.iqLte,
+            },
           },
+          ...(filters.iq__isNull === true ? [{ quality: null }] : []),
+        ],
+      },
+      this.buildRelationsQuery(filters, relationScope),
+    );
+
+    return { where, relationScope };
+  }
+
+  private async assignmentClauses(
+    requestor: Requestor,
+  ): Promise<Prisma.ApplicationWhereInput[]> {
+    const clauses: Prisma.ApplicationWhereInput[] = [
+      {
+        actors: {
+          some: { email: { equals: requestor.email, mode: "insensitive" } },
         },
-        ...(filters.iq__isNull === true ? [{ quality: null }] : []),
-      ],
-    });
-
-    where.AND.push(this.buildRelationsQuery(filters));
-
-    return where;
+      },
+    ];
+    if (requestor.organization?.path) {
+      const groups = await this.prisma.$queryRaw<{ applicationId: string }[]>(
+        this.queryBuilderGroupActor.buildApplicationIds(requestor),
+      );
+      if (groups.length)
+        clauses.push({
+          id: { in: groups.map((group) => group.applicationId) },
+        });
+    }
+    return clauses;
   }
 
   private buildTechnologyScopeWhere(
@@ -565,7 +597,9 @@ export class PrismaQueryBuilder {
 
   private buildRelationsQuery(
     filters: ApplicationSearchFilters,
+    scope?: Prisma.ApplicationWhereInput,
   ): Prisma.ApplicationWhereInput {
+    const visibleRelation = relationScopeWhere(scope);
     const includeQueries: Prisma.ApplicationWhereInput[] = [];
     const excludeQueries: Prisma.ApplicationWhereInput[] = [];
     const RELATION_TYPE_TO_SIDE = {
@@ -600,6 +634,7 @@ export class PrismaQueryBuilder {
       const query: Prisma.ApplicationWhereInput = {
         [relationTypeToSide.side]: {
           some: {
+            ...visibleRelation,
             [relationTypeToSide.foreignKey]: relationAppId,
             type,
           },
@@ -633,12 +668,20 @@ export class PrismaQueryBuilder {
         OR: [
           {
             relationsAsSource: {
-              some: { applicationTargetId: relationAppId, type },
+              some: {
+                ...visibleRelation,
+                applicationTargetId: relationAppId,
+                type,
+              },
             },
           },
           {
             relationsAsTarget: {
-              some: { applicationSourceId: relationAppId, type },
+              some: {
+                ...visibleRelation,
+                applicationSourceId: relationAppId,
+                type,
+              },
             },
           },
         ],
@@ -665,10 +708,14 @@ export class PrismaQueryBuilder {
       const query: Prisma.ApplicationWhereInput = {
         OR: [
           {
-            relationsAsSource: { some: { mediationServiceId: relationAppId } },
+            relationsAsSource: {
+              some: { ...visibleRelation, mediationServiceId: relationAppId },
+            },
           },
           {
-            relationsAsTarget: { some: { mediationServiceId: relationAppId } },
+            relationsAsTarget: {
+              some: { ...visibleRelation, mediationServiceId: relationAppId },
+            },
           },
         ],
       };

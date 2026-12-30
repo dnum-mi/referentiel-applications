@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, useId, watch, provide } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useRoute } from "vue-router";
+import { Roles } from "@/client/types.gen";
 import { useApplicationSearch } from "@/composables/use-application-search";
 import { useMditCampaigns } from "@/composables/use-mdit-campaigns";
 import CampaignFilter from "@/components/search/CampaignFilter.vue";
@@ -16,7 +17,7 @@ import { useStatisticsStore } from "@/stores/statisticsStore";
 import { useUserStore } from "@/stores/userStore";
 import SavedFiltersPanel from "./SavedFiltersPanel.vue";
 import StatusFilter from "./StatusFilter.vue";
-import { DsfrButton, DsfrToggleSwitch, registerAccordionKey } from "@gouvminint/vue-dsfr";
+import { DsfrButton, registerAccordionKey } from "@gouvminint/vue-dsfr";
 
 defineOptions({ inheritAttrs: false });
 
@@ -83,20 +84,23 @@ provide(registerAccordionKey, () => {
   };
 });
 
-const isMyAppsFilterActive = computed(() => {
-  return !!(userStore.user?.email && filters.value.myApplications);
+const isMyAppsFilterActive = computed({
+  get: () => !!filters.value.myApplications,
+  set: (value: boolean) => setFilter({ myApplications: value ? true : undefined, page: 0 }),
 });
 
-const isSubscribedAppsFilterActive = computed(() => {
-  return !!(userStore.user?.email && filters.value.subscribersEmail);
+const myAppsHint = computed(() => {
+  const user = userStore.user;
+  if (user?.role !== Roles.ADMIN) return "Inclut les applications où vous êtes acteur à titre individuel ou via un groupe.";
+  return user.scopeOrganizationId
+    ? "Les applications dont vous êtes acteur ou administrateur dans votre périmètre."
+    : "Inclut toutes les applications auxquelles vous avez accès.";
 });
 
-function toggleMyAppsFilter(value: boolean) {
-  setFilter({ myApplications: value ? true : undefined, page: 0 });
-}
-function toggleSubscribedAppsFilter(value: boolean) {
-  setFilter({ subscribersEmail: value ? true : undefined, page: 0 });
-}
+const isSubscribedAppsFilterActive = computed({
+  get: () => !!(userStore.user?.email && filters.value.subscribersEmail),
+  set: (value: boolean) => setFilter({ subscribersEmail: value ? true : undefined, page: 0 }),
+});
 
 const total = computed(() => {
   return props.type === "applications" ? applicationsTotal : statsStore.technicalDebtPointTotal;
@@ -146,25 +150,49 @@ const total = computed(() => {
           >
         </p>
 
-        <DsfrToggleSwitch
-          v-if="userStore.user?.email"
-          :disabled="props.isLockMyPermission"
-          :model-value="isMyAppsFilterActive"
-          label="Mes Applications"
-          no-text
-          data-testid="my-apps-filter-toggle"
-          class="my-toggle-nowrap"
-          @update:model-value="toggleMyAppsFilter"
-        />
+        <!-- DsfrToggleSwitch impose le libellé comme description et ne permet pas de relier l’aide au champ. -->
+        <FilterWithHelp v-if="userStore.user?.email">
+          <div class="fr-toggle" data-testid="my-apps-filter-toggle">
+            <input
+              :id="`${sidebarId}-my-apps`"
+              v-model="isMyAppsFilterActive"
+              type="checkbox"
+              class="fr-toggle__input"
+              :disabled="props.isLockMyPermission"
+              :aria-describedby="`${sidebarId}-my-apps-hint`"
+            />
+            <label class="fr-toggle__label" :for="`${sidebarId}-my-apps`">Mes Applications</label>
+          </div>
+          <template #help>
+            <DsfrTooltip
+              :id="`${sidebarId}-my-apps-hint`"
+              class="fr-mt-n1v"
+              aria-label="Afficher l’aide sur le filtre Mes Applications"
+              :content="myAppsHint"
+            />
+          </template>
+        </FilterWithHelp>
 
-        <DsfrToggleSwitch
-          :model-value="isSubscribedAppsFilterActive"
-          label="Mes Abonnements"
-          no-text
-          data-testid="my-apps-filter-toggle-subscribed"
-          class="my-toggle-nowrap"
-          @update:model-value="toggleSubscribedAppsFilter"
-        />
+        <FilterWithHelp>
+          <div class="fr-toggle" data-testid="my-apps-filter-toggle-subscribed">
+            <input
+              :id="`${sidebarId}-subscriptions`"
+              v-model="isSubscribedAppsFilterActive"
+              type="checkbox"
+              class="fr-toggle__input"
+              :aria-describedby="`${sidebarId}-subscriptions-hint`"
+            />
+            <label class="fr-toggle__label" :for="`${sidebarId}-subscriptions`">Mes Abonnements</label>
+          </div>
+          <template #help>
+            <DsfrTooltip
+              :id="`${sidebarId}-subscriptions-hint`"
+              class="fr-mt-n1v"
+              aria-label="Afficher l’aide sur le filtre Mes Abonnements"
+              content="Affiche uniquement les applications auxquelles vous êtes abonné."
+            />
+          </template>
+        </FilterWithHelp>
 
         <DsfrAccordion title="Portefeuilles" class="fr-pt-3v" data-testid="sidebar-accordion-portfolio">
           <BusinessDivisionSearch
@@ -218,12 +246,17 @@ const total = computed(() => {
 </template>
 
 <style scoped>
-:deep(.fr-toggle__label) {
-  white-space: nowrap;
+.fr-toggle__label::before {
+  margin-right: 1rem;
+}
+
+.sidebar,
+.sidebar-toggle {
+  --sidebar-width: 280px;
 }
 
 .sidebar {
-  width: 280px;
+  width: var(--sidebar-width);
   flex-shrink: 0;
   border-right: 1px solid var(--border-contrast-grey);
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.03);
@@ -264,6 +297,11 @@ const total = computed(() => {
 
 .sidebar-toggle:hover {
   background-color: var(--background-default-grey-hover);
+}
+
+.sidebar-toggle[aria-expanded="true"] {
+  left: var(--sidebar-width);
+  z-index: 4;
 }
 
 .sidebar-toggle-icon {
