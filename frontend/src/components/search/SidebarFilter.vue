@@ -93,7 +93,7 @@ const myAppsHint = computed(() => {
   const user = userStore.user;
   if (user?.role !== Roles.ADMIN) return "Inclut les applications où vous êtes acteur à titre individuel ou via un groupe.";
   return user.scopeOrganizationId
-    ? "Les applications dont vous êtes acteur ou que vous administrez dans votre périmètre."
+    ? "Les applications dont vous êtes acteur ou administrateur dans votre périmètre."
     : "Inclut toutes les applications auxquelles vous avez accès.";
 });
 
