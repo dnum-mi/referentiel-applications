@@ -1,14 +1,28 @@
 import { Injectable, NestMiddleware } from "@nestjs/common";
+import { Permission, Roles } from "@prisma/client";
 import { NextFunction, Request, Response } from "express";
 import { LoggerService } from "src/logger/logger.service";
+import { globalPermissions } from "src/permissions/delegated-auth";
 import { PrismaService } from "src/prisma/prisma.service";
 import { Requestor } from "src/user/entities/user.entity";
 
-const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+// Le principal effectif tient déjà compte des délégations et de
+// l’impersonation. Ne pas reconstruire ces droits à la lecture du journal.
+function technologyAccess(user: Requestor) {
+  const delegated =
+    user.role !== Roles.ADMIN &&
+    globalPermissions(user).includes(Permission.TechnologyList);
+  return {
+    accessRole: user.role,
+    accessPermission: delegated ? Permission.TechnologyList : null,
+    accessScope:
+      user.scopeOrganization?.path || user.scopeOrganizationId || null,
+  };
+}
 
 /**
- * Journal centralisé des actions (#2224) : enregistre chaque requête mutante
- * dans `ActionLog`, avec l'identité effective et, le cas échéant,
+ * Journal centralisé des mutations et des accès à Technologies (#2224, US-23).
+ * Enregistre l'identité effective et, le cas échéant,
  * l'administrateur réel derrière une impersonation (rattachée à sa session).
  *
  * Branché APRÈS AuthMiddleware (qui pose `req.user` / `req.impersonator`).
@@ -24,10 +38,6 @@ export class ActionLogMiddleware implements NestMiddleware {
   ) {}
 
   use(req: Request, res: Response, next: NextFunction) {
-    if (!MUTATING_METHODS.has(req.method)) {
-      return next();
-    }
-
     res.on("finish", () => {
       const user = req.user;
       // Pas d'utilisateur résolu (401 d'authentification) : rien à attribuer.
@@ -67,6 +77,7 @@ export class ActionLogMiddleware implements NestMiddleware {
           path: (req.originalUrl ?? req.url).split("?")[0],
           statusCode: res.statusCode,
           userId: user.id,
+          ...(req.method === "GET" && technologyAccess(user)),
           impersonatorId: impersonator?.id ?? null,
           impersonationLogId,
         },

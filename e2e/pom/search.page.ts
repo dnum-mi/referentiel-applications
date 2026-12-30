@@ -849,7 +849,8 @@ export class SearchPage extends BasePage {
       const beforeScroll = await scrollContainer.evaluate(
         (element) => element.scrollLeft,
       );
-      await scrollContainer.press("ArrowRight");
+      // Sur WebKit macOS, relâcher la touche dans la même trame empêche le défilement natif.
+      await scrollContainer.press("ArrowRight", { delay: 50 });
       await expect
         .poll(() => scrollContainer.evaluate((element) => element.scrollLeft))
         .toBeGreaterThan(beforeScroll);

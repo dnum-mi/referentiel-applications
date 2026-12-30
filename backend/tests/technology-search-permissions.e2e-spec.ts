@@ -184,6 +184,7 @@ describe("Recherche globale — confidentialité des technologies", () => {
       await prisma.userConnexionLog.deleteMany({
         where: { userId: { in: userIds } },
       });
+      await prisma.actionLog.deleteMany({ where: { userId: { in: userIds } } });
       await prisma.user.deleteMany({ where: { id: { in: userIds } } });
       await prisma.organization.deleteMany({
         where: { id: { in: organizationIds } },

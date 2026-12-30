@@ -1,13 +1,13 @@
 # Protocole de non-régression — Pages transverses (`TRV-`)
 
 > Pages utilitaires & transverses : plan du site (`/plan-du-site`), accessibilité (`/accessibilite`)
-> et page « 404 » (route inconnue). Cas légers de non-régression de la navigation. Utilisateur par
+> et page « 404 » (route inconnue), accès aux technologies. Cas légers de non-régression de la navigation. Utilisateur par
 > défaut connecté : `admin` / `pass`.
 
-| Légende           |                                           |
-| :---------------- | :---------------------------------------- |
-| **Automatisé** ✅ | `e2e/tests/transverse.spec.ts`            |
-| **Statut**        | ✅ 100 % des cas automatisés (POM strict) |
+| Légende           |                                                    |
+| :---------------- | :------------------------------------------------- |
+| **Automatisé** ✅ | `e2e/tests/transverse.spec.ts`                     |
+| **Statut**        | 9 cas automatisés, TRV-09 à compléter manuellement |
 
 ---
 
@@ -74,7 +74,7 @@
 
 - **Datafeature** : profils lecture et écriture avec puis sans capacité individuelle `TechnologyList` ;
   administrateurs sans capacité individuelle, avec un périmètre A puis sans périmètre. Applications rattachées à A, à un
-  descendant, à une direction métier de A, à une organisation extérieure et à un faux préfixe de A.
+  descendant, à une direction métier de A, à une organisation extérieure et à un faux préfixe de A. Comparer aussi les organisations `POLE_1` et `POLE-1` dans la liste et l’export.
 - **Action** : ouvrir le menu, le plan du site et `/technologies` directement ; rechercher une
   application extérieure, filtrer sur son organisation puis paginer. Retirer une capacité individuelle,
   rétrograder un administrateur ou modifier le périmètre et actualiser les droits de la session.
@@ -87,3 +87,15 @@
   sans délégation individuelle retire l'accès ; modifier son périmètre restreint la vue.
 - **Limites de cette version** : aucun accès pour `VISITOR` ; les droits d'acteur hors périmètre
   n'élargissent pas la vue. Les droits de l'onglet Technologies des fiches restent inchangés.
+
+### TRV-10 — Accès au menu Technologies, révocation et journal d’audit (US-23) ✅
+
+- **Datafeature** : Utiliser `QA-EOL`, un lecteur sans périmètre sous impersonation et l’administrateur du périmètre `TOTO`.
+- **Action** : Accorder « Consulter les technologies » au lecteur, ouvrir la page par le menu et chercher `QA-EOL`.
+  Retirer la capacité, puis ouvrir `/technologies` et `/fins-de-vie`. Consulter le journal en tant
+  qu’administrateur global et refaire la recherche en tant qu’administrateur de `TOTO`.
+- **Résultat attendu** : Le lecteur voit la technologie Vue.js de `QA-EOL` sans pouvoir exporter.
+  Après révocation, les liens disparaissent du menu et du plan du site. Les deux URL ramènent à l’accueil
+  avec le message « Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre. »
+  Le journal indique le lecteur, l’administrateur réel, la capacité et le périmètre global de la consultation.
+  L’administrateur de `TOTO` obtient zéro résultat pour cette application extérieure.

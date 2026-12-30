@@ -9,6 +9,7 @@ import { routeNames } from "@/router/route-names";
 import type { TableColumn, TableSortEvent } from "@/types/table";
 import type { EndOfLifeApplicationDto, EndOfLifeTechnologyDto } from "@/client/types.gen";
 import { EOL_STATUS_BADGE_TYPE, EOL_STATUS_LABELS } from "@/utils/eol-status";
+import { TECHNOLOGY_ACCESS_DENIED } from "@/utils/api-error-messages";
 import { useUserStore } from "@/stores/userStore";
 import { useToasterStore } from "@/stores/toasterStore";
 import { useRouter } from "vue-router";
@@ -176,6 +177,7 @@ watch(
   () => store.accessContext,
   () => {
     if (!userStore.canListTechnologies) {
+      if (userStore.user) toaster.addErrorMessage(TECHNOLOGY_ACCESS_DENIED);
       void router.replace({ name: routeNames.ACCUEIL });
       return;
     }

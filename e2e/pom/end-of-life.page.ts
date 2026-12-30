@@ -24,6 +24,43 @@ export class EndOfLifePage extends BasePage {
     await expect(this.title()).toHaveText("Technologies");
   }
 
+  async expectDirectAccessDenied(path: "/technologies" | "/fins-de-vie") {
+    await this.goto(path);
+    await this.expectToaster(
+      "Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre.",
+    );
+    await expect(this.byTestId("home-title")).toBeVisible();
+    await expect(this.byTestId("end-of-life-page")).toHaveCount(0);
+  }
+
+  async expectExportAbsent() {
+    await expect(this.byTestId("end-of-life-export-excel")).toHaveCount(0);
+  }
+
+  async searchAndExpectTotal(label: string, total: number) {
+    const pending = this.page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().method() === "GET" &&
+        url.pathname.endsWith("/technologies/end-of-life") &&
+        url.searchParams.get("search") === label
+      );
+    });
+    await this.byTestId("end-of-life-page")
+      .getByRole("textbox", { name: "Recherche", exact: true })
+      .fill(label);
+    const response = await pending;
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.total).toBe(total);
+    if (total === 0) {
+      expect(body.results).toEqual([]);
+      await expect(this.empty()).toBeVisible();
+      await expect(this.status()).toContainText("Aucune application concernée");
+      await expect(this.table()).toHaveCount(0);
+    }
+  }
+
   /** La page a chargé : soit un tableau, soit l'état vide explicite — jamais ni l'un ni l'autre. */
   async expectLoaded(): Promise<void> {
     await expect(this.table().or(this.empty()).first()).toBeVisible();

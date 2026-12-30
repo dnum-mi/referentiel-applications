@@ -3,7 +3,8 @@ import { usePaginatedTable } from "@/composables/use-paginated-table";
 import api from "@/api/index";
 import type { ActionLogDto } from "@/client/types.gen";
 import RefAppTable from "@/components/RefAppTable.vue";
-import { formatDateFR } from "@/composables/use-date";
+import { formatDate } from "@/composables/use-date";
+import { PERMISSIONS_LABELS, RolesWording } from "@/utils/roles-utils";
 import type { TableColumn } from "@/types/table";
 import { DsfrSearchBar } from "@gouvminint/vue-dsfr";
 import { watchDebounced } from "@vueuse/core";
@@ -34,15 +35,20 @@ const statusMessage = computed(() => {
   return `${data.value.total} action${data.value.total > 1 ? "s" : ""} journalisée${data.value.total > 1 ? "s" : ""}.`;
 });
 const columns: TableColumn[] = [
-  { field: "date", header: "Date", sortable: false },
+  { field: "date", header: "Date et heure", sortable: false },
   { field: "method", header: "Méthode", sortable: false },
   { field: "path", header: "Chemin", sortable: false },
   { field: "statusCode", header: "Statut", sortable: false },
   { field: "user", header: "Utilisateur", sortable: false },
 ];
 
-// Signalement créé sous impersonation : afficher aussi l'admin réel (#2061), comme
-// pour les Modifications et les Signalements.
+function formatAccess(log: ActionLogDto): string | null {
+  if (!log.accessRole) return null;
+  const grant = log.accessPermission ? PERMISSIONS_LABELS[log.accessPermission] : RolesWording[log.accessRole];
+  const scope = log.accessScope ?? (log.statusCode < 400 ? "Périmètre global" : "Sans périmètre défini");
+  return `${grant} · ${scope}`;
+}
+
 function formatUser(log: ActionLogDto): string {
   return log.impersonator?.email ? `${log.user.email} (via ${log.impersonator.email})` : log.user.email;
 }
@@ -50,7 +56,8 @@ function formatUser(log: ActionLogDto): string {
 const tableRows = computed(() =>
   data.value.results.map((log: ActionLogDto) => ({
     id: log.id,
-    date: formatDateFR(new Date(log.createdAt)),
+    date: formatDate(log.createdAt),
+    access: formatAccess(log),
     method: log.method,
     path: log.path,
     statusCode: log.statusCode,
@@ -69,7 +76,7 @@ onActivated(refresh);
 <template>
   <div>
     <h2 class="fr-h1" data-testid="admin-action-logs-title">Journal des actions</h2>
-    <p>Journal centralisé de toutes les requêtes mutantes de l'application (créations, modifications, suppressions).</p>
+    <p>Ce journal répertorie les créations, modifications et suppressions ainsi que les consultations et exports du menu Technologies.</p>
 
     <div class="fr-grid-row fr-grid-row--gutters fr-mb-2w">
       <div class="fr-col-12 fr-col-md-6">
@@ -135,7 +142,12 @@ onActivated(refresh);
         :total-records="data.total"
         data-testid="admin-action-logs-table"
         @page="onPage"
-      />
+      >
+        <template #body-path="{ data: row }">
+          {{ row.path }}
+          <p v-if="row.access" class="fr-text--sm fr-mb-0">{{ row.access }}</p>
+        </template>
+      </RefAppTable>
     </div>
   </div>
 </template>

@@ -1,3 +1,6 @@
+export const TECHNOLOGY_ACCESS_DENIED =
+  "Accès interdit : vous ne disposez pas des droits nécessaires pour consulter les technologies de ce périmètre.";
+
 export const errorMessages: Record<string, string> = {
   APPLICATION_DATA_NOT_FOUND: "Donnée applicative introuvable.",
   DATA_EXPOSURE_NOT_FOUND: "Exposition de données introuvable.",
@@ -122,7 +125,7 @@ export const errorMessages: Record<string, string> = {
   TECHNOLOGY_FILTER_FORBIDDEN: "Le filtrage des technologies nécessite la permission « {permission} ».",
   TECHNOLOGY_NOT_FOUND: "Technologie introuvable",
   TECHNOLOGY_PRODUCT_DUPLICATE: "Ce produit est déjà renseigné pour cette technologie et cette application",
-  TECHNOLOGY_ROLE_REQUIRED: "L'accès aux technologies nécessite un rôle lecteur, contributeur ou administrateur.",
+  TECHNOLOGY_ROLE_REQUIRED: TECHNOLOGY_ACCESS_DENIED,
   TOKEN_DELETE_FORBIDDEN: "Token introuvable ou droits insuffisants pour le supprimer.",
   TOKEN_DIRECT_LOGIN_REQUIRED: "La création d'un token nécessite une connexion humaine directe.",
   TOKEN_EXPIRATION_INVALID: "La date d’expiration est invalide.",

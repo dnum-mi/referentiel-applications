@@ -44,8 +44,7 @@ describe("QueryBuilderGroupActor — requêtes paramétrées (#2366)", () => {
     assertNoInterpolation(sql, INJECTION);
   });
 
-  // Un path nul devient un paramètre NULL (et non la chaîne "null" interpolée) : le LIKE
-  // n'apparie alors rien, comme attendu.
+  // Un chemin absent reste un paramètre NULL et ne correspond à aucun groupe.
   it("gère un path d'organisation nul sans interpolation", () => {
     const sql = builder.buildApplicationIds(userIn(null));
     expect(sql.values).toContain(null);
@@ -86,8 +85,8 @@ describe("QueryBuilderGroupActor — cloisonnement par organisation (#2416)", ()
     const text = sqlTextOf(builder.buildApplicationIds(userIn("SGAMI/SUD")));
 
     // Un préfixe nu apparierait /SGAMI/SU avec /SGAMI/SUD.
-    expect(text).toContain("|| '/%'");
-    expect(text).not.toMatch(/LIKE lower\(o\.path\) \|\| '%'/);
+    expect(text).toContain("starts_with(lower(?), lower(o.path) || '/')");
+    expect(text).not.toMatch(/\bLIKE\b/i);
     // L'égalité stricte couvre l'organisation elle-même.
     expect(text).toContain("= lower(o.path)");
   });
@@ -97,8 +96,8 @@ describe("QueryBuilderGroupActor — cloisonnement par organisation (#2416)", ()
       builder.buildByApplication("app-1", userIn("SGAMI/SUD")),
     );
 
-    expect(text).toContain("|| '/%'");
-    expect(text).not.toMatch(/LIKE lower\(o\.path\) \|\| '%'/);
+    expect(text).toContain("starts_with(lower(?), lower(o.path) || '/')");
+    expect(text).not.toMatch(/\bLIKE\b/i);
   });
 
   it("écarte les acteurs groupe non rattachés à une application", () => {

@@ -1,6 +1,11 @@
 import { AllExceptionsFilter } from "src/common/filters/all-exceptions.filter";
 import { APP_FILTER } from "@nestjs/core";
-import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import {
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+} from "@nestjs/common";
 import { ConfigModule as NestConfigModule } from "@nestjs/config";
 import { ScheduleModule } from "@nestjs/schedule";
 import { ActionLogModule } from "./action-log/action-log.module";
@@ -39,6 +44,7 @@ import { LabelSourceModule } from "./label-source/label-source.module";
 import { MditCampaignModule } from "./mdit-campaign/mdit-campaign.module";
 import { QualityCampaignModule } from "./quality-campaign/quality-campaign.module";
 import { RgaaModule } from "./rgaa/rgaa.module";
+import { EndOfLifeController } from "./technology/end-of-life.controller";
 import { TechnologyModule } from "./technology/technology.module";
 import { DataCatalogModule } from "./data-catalog/data-catalogue.module";
 import { DataFamilyModule } from "./data-catalog/data-family/data-family.module";
@@ -140,11 +146,17 @@ export class AppModule implements NestModule {
       .exclude(...unauthenticatedRoutes)
       .forRoutes("{*splat}");
 
-    // Après AuthMiddleware : journalise les requêtes mutantes avec l'identité
-    // effective et l'éventuel impersonator posés par celui-ci (#2224).
+    // Seules les lectures du menu Technologies rejoignent le journal des
+    // mutations. Cibler le contrôleur couvre aussi l’export et le préfixe API.
+    const mutations = [
+      RequestMethod.POST,
+      RequestMethod.PATCH,
+      RequestMethod.PUT,
+      RequestMethod.DELETE,
+    ].map((method) => ({ path: "{*splat}", method }));
     consumer
       .apply(ActionLogMiddleware)
       .exclude(...unauthenticatedRoutes)
-      .forRoutes("{*splat}");
+      .forRoutes(...mutations, EndOfLifeController);
   }
 }

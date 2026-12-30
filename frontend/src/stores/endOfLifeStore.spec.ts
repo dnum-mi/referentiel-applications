@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { reactive } from "vue";
 import { Roles, type EndOfLifeApplicationDto } from "@/client/types.gen";
+import { markApiErrorHandled } from "@/utils/api-error";
 import { useEndOfLifeStore } from "./endOfLifeStore";
 
 const { findApplicationsMock, exportApplicationsMock, downloadBlob, addErrorMessage } = vi.hoisted(() => ({
@@ -154,6 +155,54 @@ describe("endOfLifeStore — capacité, identité et périmètre", () => {
     expect(store.total).toBe(0);
     expect(store.isLoading).toBe(false);
     expect(addErrorMessage).toHaveBeenCalledOnce();
+  });
+
+  it("annule aussi l’export en cours lorsque la consultation est refusée par le serveur", async () => {
+    const pending = deferred<{ response: { ok: boolean }; data: Blob }>();
+    exportApplicationsMock.mockReturnValueOnce(pending.promise);
+    findApplicationsMock.mockResolvedValueOnce({
+      response: { ok: false, status: 403 },
+      error: markApiErrorHandled({ code: "PERMISSION_DENIED", params: { permissions: ["TechnologyList"] } }),
+    });
+    const store = useEndOfLifeStore();
+    const download = store.downloadExcel();
+    await store.fetchApplications();
+    pending.resolve({ response: { ok: true }, data: new Blob(["ancien-contexte"]) });
+    await download;
+    expect(downloadBlob).not.toHaveBeenCalled();
+    expect(store.isExporting).toBe(false);
+    expect(addErrorMessage).not.toHaveBeenCalled();
+  });
+
+  it("efface la liste si l’export révèle une perte d’accès et laisse l’intercepteur expliquer le refus", async () => {
+    findApplicationsMock.mockResolvedValueOnce(okResponse("ancienne-liste"));
+    exportApplicationsMock.mockResolvedValueOnce({
+      response: { ok: false, status: 403 },
+      error: markApiErrorHandled({ code: "PERMISSION_DENIED", params: { permissions: ["TechnologyList"] } }),
+    });
+    const store = useEndOfLifeStore();
+    await store.fetchApplications();
+    await store.downloadExcel();
+    expect(store.applications).toEqual([]);
+    expect(store.total).toBe(0);
+    expect(store.isExporting).toBe(false);
+    expect(addErrorMessage).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+
+  it("préserve les résultats quand seul le droit d’export a été retiré", async () => {
+    findApplicationsMock.mockResolvedValueOnce(okResponse("visible"));
+    exportApplicationsMock.mockResolvedValueOnce({
+      response: { ok: false, status: 403 },
+      error: markApiErrorHandled({ code: "DATA_EXPORT_FORBIDDEN" }),
+    });
+    const store = useEndOfLifeStore();
+    await store.fetchApplications();
+    await store.downloadExcel();
+    expect(store.applications).toEqual([application("visible")]);
+    expect(store.isExporting).toBe(false);
+    expect(addErrorMessage).not.toHaveBeenCalled();
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 
   it("termine le chargement et notifie une erreur réseau", async () => {

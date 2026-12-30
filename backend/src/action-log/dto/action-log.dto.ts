@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from "@nestjs/swagger";
+import { Permission, Roles } from "@prisma/client";
 import { IsDateString, IsOptional, IsString } from "class-validator";
 import { PaginationDto } from "src/common/dto";
 import { UserEntity } from "src/user/entities/user.entity";
@@ -48,6 +49,30 @@ export class ActionLogDto {
 
   @ApiProperty({ description: "Code de statut HTTP renvoyé" })
   statusCode: number;
+
+  @ApiPropertyOptional({
+    enum: Roles,
+    enumName: "Roles",
+    nullable: true,
+    description: "Rôle effectif lors de la consultation de Technologies",
+  })
+  accessRole?: Roles | null;
+
+  @ApiPropertyOptional({
+    enum: Permission,
+    enumName: "Permission",
+    nullable: true,
+    description: "Capacité déléguée pour consulter les technologies",
+  })
+  accessPermission?: Permission | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "Périmètre effectif lors de la consultation, nul pour un accès global",
+  })
+  accessScope?: string | null;
 
   @ApiProperty({
     type: ActionLogUserDto,

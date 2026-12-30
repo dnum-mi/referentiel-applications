@@ -542,6 +542,18 @@ export class AdminPage extends BasePage {
       .click();
   }
 
+  async expectTechnologyAccessLog(email: string): Promise<void> {
+    const row = this.actionLogsTable()
+      .getByRole("row")
+      .filter({ hasText: email })
+      .filter({ hasText: "/technologies/end-of-life" })
+      .first();
+    await expect(row).toContainText(
+      "Consulter les technologies · Périmètre global",
+    );
+    await expect(row).toContainText("(via admin@example.com)");
+  }
+
   async searchOrganization(value: string): Promise<void> {
     const refetch = this.page
       .waitForResponse(

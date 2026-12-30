@@ -8,7 +8,7 @@ import { ActionLogService } from "./action-log.service";
 import { ActionLogDto, ActionLogFiltersDto } from "./dto/action-log.dto";
 
 /**
- * Consultation du journal centralisé des actions mutantes (#2224), pour
+ * Consultation du journal des mutations et des accès à Technologies, pour
  * reconstituer ce qu'un admin a fait — y compris sous impersonation (#2061).
  * Réservé aux administrateurs : ce journal couvre TOUTES les routes mutantes
  * de l'application (acteurs, utilisateurs, permissions…), donc plus sensible
@@ -22,7 +22,8 @@ export class ActionLogController {
 
   @Get()
   @ApiOperation({
-    summary: "Liste le journal des actions mutantes (admin)",
+    summary:
+      "Liste les mutations et les accès à Technologies (administrateur global)",
   })
   @ApiOkResponse({
     description: "Liste paginée du journal des actions",

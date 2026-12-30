@@ -92,14 +92,20 @@ describe("Exports Excel des technologies (#2524)", () => {
       data: { path: `/${prefix}` },
     });
     const scope = await prisma.organization.create({
-      data: { path: `/${prefix}/A`, parentId: parent.id },
+      data: { path: `/${prefix}/POLE_1`, parentId: parent.id },
     });
     // Le chemin du descendant diffère aussi par sa casse de celui du périmètre.
     const child = await prisma.organization.create({
-      data: { path: `/${prefix.toUpperCase()}/a/CHILD`, parentId: scope.id },
+      data: {
+        path: `/${prefix.toUpperCase()}/pole_1/CHILD`,
+        parentId: scope.id,
+      },
     });
     const similar = await prisma.organization.create({
-      data: { path: `/${prefix}/AB` },
+      data: { path: `${scope.path}B` },
+    });
+    const sibling = await prisma.organization.create({
+      data: { path: `/${prefix}/POLE-1` },
     });
     const outside = await prisma.organization.create({
       data: { path: `/${prefix}/B` },
@@ -191,6 +197,7 @@ describe("Exports Excel des technologies (#2524)", () => {
       ...inScopeIds,
       await createApplication("outside", "V", [outside.id]),
       await createApplication("similar", "U", [similar.id]),
+      await createApplication("sibling", "Q", [sibling.id]),
       await createApplication("parent", "T", [parent.id]),
       await createApplication("orphan", "S", []),
     ];
