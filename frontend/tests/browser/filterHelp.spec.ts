@@ -80,7 +80,13 @@ for (const viewport of [
       "Affiche uniquement les applications sans hébergement renseigné.",
     );
     await expect(sidebar.getByRole("combobox", { name: "Direction métier", exact: true })).toBeVisible();
-    for (const name of ["Tags", "Conformité", "Indice de qualité", "Statut de l'application", "Priorité de redémarrage"]) {
+    const compliance = sidebar.getByRole("group", { name: "Critères de conformité", exact: true });
+    await expect(compliance).toBeVisible();
+    await expect(compliance.locator(":scope > legend")).toHaveCSS("height", "1px");
+    await sidebar.getByRole("button", { name: "Conformités", exact: true }).press("Tab");
+    await expect(compliance.getByRole("combobox", { name: "PRA", exact: true })).toBeFocused();
+    await expect(compliance.getByText("PRA", { exact: true })).toBeInViewport({ ratio: 1 });
+    for (const name of ["Tags", "Indice de qualité", "Statut de l'application", "Priorité de redémarrage"]) {
       const group = sidebar.getByRole("group", { name, exact: true });
       await expect(group).toBeVisible();
       await expect(group).toHaveAccessibleDescription(/.+/);
