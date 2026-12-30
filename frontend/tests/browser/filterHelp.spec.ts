@@ -6,7 +6,7 @@ for (const viewport of [
   { width: 375, height: 800 },
 ]) {
   for (const [scopeOrganizationId, hint] of [
-    ["org", "Les applications dont vous êtes acteur ou administrateur."],
+    ["org", "Les applications dont vous êtes acteur ou que vous administrez dans votre périmètre."],
     [null, "Inclut toutes les applications auxquelles vous avez accès."],
   ] as const) {
     const profile = scopeOrganizationId ? "de périmètre" : "global";
