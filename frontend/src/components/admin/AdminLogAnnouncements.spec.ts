@@ -153,6 +153,23 @@ it("distingue la consultation déléguée, l’administration globale et une act
   expect(wrapper.text()).toContain("Administrateur · Périmètre global");
 });
 
+it("n’attribue pas un périmètre global à un visiteur dont l’accès aux technologies a été refusé", async () => {
+  const refusal = {
+    id: "1",
+    createdAt: "2026-05-01T14:37:05",
+    user: { email: "visiteur@example.test" },
+    path: "/technologies/end-of-life",
+    statusCode: 403,
+    accessRole: "VISITOR",
+    accessScope: null,
+  };
+  actionLogs.mockResolvedValue({ response: { ok: true }, data: { results: [refusal], total: 1 } });
+  const wrapper = withLogs(AdminActionLogsTab);
+  await flushPromises();
+  expect(wrapper.text()).toContain("Utilisateur · Sans périmètre défini");
+  expect(wrapper.text()).not.toContain("Périmètre global");
+});
+
 it("affiche les auteurs et réinitialise la pagination lors d’une recherche ou d’un changement de dates", async () => {
   vi.useFakeTimers();
   try {

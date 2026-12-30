@@ -27,11 +27,14 @@ const storeMock = {
   fetchApplications: vi.fn(),
   downloadExcel: vi.fn(),
   get accessContext() {
-    return JSON.stringify([userStoreMock.user.id, userStoreMock.canListTechnologies]);
+    return JSON.stringify([userStoreMock.user?.id, userStoreMock.canListTechnologies]);
   },
 };
 
-const userStoreMock = reactive({ canListTechnologies: true, user: { id: "user-1" } });
+const userStoreMock = reactive<{ canListTechnologies: boolean; user?: { id: string } }>({
+  canListTechnologies: true,
+  user: { id: "user-1" },
+});
 const { addErrorMessage } = vi.hoisted(() => ({ addErrorMessage: vi.fn() }));
 
 vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStoreMock }));
@@ -39,7 +42,7 @@ vi.mock("@/stores/toasterStore", () => ({ useToasterStore: () => ({ addErrorMess
 
 beforeEach(() => {
   userStoreMock.canListTechnologies = true;
-  userStoreMock.user.id = "user-1";
+  userStoreMock.user = { id: "user-1" };
   storeMock.isExporting.value = false;
   storeMock.canExport.value = true;
   storeMock.downloadExcel.mockReset().mockResolvedValue(undefined);
@@ -203,10 +206,23 @@ describe("EndOfLifePage", () => {
     );
   });
 
+  it("quitte la page sans afficher de refus d’accès lors de la déconnexion", async () => {
+    const { router } = render_();
+    await screen.findByTestId("end-of-life-page");
+
+    userStoreMock.user = undefined;
+    userStoreMock.canListTechnologies = false;
+
+    await waitFor(() => expect(router.currentRoute.value.name).toBe(routeNames.ACCUEIL));
+    expect(screen.queryByTestId("end-of-life-page")).not.toBeInTheDocument();
+    expect(storeMock.fetchApplications).toHaveBeenCalledTimes(1);
+    expect(addErrorMessage).not.toHaveBeenCalled();
+  });
+
   it("recharge la vue quand l'identité change sans quitter la page", async () => {
     render_();
     await waitFor(() => expect(storeMock.fetchApplications).toHaveBeenCalledTimes(1));
-    userStoreMock.user.id = "user-2";
+    userStoreMock.user = { id: "user-2" };
     await waitFor(() => expect(storeMock.fetchApplications).toHaveBeenCalledTimes(2));
   });
 
