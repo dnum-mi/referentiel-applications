@@ -151,8 +151,8 @@
       "<rootDir>/tests/jest.setup.ts"
     ],
     "transformIgnorePatterns": [
-      "node_modules/(?!\\.pnpm|@faker-js)",
-      "node_modules/\\.pnpm/(?!@faker-js\\+faker@)"
+      "node_modules/(?!\\.pnpm/|@faker-js/faker/|dom-serializer/|domelementtype/|domhandler/|domutils/|entities/|parse5/)",
+      "node_modules/\\.pnpm/(?!@faker-js\\+faker@|dom-serializer@3\\.|domelementtype@3\\.|domhandler@6\\.|domutils@4\\.|entities@9\\.|parse5@8\\.)"
     ]
   },
   "engines": {
