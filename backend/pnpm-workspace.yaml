@@ -44,7 +44,7 @@ overrides:
   uuid@11: 11.1.1
   uuid@<11.1.1: ">=11.1.1"
   webpack: 5.104.1
-  ws@8: 8.23.2
+  ws@8: 8.23.4
 
 patchedDependencies:
   pptxgenjs@4.0.1: patches/pptxgenjs@4.0.1.patch
