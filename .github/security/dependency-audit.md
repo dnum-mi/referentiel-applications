@@ -30,10 +30,12 @@ Unzipper est passé à 0.12.5 pour retirer la chaîne `fstream` / `rimraf` / `gl
 d'ExcelJS. Le `glob` d'`archiver-utils` était fixé à 14.0.6
 ([GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)).
 
-Pour la release 1.111.0 (#3622), les cinq projets utilisent `minimatch`
-11.0.25 ou plus récent pour la branche 11. Les versions 3 et 5 utilisées par
-d'autres bibliothèques restent distinctes. Les autres corrections concernent
-`js-yaml` 4.3.3, `glob` 15.0.5, `ws` 8.23.2, `parse5` 8.1.1,
+Pour la release 1.111.0 (#3622), le backend, le frontend et les tests e2e
+utilisent `glob` 15.0.20 pour corriger
+[GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3).
+Cette version requiert `minimatch` 11.0.31 ou plus récent dans la branche 11.
+Les versions 3 et 5 utilisées par d'autres bibliothèques restent distinctes.
+Les autres corrections concernent `js-yaml` 4.3.3, `ws` 8.23.2, `parse5` 8.1.1,
 `domutils` 4.1.0 et `es-toolkit` 1.53.1.
 
 Deux points sont à vérifier lors des prochaines mises à jour.
