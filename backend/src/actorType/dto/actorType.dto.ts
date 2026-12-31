@@ -1,7 +1,8 @@
 import { ApiProperty, PartialType } from "@nestjs/swagger";
 import { IsBoolean, IsOptional, IsString } from "class-validator";
+import { RoleTypeId } from "./role-type-id";
 
-export class CreateActorTypeDto {
+class ActorTypeFieldsDto {
   @ApiProperty({
     example: "MOA",
     description: "Code du type d'acteur",
@@ -30,8 +31,22 @@ export class CreateActorTypeDto {
   description: string;
 }
 
-export class PatchActorTypeDto extends PartialType(CreateActorTypeDto) {}
-export class ActorTypeDto extends CreateActorTypeDto {
+export class CreateActorTypeDto extends ActorTypeFieldsDto {
+  @RoleTypeId()
+  roleTypeId: string;
+}
+
+// La réaffectation d'un rôle utilise son propre parcours de confirmation (#3480).
+export class PatchActorTypeDto extends PartialType(ActorTypeFieldsDto) {}
+export class ActorTypeDto extends ActorTypeFieldsDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Rôle associé ; null pour les types historiques non encore migrés",
+  })
+  roleTypeId: string | null;
+
   @ApiProperty({
     example: "12345678-1234-1234-1234-123456789012",
     description: "Identifiant unique du type d'acteur",

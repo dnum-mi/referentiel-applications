@@ -112,9 +112,27 @@ describe("UpdateUserPreferencesDto — instance et clé Grist", () => {
     expect(errors[0].property).toBe(property);
   });
 });
-it("accepte un type unique ou plusieurs types d'utilisateur", () => {
-  expect(plainToInstance(UserFilterDto, { type: "bot" }).type).toEqual(["bot"]);
-  expect(
-    plainToInstance(UserFilterDto, { type: ["human", "bot"] }).type,
-  ).toEqual(["human", "bot"]);
+
+describe("UserFilterDto — types de comptes", () => {
+  it.each([
+    [{}, ["human"]],
+    [{ type: "bot" }, ["bot"]],
+    [{ type: ["human", "bot"] }, ["human", "bot"]],
+    [{ type: "human,bot" }, ["human", "bot"]],
+  ])("accepte le filtre %j", async (query, expected) => {
+    const dto = plainToInstance(UserFilterDto, query);
+    expect(await validate(dto)).toHaveLength(0);
+    expect(dto.type).toEqual(expected);
+  });
+
+  it.each([
+    { type: "human,admin" },
+    { type: "human," },
+    { type: "" },
+    { type: ["human", "admin"] },
+    { type: 1 },
+  ])("rejette les types inconnus ou vides dans %j", async (query) => {
+    const dto = plainToInstance(UserFilterDto, query);
+    expect(await validate(dto)).toMatchObject([{ property: "type" }]);
+  });
 });

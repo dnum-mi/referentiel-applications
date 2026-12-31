@@ -1,3 +1,5 @@
+import type { Requestor } from "src/user/entities/user.entity";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { StatsType } from "@prisma/client";
 import { StatsHelper } from "../infrastructure/helpers/stats.helper";
@@ -13,7 +15,12 @@ export class StatsService {
     private readonly getIqAvgGroupedUseCase: GetIqAvgGroupedUseCase,
   ) {}
 
-  async getIqAvgGrouped(from?: Date, to?: Date, groupBy: GroupBy = "month") {
+  async getIqAvgGrouped(
+    from?: Date,
+    to?: Date,
+    groupBy: GroupBy = "month",
+    requestor?: Requestor,
+  ) {
     const today = new Date();
     const defaultTo = today;
     const defaultFrom = new Date(today.getFullYear(), today.getMonth() - 5, 1);
@@ -21,6 +28,16 @@ export class StatsService {
     const fromDate = from ?? defaultFrom;
     const toDate = to ?? defaultTo;
 
+    const scope = applicationScopeWhere(requestor);
+    if (scope) {
+      return this.getIqAvgGroupedUseCase.executeForScope(
+        scope,
+        today,
+        fromDate,
+        toDate,
+        groupBy,
+      );
+    }
     return this.getIqAvgGroupedUseCase.execute(fromDate, toDate, groupBy);
   }
 
@@ -47,7 +64,7 @@ export class StatsService {
 
     // 2) Calculer la moyenne de 'quality' via la méthode du repository
     const moyenneQuality =
-      await this.statsRepository.getAverageApplicationQuality();
+      (await this.statsRepository.getAverageApplicationQuality()) ?? 0;
     Logger.log(`➗ Quality moyenne calculée = ${moyenneQuality}`);
 
     // 3) Enregistrer la stat via la méthode du repository

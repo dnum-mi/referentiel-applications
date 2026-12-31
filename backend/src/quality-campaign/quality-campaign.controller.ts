@@ -63,7 +63,11 @@ export class QualityCampaignController {
 
   @Get()
   @RequiredPermissions([Permission.QualityCampaignManage])
-  @ApiOperation({ summary: "Lister les campagnes de mise en qualité" })
+  @ApiOperation({
+    summary: "Lister les campagnes de mise en qualité",
+    description:
+      "Les indicateurs portent sur les applications visibles. Pour un administrateur de périmètre, le tri targetCount utilise le nom de la campagne puis son identifiant afin de ne pas révéler le nombre global de cibles.",
+  })
   @ApiOkResponse({
     description: "Liste des campagnes",
     type: PaginatedResponseDto.of(QualityCampaignDto),
@@ -121,8 +125,12 @@ export class QualityCampaignController {
     type: QualityCampaignDto,
   })
   @ApiNotFoundResponse({ description: "Campagne non trouvée" })
-  update(@Param("id") id: string, @Body() body: UpdateQualityCampaignDto) {
-    return this.service.update(id, body);
+  update(
+    @User() user: Requestor,
+    @Param("id") id: string,
+    @Body() body: UpdateQualityCampaignDto,
+  ) {
+    return this.service.update(id, body, user);
   }
 
   @Patch(":id/status")
@@ -150,11 +158,12 @@ export class QualityCampaignController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiNoContentResponse({ description: "Campagne supprimée" })
   @ApiNotFoundResponse({ description: "Campagne non trouvée" })
-  remove(@Param("id") id: string) {
-    return this.service.delete(id);
+  remove(@User() user: Requestor, @Param("id") id: string) {
+    return this.service.delete(id, user);
   }
 
   @Post(":id/send")
+  @HttpCode(HttpStatus.OK)
   @RequiredPermissions([Permission.QualityCampaignManage])
   @ApiOperation({
     summary:
@@ -167,6 +176,7 @@ export class QualityCampaignController {
   }
 
   @Post(":id/send-sponsor-report")
+  @HttpCode(HttpStatus.OK)
   @RequiredPermissions([Permission.QualityCampaignManage])
   @ApiOperation({
     summary:
@@ -174,7 +184,7 @@ export class QualityCampaignController {
   })
   @ApiOkResponse({ description: "Rapport envoyé", type: QualityCampaignDto })
   @ApiNotFoundResponse({ description: "Campagne non trouvée" })
-  sendSponsorReport(@Param("id") id: string) {
-    return this.service.sendSponsorReport(id);
+  sendSponsorReport(@User() user: Requestor, @Param("id") id: string) {
+    return this.service.sendSponsorReport(id, user);
   }
 }

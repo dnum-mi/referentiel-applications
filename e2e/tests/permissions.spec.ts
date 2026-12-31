@@ -55,9 +55,7 @@ test.describe("Permissions & rôles", () => {
     await admin.expectLoaded();
   });
 
-  test("PRM-06 - matrice de permissions par type d'acteur", async ({
-    page,
-  }) => {
+  test("PRM-06 - matrice de permissions par rôle", async ({ page }) => {
     await loginAs(page, "admin");
     const admin = new AdminPage(page);
     await admin.open();
@@ -118,21 +116,14 @@ test.describe("Permissions & rôles", () => {
     }
   });
 
-  test("PRM-07 - modifier et enregistrer la matrice de permissions", async ({
+  test("PRM-07 - prévisualiser et annuler une modification par rôle", async ({
     page,
-    data,
   }) => {
-    const matrix = await data.permsMatrix();
-    expect(matrix?.length, "Matrice des permissions vide").toBeGreaterThan(0);
-    const snapshot = structuredClone(matrix!);
-    try {
-      const admin = new AdminPage(page);
-      await admin.open();
-      await admin.openPermsMatrixTab();
-      await admin.editMatrixAndRestore();
-    } finally {
-      expect(await data.updatePermsMatrix(snapshot)).not.toBeNull();
-    }
+    await loginAs(page, "admin");
+    const admin = new AdminPage(page);
+    await admin.open();
+    await admin.openPermsMatrixTab();
+    await admin.previewAndCancelMatrixEdit();
   });
 
   // PRM-09/10 utilisent un CONTEXTE navigateur séparé pour la session `user` : le provisioning se
@@ -207,40 +198,44 @@ test.describe("Permissions & rôles", () => {
     }
   });
 
-  test("PRM-12 - modifier la matrice des droits génère une entrée dans l'historique", async ({
+  test("PRM-12 - modifier les droits d’un rôle génère une entrée dans l’historique", async ({
     page,
-    data,
   }) => {
-    const matrix = await data.permsMatrix();
-    expect(
-      !matrix || matrix.length === 0,
-      "Matrice des permissions vide",
-    ).toBeFalsy();
-
-    const snapshot = structuredClone(matrix!);
+    await loginAs(page, "admin");
+    const api = await ApiClient.fromPage(page);
+    const code = `QA_PRM12_${Date.now()}`;
+    const label = `Rôle ${code}`;
+    const role = await api.createRoleType(code, label);
+    if (!role) throw new Error("Création du rôle de test impossible");
     try {
-      await loginAs(page, "admin");
       const admin = new AdminPage(page);
       await admin.open();
-      await admin.openPermsMatrixTab();
-      await admin.editMatrixAndSave();
-
+      await admin.grantComplianceRead(role);
+      const log = await api.metadatas("pageSize=100&page=0");
+      const current = log?.results.find(
+        ({ description }) =>
+          description?.startsWith("Modification de la matrice des droits") &&
+          description.includes(label),
+      );
+      if (!current)
+        throw new Error("Nouvelle modification de la matrice introuvable");
       const history = new HistoryPage(page);
       await history.open();
-      await history.expectHasRows();
-      await history.expectFirstRowContains(
+      await history.openModificationByAuthor(
+        `/metadatas/${current.id}`,
+        "admin@example.com",
         "Modification de la matrice des droits",
       );
-      await history.openFirstDetail();
 
       const detail = new MetadataDetailPage(page);
       await detail.expectDetailLoaded();
       await detail.expectDescriptionContains(
         "Modification de la matrice des droits",
       );
-      await detail.expectDescriptionContains("Type d'acteur");
+      await detail.expectDescriptionContains("Type de rôle");
+      await detail.expectDescriptionContains(label);
     } finally {
-      await data.updatePermsMatrix(snapshot);
+      expect(await api.deleteRoleType(role.id)).toBe(true);
     }
   });
 

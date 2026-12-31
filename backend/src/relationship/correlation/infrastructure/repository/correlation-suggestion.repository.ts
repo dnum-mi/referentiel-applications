@@ -1,5 +1,9 @@
+import { MetadataTypes } from "src/utils/constants.util";
+import { forEachInSeries } from "src/common/utils/for-each-in-series";
+import { relationAddMetadata } from "../../../relation-add-metadata";
+import { normalizeCorrelationPair } from "../../correlation-pair.util";
 import { Injectable } from "@nestjs/common";
-import { CorrelationSuggestionStatus, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "src/prisma/prisma.service";
 import {
   CorrelationSuggestionWithApplications,
@@ -58,24 +62,44 @@ export class CorrelationSuggestionRepository implements ICorrelationSuggestionRe
     return { results, total };
   }
 
-  public async findOne(
-    id: string,
-  ): Promise<CorrelationSuggestionWithApplications | null> {
-    return await this.prisma.correlationSuggestion.findUnique({
-      where: { id },
-      include: APPLICATION_INCLUDE,
-    });
-  }
-
-  public async updateStatus(
-    id: string,
-    status: CorrelationSuggestionStatus,
-    reviewedById: string,
-  ): Promise<CorrelationSuggestionWithApplications> {
-    return await this.prisma.correlationSuggestion.update({
-      where: { id },
-      data: { status, reviewedById, reviewedAt: new Date() },
-      include: APPLICATION_INCLUDE,
+  review(id: string, status: "ACCEPTED" | "REJECTED", reviewedById: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.correlationSuggestion.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status, reviewedById, reviewedAt: new Date() },
+      });
+      const suggestion = await tx.correlationSuggestion.findUnique({
+        where: { id },
+        include: APPLICATION_INCLUDE,
+      });
+      const notifications: { applicationId: string; description: string }[] =
+        [];
+      if (updated.count && suggestion && status === "ACCEPTED") {
+        const pair = normalizeCorrelationPair(
+          suggestion.applicationSourceId,
+          suggestion.applicationTargetId,
+        );
+        const relation = await tx.relation.createMany({
+          data: { ...pair, type: "is_correlated_with" },
+          skipDuplicates: true,
+        });
+        if (relation.count) {
+          const entries = relationAddMetadata(suggestion, reviewedById);
+          await forEachInSeries(entries, async ({ applicationId, title }) => {
+            const description = `${MetadataTypes.add.label} ${title}`;
+            await tx.metadata.create({
+              data: {
+                applicationId,
+                createdById: reviewedById,
+                action: MetadataTypes.add.dbAction,
+                description,
+              },
+            });
+            notifications.push({ applicationId, description });
+          });
+        }
+      }
+      return { suggestion, applied: updated.count === 1, notifications };
     });
   }
 }

@@ -39,12 +39,13 @@ export const useNotesDialog = (initialNotes: MaybeRefOrGetter<string>, onRefresh
 
   const { editedNotes, handleReset } = useEditedNotes(initialNotes);
 
-  const submit = async (reportId: string) => {
+  const submit = async (reportId: string, applicationId?: string | null) => {
     if (isSubmitting.value) return;
     submissionError.value = "";
     isSubmitting.value = true;
     try {
-      await reportStore.updateNotes(reportId, editedNotes.value);
+      if (applicationId) await reportStore.updateNotes(reportId, editedNotes.value, false, applicationId);
+      else await reportStore.updateNotes(reportId, editedNotes.value);
     } catch (err) {
       console.error("Erreur lors de la mise à jour de la notes :", err);
       // La modale reste ouverte et la note éditée n'est pas perdue : sans ça, l'utilisateur

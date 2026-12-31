@@ -18,6 +18,11 @@ export class UserFilterDto extends PaginationDto {
   @IsOptional()
   @IsArray()
   @IsEnum(UserType, { each: true })
-  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  // Le client web transmet type=human,bot et les clients OpenAPI peuvent répéter type.
+  @Transform(({ value }) =>
+    (Array.isArray(value) ? value : [value]).flatMap((type: unknown) =>
+      typeof type === "string" ? type.split(",") : [type],
+    ),
+  )
   type: (keyof typeof UserType)[] = [UserType.human];
 }

@@ -24,6 +24,8 @@ import {
 import { Permission } from "@prisma/client";
 import { RequiredPermissions } from "src/common/decorators/required-permissions.decorator";
 import { PaginatedResponseDto } from "src/common/dto";
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import { PermissionGuard } from "src/common/guards/permission.guard";
 import { BusinessDivisionService } from "./business-division.service";
 import {
@@ -56,11 +58,15 @@ export class BusinessDivisionController {
   `,
   })
   @ApiOkResponse({
-    description: "Liste des tags trouvés",
+    description:
+      "Liste des directions métier avec le nombre d’organisations et le nombre d’applications visibles",
     type: PaginatedResponseDto.of(BusinessDivisionDTO),
   })
-  async findAll(@Query() filters: BusinessDivisionFiltersDto) {
-    return await this.businessDivisionService.search(filters);
+  findAll(
+    @Query() filters: BusinessDivisionFiltersDto,
+    @User() requestor: Requestor,
+  ) {
+    return this.businessDivisionService.search(filters, requestor);
   }
 
   @Post()

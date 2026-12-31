@@ -11,6 +11,7 @@ import { ScheduleModule } from "@nestjs/schedule";
 import { ActionLogModule } from "./action-log/action-log.module";
 import { ActorModule } from "./actor/actor.module";
 import { ActorTypeModule } from "./actorType/actorType.module";
+import { RoleTypeModule } from "./roleType/role-type.module";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { CompliancesModule } from "./compliances/compliances.module";
@@ -80,6 +81,7 @@ import { MaintenanceMiddleware } from "./maintenance/maintenance.middleware";
     UserModule,
     ActorModule,
     ActorTypeModule,
+    RoleTypeModule,
     CompliancesModule,
     ImportModule,
     GristModule,

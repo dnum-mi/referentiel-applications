@@ -1,5 +1,14 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Sous macOS, Option+Tab inclut tous les contrôles dans la navigation WebKit. */
+export function isMacWebKit(page: Page): boolean {
+  return process.platform === "darwin" && page.context().browser()?.browserType().name() === "webkit";
+}
+
+export function tabKey(page: Page, reverse = false): string {
+  return `${isMacWebKit(page) ? "Alt+" : ""}${reverse ? "Shift+" : ""}Tab`;
+}
+
 export const BASE_URL = "http://localhost:5173";
 export const APPLICATION_SEARCH_PATH = "/recherche-application";
 export const APPLICATION_SEARCH_TITLE_TEST_ID = "application-search-title";

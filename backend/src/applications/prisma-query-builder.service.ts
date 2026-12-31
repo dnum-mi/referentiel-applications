@@ -13,11 +13,7 @@ import {
   pdmaFilledWhereClause,
 } from "src/common/utils/compliance-presence.utils";
 import { technologyScopeWhere } from "src/technology/technology-scope";
-import {
-  DELEGATED_AUTH,
-  globalPermissions,
-} from "src/permissions/delegated-auth";
-import { IMPERSONATION_AUTH } from "src/permissions/impersonation-auth";
+import { globalPermissions } from "src/permissions/delegated-auth";
 import { homologationWhere } from "./homologation-filter";
 import { eolStatusWhere } from "src/technology/utils/eol-status";
 
@@ -89,7 +85,7 @@ export class PrismaQueryBuilder {
     return where;
   }
 
-  // Les exports réutilisent le périmètre des relations sans résoudre les groupes une seconde fois.
+  // Les exports utilisent le même périmètre pour les fiches et leurs relations.
   public async buildSearchQuery(
     filters: ApplicationSearchFilters,
     requestor: Requestor,
@@ -100,6 +96,9 @@ export class PrismaQueryBuilder {
     // Build a single comprehensive where clause with all filters
     const where: { AND: Prisma.ApplicationWhereInput[] } = { AND: [] };
 
+    const relationScope = applicationScopeWhere(requestor);
+    if (relationScope) where.AND.push(relationScope);
+
     if (filters.technologyEolStatus) {
       // Un filtre sur les technologies constitue une lecture transverse, même
       // lorsqu'aucune colonne de technologie n'est retournée par la recherche.
@@ -107,25 +106,12 @@ export class PrismaQueryBuilder {
       where.AND.push({
         technologies: { some: eolStatusWhere(filters.technologyEolStatus) },
       });
-      if (technologyScope) where.AND.push(technologyScope);
+      if (technologyScope && !relationScope) where.AND.push(technologyScope);
     }
 
-    let relationScope: Prisma.ApplicationWhereInput | undefined;
-    if (filters.myApplications) {
-      relationScope = applicationScopeWhere(requestor);
-      if (requestor.role !== Roles.ADMIN) {
-        where.AND.push({ OR: await this.assignmentClauses(requestor) });
-      } else if (
-        relationScope &&
-        !requestor[DELEGATED_AUTH] &&
-        !requestor[IMPERSONATION_AUTH]
-      ) {
-        // En délégation ou en impersonation, le périmètre effectif reste un plafond.
-        relationScope = {
-          OR: [relationScope, ...(await this.assignmentClauses(requestor))],
-        };
-      }
-      if (relationScope) where.AND.push(relationScope);
+    // US-14 et US-22 : un administrateur gère toutes les fiches visibles dans son périmètre.
+    if (filters.myApplications && requestor.role !== Roles.ADMIN) {
+      where.AND.push({ OR: await this.assignmentClauses(requestor) });
     }
 
     if (restrictedFilter?.actorEmail || restrictedFilter?.businessDivisionId) {

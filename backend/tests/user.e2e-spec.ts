@@ -1,4 +1,6 @@
 import { Roles } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { UserService } from "src/user/user.service";
 import request from "supertest";
 import { UserFaker } from "./fakers/user.faker";
 import { OrganizationFaker } from "./fakers/organization.faker";
@@ -26,6 +28,48 @@ describe("Users MAIA sync", () => {
   afterAll(() => {
     process.env.MOCK_MAIA_SERVICE = previousMockMaiaService;
     process.env.MOCK_MAIA_ORGANIZATION = previousMockMaiaOrganization;
+  });
+
+  it("sert les deux premières lectures simultanées du profil et ne journalise qu'une création", async () => {
+    const prisma = getPrismaClient();
+    const email = `${randomUUID()}@example.test`;
+    const path = `/MI/TEST/${randomUUID()}`;
+    const org = await prisma.organization.create({ data: { path } });
+    process.env.MOCK_MAIA_ORGANIZATION = path;
+    // Les deux requêtes constatent l'absence du compte avant le premier INSERT.
+    // La contrainte unique, la relecture et la journalisation restent réelles.
+    const lookup = jest
+      .spyOn(app().get(UserService), "findByEmailWithRelations")
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+    try {
+      const responses = await Promise.all(
+        [email, email.toUpperCase()].map((address) =>
+          request(app().getHttpServer())
+            .get("/users/me")
+            .set("Authorization", `Bearer ${getToken({ email: address })}`),
+        ),
+      );
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+      for (const response of responses) {
+        expect(response.body).toMatchObject({
+          id: user.id,
+          email,
+          organization: { id: org.id, path },
+        });
+      }
+      expect(
+        await prisma.userPermissionLog.count({ where: { userId: user.id } }),
+      ).toBe(1);
+    } finally {
+      lookup.mockRestore();
+      process.env.MOCK_MAIA_ORGANIZATION = mockOrganizationPath;
+      await prisma.userConnexionLog.deleteMany({ where: { user: { email } } });
+      await prisma.userPermissionLog.deleteMany({ where: { user: { email } } });
+      await prisma.user.deleteMany({ where: { email } });
+      await prisma.organization.delete({ where: { id: org.id } });
+    }
   });
 
   it("/POST users/:id/sync-organization-from-maia", async () => {

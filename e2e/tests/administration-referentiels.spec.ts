@@ -352,7 +352,7 @@ test.describe("Administration des référentiels", () => {
       const admin = new AdminPage(page);
       await admin.open();
       await admin.openActorsTab();
-      await admin.editActorAndSave(email, newLastname);
+      await admin.editActorAndSave(email, newLastname, orgId!);
     } finally {
       if (seeded) await data.deleteActor(app!.id, seeded.id).catch(() => {});
     }
@@ -759,6 +759,35 @@ test.describe("Administration des référentiels", () => {
     }
   });
 
+  test("US-20 - séparer Utilisateurs et Droits au clavier et restaurer l’onglet actif (#3646)", async ({
+    page,
+  }) => {
+    // Le dernier onglet doit être visible dès le lien direct, avant toute prise de focus.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const admin = new AdminPage(page);
+    await admin.openDiagnosticLink();
+    await admin.expectDiagnosticSelected();
+    await admin.activateThemeByKeyboard("Utilisateurs", [
+      "Gestion des utilisateurs",
+      "Gestion des organisations",
+      "Gestion des acteurs",
+      "Directions métier",
+    ]);
+    await admin.activateThemeByKeyboard("Droits", [
+      "Types de rôles",
+      "Types d’acteurs",
+      "Matrice des permissions",
+      "Diagnostic des droits",
+    ]);
+    await admin.expectDiagnosticSelected();
+    await page.reload();
+    await admin.expectDiagnosticSelected();
+    await admin.switchToTheme("users");
+    await admin.expectLoaded();
+    await page.goBack();
+    await admin.expectDiagnosticSelected();
+  });
+
   test("ADM-16 - le panneau d'un administrateur scopé se limite à son périmètre (#2446)", async ({
     page,
     data,
@@ -780,10 +809,12 @@ test.describe("Administration des référentiels", () => {
     await admin.open();
 
     // Seuls les objets qui se découpent par périmètre restent administrables.
-    await admin.expectThemeTileVisible("users-rights");
+    await admin.expectThemeTileVisible("users");
+    await admin.expectThemeTileAbsent("rights");
     await admin.expectTabVisible(/gestion des utilisateurs/i);
     await admin.expectTabVisible(/gestion des acteurs/i);
     await admin.expectTabAbsent(/matrice des permissions/i);
+    await admin.expectTabAbsent(/types de rôles/i);
     await admin.expectTabAbsent(/gestion des organisations/i);
     await admin.expectTabAbsent(/directions métier/i);
 
@@ -793,6 +824,10 @@ test.describe("Administration des référentiels", () => {
     // en particulier `POST /import/excel`, qui portait l'ancienne version de ce cas (#1890).
     await admin.expectThemeTileAbsent("management");
     await admin.expectThemeTileAbsent("campaigns");
+    await admin.openDiagnosticLink();
+    await admin.expectLoaded();
+    await admin.expectThemeTileAbsent("rights");
+    await admin.expectTabAbsent(/diagnostic des droits/i);
   });
 
   test("ADM-22 - cycle de vie d'une direction métier", async ({

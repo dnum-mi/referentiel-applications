@@ -39,6 +39,9 @@ export async function login(
   }
   if (await profileOrLogoutLink.isVisible().catch(() => false)) return;
 
+  // L'en-tête apparaît avant la fin de la navigation initiale. Sous WebKit,
+  // celle-ci peut annuler le départ vers Keycloak si le lien est activé trop tôt.
+  await expect(page.getByTestId("home-title")).toBeVisible();
   await signInLink.click();
   await page.waitForURL(/\/realms\/.+\/protocol\/openid-connect\/auth/i);
 

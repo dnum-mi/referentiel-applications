@@ -1,3 +1,4 @@
+import { relationScopeWhere } from "src/relationship/relation-scope";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { CreateApplicationDto } from "src/applications/dto/create-application.dto";
@@ -5,7 +6,6 @@ import { ApplicationSearchResultDto } from "src/applications/dto/get-application
 import { TechnicalDebtPointDto } from "src/applications/dto/technical-debt-point.dto";
 import { ApplicationWithAllRelations } from "src/applications/types/application.type";
 import { PrismaService } from "src/prisma/prisma.service";
-import { relationScopeWhere } from "src/relationship/relation-scope";
 import { CreateTagDto } from "src/tag/dto/tag.dto";
 import {
   ApplicationSearchFilters,
@@ -35,15 +35,17 @@ export class ApplicationRepository implements IApplicationRepository {
     });
   }
 
-  public async findById(id: string) {
+  public findById(id: string, scope?: Prisma.ApplicationWhereInput) {
     return this.prisma.application.findUnique({
-      where: { id },
+      where: { ...scope, id },
       include: {
         currentStatus: true, // Include the current status via FK
         relationsAsSource: {
+          where: relationScopeWhere(scope),
           include: { targetApplication: { select: { id: true, label: true } } },
         },
         relationsAsTarget: {
+          where: relationScopeWhere(scope),
           include: { sourceApplication: { select: { id: true, label: true } } },
         },
         tags: true,
@@ -263,11 +265,13 @@ export class ApplicationRepository implements IApplicationRepository {
   }
 
   /**
-   * Millésime de campagne dette IT le plus récent enregistré, tous applications
-   * confondues. `null` s'il n'existe aucune évaluation.
+   * Millésime de campagne dette IT le plus récent du périmètre. `null` s'il n'existe aucune évaluation.
    */
-  public async findLatestMillesime(): Promise<number | null> {
+  public async findLatestMillesime(
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<number | null> {
     const latest = await this.prisma.technicalDebtInfo.aggregate({
+      where: { application: scope },
       _max: { millesime: true },
     });
     return latest._max.millesime;
@@ -277,8 +281,11 @@ export class ApplicationRepository implements IApplicationRepository {
    * Millésimes de campagne dette IT disponibles, triés du plus récent au plus
    * ancien.
    */
-  public async findDistinctMillesimes(): Promise<number[]> {
+  public async findDistinctMillesimes(
+    scope?: Prisma.ApplicationWhereInput,
+  ): Promise<number[]> {
     const rows = await this.prisma.technicalDebtInfo.findMany({
+      where: { application: scope },
       distinct: ["millesime"],
       select: { millesime: true },
       orderBy: { millesime: "desc" },

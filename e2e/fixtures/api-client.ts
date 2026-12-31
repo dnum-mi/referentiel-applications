@@ -233,8 +233,8 @@ export class ApiClient {
 
   // --- Écriture (provisioning pour les tests de permissions) ---
 
-  private async patch<T>(path: string, body: unknown): Promise<T | null> {
-    const res = await this.page.request.patch(`/api/v2${path}`, {
+  private patchResponse(path: string, body: unknown) {
+    return this.page.request.patch(`/api/v2${path}`, {
       headers: {
         Authorization: `Bearer ${this.token}`,
         Accept: "application/json",
@@ -242,6 +242,10 @@ export class ApiClient {
       },
       data: body,
     });
+  }
+
+  private async patch<T>(path: string, body: unknown): Promise<T | null> {
+    const res = await this.patchResponse(path, body);
     if (!res.ok()) return null;
     return (await res.json()) as T;
   }
@@ -577,14 +581,15 @@ export class ApiClient {
     return this.get("/actorTypes?pageSize=0");
   }
 
-  permsMatrix(): Promise<PermsMatrixEntry[] | null> {
-    return this.get<PermsMatrixEntry[]>("/actorTypes/perms-matrix");
+  createRoleType(code: string, label: string) {
+    return this.post<{ id: string; code: string }>("/role-types", {
+      code,
+      label,
+    });
   }
 
-  updatePermsMatrix(
-    body: PermsMatrixEntry[],
-  ): Promise<PermsMatrixEntry[] | null> {
-    return this.patch<PermsMatrixEntry[]>("/actorTypes/perms-matrix", body);
+  deleteRoleType(id: string) {
+    return this.del(`/role-types/${id}`);
   }
 
   /**
@@ -715,6 +720,12 @@ export class ApiClient {
     return this.get<ComplianceShape>(`/applications/${appId}/compliances`);
   }
 
+  async complianceUpdateStatus(appId: string, body: Partial<ComplianceShape>) {
+    return (
+      await this.patchResponse(`/applications/${appId}/compliances`, body)
+    ).status();
+  }
+
   setCompliance(
     appId: string,
     body: Partial<ComplianceShape>,
@@ -742,11 +753,6 @@ export interface ComplianceShape {
   homologation_status: string | null;
   eco_index_target_url: string | null;
   eco_index_score: number | null;
-}
-
-export interface PermsMatrixEntry {
-  actorTypeId: string;
-  [perm: string]: string | boolean;
 }
 
 /** Entrée de l'historique des modifications (Metadata), champs utiles aux tests HIS-*. */

@@ -27,12 +27,24 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
   const error = ref<string | null>(null);
   const iqStats = ref<GetIqAvgGroupedDto[]>([]);
   const totalCompliances = ref<number>();
+  let latestComplianceRequest = 0;
   let latestIqRequest = 0;
   let latestApplicationCountRequest = 0;
 
   function invalidateApplicationCount() {
     latestApplicationCountRequest++;
     totalApplications.value = null;
+  }
+
+  function resetStats() {
+    invalidateApplicationCount();
+    latestIqRequest++;
+    latestComplianceRequest++;
+    iqStats.value = [];
+    technicalDebtPointTotal.value = null;
+    totalCompliances.value = undefined;
+    isLoading.value = false;
+    error.value = null;
   }
 
   async function countApplications(force = false) {
@@ -82,7 +94,9 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
 
   // fetch total compliance count
   const countCompliances = async () => {
+    const request = ++latestComplianceRequest;
     const response = await api.complianceControllerCountAllCompliances();
+    if (request !== latestComplianceRequest) return;
     if (!isApiSuccess(response)) {
       throw new Error("Erreur lors du comptage des conformités.");
     }
@@ -103,6 +117,7 @@ export const useStatisticsStore = defineStore("statisticsStore", () => {
     countCompliances,
     countApplications,
     invalidateApplicationCount,
+    resetStats,
     countApplicationsByMonth,
     countApplicationsByIq,
     fetchIqStats,

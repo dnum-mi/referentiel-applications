@@ -151,6 +151,7 @@ describe("ActorTab — sélection et focus", () => {
     await original.trigger("click");
     wrapper.findComponent(ActorForm).vm.$emit("submit", actors[0]);
     await flushPromises();
+    expect(wrapper.emitted("update:application")).toHaveLength(1);
     expect(updateActor).toHaveBeenCalledOnce();
     expect(wrapper.findAll('[data-testid="actor-edit-btn"]')[0].element).toHaveFocus();
   });
@@ -191,11 +192,25 @@ describe("ActorTab — sélection et focus", () => {
     await wrapper.get('[data-testid="actor-bulk-delete-btn"]').trigger("click");
     wrapper.findComponent(DeleteConfirmationModal).vm.$emit("confirm");
     await flushPromises();
+    expect(wrapper.emitted("update:application")).toBeUndefined();
     expect(deleteActor).toHaveBeenCalledOnce();
     expect(toastSuccess).not.toHaveBeenCalled();
     expect(wrapper.findComponent(DeleteConfirmationModal).props("opened")).toBe(true);
     expect(wrapper.findComponent(DeleteConfirmationModal).props("errorMessage")).toContain("Erreur lors de la suppression");
     expect(wrapper.get('[data-testid="actor-row-select-actor-1"]').element).toBeChecked();
+  });
+
+  it.each([true, false])("relit les droits après suppression, autre source ActorWrite = %s", async (stillAllowed) => {
+    deleteActor.mockResolvedValue({ response: { ok: true } });
+    const wrapper = await renderTab();
+    await wrapper.get('[data-testid="actor-row-select-actor-1"]').setValue(true);
+    await wrapper.get('[data-testid="actor-bulk-delete-btn"]').trigger("click");
+    wrapper.findComponent(DeleteConfirmationModal).vm.$emit("confirm");
+    await flushPromises();
+    expect(wrapper.emitted("update:application")).toHaveLength(1);
+    const myPerms = new Set<APP_PERMISSIONS>(stillAllowed ? ["ActorRead", "ActorWrite"] : ["ActorRead"]);
+    await wrapper.setProps({ application: { ...application, myPerms } });
+    expect((wrapper.get('[data-testid="actor-add-btn"]').element as HTMLButtonElement).disabled).toBe(!stillAllowed);
   });
 
   it("conserve uniquement les acteurs refusés après une suppression partielle, puis permet le réessai", async () => {
@@ -207,6 +222,7 @@ describe("ActorTab — sélection et focus", () => {
     await wrapper.get('[data-testid="actor-bulk-delete-btn"]').trigger("click");
     wrapper.findComponent(DeleteConfirmationModal).vm.$emit("confirm");
     await flushPromises();
+    expect(wrapper.emitted("update:application")).toHaveLength(1);
     expect(wrapper.find('[data-testid="actor-row-select-actor-1"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="actor-row-select-actor-2"]').element).toBeChecked();
     expect(toastSuccess).not.toHaveBeenCalled();
@@ -273,6 +289,7 @@ it("ouvre le formulaire même sans liste initiale et ramène le focus après cr�
   const newActor = { actorTypeId: "moa", email: "contact@example.test" };
   wrapper.getComponent(ActorForm).vm.$emit("submit", newActor);
   await flushPromises();
+  expect(wrapper.emitted("update:application")).toHaveLength(1);
   expect(createActor).toHaveBeenCalledExactlyOnceWith({ path: { applicationId: "app-1" }, body: newActor });
   expect(wrapper.findAll('[data-testid="actor-edit-btn"]')).toHaveLength(2);
   expect(add.element).toHaveFocus();

@@ -1,3 +1,5 @@
+import { User } from "src/common/decorators/user.decorator";
+import type { Requestor } from "src/user/entities/user.entity";
 import {
   Body,
   Controller,
@@ -36,14 +38,15 @@ export class HostingsController {
 
   @Get("count")
   @ApiOperation({
-    summary: "Récupérer le nombre total d'hébergements (toutes applications)",
+    summary:
+      "Récupérer le nombre total d'hébergements sur les applications visibles",
   })
   @ApiOkResponse({
     description: "Nombre total d'hébergements",
     type: Number,
   })
-  public async countAllHostings(): Promise<number> {
-    return this.hostingService.count();
+  public countAllHostings(@User() requestor: Requestor): Promise<number> {
+    return this.hostingService.count(requestor);
   }
 }
 

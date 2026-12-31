@@ -1,5 +1,19 @@
+import { scopedHistoryText } from "src/common/utils/relation-history";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { NotificationType, Permission, Roles } from "@prisma/client";
+import {
+  NotificationType,
+  Permission,
+  Roles,
+  type User,
+  type Prisma,
+} from "@prisma/client";
+import type { Requestor } from "src/user/entities/user.entity";
+import { applicationScopeWhere } from "src/common/utils/application-scope";
+import {
+  applicationOrganizations,
+  matchesApplicationScope,
+  isScopedAdmin,
+} from "src/common/utils/application-subscribers";
 import { emailIn } from "src/common/utils/email.utils";
 import { PrismaService } from "../prisma/prisma.service";
 import { NotificationFiltersDto } from "./dto/notification-filters.dto";
@@ -12,6 +26,23 @@ const NOTIFICATION_EMAIL_NOT_FOUND = {
 // backend/src/permissions/role-to-permissions.ts) : ces rôles n'ont pas besoin d'être
 // acteur de l'application pour gérer ses signalements.
 const REPORT_MANAGE_ROLES: Roles[] = [Roles.CONTRIBUTOR, Roles.ADMIN];
+
+function notificationsWhere(
+  requestor: Requestor,
+): Prisma.NotificationWhereInput {
+  const scope = applicationScopeWhere(requestor);
+  return {
+    userId: requestor.id,
+    ...(scope && { OR: [{ applicationId: null }, { application: scope }] }),
+  };
+}
+
+const recipientSelect = {
+  id: true,
+  role: true,
+  scopeOrganizationId: true,
+} as const;
+type Recipient = Pick<User, keyof typeof recipientSelect>;
 
 @Injectable()
 export class NotificationService {
@@ -69,11 +100,11 @@ export class NotificationService {
     return count;
   }
 
-  async findAllForUser(userId: string, filters: NotificationFiltersDto) {
+  async findAllForUser(requestor: Requestor, filters: NotificationFiltersDto) {
     const { page = 0, pageSize = 15, order = "desc", isRead, type } = filters;
-    return this.prisma.notification.paginate({
+    const pageData = await this.prisma.notification.paginate({
       where: {
-        userId,
+        ...notificationsWhere(requestor),
         ...(isRead === undefined ? {} : { isRead }),
         ...(type === undefined ? {} : { type }),
       },
@@ -81,18 +112,28 @@ export class NotificationService {
       page,
       pageSize,
     });
+    if (applicationScopeWhere(requestor)) {
+      for (const notification of pageData.results) {
+        if (
+          notification.type === NotificationType.application_followed_changed
+        ) {
+          notification.message = scopedHistoryText(notification.message);
+        }
+      }
+    }
+    return pageData;
   }
 
-  async countUnread(userId: string) {
+  async countUnread(requestor: Requestor) {
     const count = await this.prisma.notification.count({
-      where: { userId, isRead: false },
+      where: { ...notificationsWhere(requestor), isRead: false },
     });
     return { count };
   }
 
-  async markAsRead(userId: string, id: string) {
+  async markAsRead(requestor: Requestor, id: string) {
     const { count } = await this.prisma.notification.updateMany({
-      where: { id, userId },
+      where: { id, ...notificationsWhere(requestor) },
       data: { isRead: true },
     });
     if (count === 0) {
@@ -104,16 +145,16 @@ export class NotificationService {
     }
   }
 
-  async markAllAsRead(userId: string) {
+  async markAllAsRead(requestor: Requestor) {
     await this.prisma.notification.updateMany({
-      where: { userId, isRead: false },
+      where: { ...notificationsWhere(requestor), isRead: false },
       data: { isRead: true },
     });
   }
 
-  async delete(userId: string, id: string) {
+  async delete(requestor: Requestor, id: string) {
     const { count } = await this.prisma.notification.deleteMany({
-      where: { id, userId },
+      where: { id, ...notificationsWhere(requestor) },
     });
     if (count === 0) {
       throw new NotFoundException({
@@ -124,9 +165,9 @@ export class NotificationService {
     }
   }
 
-  async deleteMany(userId: string, ids: string[]) {
+  async deleteMany(requestor: Requestor, ids: string[]) {
     await this.prisma.notification.deleteMany({
-      where: { id: { in: ids }, userId },
+      where: { id: { in: ids }, ...notificationsWhere(requestor) },
     });
   }
 
@@ -136,9 +177,9 @@ export class NotificationService {
    * (#2280 — suite). 404 si la notification n'appartient pas à l'utilisateur ou si aucun
    * e-mail n'y est rattaché.
    */
-  async findEmailForNotification(userId: string, notificationId: string) {
+  async findEmailForNotification(requestor: Requestor, notificationId: string) {
     const notification = await this.prisma.notification.findFirst({
-      where: { id: notificationId, userId },
+      where: { id: notificationId, ...notificationsWhere(requestor) },
       select: { emailLogId: true },
     });
     if (!notification?.emailLogId) {
@@ -154,31 +195,26 @@ export class NotificationService {
   }
 
   /**
-   * Résout les utilisateurs habilités à gérer les signalements (Permission.ReportManage),
-   * globalement ou pour une application donnée. Aucun helper inverse n'existe côté
-   * CheckPermissions (qui ne fait que "cet utilisateur a-t-il la permission ?") : on
-   * recombine ici les deux couches qui accordent ReportManage.
-   *
-   * Hors scope : le canal "acteur groupe" (organisation entière via QueryBuilderGroupActor)
-   * n'est pas reproduit ici, le rôle global CONTRIBUTOR+ couvrant déjà la majorité des cas.
+   * Comme dans actorTypePermissions, le rôle remplace les droits historiques
+   * dès son rattachement, même si sa matrice est absente.
    */
-  /**
-   * Utilisateurs à prévenir d'une fin de vie sur une application (#2236) : les acteurs qui peuvent
-   * agir sur sa stack technique, c'est-à-dire ceux dont le type d'acteur porte `TechnologyWrite`.
-   *
-   * Volontairement PAS de repli sur les rôles globaux, contrairement aux signalements : une fin de
-   * vie appelle une action sur une application précise, et prévenir tous les administrateurs à
-   * chaque technologie périmée du référentiel noierait le signal.
-   */
-  async findUsersToNotifyForTechnology(
+  private async findActorUsers(
     applicationId: string,
-  ): Promise<string[]> {
+    permission:
+      typeof Permission.TechnologyWrite | typeof Permission.ReportManage,
+  ) {
+    const required = { [permission]: true };
     const actors = await this.prisma.actor.findMany({
       where: {
         applicationId,
         isGroup: false,
         email: { not: null },
-        actorType: { appPermissions: { some: { TechnologyWrite: true } } },
+        actorType: {
+          OR: [
+            { roleType: { permissions: required } },
+            { roleTypeId: null, appPermissions: { some: required } },
+          ],
+        },
       },
       select: { email: true },
     });
@@ -186,14 +222,25 @@ export class NotificationService {
       .map((actor) => actor.email)
       .filter((email): email is string => Boolean(email));
     if (emails.length === 0) return [];
-    const users = await this.prisma.user.findMany({
+    return this.prisma.user.findMany({
       // #2501 : `in` est strict sur la casse.
       where: emailIn(emails),
-      select: { id: true },
+      select: recipientSelect,
     });
-    return [...new Set(users.map((user) => user.id))];
   }
 
+  /** Les fins de vie ciblent uniquement les acteurs de l'application (#2236). */
+  async findUsersToNotifyForTechnology(
+    applicationId: string,
+  ): Promise<string[]> {
+    const users = await this.findActorUsers(
+      applicationId,
+      Permission.TechnologyWrite,
+    );
+    return this.recipientIdsForApplication(users, applicationId);
+  }
+
+  /** Les signalements ciblent aussi les gestionnaires globaux et individuels. */
   async findUsersWithReportManagePermission(
     applicationId?: string,
   ): Promise<string[]> {
@@ -201,44 +248,51 @@ export class NotificationService {
       await Promise.all([
         this.prisma.user.findMany({
           where: { role: { in: REPORT_MANAGE_ROLES } },
-          select: { id: true },
+          select: recipientSelect,
         }),
         this.prisma.user.findMany({
           where: { additionalPermissions: { has: Permission.ReportManage } },
-          select: { id: true },
+          select: recipientSelect,
         }),
         applicationId
-          ? this.prisma.actor
-              .findMany({
-                where: {
-                  applicationId,
-                  isGroup: false,
-                  email: { not: null },
-                  actorType: {
-                    appPermissions: { some: { ReportManage: true } },
-                  },
-                },
-                select: { email: true },
-              })
-              .then((actors) =>
-                this.prisma.user.findMany({
-                  where: emailIn(
-                    actors
-                      .map((actor) => actor.email)
-                      .filter((email): email is string => Boolean(email)),
-                  ),
-                  select: { id: true },
-                }),
-              )
+          ? this.findActorUsers(applicationId, Permission.ReportManage)
           : Promise.resolve([]),
       ]);
 
-    return [
-      ...new Set(
-        [...roleUsers, ...additionalPermissionUsers, ...actorUsers].map(
-          (user) => user.id,
-        ),
-      ),
-    ];
+    return this.recipientIdsForApplication(
+      [...roleUsers, ...additionalPermissionUsers, ...actorUsers],
+      applicationId,
+    );
+  }
+
+  // Un changement de périmètre peut retirer l'accès au déclarant lui-même.
+  // Charger les rattachements de la fiche une fois pour tous les destinataires.
+  async recipientIdsForApplication(
+    users: Recipient[],
+    applicationId?: string,
+  ): Promise<string[]> {
+    const scoped = users.filter(isScopedAdmin);
+    if (!applicationId || !scoped.length) {
+      return [...new Set(users.map((user) => user.id))];
+    }
+    const [application, scopes] = await Promise.all([
+      this.prisma.application.findUniqueOrThrow({
+        where: { id: applicationId },
+        select: applicationOrganizations,
+      }),
+      this.prisma.organization.findMany({
+        where: { id: { in: scoped.map((user) => user.scopeOrganizationId) } },
+        select: { id: true, path: true },
+      }),
+    ]);
+    const allowed = new Set(
+      scopes
+        .filter((scope) => matchesApplicationScope(application, scope.path))
+        .map((scope) => scope.id),
+    );
+    const recipients = users.filter(
+      (user) => !isScopedAdmin(user) || allowed.has(user.scopeOrganizationId),
+    );
+    return [...new Set(recipients.map((user) => user.id))];
   }
 }

@@ -24,8 +24,9 @@
 
 - **Datafeature** : une application avec ≥ 2 acteurs.
 - Cocher un puis deux acteurs de test au clavier. Vérifier que « Supprimer la sélection » apparaît à la
-  première sélection et que la case garde le focus. Annuler la confirmation et vérifier que les deux
-  lignes restent cochées. Décocher les deux lignes, le bouton disparaît à la dernière désélection.
+  première sélection et que la case garde le focus. Annuler la confirmation et vérifier que le focus
+  revient sur « Supprimer la sélection » et que les deux lignes restent cochées. Décocher les deux
+  lignes et vérifier que le bouton disparaît à la dernière désélection.
 - Sélectionner à nouveau les acteurs de test à la souris puis confirmer leur suppression. Vérifier le
   message de succès, la disparition des lignes et du bouton, et l’état vide si la liste est vide.
 
@@ -106,11 +107,12 @@
 
 ### CRU-13 — Cycle de vie d'une relation entre applications ✅
 
-- **Datafeature** : deux applications existantes, A et B.
-- **Action** : sur A, ajouter une relation vers B ; modifier le type de relation (`relation-edit-btn`)
-  ; puis la supprimer (sélection + `relation-delete-selected-btn`).
-- **Résultat attendu** : la relation apparaît dans `relations-table` de **A et de B** (sens direct et
-  inverse) ; sa suppression la retire des deux côtés.
+- Créer trois applications temporaires et une première relation de la source vers A.
+- Depuis la source, ajouter une relation vers B. Repérer son identifiant et modifier son type en
+  « Utilise le service de ». Vérifier le sens inverse depuis B.
+- Sur la fiche source, cocher uniquement la relation vers B et confirmer la suppression. Vérifier
+  sa disparition des deux côtés et la conservation de la relation vers A, quel que soit le tri.
+- Supprimer les trois applications temporaires après les contrôles.
 
 ### CRU-14 — Cycle de vie d'un lien externe ✅
 

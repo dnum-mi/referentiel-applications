@@ -3,9 +3,13 @@ import AdminUsersTab from "@/components/admin/AdminUsersTab.vue";
 import AdminTagsTab from "@/components/admin/AdminTagsTab.vue";
 import AdminBatchData from "@/components/admin/AdminBatchData.vue";
 import AdminOrganizationsTab from "@/components/admin/AdminOrganizationsTab.vue";
+import AdminActorTypesTab from "@/components/admin/AdminActorTypesTab.vue";
 import AdminActorsTab from "@/components/admin/AdminActorsTab.vue";
-import { markRaw, ref, watch, type Component } from "vue";
+import { computed, markRaw, type Component, type VNode } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import AdminPermsMatrixTab from "@/components/admin/AdminPermsMatrixTab.vue";
+import AdminRoleTypesTab from "@/components/admin/AdminRoleTypesTab.vue";
+import PermissionDiagnosticTab from "@/components/admin/PermissionDiagnosticTab.vue";
 import AdminLabelSourcesTab from "@/components/admin/AdminLabelSourcesTab.vue";
 import AdminMditCampaignsTab from "@/components/admin/AdminMditCampaignsTab.vue";
 import AdminTokensTab from "@/components/admin/AdminTokensTab.vue";
@@ -15,11 +19,10 @@ import AdminEmailLogsTab from "@/components/admin/AdminEmailLogsTab.vue";
 import AdminQualityCampaignsTab from "@/components/admin/AdminQualityCampaignsTab.vue";
 import AdminActionLogsTab from "@/components/admin/AdminActionLogsTab.vue";
 import AdminHostingOptionsTab from "@/components/admin/AdminHostingOptionsTab.vue";
-import { computed } from "vue";
 import { Permission } from "@/client";
 import { useUserStore } from "@/stores/userStore";
 
-type AdminThemeId = "users-rights" | "campaigns" | "management";
+type AdminThemeId = "users" | "rights" | "campaigns" | "management";
 
 interface AdminTheme {
   id: AdminThemeId;
@@ -47,14 +50,20 @@ interface DsfrTab {
 
 const props = defineProps<{ initialTab?: string }>();
 const userStore = useUserStore();
-const activeTab = ref(0);
+const router = useRouter();
+const route = useRoute();
 
 // Regroupement thématique (#2419) : la liste à plat de 14 onglets nuisait à la lisibilité.
 const themes: AdminTheme[] = [
   {
-    id: "users-rights",
-    title: "Utilisateurs & droits",
-    description: "Utilisateurs, organisations, directions métier, acteurs et matrice des permissions.",
+    id: "users",
+    title: "Utilisateurs",
+    description: "Utilisateurs, organisations, acteurs et directions métier.",
+  },
+  {
+    id: "rights",
+    title: "Droits",
+    description: "Types de rôles, types d’acteurs, matrice des permissions et diagnostic des droits.",
   },
   {
     id: "campaigns",
@@ -75,7 +84,7 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-users",
     panelId: "panel-users",
     component: markRaw(AdminUsersTab),
-    themeId: "users-rights",
+    themeId: "users",
     // #2446 : liste filtrée par le périmètre de l'administrateur côté API.
     permissions: [Permission.ADMIN_PANEL_MANAGE],
   },
@@ -85,7 +94,7 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-organizations",
     panelId: "panel-organizations",
     component: markRaw(AdminOrganizationsTab),
-    themeId: "users-rights",
+    themeId: "users",
   },
   {
     title: "Gestion des acteurs",
@@ -93,7 +102,7 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-actors",
     panelId: "panel-actors",
     component: markRaw(AdminActorsTab),
-    themeId: "users-rights",
+    themeId: "users",
     // #2446 : liste filtrée par le périmètre de l'administrateur côté API.
     permissions: [Permission.ADMIN_PANEL_MANAGE],
   },
@@ -103,7 +112,23 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-business-divisions",
     panelId: "panel-business-divisions",
     component: markRaw(AdminBusinessDivisionsTab),
-    themeId: "users-rights",
+    themeId: "users",
+  },
+  {
+    title: "Types de rôles",
+    icon: "ri-shield-keyhole-line",
+    tabId: "tab-role-types",
+    panelId: "panel-role-types",
+    component: markRaw(AdminRoleTypesTab),
+    themeId: "rights",
+  },
+  {
+    title: "Types d’acteurs",
+    icon: "ri-user-star-line",
+    tabId: "tab-actor-types",
+    panelId: "panel-actor-types",
+    component: markRaw(AdminActorTypesTab),
+    themeId: "rights",
   },
   {
     title: "Matrice des permissions",
@@ -111,7 +136,15 @@ const allTabs: DsfrTab[] = [
     tabId: "tab-app-perms-matrix",
     panelId: "panel-app-perms-matrix",
     component: markRaw(AdminPermsMatrixTab),
-    themeId: "users-rights",
+    themeId: "rights",
+  },
+  {
+    title: "Diagnostic des droits",
+    icon: "ri-search-eye-line",
+    tabId: "tab-permission-diagnostic",
+    panelId: "panel-permission-diagnostic",
+    component: markRaw(PermissionDiagnosticTab),
+    themeId: "rights",
   },
   {
     title: "Campagnes dette IT",
@@ -217,59 +250,43 @@ const allTabs: DsfrTab[] = [
 // ouverts (Utilisateurs, Acteurs) et ceux couverts par une capacité qui lui a été déléguée.
 const tabs = computed(() => allTabs.filter((tab) => userStore.hasPermissions(tab.permissions ?? [Permission.GLOBAL_ADMIN_MANAGE])));
 
-// Un thème n'est proposé que s'il contient au moins un onglet visible pour l'utilisateur
-// courant — même règle pour les 3 thèmes (ex. le délégué QualityCampaignManage ne doit voir que
-// la tuile « Campagnes » ; un admin de périmètre sans capacité de campagne ne voit pas la tuile
-// « Campagnes », comme il ne voit déjà pas la tuile « Gestion »).
-const visibleThemes = computed(() => themes.filter((theme) => tabs.value.some((tab) => tab.themeId === theme.id)));
-
-// #2446 : la description rédigée annonce le thème complet. Dès qu'un onglet est masqué (délégué
-// QualityCampaignManage, administrateur de périmètre), elle promettrait des écrans inaccessibles :
-// on énumère alors les seuls onglets réellement ouverts.
-function themeDescription(theme: AdminTheme): string {
-  const visible = tabs.value.filter((tab) => tab.themeId === theme.id);
-  const total = allTabs.filter((tab) => tab.themeId === theme.id).length;
-  if (visible.length === total) return theme.description;
-  return `${visible.map((tab) => tab.title).join(", ")}.`;
-}
-
-const selectedThemeId = ref<AdminThemeId>(themes[0].id);
-
-// Retombe sur le premier thème visible si le thème sélectionné n'a plus d'onglet visible
-// (changement de permissions, ou thème par défaut indisponible pour un utilisateur délégué).
-const currentThemeId = computed(() => {
-  if (visibleThemes.value.some((theme) => theme.id === selectedThemeId.value)) return selectedThemeId.value;
-  return visibleThemes.value[0]?.id;
-});
-
-const themeTabs = computed(() => tabs.value.filter((tab) => tab.themeId === currentThemeId.value));
-
-function selectTheme(id: AdminThemeId): void {
-  selectedThemeId.value = id;
-  activeTab.value = 0;
-}
-
-watch(
-  () => props.initialTab,
-  (id) => {
-    const tab = tabs.value.find((candidate) => candidate.tabId === id);
-    if (!tab) return;
-    selectedThemeId.value = tab.themeId;
-    activeTab.value = themeTabs.value.findIndex((candidate) => candidate.tabId === id);
-  },
-  { immediate: true },
+// Une tuile ne décrit que les onglets accessibles. Un groupe vide disparaît.
+const visibleThemes = computed(() =>
+  themes
+    .map((theme) => {
+      const visible = tabs.value.filter((tab) => tab.themeId === theme.id);
+      const total = allTabs.filter((tab) => tab.themeId === theme.id).length;
+      const description = visible.length === total ? theme.description : `${visible.map((tab) => tab.title).join(", ")}.`;
+      return { ...theme, tabs: visible, description };
+    })
+    .filter((theme) => theme.tabs.length > 0),
 );
 
-const tabsStyle = ref({ "--tabs-height": "auto" });
+// L’URL pilote aussi le retour arrière. Un onglet inconnu ou interdit ne doit jamais être monté.
+const currentTab = computed(() => tabs.value.find((tab) => tab.tabId === props.initialTab) ?? tabs.value[0]);
+
+function selectTab(tab: DsfrTab) {
+  if (tab === currentTab.value) return;
+  void router.push({ query: { ...route.query, tab: tab.tabId, roleTypeId: undefined } });
+}
+
+// Le DSFR révèle l’onglet lors d’un changement de sélection, mais pas à l’ouverture d’un lien direct.
+// Au montage de chaque barre, centrer l’onglet sans déplacer le focus ni faire défiler la page.
+function revealSelectedTab({ el }: VNode) {
+  const list = (el as HTMLElement).querySelector<HTMLElement>('[role="tablist"]')!;
+  const selected = list.querySelector<HTMLElement>('[aria-selected="true"]')!;
+  const tab = selected.getBoundingClientRect();
+  list.scrollLeft += tab.left - list.getBoundingClientRect().left + (tab.width - list.clientWidth) / 2;
+}
 </script>
 
 <template>
   <div class="fr-container admin-page-container">
     <div class="fr-grid-row fr-grid-row--gutters fr-mb-3w" data-testid="admin-theme-tiles">
-      <div v-for="theme in visibleThemes" :key="theme.id" class="fr-col-12 fr-col-sm-4">
+      <div v-for="theme in visibleThemes" :key="theme.id" class="fr-col-12 fr-col-sm-6 fr-col-lg-3">
         <div
-          class="fr-tile fr-tile--sm fr-enlarge-button admin-theme-tile"
-          :class="{ 'admin-theme-tile--active': theme.id === currentThemeId }"
+          class="fr-tile fr-tile--sm fr-tile--horizontal fr-tile--no-icon fr-p-2w fr-p-sm-3w fr-enlarge-button admin-theme-tile"
+          :class="{ 'admin-theme-tile--active': theme.id === currentTab.themeId }"
         >
           <div class="fr-tile__body">
             <div class="fr-tile__content">
@@ -277,43 +294,48 @@ const tabsStyle = ref({ "--tabs-height": "auto" });
                 <button
                   type="button"
                   class="fr-tile__link"
-                  :aria-pressed="theme.id === currentThemeId"
+                  :aria-pressed="theme.id === currentTab.themeId"
                   :aria-describedby="`admin-theme-description-${theme.id}`"
                   :data-testid="`admin-theme-tile-${theme.id}`"
-                  @click="selectTheme(theme.id)"
+                  @click="selectTab(theme.tabs[0])"
                 >
                   {{ theme.title }}
+                  <span v-if="theme.id === currentTab.themeId" class="fr-icon-check-line fr-icon--sm" aria-hidden="true"></span>
                 </button>
               </h2>
-              <p :id="`admin-theme-description-${theme.id}`" class="fr-tile__desc fr-text--sm">{{ themeDescription(theme) }}</p>
+              <p :id="`admin-theme-description-${theme.id}`" class="fr-tile__desc fr-text--sm">{{ theme.description }}</p>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <DsfrTabs
-      :key="currentThemeId"
-      v-model="activeTab"
-      tab-list-name="Administration"
-      :tab-titles="themeTabs"
-      data-testid="admin-tabs"
-      :style="tabsStyle"
-    >
-      <template v-for="(tab, index) in themeTabs" :key="tab.panelId">
-        <KeepAlive>
-          <DsfrTabContent
-            v-if="activeTab === index"
-            :panel-id="tab.panelId"
-            :tab-id="tab.tabId"
-            :aria-label="`Onglet ${tab.title}`"
-            :data-testid="tab.panelId"
-          >
-            <component :is="tab.component" />
-          </DsfrTabContent>
-        </KeepAlive>
-      </template>
-    </DsfrTabs>
+    <!-- Chaque groupe garde ses propres indices DSFR et les saisies de ses onglets, dont le brouillon de la matrice. -->
+    <KeepAlive v-for="theme in visibleThemes" :key="theme.id">
+      <DsfrTabs
+        v-if="theme.id === currentTab.themeId"
+        :model-value="theme.tabs.indexOf(currentTab)"
+        tab-list-name="Administration"
+        :tab-titles="theme.tabs"
+        data-testid="admin-tabs"
+        style="--tabs-height: auto"
+        @vue:mounted="revealSelectedTab"
+        @update:model-value="selectTab(theme.tabs[$event])"
+      >
+        <DsfrTabContent
+          v-for="tab in theme.tabs"
+          :key="tab.panelId"
+          :panel-id="tab.panelId"
+          :tab-id="tab.tabId"
+          :aria-hidden="tab !== currentTab"
+          :data-testid="tab.panelId"
+        >
+          <KeepAlive>
+            <component :is="tab.component" v-if="tab === currentTab" />
+          </KeepAlive>
+        </DsfrTabContent>
+      </DsfrTabs>
+    </KeepAlive>
   </div>
 </template>
 
@@ -326,16 +348,23 @@ On retire aussi le max-width (78rem dès xl) pour occuper toute la largeur dispo
   padding-right: 0.5rem;
 }
 
+/* À partir de lg, les gouttières DSFR des tuiles passent à 0,75 rem de chaque côté. */
+@media (min-width: 62em) {
+  .admin-page-container {
+    padding-inline: 0.75rem;
+  }
+}
+
 .admin-theme-tile {
   width: 100%;
   border: none;
   appearance: none;
-  text-align: inherit;
   font: inherit;
   cursor: pointer;
 }
 
 .admin-theme-tile--active {
+  background-color: var(--background-contrast-blue-france);
   box-shadow:
     inset 0 0 0 1px var(--border-plain-blue-france),
     inset 0 -0.25rem 0 0 var(--background-action-high-blue-france);

@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const actorTypes: ActorTypeDto[] = [{ id: "type-1", code: "MOA", label: "Maîtrise d’ouvrage", isDefault: false }];
+const actorTypes: ActorTypeDto[] = [{ id: "type-1", code: "MOA", label: "Maîtrise d’ouvrage", roleTypeId: null, isDefault: false }];
 const initialData: CreateActorDto = {
   actorTypeId: "type-1",
   organizationId: "org-1",
@@ -230,7 +230,9 @@ it("affiche le message d'indisponibilité MAIA sur une erreur 503 et préserve l
 it("trie les types actualisés et permet de remplacer un contact par un groupe sans coordonnées nominatives", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   const wrapper = await renderForm();
-  await wrapper.setProps({ actorTypes: [...actorTypes, { id: "type-2", code: "ADM", label: "Administration", isDefault: false }] });
+  await wrapper.setProps({
+    actorTypes: [...actorTypes, { id: "type-2", code: "ADM", label: "Administration", isDefault: false, roleTypeId: null }],
+  });
   const options = wrapper.findAll('[data-testid="actor-type-select"] option').map((option) => option.text());
   expect(options.slice(-2)).toEqual(["Administration", "Maîtrise d’ouvrage"]);
   await wrapper.get('[data-testid="actor-firstname-input"]').setValue("Autre");

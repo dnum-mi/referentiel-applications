@@ -1,3 +1,4 @@
+import { Requestor } from "src/user/entities/user.entity";
 import { RelationType } from "@prisma/client";
 import { RelationService } from "./relation.service";
 import type { IRelationRepository } from "./infrastructure/repository/relation.repository.interface";
@@ -6,6 +7,7 @@ import type { RelationApplicationDto } from "./application/dto/relation-applicat
 
 describe("RelationService — ordre canonique des corrélations (#2281)", () => {
   // Deux identifiants dont l'ordre lexicographique est connu : "app-a" < "app-b".
+  const requestor = Object.assign(new Requestor(), { id: "user-1" });
   const SOURCE = "app-a";
   const TARGET = "app-b";
 
@@ -25,11 +27,26 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     return {
       service: new RelationService(repository, metadataService),
       repository,
+      metadataService,
     };
   };
 
   const dto = (type: RelationType, applicationTargetId: string) =>
     ({ type, applicationTargetId }) as RelationApplicationDto;
+
+  it("n’écrit pas la trace cible si la trace source échoue", async () => {
+    const { service, metadataService } = makeService();
+    const error = new Error("Échec de la trace source");
+    jest.mocked(metadataService.createMetadata).mockRejectedValueOnce(error);
+
+    await expect(
+      service.create(SOURCE, dto(RelationType.is_part_of, TARGET), requestor),
+    ).rejects.toBe(error);
+    expect(metadataService.createMetadata).toHaveBeenCalledTimes(1);
+    expect(metadataService.createMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({ applicationId: SOURCE }),
+    );
+  });
 
   it("réordonne la paire quand la corrélation est créée « à l'envers »", async () => {
     const { service, repository } = makeService();
@@ -39,7 +56,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     await service.create(
       TARGET,
       dto(RelationType.is_correlated_with, SOURCE),
-      "user-1",
+      requestor,
     );
 
     expect(repository.create).toHaveBeenCalledWith(
@@ -47,6 +64,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
         applicationSourceId: SOURCE,
         applicationTargetId: TARGET,
       }),
+      undefined,
     );
   });
 
@@ -56,7 +74,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     await service.create(
       SOURCE,
       dto(RelationType.is_correlated_with, TARGET),
-      "user-1",
+      requestor,
     );
 
     expect(repository.create).toHaveBeenCalledWith(
@@ -64,6 +82,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
         applicationSourceId: SOURCE,
         applicationTargetId: TARGET,
       }),
+      undefined,
     );
   });
 
@@ -74,7 +93,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
       service.create(
         SOURCE,
         dto(RelationType.is_correlated_with, SOURCE),
-        "user-1",
+        requestor,
       ),
     ).rejects.toThrow(/itself/);
     expect(repository.create).not.toHaveBeenCalled();
@@ -87,7 +106,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
     await service.create(
       TARGET,
       dto(RelationType.is_part_of, SOURCE),
-      "user-1",
+      requestor,
     );
 
     expect(repository.create).toHaveBeenCalledWith(
@@ -95,6 +114,7 @@ describe("RelationService — ordre canonique des corrélations (#2281)", () => 
         applicationSourceId: TARGET,
         applicationTargetId: SOURCE,
       }),
+      undefined,
     );
   });
 });

@@ -51,7 +51,7 @@ describe("statisticsStore — total des applications", () => {
   it("ignore un ancien comptage en vol après invalidation et recharge le total au prochain appel", async () => {
     const store = useStatisticsStore();
     await store.countApplications();
-    let resolvePreviousCount!: (response: { data: { total: number } }) => void;
+    let resolvePreviousCount!: (response: { response: { ok: true }; data: { total: number } }) => void;
     searchMock.mockReturnValueOnce(
       new Promise((resolve) => {
         resolvePreviousCount = resolve;
@@ -61,7 +61,7 @@ describe("statisticsStore — total des applications", () => {
 
     store.invalidateApplicationCount();
     expect(store.totalApplications).toBeNull();
-    resolvePreviousCount({ data: { total: 2827 } });
+    resolvePreviousCount({ response: { ok: true }, data: { total: 2827 } });
     await previousCount;
     expect(store.totalApplications).toBeNull();
 
@@ -69,6 +69,25 @@ describe("statisticsStore — total des applications", () => {
     await store.countApplications();
     expect(store.totalApplications).toBe(2826);
     expect(searchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("vide les indicateurs et écarte les réponses du périmètre précédent", async () => {
+    const store = useStatisticsStore();
+    await store.countApplications();
+    store.countTechnicalDebtPoints(42);
+    api.statsControllerGetIqAvgGrouped.mockResolvedValue({ response: { ok: true }, data: [{ label: "2026", moyenne: 52 }] });
+    api.complianceControllerCountAllCompliances.mockResolvedValue({ response: { ok: true }, data: 47 });
+    await Promise.all([store.fetchIqStats(), store.countCompliances()]);
+    expect(store.totalCompliances).toBe(47);
+    expect(store.iqStats).toHaveLength(1);
+    const pending = Promise.all([store.fetchIqStats(), store.countCompliances()]);
+    store.resetStats();
+    await pending;
+    expect(store.totalApplications).toBeNull();
+    expect(store.technicalDebtPointTotal).toBeNull();
+    expect(store.totalCompliances).toBeUndefined();
+    expect(store.iqStats).toEqual([]);
+    expect(store.isLoading).toBe(false);
   });
 
   it("laisse le total indisponible quand l'API ne renvoie pas de total", async () => {
@@ -79,16 +98,19 @@ describe("statisticsStore — total des applications", () => {
     expect(store.totalApplications).toBeNull();
   });
 
-  it.each([{ response: { ok: false }, data: { total: 15 } }, { response: { ok: true } }, { response: { ok: true }, data: {} }])(
-    "invalide le précédent total après une réponse inexploitable (%j)",
-    async (result) => {
-      const store = useStatisticsStore();
-      await store.countApplications();
-      searchMock.mockResolvedValueOnce(result);
-      await store.countApplications(true);
-      expect(store.totalApplications).toBeNull();
-    },
-  );
+  it.each([
+    { data: undefined },
+    { response: { ok: false }, data: { total: 15 } },
+    { response: { ok: true } },
+    { response: { ok: true }, data: {} },
+    { response: { ok: true }, error: new SyntaxError("JSON invalide"), data: { total: 15 } },
+  ])("invalide le précédent total après une réponse inexploitable (%j)", async (result) => {
+    const store = useStatisticsStore();
+    await store.countApplications();
+    searchMock.mockResolvedValueOnce(result);
+    await store.countApplications(true);
+    expect(store.totalApplications).toBeNull();
+  });
 
   it("conserve un total nul en cache, puis l'invalide en cas d'échec réseau", async () => {
     searchMock.mockResolvedValueOnce({ response: { ok: true }, data: { total: 0 } });

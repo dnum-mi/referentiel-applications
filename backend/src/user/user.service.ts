@@ -1,3 +1,7 @@
+import {
+  applicationScopeWhere,
+  assertApplicationInScope,
+} from "src/common/utils/application-scope";
 import { samePermissions } from "./utils/permissions";
 import {
   IMPERSONATION_ADMIN_REQUIRED,
@@ -39,6 +43,17 @@ import {
   RolesWording,
   formatPermissionList,
 } from "src/permissions/permission-labels";
+
+function isEmailConflict(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== "P2002"
+  ) {
+    return false;
+  }
+  const target = error.meta?.target;
+  return Array.isArray(target) && target.length === 1 && target[0] === "email";
+}
 
 @Injectable()
 export class UserService {
@@ -100,7 +115,7 @@ export class UserService {
       data.organizationId = organization.id;
     }
 
-    const user = await this.prisma.user.create({
+    const insert = this.prisma.user.create({
       data,
       include: {
         organization: true,
@@ -109,38 +124,37 @@ export class UserService {
       },
     });
 
+    let user: Awaited<typeof insert>;
+    try {
+      user = await insert;
+    } catch (error) {
+      // Deux requêtes SSO peuvent constater simultanément l'absence du compte.
+      // Seule la création gagnante journalise le rôle initial.
+      if (isEmailConflict(error)) {
+        const existing = await this.findByEmailWithRelations(email);
+        if (existing) return existing;
+      }
+      throw error;
+    }
+
     await this.userPermissionLogService.log(user);
     return user;
   }
 
-  async subscribe(userId: string, applicationId: string) {
+  async updateSubscription(
+    user: Requestor,
+    applicationId: string,
+    action: "connect" | "disconnect",
+  ) {
+    await assertApplicationInScope(this.prisma, user, applicationId);
     return this.prisma.user.update({
-      where: { id: userId },
-      data: {
+      where: { id: user.id },
+      data: { followedApplications: { [action]: { id: applicationId } } },
+      select: {
         followedApplications: {
-          connect: { id: applicationId },
+          where: applicationScopeWhere(user),
+          select: { id: true, label: true },
         },
-      },
-      include: {
-        organization: true,
-        followedApplications: true,
-        scopeOrganization: true,
-      },
-    });
-  }
-
-  async unsubscribe(userId: string, applicationId: string) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        followedApplications: {
-          disconnect: { id: applicationId },
-        },
-      },
-      include: {
-        organization: true,
-        followedApplications: true,
-        scopeOrganization: true,
       },
     });
   }
@@ -462,9 +476,24 @@ export class UserService {
     };
   }
 
-  async getCurrentUser(requestor: UserEntity): Promise<UserEntity> {
+  private async withVisibleSubscriptions(
+    requestor: Requestor,
+  ): Promise<Requestor> {
+    const scope = applicationScopeWhere(requestor);
+    if (!scope || !requestor.followedApplications?.length) return requestor;
+    const followedApplications = await this.prisma.application.findMany({
+      where: {
+        ...scope,
+        id: { in: requestor.followedApplications.map(({ id }) => id) },
+      },
+      select: { id: true, label: true },
+    });
+    return { ...requestor, followedApplications };
+  }
+
+  async getCurrentUser(requestor: Requestor): Promise<UserEntity> {
     return {
-      ...requestor,
+      ...(await this.withVisibleSubscriptions(requestor)),
       hasGristApiKey: await this.hasGristApiKey(requestor.id),
     };
   }
@@ -529,7 +558,7 @@ export class UserService {
       `[Impersonation] ${admin.email} (admin ${admin.id}) impersonne ${target.email} (${target.id})`,
     );
 
-    return principal;
+    return this.withVisibleSubscriptions(principal);
   }
 
   async stopImpersonation(adminId: string, targetId: string): Promise<void> {

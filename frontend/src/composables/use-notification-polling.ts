@@ -1,4 +1,4 @@
-import { onUnmounted, watch } from "vue";
+import { onUnmounted, watch, type Ref } from "vue";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useUserStore } from "@/stores/userStore";
 
@@ -28,17 +28,15 @@ function stopPolling(): void {
   pollingTimer = undefined;
 }
 
-export function useNotificationPolling() {
+export function useNotificationPolling(applicationContext: Ref<string>) {
   const userStore = useUserStore();
 
   watch(
-    () => userStore.hasApplicationAccess,
-    (authenticated) => {
-      if (authenticated) {
-        startPolling();
-      } else {
-        stopPolling();
-      }
+    () => (userStore.hasApplicationAccess ? applicationContext.value : null),
+    (context, previous) => {
+      if (context === null) stopPolling();
+      else if (previous != null) void refreshUnreadCount();
+      else startPolling();
     },
     { immediate: true },
   );

@@ -1,7 +1,24 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { skipIfOptionalDataMissing } from "../support/optional-data";
-import { test } from "../fixtures/test";
+import { test as base } from "../fixtures/test";
 import { ApplicationPage, HistoryPage, MetadataDetailPage } from "../pom";
+
+// La suppression d'une application efface aussi son historique. Une entrée
+// choisie en tête du journal peut disparaître avec la fin d'un test parallèle.
+const test = base.extend<{
+  modification: { id: string; applicationId: string; label: string };
+}>({
+  modification: async ({ data }, use) => {
+    const app = await data.createTestApplication(`E2E-HIS-${randomUUID()}`);
+    try {
+      const id = await data.latestApplicationMetadataId(app.id);
+      await use({ id, applicationId: app.id, label: app.label });
+    } finally {
+      expect(await data.removeApplication(app.id)).toBe(true);
+    }
+  },
+});
 
 /**
  * Non-régression — Historique global & détail des modifications
@@ -48,61 +65,48 @@ test.describe("Historique des modifications", () => {
 
   test("HIS-04 - « Voir plus » ouvre le détail d'une modification", async ({
     page,
-    data,
+    modification,
   }) => {
-    expect(
-      await data.anyMetadata(),
-      "Aucune modification dans le journal",
-    ).toBeTruthy();
-
     const history = new HistoryPage(page);
     await history.open();
-    await history.openFirstDetail();
+    await history.openModificationByAuthor(
+      `/metadatas/${modification.id}`,
+      "admin@example.com",
+    );
     await new MetadataDetailPage(page).expectDetailLoaded();
   });
 
   test("HIS-05 - le détail d'une modification (URL directe) affiche ses champs", async ({
     page,
-    data,
+    modification,
   }) => {
-    const meta = await data.anyMetadata();
-    expect(meta, "Aucune modification dans le journal").toBeTruthy();
-
     const detail = new MetadataDetailPage(page);
-    await detail.open(meta!.id);
+    await detail.open(modification.id);
     await detail.expectDetailLoaded();
   });
 
   test("HIS-06 - le bouton « Retour à l'historique » revient à la liste", async ({
     page,
-    data,
+    modification,
   }) => {
-    expect(
-      await data.anyMetadata(),
-      "Aucune modification dans le journal",
-    ).toBeTruthy();
-
     const history = new HistoryPage(page);
     await history.open();
-    await history.openFirstDetail();
+    await history.openModificationByAuthor(
+      `/metadatas/${modification.id}`,
+      "admin@example.com",
+    );
     await new MetadataDetailPage(page).goBackToHistory();
   });
 
   test("HIS-07 - le détail renvoie vers la fiche application liée", async ({
     page,
-    data,
+    modification,
   }) => {
-    const meta = await data.anyMetadata();
-    expect(meta, "Aucune modification dans le journal").toBeTruthy();
-
     const detail = new MetadataDetailPage(page);
-    await detail.open(meta!.id);
+    await detail.open(modification.id);
     await detail.expectDetailLoaded();
-    skipIfOptionalDataMissing(
-      !(await detail.hasApplicationLink()),
-      "La modification n'est pas rattachée à une application",
-    );
     await detail.openApplicationFromLink();
+    await new ApplicationPage(page).expectTitle(modification.label);
   });
 
   test("HIS-08 - le détail d'un identifiant inexistant affiche une erreur", async ({
@@ -132,18 +136,12 @@ test.describe("Historique des modifications", () => {
 
   test("HIS-10 - « Voir plus » depuis l'onglet Modifications d'une fiche ouvre le détail", async ({
     page,
-    data,
+    modification,
   }) => {
-    const app = await data.firstApplication();
-    expect(app, "Aucune application dans le jeu de données").toBeTruthy();
-
     const fiche = new ApplicationPage(page);
-    await fiche.open(app!.id, "tab-modifications");
+    await fiche.open(modification.applicationId, "tab-modifications");
     await fiche.expectModificationsTabLoaded();
-    skipIfOptionalDataMissing(
-      (await fiche.modificationsSeeMoreCount()) === 0,
-      "Cette application n'a aucune modification",
-    );
+    expect(await fiche.modificationsSeeMoreCount()).toBeGreaterThan(0);
     await fiche.openFirstModificationDetail();
     await new MetadataDetailPage(page).expectDetailLoaded();
   });
@@ -170,33 +168,25 @@ test.describe("Historique des modifications", () => {
   test("HIS-12 - le bloc de détails de description n'apparaît que pour une description multi-ligne", async ({
     page,
     data,
+    modification,
   }) => {
-    const [mono, multi] = await Promise.all([
-      data.ensureMonoLineMetadata(),
-      data.ensureMultiLineMetadata(),
-    ]);
-    expect(
-      !mono && !multi,
-      "Aucune modification mono/multi-ligne trouvable ni créable",
-    ).toBeFalsy();
+    const detail = new MetadataDetailPage(page);
+    // La création donne une description sur une ligne, le changement de nom
+    // ajoute le détail des anciennes et nouvelles valeurs.
+    await detail.open(modification.id);
+    await detail.expectDetailLoaded();
+    await detail.expectDescriptionDetailsHidden();
 
-    try {
-      const detail = new MetadataDetailPage(page);
-      // Cas A (mono-ligne) : le sous-bloc `description-details` ne doit pas être présent.
-      if (mono) {
-        await detail.open(mono.metadataId);
-        await detail.expectDetailLoaded();
-        await detail.expectDescriptionDetailsHidden();
-      }
-      // Cas B (multi-ligne) : le sous-bloc apparaît avec au moins une ligne de détail.
-      if (multi) {
-        await detail.open(multi.metadataId);
-        await detail.expectDetailLoaded();
-        await detail.expectDescriptionDetailsVisible();
-      }
-    } finally {
-      if (mono?.seededAppId) await data.removeApplication(mono.seededAppId);
-      if (multi?.seededAppId) await data.removeApplication(multi.seededAppId);
-    }
+    const updated = await data.modifyApplication(modification.applicationId, {
+      label: `${modification.label}-modifiee`,
+    });
+    expect(updated).toBeTruthy();
+    const updateId = await data.latestApplicationMetadataId(
+      modification.applicationId,
+    );
+    expect(updateId).not.toBe(modification.id);
+    await detail.open(updateId);
+    await detail.expectDetailLoaded();
+    await detail.expectDescriptionDetailsVisible();
   });
 });

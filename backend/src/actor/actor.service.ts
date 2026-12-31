@@ -1,3 +1,4 @@
+import { applicationScopeWhere } from "src/common/utils/application-scope";
 import { errorKind } from "../common/utils/error-kind";
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { NotificationType, Prisma } from "@prisma/client";
@@ -101,8 +102,10 @@ export class ActorService {
     return createdActor;
   }
 
-  public async count(): Promise<number> {
-    return this.baseService.countAll();
+  count(requestor: Requestor): Promise<number> {
+    return this.prisma.actor.count({
+      where: { application: applicationScopeWhere(requestor) },
+    });
   }
 
   public async findOne(id: string, applicationId?: string) {
@@ -512,6 +515,36 @@ export class ActorService {
       select: { id: true },
     });
     return { organization: newOrg };
+  }
+
+  // Les effets externes ne doivent partir qu’après validation de la transaction.
+  async afterTransfer(
+    actors: Pick<
+      ActorWithRelations,
+      "email" | "firstname" | "lastname" | "applicationId"
+    >[],
+    applications: { id: string }[],
+    userId: string,
+  ) {
+    for (const { id } of applications) {
+      try {
+        await this.applicationService.updateApplicationQuality(id);
+        await this.applicationService.recordQualityCampaignActions(id, userId);
+      } catch (error) {
+        Logger.warn(
+          `Actor transfer quality refresh failed for ${id}: ${errorKind(error)}`,
+        );
+      }
+    }
+    for (const actor of actors) {
+      try {
+        await this.sendActorNotificationIfEnabled(actor, "updated", [
+          "Type d'acteur",
+        ]);
+      } catch (error) {
+        Logger.warn(`Actor transfer notification failed: ${errorKind(error)}`);
+      }
+    }
   }
 
   private async sendActorNotificationIfEnabled(

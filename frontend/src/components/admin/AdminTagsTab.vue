@@ -68,6 +68,7 @@ watchDebounced(searchQuery, resetAndFetch, { debounce: 300 });
 
 const tableRows = computed(() =>
   data.value.results.map((tag) => ({
+    id: tag.id,
     name: tag.name,
     createdAt: tag.createdAt ? new Date(tag.createdAt).toLocaleString("fr-FR") : "",
     count: tag._count?.applications ?? 0,
@@ -111,6 +112,7 @@ onMounted(fetchTags);
       :loading="isLoading"
       :items="tableRows"
       :columns="tableColumns"
+      data-key="id"
       :paginator="true"
       :lazy="true"
       :rows="itemsPerPage"

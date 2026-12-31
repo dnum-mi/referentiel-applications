@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { ApiClient, type PermsMatrixEntry } from "./api-client";
+import { ApiClient } from "./api-client";
 import { dbQuery } from "../support/db";
 
 export interface AppRef {
@@ -93,16 +93,6 @@ export class DataFeature {
     return created ? app : null;
   }
 
-  /** Une application possédant au moins une relation inter-applications. */
-  async applicationWithRelations(probe = 15): Promise<AppRef | null> {
-    const list = await this.api.applications(`pageSize=${probe}&page=0`);
-    for (const app of list?.results ?? []) {
-      const detail = await this.api.application(app.id);
-      if (detail && hasNonEmptyRelations(detail)) return app;
-    }
-    return null;
-  }
-
   /** Une application sur laquelle l'utilisateur courant a des droits contextuels (`my-perms`). */
   async applicationWithMyPerms(probe = 15): Promise<AppRef | null> {
     const list = await this.api.applications(`pageSize=${probe}&page=0`);
@@ -125,116 +115,14 @@ export class DataFeature {
     return page?.results?.[0] ?? null;
   }
 
-  // --- Historique des modifications (HIS-12) ---
-  //
-  // Le journal des `Metadata` est **généré automatiquement** par le backend en réaction à des
-  // actions (création/modification d'application, etc.) : il n'y a pas de droit d'écriture dédié
-  // (cf. `permissions.prisma` : « MetadataRead // Voir l'historique des metadonnees. Pas de write :
-  // donnees generees automatiquement »), donc aucun `POST /metadatas`. On ne peut donc pas semer une
-  // entrée directement ; en revanche on peut **provoquer** sa création en écrivant sur une ressource
-  // qu'elle documente (`applications.service.ts` → `MetadatasService.createMetadata`) :
-  //   - `POST /applications` déclenche une entrée `action=add` dont la description tient sur une
-  //     seule ligne (titre seul, pas de diff de champs) → profil "mono-ligne" (HIS-12 cas 1).
-  //   - `PATCH /applications/{id}` (avec un champ suivi réellement modifié, ex. `label`) déclenche
-  //     une entrée `action=update` dont la description tient sur 3 lignes (titre + « Ancienne(s)
-  //     valeur(s) » + « Nouvelle(s) valeur(s) ») → profil "multi-ligne" (HIS-12 cas 2).
-  // Stratégie retenue : lecture API pure d'abord (`findMonoLineMetadata`/`findMultiLineMetadata`,
-  // pattern `anyMetadata`) ; si le jeu courant ne contient aucune entrée du profil recherché parmi
-  // les plus récentes, on sème "create-if-absent" via une application de test jetable
-  // (`ensureMonoLineMetadata`/`ensureMultiLineMetadata`), nettoyée par l'appelant (`removeApplication`
-  // en `finally`) — la suppression cascade sur ses `Metadata` (`onDelete: Cascade` côté schéma).
-
-  /**
-   * Une entrée existante de l'historique dont la description est mono-ligne (pas de `\n`), parmi
-   * les `probe` plus récentes, ou `null` si aucune ne correspond.
-   */
-  async findMonoLineMetadata(probe = 50): Promise<{ id: string } | null> {
-    const list = await this.api.metadatas(
-      `pageSize=${probe}&page=0&sortBy=createdAt&order=desc`,
+  async latestApplicationMetadataId(applicationId: string): Promise<string> {
+    const page = await this.api.applicationMetadatas(
+      applicationId,
+      "pageSize=1&page=0&sortBy=createdAt&order=desc",
     );
-    return (
-      list?.results?.find(
-        (m) => (m.description ?? "").split("\n").length === 1,
-      ) ?? null
-    );
-  }
-
-  /**
-   * Une entrée existante de l'historique dont la description est multi-ligne (≥ 2 lignes), parmi
-   * les `probe` plus récentes, ou `null` si aucune ne correspond.
-   */
-  async findMultiLineMetadata(probe = 50): Promise<{ id: string } | null> {
-    const list = await this.api.metadatas(
-      `pageSize=${probe}&page=0&sortBy=createdAt&order=desc`,
-    );
-    return (
-      list?.results?.find(
-        (m) => (m.description ?? "").split("\n").length > 1,
-      ) ?? null
-    );
-  }
-
-  /**
-   * Garantit une entrée d'historique à description mono-ligne (HIS-12 cas 1 : le bloc
-   * `description-details` ne doit PAS apparaître). Lit d'abord le jeu courant ; à défaut, sème une
-   * application de test (`POST /applications`, `action=add` → description mono-ligne garantie) et
-   * renvoie l'id de la metadata créée. `seededAppId` est non nul uniquement si une application a été
-   * créée pour l'occasion : l'appelant doit alors la supprimer (`removeApplication`) en `finally`.
-   */
-  async ensureMonoLineMetadata(): Promise<{
-    metadataId: string;
-    seededAppId: string | null;
-  } | null> {
-    const existing = await this.findMonoLineMetadata();
-    if (existing) return { metadataId: existing.id, seededAppId: null };
-
-    const label = `E2E-HIS12-mono-${Date.now()}`;
-    const app = await this.createTestApplication(label);
-    const list = await this.api.applicationMetadatas(
-      app.id,
-      "pageSize=5&page=0&sortBy=createdAt&order=desc",
-    );
-    const entry = list?.results?.find(
-      (m) => (m.description ?? "").split("\n").length === 1,
-    );
-    if (!entry) {
-      await this.removeApplication(app.id);
-      return null;
-    }
-    return { metadataId: entry.id, seededAppId: app.id };
-  }
-
-  /**
-   * Garantit une entrée d'historique à description multi-ligne (HIS-12 cas 2 : le bloc
-   * `description-details` doit apparaître avec au moins une `.detail-line`). Lit d'abord le jeu
-   * courant ; à défaut, sème une application de test puis modifie son libellé (`PATCH
-   * /applications/{id}`, `action=update` avec un champ réellement changé → description sur 3 lignes
-   * garantie) et renvoie l'id de la metadata créée. `seededAppId` est non nul uniquement si une
-   * application a été créée pour l'occasion : l'appelant doit alors la supprimer
-   * (`removeApplication`) en `finally`.
-   */
-  async ensureMultiLineMetadata(): Promise<{
-    metadataId: string;
-    seededAppId: string | null;
-  } | null> {
-    const existing = await this.findMultiLineMetadata();
-    if (existing) return { metadataId: existing.id, seededAppId: null };
-
-    const label = `E2E-HIS12-multi-${Date.now()}`;
-    const app = await this.createTestApplication(label);
-    await this.modifyApplication(app.id, { label: `${label}-modifiee` });
-    const list = await this.api.applicationMetadatas(
-      app.id,
-      "pageSize=5&page=0&sortBy=createdAt&order=desc",
-    );
-    const entry = list?.results?.find(
-      (m) => (m.description ?? "").split("\n").length > 1,
-    );
-    if (!entry) {
-      await this.removeApplication(app.id);
-      return null;
-    }
-    return { metadataId: entry.id, seededAppId: app.id };
+    const id = page?.results?.[0]?.id;
+    if (!id) throw new Error(`Historique absent pour ${applicationId}`);
+    return id;
   }
 
   /** Une direction de métier (business division) du référentiel, ou `null` si aucune. */
@@ -252,8 +140,7 @@ export class DataFeature {
   /**
    * Une application possédant ≥ 1 tag, avec la valeur du premier, pour vérifier que le clic sur un
    * tag dans l'onglet « Informations générales » navigue vers `/recherche-application?tag=<valeur>`
-   * (FIC-21). Lecture API d'abord (`probe` premières applications, détail par détail comme
-   * `applicationWithRelations`) ; à défaut, sème « create-if-absent » sur la première application.
+   * (FIC-21). Lecture API d'abord (`probe` premières applications, détail par détail) ; à défaut, sème « create-if-absent » sur la première application.
    *
    * Le `PATCH /applications/{id}` fait un `set:` complet sur la relation tags côté backend
    * (`TagsService.findByNames`, voir `application.service.ts:131-133`) : on **ajoute** donc le tag
@@ -920,30 +807,4 @@ export class DataFeature {
     const found = page?.results?.find((f) => f.path === path);
     if (found) await this.api.deleteDataFamily(found.id);
   }
-
-  // --- Matrice des permissions (PRM-12) ---
-
-  permsMatrix(): Promise<PermsMatrixEntry[] | null> {
-    return this.api.permsMatrix();
-  }
-
-  updatePermsMatrix(
-    body: PermsMatrixEntry[],
-  ): Promise<PermsMatrixEntry[] | null> {
-    return this.api.updatePermsMatrix(body);
-  }
-}
-
-/** Détecte une liste de relations non vide quel que soit le nom du champ dans le DTO. */
-function hasNonEmptyRelations(detail: Record<string, unknown>): boolean {
-  const candidates = [
-    "relations",
-    "relationsAsSource",
-    "relationsAsTarget",
-    "relationships",
-  ];
-  return candidates.some(
-    (key) =>
-      Array.isArray(detail[key]) && (detail[key] as unknown[]).length > 0,
-  );
 }

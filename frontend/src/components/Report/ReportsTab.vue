@@ -41,6 +41,7 @@ const userStore = useUserStore();
 const data = ref<PaginatedReportDto>({ results: [], total: 0 });
 const isLoading = ref(false);
 const isEditing = ref<boolean>(false);
+const canManageAll = computed(() => userStore.hasPermissions([Permission.REPORT_MANAGE]));
 const currentPage = ref(0);
 const itemsPerPage = ref(15);
 const firstIndex = computed(() => currentPage.value * itemsPerPage.value);
@@ -55,7 +56,7 @@ const rows = computed(() =>
     id: report.id,
     application: {
       label: report.application?.label,
-      to: report.application?.id ? { name: routeNames.PROFILEAPP, params: { id: report.application.id } } : undefined,
+      to: report.application?.id ? { name: routeNames.PROFILEAPP, params: { id: report.application.id, tab: "tab-reports" } } : undefined,
     },
     // Signalement créé sous impersonation : afficher aussi l'admin réel (#2061).
     notifier: report.impersonator?.email
@@ -66,7 +67,7 @@ const rows = computed(() =>
     date: formatDate(report.updatedAt),
     status: {
       report,
-      isEditing: isEditing.value,
+      isEditing: isEditing.value && canManageAll.value,
     },
   })),
 );
@@ -132,7 +133,7 @@ watch(
 
 <template>
   <div>
-    <div v-if="userStore.hasPermissions([Permission.REPORT_MANAGE])">
+    <div v-if="canManageAll">
       <div v-if="!isEditing && rows.length" class="toRight">
         <DsfrButton label="Modifier" class="fr-mb-1w" @click="isEditing = true" />
       </div>
@@ -184,7 +185,7 @@ watch(
     >
       <template #body-application="{ data: row }">
         <router-link v-if="row.application.to" :to="row.application.to" :data-testid="`issues-row-${row.id}-application`">
-          {{ row.application.label || "Voir l'application" }}
+          {{ row.application.label || "Voir l'application" }} · Signalements
         </router-link>
         <span v-else :data-testid="`issues-row-${row.id}-application`">{{ row.application.label || "Signalement global" }}</span>
       </template>
@@ -201,6 +202,7 @@ watch(
             :notes="row.notes"
             :report-description="row.description"
             :report-id="row.status.report.id"
+            :application-id="row.status.report.applicationId"
             :is-editing="row.status.isEditing"
             @refresh="fetchAllReportsDirect()"
           />

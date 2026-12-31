@@ -64,7 +64,7 @@ function setup() {
 describe("Administration des acteurs", () => {
   afterEach(() => jest.restoreAllMocks());
   it("renvoie le nombre total d’acteurs", async () => {
-    await expect(setup().controller.countAllActors()).resolves.toBe(3);
+    await expect(setup().controller.countAllActors(admin)).resolves.toBe(3);
   });
   it("refuse de lire ou supprimer l'acteur depuis une autre application", async () => {
     const { service, row, actor } = setup();
@@ -408,4 +408,31 @@ describe("Administration des acteurs", () => {
       expect.objectContaining({ applicationId: "app" }),
     );
   });
+});
+
+it("poursuit les notifications et le recalcul de qualité après un échec isolé", async () => {
+  const { application, service, email, row } = setup();
+  const warn = jest.spyOn(Logger, "warn").mockImplementation(() => undefined);
+  application.updateApplicationQuality.mockRejectedValueOnce(
+    new Error("qualité"),
+  );
+  email.sendActorModifiedNotification.mockRejectedValueOnce(
+    new Error("courriel"),
+  );
+  const actor = { ...row, firstname: "Lou", lastname: "Martin" };
+  try {
+    await service.afterTransfer(
+      [actor, actor],
+      [{ id: "app" }, { id: "autre" }],
+      admin.id,
+    );
+    expect(application.recordQualityCampaignActions).toHaveBeenCalledWith(
+      "autre",
+      admin.id,
+    );
+    expect(email.sendActorModifiedNotification).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(2);
+  } finally {
+    warn.mockRestore();
+  }
 });

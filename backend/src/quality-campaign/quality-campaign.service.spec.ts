@@ -73,7 +73,7 @@ describe("QualityCampaignService", () => {
     await expect(controller.findOne(user, campaign.id)).resolves.toMatchObject({
       id: campaign.id,
     });
-    await controller.remove(campaign.id);
+    await controller.remove(user, campaign.id);
     expect(qualityCampaign.delete).toHaveBeenCalledWith({
       where: { id: campaign.id },
     });
@@ -99,6 +99,27 @@ describe("QualityCampaignService", () => {
       );
     },
   );
+
+  it("trie les campagnes par nom puis identifiant avant pagination si le nombre global de cibles est masqué", async () => {
+    const { controller, qualityCampaign } = setupScheduled();
+    const admin = {
+      role: "ADMIN",
+      scopeOrganization: { path: "MI/DNUM" },
+    } as Requestor;
+    await controller.findAll(admin, {
+      sortBy: "targetCount",
+      order: "desc",
+      page: 1,
+      pageSize: 2,
+    });
+    expect(qualityCampaign.paginate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ name: "desc" }, { id: "asc" }],
+        page: 1,
+        pageSize: 2,
+      }),
+    );
+  });
 
   it("creates a campaign owned by the requesting user", async () => {
     const create = jest
@@ -248,7 +269,7 @@ describe("QualityCampaignService", () => {
     });
 
     await expect(
-      service.update("campaign-1", { filters: { iqLte: 10 } }),
+      service.update("campaign-1", { filters: { iqLte: 10 } }, new Requestor()),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -267,7 +288,11 @@ describe("QualityCampaignService", () => {
     });
 
     const newStartDate = new Date("2026-02-01");
-    await service.update("campaign-1", { startDate: newStartDate });
+    await service.update(
+      "campaign-1",
+      { startDate: newStartDate },
+      new Requestor(),
+    );
 
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -526,7 +551,7 @@ describe("QualityCampaignService", () => {
     });
 
     await expect(
-      service.sendSponsorReport("campaign-1"),
+      service.sendSponsorReport("campaign-1", new Requestor()),
     ).resolves.toBeDefined();
     expect(sendQualityCampaignSponsorReportEmail).toHaveBeenCalled();
   });
@@ -543,9 +568,9 @@ describe("QualityCampaignService", () => {
       prisma: { qualityCampaign: { findUnique } } as never,
     });
 
-    await expect(service.sendSponsorReport("campaign-1")).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.sendSponsorReport("campaign-1", new Requestor()),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it("sends the sponsor report to every sponsor in the list", async () => {
@@ -583,6 +608,7 @@ describe("QualityCampaignService", () => {
     });
 
     await new QualityCampaignController(service).sendSponsorReport(
+      new Requestor(),
       "campaign-1",
     );
     expect(
@@ -628,10 +654,14 @@ describe("QualityCampaignService", () => {
       } as never,
     });
 
-    await new QualityCampaignController(service).update("campaign-1", {
-      message: null,
-      endDate: null,
-    });
+    await new QualityCampaignController(service).update(
+      new Requestor(),
+      "campaign-1",
+      {
+        message: null,
+        endDate: null,
+      },
+    );
 
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -982,7 +1012,7 @@ it("inclut les cibles sans action dans le bilan et conserve la notification sans
     emailService: { sendQualityCampaignSponsorReportEmail },
     notificationService: { createForUsers },
   });
-  await service.sendSponsorReport(campaign.id);
+  await service.sendSponsorReport(campaign.id, new Requestor());
   expect(sendQualityCampaignSponsorReportEmail).toHaveBeenCalledWith(
     expect.objectContaining({
       targets: [expect.objectContaining({ completedActions: [] })],

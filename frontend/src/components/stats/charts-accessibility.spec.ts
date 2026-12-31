@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/vue
 import { flushPromises } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { ref } from "vue";
-import type { CountByIqDto } from "@/client";
+import { Roles, type CountByIqDto } from "@/client";
 import ApplicationsChart from "./ApplicationsChart.vue";
 import ApplicationsIqChart from "./ApplicationsIqChart.vue";
 import IqChart from "./IqChart.vue";
@@ -13,6 +13,8 @@ const { countByMonth, countByIq, fetchIq } = vi.hoisted(() => ({
   countByIq: vi.fn(),
   fetchIq: vi.fn(),
 }));
+const userStore = { user: null as { role: Roles; scopeOrganizationId: string } | null };
+vi.mock("@/stores/userStore", () => ({ useUserStore: () => userStore }));
 const plotWidth = ref(0);
 vi.mock("@vueuse/core", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@vueuse/core")>()),
@@ -54,6 +56,7 @@ const global = {
 describe("Statistiques — données équivalentes et commandes de lecture", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    userStore.user = null;
     plotWidth.value = 0;
     global.plugins = [createPinia()];
     countByMonth.mockResolvedValue({
@@ -83,6 +86,29 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     });
   });
   afterEach(cleanup);
+
+  it.each([
+    { moyenne: 0, expected: "0 %" },
+    { moyenne: 81.5, expected: "81,5 %" },
+    { moyenne: null, expected: "Aucune application du périmètre ne dispose d’un IQ." },
+  ])("affiche uniquement l’IQ du jour dans le périmètre administratif ($moyenne)", async ({ moyenne, expected }) => {
+    userStore.user = { role: Roles.ADMIN, scopeOrganizationId: "org" };
+    fetchIq.mockResolvedValueOnce({ response: { ok: true }, data: moyenne == null ? [] : [{ label: "2026-03-01", moyenne }] });
+    render(IqChart, { global });
+    expect(await screen.findByText(expected)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "IQ moyen du jour" })).toBeVisible();
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByLabelText("Du")).toBeNull();
+    expect(fetchIq).toHaveBeenCalledExactlyOnceWith({ query: { from: undefined, to: undefined, groupBy: "day" } });
+  });
+
+  it("signale le chargement puis une erreur sur l’IQ du périmètre", async () => {
+    userStore.user = { role: Roles.ADMIN, scopeOrganizationId: "org" };
+    fetchIq.mockResolvedValueOnce({ response: { ok: false } });
+    render(IqChart, { global });
+    expect(screen.getByText("Chargement…")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger les statistiques IQ");
+  });
 
   it("agrège les IQ arrondis aux frontières des tranches, conserve tous les effectifs et complète les tranches vides", () => {
     const counts: CountByIqDto[] = [
@@ -126,7 +152,9 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     const data = within(selector).getByRole("radio", { name: "Tableau" });
     expect(graph).toBeChecked();
     expect(data).not.toBeChecked();
-    const fallbackDescription = /Sélectionnez « Tableau »/;
+    const fallbackDescription = /Sélectionnez « Tableau » pour consulter les valeurs\.$/;
+    expect(canvas).toBeVisible();
+    expect(canvas).not.toHaveAccessibleDescription(/Sélectionnez « Tableau ».*Sélectionnez « Tableau »/);
     expect(canvas).toHaveAccessibleDescription(description);
     expect(canvas).toHaveAccessibleDescription(fallbackDescription);
     await fireEvent.click(data);
@@ -137,6 +165,7 @@ describe("Statistiques — données équivalentes et commandes de lecture", () =
     expect(data).toBeChecked();
     await fireEvent.click(graph);
     expect(table).not.toBeVisible();
+    expect(canvas).toBeVisible();
     expect(graph).toBeChecked();
     expect(screen.getByRole("img", { name })).toHaveAccessibleDescription(fallbackDescription);
   });
